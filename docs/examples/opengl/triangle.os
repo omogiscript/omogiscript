@@ -14,7 +14,9 @@ extern
         fn glfwTerminate() => void;
 }
 
-extern "C:/Windows/System32/opengl32.dll" {
+extern 
+"C:/Windows/System32/opengl32.dll",
+"C:/Program Files (x86)/Windows Kits/10/Lib/10.0.26100.0/um/x64/OpenGL32.lib" {
     fn glClearColor(r: float, g: float, b: float, a: float) => void;
     fn glClear(mask: uint) => void;
     fn glBegin(mode: uint) => void;

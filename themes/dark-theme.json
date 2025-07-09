@@ -1,50 +1,26 @@
 {
-    "name": "OmniScript Dark",
-    "type": "dark",
-    "colors": {},
-    "tokenColors": [
-        {
-            "scope": "keyword.declaration.type.omniscript",
-            "settings": {
-                "foreground": "#FF7F50",
-                "fontStyle": "bold"
-            }
-        },
-        {
-            "scope": "entity.name.struct.omniscript",
-            "settings": {
-                "foreground": "#6A5ACD"
-            }
-        },
-        {
-            "scope": "entity.name.enum.omniscript",
-            "settings": {
-                "foreground": "#20B2AA"
-            }
-        },
-        {
-            "scope": "entity.name.class.omniscript",
-            "settings": {
-                "foreground": "#FF69B4"
-            }
-        },
-        {
-            "scope": "entity.name.union.omniscript",
-            "settings": {
-                "foreground": "#DAA520"
-            }
-        },
-        {
-            "scope": "comment.block.omniscript",
-            "settings": {
-                "foreground": "#888888"
-            }
-        },
-        {
-            "scope": "comment.block.nested.omniscript",
-            "settings": {
-                "foreground": "#AAAAAA"
-            }
-        }
-    ]
+  "name": "OmniScript",
+  "type": "dark", 
+  "colors": {},
+  "tokenColors": [
+    {
+      "scope": [
+        "string.quoted.double.raw.omniscript",
+        "string.quoted.single.raw.omniscript",
+        "string.quoted.other.backtick.raw.omniscript",
+        "string.quoted.double.triple.raw.omniscript",
+        "string.quoted.single.triple.raw.omniscript",
+        "string.quoted.other.backtick.triple.raw.omniscript"
+      ],
+      "settings": {
+        "foreground": "#D16969"
+      }
+    },
+    {
+      "scope": "keyword.operator.string.omniscript",
+      "settings": {
+        "foreground": "#569CD6"
+      }
+    }
+  ]
 }

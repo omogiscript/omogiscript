@@ -1,7 +1,13 @@
+/*
+This code is complete as is, linker flags will be generated automatically based of the provided library paths in the ffi and any available linkers in your system
+Compile with:
+./path/to/Osengine.exe docs/examples/opengl/shaders/starlikeglad.os // For JIT mode
+./path/to/Osengine.exe docs/examples/opengl/shaders/starlikeglad.os --make -o app.exe // For AOT mode
+*/
 extern "C" fn printf(fmt: char*, ...) => int;
 
 // Threading support
-extern r"C:\Windows\System32\Kernel32.dll" {
+extern "C:/Windows/System32/kernel32.dll" {
     fn CreateThread(lpThreadAttributes: void*, dwStackSize: uint, 
                    lpStartAddress: void*, lpParameter: void*, 
                    dwCreationFlags: uint, lpThreadId: uint*) => void*;
@@ -13,7 +19,8 @@ extern r"C:\Windows\System32\Kernel32.dll" {
 
 // GLFW
 extern 
-"dependencies/glfw/glfw-3.4/bin/lib-mingw-w64/glfw3.dll"{
+"dependencies/glfw/glfw-3.4/bin/lib-mingw-w64/glfw3.dll", 
+"dependencies/glfw/glfw-3.4/bin/lib-mingw-w64/libglfw3.a" {
     fn glfwInit() => int;
     fn glfwCreateWindow(width: int, height: int, title: char*, monitor: void*, share: void*) => void*;
     fn glfwMakeContextCurrent(window: void*) => void;
@@ -30,7 +37,8 @@ extern
 
 // GLAD
 extern 
-"dependencies/glad/gl/bin/glad_gl.dll" {
+"dependencies/glad/build/Windows_/lib/glad_gl.dll",
+"dependencies/glad/build/Windows_/lib/libglad_gl.a" {
     fn gladLoadGL(loader: void*) => int;
 
     const glad_glGetError: fn() => uint;
@@ -222,7 +230,7 @@ void main() {
 ";
 
 // Error callback for GLFW
-fn glfwErrorCallback(error: int, description: char*) => void {
+function glfwErrorCallback(error: int, description: char*) => void {
     printf("GLFW Error %d: %s\n", error, description);
 }
 
@@ -284,7 +292,7 @@ function createShaderProgram() => uint {
 }
 
 // Thread function for rendering
-fn renderThreadFunction(param: void*) => uint {
+function renderThreadFunction(param: void*) => uint {
     printf("Render thread started (Thread ID: %d)\n", GetCurrentThreadId());
     
     // Make context current on this thread
@@ -444,6 +452,3 @@ function main() => void {
     glfwTerminate();
     printf("Application exiting\n");
 }
-
-// main();
-// printf("Done\n");

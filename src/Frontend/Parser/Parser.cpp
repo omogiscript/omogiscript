@@ -1,15 +1,15 @@
-#include <omniscript/Core/Core.h>
-#include <omniscript/Core/utils.h>
-#include <omniscript/Frontend/Lexer.h>
-#include <omniscript/Frontend/Parser.h>
-#include <omniscript/Frontend/Tokens.h>
-#include <omniscript/Statements/Statement.h>
-#include <omniscript/Semantic/Symboltable.h>
-#include <omniscript/omniscript_pch.h>
+#include <omogiscript/Core/Core.h>
+#include <omogiscript/Core/utils.h>
+#include <omogiscript/Frontend/Lexer.h>
+#include <omogiscript/Frontend/Parser.h>
+#include <omogiscript/Frontend/Tokens.h>
+#include <omogiscript/Statements/Statement.h>
+#include <omogiscript/Semantic/Symboltable.h>
+#include <omogiscript/omogiscript_pch.h>
 #include <cstdlib>
 #include <streambuf>
 
-namespace Omniscript {
+namespace Omogiscript {
 // Entry point for parsing the program
 std::vector<std::shared_ptr<Statement>> Parser::parse() {
     FileSpan span;
@@ -266,11 +266,11 @@ bool parseStatementRanges(const std::string& source, const std::string& filePath
                           std::vector<Parser::StatementRange>& out) {
     out.clear();
 
-    // Keep the parse silent: no output, no omniscript_errors.log entries, no process exit on fatal diagnostics.
+    // Keep the parse silent: no output, no omogiscript_errors.log entries, no process exit on fatal diagnostics.
 #ifdef _WIN32
-    _putenv_s("OMNISCRIPT_NO_ERROR_LOG", "1");
+    _putenv_s("OMOGISCRIPT_NO_ERROR_LOG", "1");
 #else
-    setenv("OMNISCRIPT_NO_ERROR_LOG", "1", 1);
+    setenv("OMOGISCRIPT_NO_ERROR_LOG", "1", 1);
 #endif
     NullBuf nullBuf;
     std::streambuf* savedOut = std::cout.rdbuf(&nullBuf);
@@ -299,4 +299,4 @@ bool parseStatementRanges(const std::string& source, const std::string& filePath
     return ok;
 }
 
-} // namespace Omniscript
+} // namespace Omogiscript

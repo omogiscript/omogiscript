@@ -4,23 +4,23 @@
 #pragma once
 // src\Backends\llvm\IRGenerator\IRGenFunctions.cpp
 // src/Backends/LLVM/IRGenFunctions.cpp
-#include <omniscript/Types/Types.h>
-#include <omniscript/Core/utils.h>
-#include <omniscript/Safety/SafeRegions.h>
-#include <omniscript/Semantic/FunctionAttributes.h>
+#include <omogiscript/Types/Types.h>
+#include <omogiscript/Core/utils.h>
+#include <omogiscript/Safety/SafeRegions.h>
+#include <omogiscript/Semantic/FunctionAttributes.h>
 
-#include <omniscript/Backends/LLVM/IRGenerator.h>
-#include <omniscript/Backends/LLVM/LLVMExternalFunctionResolver.h>
-#include <omniscript/Backends/LLVM/ExternalFunctionResolvers/CLLVMResolver.h>
-#include <omniscript/Backends/LLVM/ExternalFunctionResolvers/LinuxLLVMResolver.h>
-#include <omniscript/Backends/LLVM/ExternalFunctionResolvers/PosixLLVMResolver.h>
-#include <omniscript/Backends/LLVM/ExternalFunctionResolvers/DarwinLLVMResolver.h>
-#include <omniscript/Backends/LLVM/ExternalFunctionResolvers/AndroidLLVMResolver.h>
-#include <omniscript/Backends/LLVM/ExternalFunctionResolvers/WindowsAPILLVMResolver.h>
-#include <omniscript/Backends/LLVM/ExternalFunctionResolvers/WebAssemblyLLVMResolver.h>
-#include <omniscript/Backends/LLVM/ExternalFunctionResolvers/SmartPlatformLLVMResolver.h>
-#include <omniscript/Backends/LLVM/ExternalFunctionResolvers/StaticLibraryLLVMResolver.h>
-#include <omniscript/Backends/LLVM/ExternalFunctionResolvers/DynamicLibraryLLVMResolver.h>
+#include <omogiscript/Backends/LLVM/IRGenerator.h>
+#include <omogiscript/Backends/LLVM/LLVMExternalFunctionResolver.h>
+#include <omogiscript/Backends/LLVM/ExternalFunctionResolvers/CLLVMResolver.h>
+#include <omogiscript/Backends/LLVM/ExternalFunctionResolvers/LinuxLLVMResolver.h>
+#include <omogiscript/Backends/LLVM/ExternalFunctionResolvers/PosixLLVMResolver.h>
+#include <omogiscript/Backends/LLVM/ExternalFunctionResolvers/DarwinLLVMResolver.h>
+#include <omogiscript/Backends/LLVM/ExternalFunctionResolvers/AndroidLLVMResolver.h>
+#include <omogiscript/Backends/LLVM/ExternalFunctionResolvers/WindowsAPILLVMResolver.h>
+#include <omogiscript/Backends/LLVM/ExternalFunctionResolvers/WebAssemblyLLVMResolver.h>
+#include <omogiscript/Backends/LLVM/ExternalFunctionResolvers/SmartPlatformLLVMResolver.h>
+#include <omogiscript/Backends/LLVM/ExternalFunctionResolvers/StaticLibraryLLVMResolver.h>
+#include <omogiscript/Backends/LLVM/ExternalFunctionResolvers/DynamicLibraryLLVMResolver.h>
 
 #include <algorithm>
 #include <map>
@@ -37,9 +37,9 @@
     #include <sys/stat.h>
 #endif
 
-namespace Omniscript { std::string canonicalTypeName(const std::string& name); }
+namespace Omogiscript { std::string canonicalTypeName(const std::string& name); }
 
-namespace Omniscript {
+namespace Omogiscript {
 
 // Step 6c: vtable registries (defined in IRGeneratorObjects.cpp) and the vtable globals created so far, per module.
 // A vtable global is created (declaration only) by the first constructor that stores it; its initializer is filled by
@@ -68,7 +68,7 @@ std::map<std::pair<llvm::Module*, std::string>, llvm::GlobalVariable*>& interfac
 llvm::GlobalVariable* getOrCreateInterfaceTable(llvm::Module* mod, const std::string& type, const std::string& iface);
 std::vector<llvm::GlobalVariable*>& globalDtorList();
 
-static const char* const kGlobalDtorsName = "__omni_global_dtors";
+static const char* const kGlobalDtorsName = "__omogi_global_dtors";
 
 // The function both `main` wrappers call. Declared when the call is emitted, given its body by fillGlobalDtors.
 static llvm::Function* getGlobalDtorsFunction(llvm::Module* mod, llvm::LLVMContext& ctx) {
@@ -98,7 +98,7 @@ std::string findLibraryInDependencies(const std::string& libPath, bool preferMin
 
     // A relative path such as "dependencies/glfw/.../glfw3.dll" is also tried against the
     // toolchain root (the folder holding standard/), so a shipped bin/ works from any cwd.
-    const fs::path tcRoot = Omniscript::toolchainRoot();
+    const fs::path tcRoot = Omogiscript::toolchainRoot();
     if (!tcRoot.empty() && fs::path(libPath).is_relative()) {
         const fs::path underRoot = tcRoot / libPath;
         if (fs::is_regular_file(underRoot, ec)) return fs::absolute(underRoot, ec).string();
@@ -249,4 +249,4 @@ static void checkLocalEscapes(llvm::Function* fn, const FileSpan& span) {
         }
 }
 
-} // namespace Omniscript
+} // namespace Omogiscript

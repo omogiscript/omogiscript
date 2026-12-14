@@ -3,12 +3,12 @@
 #include <cctype>
 #include <algorithm>
 #include <cstdlib>
-#include <omniscript/Backends/LLVM/LLVMAOTBackend.h>
-#include <omniscript/Diagnostics/CompilationErrors.h>
-#include <omniscript/Driver/BuildCache.h>
-#include <omniscript/Toolchain/Toolchain.h>
-#include <omniscript/Core/utils.h>
-#include <omniscript/Backends/LLVM/LLVMJITBackend.h>
+#include <omogiscript/Backends/LLVM/LLVMAOTBackend.h>
+#include <omogiscript/Diagnostics/CompilationErrors.h>
+#include <omogiscript/Driver/BuildCache.h>
+#include <omogiscript/Toolchain/Toolchain.h>
+#include <omogiscript/Core/utils.h>
+#include <omogiscript/Backends/LLVM/LLVMJITBackend.h>
 #include <llvm/Support/TargetSelect.h>
 #include <llvm/TargetParser/Host.h>
 #include <llvm/Support/FileSystem.h>
@@ -28,7 +28,7 @@
 
 namespace fs = std::filesystem;
 
-namespace Omniscript {
+namespace Omogiscript {
 
 void checkInterfaceConformance(SymbolTableType scope);   // PrototypeStatements.cpp
 
@@ -196,7 +196,7 @@ void LLVMAOTBackend::configureTargetMachineSettings(const Config& config, std::s
 
 void LLVMAOTBackend::setupExternalResolvers(const Config& config) {
     // Same resolvers the JIT backend registers. Without them nothing resolves OS functions
-    // ("searched in static: '', dynamic: ''") and Thread.os fails to compile.
+    // ("searched in static: '', dynamic: ''") and Thread.oms fails to compile.
     irGen->addExternalResolver("C", std::make_unique<CStdLibResolver>());
     switch (config.resolveTargetOS()) {
         case TargetOS::Windows:
@@ -281,7 +281,7 @@ void LLVMAOTBackend::execute(const std::vector<std::shared_ptr<Statement>>& stat
                                     "1. Increase the memory limit with `--heap-size [size]MB` (e.g., `--heap-size 1024MB`).\n"
                                     "2. Simplify your code by reducing large arrays or structs.\n"
                                     "3. Check for infinite loops or recursive functions that might consume too much memory.\n"
-                                    "See compiler options at: https://github.com/0m0g1/omniscript/blob/main/docs/compiler/Compiler.md";
+                                    "See compiler options at: https://github.com/omogiscript/omogiscript/blob/main/docs/compiler/Compiler.md";
             console.reportError(Console::ErrorType::RUNTIME_ERROR, message, suggestion);
             throw CompilationAborted("Compilation memory limit exceeded");
         }
@@ -315,7 +315,7 @@ void LLVMAOTBackend::execute(const std::vector<std::shared_ptr<Statement>>& stat
         irGen->addMainFunction();
 
         if (llvm::Module* m = irGen->getCurrentModule()) {
-            llvm::Function* run = m->getFunction("__omni_run_program");
+            llvm::Function* run = m->getFunction("__omogi_run_program");
             llvm::Function* mainFn = m->getFunction("main");
             if (run && run->isDeclaration() && mainFn) {
                 llvm::IRBuilder<> b(llvm::BasicBlock::Create(m->getContext(), "entry", run));
@@ -424,13 +424,13 @@ void LLVMAOTBackend::execute(const std::vector<std::shared_ptr<Statement>>& stat
 
 namespace {
 
-// lld-link for --target uefi: --toolchain folder, $OMNISCRIPT_TOOLCHAIN/bin, <exe dir>/toolchain/bin,
+// lld-link for --target uefi: --toolchain folder, $OMOGISCRIPT_TOOLCHAIN/bin, <exe dir>/toolchain/bin,
 // the default LLVM install folder (Windows), then PATH. Empty if none is found.
 std::string findLldLink(const Config& config) {
     std::error_code ec;
     std::vector<fs::path> dirs;
     if (!config.toolchainPath.empty()) dirs.emplace_back(config.toolchainPath);
-    if (const char* env = std::getenv("OMNISCRIPT_TOOLCHAIN")) dirs.emplace_back(fs::path(env) / "bin");
+    if (const char* env = std::getenv("OMOGISCRIPT_TOOLCHAIN")) dirs.emplace_back(fs::path(env) / "bin");
     const std::string exe = llvm::sys::fs::getMainExecutable(nullptr, nullptr);
     if (!exe.empty()) dirs.push_back(fs::path(exe).parent_path() / "toolchain" / "bin");
 #ifdef _WIN32
@@ -1129,7 +1129,7 @@ std::string buildUtf8ManifestRes(const std::string& exeFile) {
         if (!out) return {};
         out << R"(<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <assembly xmlns="urn:schemas-microsoft-com:asm.v1" manifestVersion="1.0">
-  <assemblyIdentity type="win32" name="Omniscript.AOT" version="1.0.0.0"/>
+  <assemblyIdentity type="win32" name="Omogiscript.AOT" version="1.0.0.0"/>
   <application xmlns="urn:schemas-microsoft-com:asm.v3">
     <windowsSettings>
       <activeCodePage xmlns="http://schemas.microsoft.com/SMI/2019/WindowsSettings">UTF-8</activeCodePage>
@@ -1162,11 +1162,11 @@ std::string buildUtf8ManifestRes(const std::string& exeFile) {
 } // namespace
 
 namespace {
-// <exe dir>/toolchain/bin (or $OMNISCRIPT_TOOLCHAIN/bin): a bundled llvm-mingw. Empty if absent.
+// <exe dir>/toolchain/bin (or $OMOGISCRIPT_TOOLCHAIN/bin): a bundled llvm-mingw. Empty if absent.
 std::string bundledLinkerPath() {
     std::error_code ec;
     std::vector<fs::path> roots;
-    if (const char* env = std::getenv("OMNISCRIPT_TOOLCHAIN")) roots.emplace_back(env);
+    if (const char* env = std::getenv("OMOGISCRIPT_TOOLCHAIN")) roots.emplace_back(env);
     std::string exe = llvm::sys::fs::getMainExecutable(nullptr, nullptr);
     if (!exe.empty()) roots.push_back(fs::path(exe).parent_path() / "toolchain");
     for (const auto& root : roots) {
@@ -1563,7 +1563,7 @@ bool LLVMAOTBackend::checkTimeLimit(const Config& config) {
                                 "1. Increase the time limit with `--max-compilation-time [seconds]` (e.g., `--max-compilation-time 30`).\n"
                                 "2. Simplify your code to reduce complexity (e.g., fewer nested structs or functions).\n"
                                 "3. Use `--parallel-jobs [n]` to speed up compilation with multiple threads.\n"
-                                "See compiler options at: https://omniscript.dev/docs";
+                                "See compiler options at: https://omogiscript.dev/docs";
         console.reportError(Console::ErrorType::RUNTIME_ERROR, message, suggestion);
     }
     return true;
@@ -1580,4 +1580,4 @@ void LLVMAOTBackend::logError(const Config& config, const std::string& message) 
     }
 }
 
-} // namespace Omniscript
+} // namespace Omogiscript

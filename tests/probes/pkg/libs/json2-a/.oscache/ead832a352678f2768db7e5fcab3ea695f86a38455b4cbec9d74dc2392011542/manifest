@@ -2,16 +2,16 @@ oscache-4
 7e3b7887581f7502c46798505bbd21465ebb26ceeed218ce4cf45832ffd7d23a
 6b2c7f385e0b9d2e391f93d55b1f715bc3d66ff1559bf9b451530dbb1c46a401
 __top_level__
-e86824c506d50e2ec3193d302b6c2b62dbca0d93831656c5d9658f28ee29cb96 C:\dev\omniscript\omniscript\docs\examples\probes\pkg\libs\json2-a\omni.json
-0367d105297a04f0b0467fc90061e8fe4891bce03abb630a1b96fe83df930a8b C:\dev\omniscript\omniscript\docs\examples\probes\pkg\libs\json2-a\src\mod.os
-missing C:\dev\omniscript\omniscript\docs\examples\probes\pkg\libs\json2-a\src\omni.json
-lib C:\dev\omniscript\omniscript\dependencies\glfw\glfw-3.4\bin\lib-mingw-w64\glfw3.dll
-lib C:\dev\omniscript\omniscript\dependencies\glad\build\Windows_\lib\glad_gl.dll
-lib C:\dev\omniscript\omniscript\dependencies\glad\vulkan\bin\glad_vulkan.dll
-lib C:\dev\omniscript\omniscript\dependencies\libcurl\lib\dll-release-x64\libcurl.dll
-lib C:\dev\omniscript\omniscript\dependencies\openal-soft-1.24.3-bin\bin\Win64\soft_oal.dll
+e86824c506d50e2ec3193d302b6c2b62dbca0d93831656c5d9658f28ee29cb96 C:\dev\omogiscript\omogiscript\docs\examples\probes\pkg\libs\json2-a\omogi.json
+0367d105297a04f0b0467fc90061e8fe4891bce03abb630a1b96fe83df930a8b C:\dev\omogiscript\omogiscript\docs\examples\probes\pkg\libs\json2-a\src\mod.oms
+missing C:\dev\omogiscript\omogiscript\docs\examples\probes\pkg\libs\json2-a\src\omogi.json
+lib C:\dev\omogiscript\omogiscript\dependencies\glfw\glfw-3.4\bin\lib-mingw-w64\glfw3.dll
+lib C:\dev\omogiscript\omogiscript\dependencies\glad\build\Windows_\lib\glad_gl.dll
+lib C:\dev\omogiscript\omogiscript\dependencies\glad\vulkan\bin\glad_vulkan.dll
+lib C:\dev\omogiscript\omogiscript\dependencies\libcurl\lib\dll-release-x64\libcurl.dll
+lib C:\dev\omogiscript\omogiscript\dependencies\openal-soft-1.24.3-bin\bin\Win64\soft_oal.dll
 lib C:\WINDOWS\SYSTEM32\WINMM.dll
 lib C:\WINDOWS\SYSTEM32\AVRT.dll
-lib C:\dev\omniscript\omniscript\dependencies\openssl\openssl-3.5.0\x64\bin\libssl-3-x64.dll
-lib C:\dev\omniscript\omniscript\dependencies\openssl\openssl-3.5.0\x64\bin\libcrypto-3-x64.dll
-lib C:\dev\omniscript\omniscript\dependencies\sqlite\sqlite-dll-win-x64-3500000\sqlite3.dll
+lib C:\dev\omogiscript\omogiscript\dependencies\openssl\openssl-3.5.0\x64\bin\libssl-3-x64.dll
+lib C:\dev\omogiscript\omogiscript\dependencies\openssl\openssl-3.5.0\x64\bin\libcrypto-3-x64.dll
+lib C:\dev\omogiscript\omogiscript\dependencies\sqlite\sqlite-dll-win-x64-3500000\sqlite3.dll

@@ -1,11 +1,11 @@
-<!-- C:\dev\omniscript\omniscript\docs\guide\PACKAGES.md -->
-# OmniScript packages
+<!-- C:\dev\omogiscript\omogiscript\docs\guide\PACKAGES.md -->
+# OmogiScript packages
 
 ## Quick start: write a library, share it, use it
-Author, in an empty folder (`os pkg init --lib` creates `src/mod.os`, the file other programs import):
+Author, in an empty folder (`os pkg init --lib` creates `src/mod.oms`, the file other programs import):
 
     os pkg init greet --lib
-    function answer() => int { return 42; }      // put this in src/mod.os
+    function answer() => int { return 42; }      // put this in src/mod.oms
     os pkg publish 0.1.0                         // tags v0.1.0 and pushes it to GitHub
 
 Anyone, in their own project:
@@ -13,15 +13,15 @@ Anyone, in their own project:
     os pkg init app
     os i github:you/greet                        // `os i` adds and downloads; the repo name is the alias
 
-    // src/main.os
-    module Console = import "standard/1/Console.os";
+    // src/main.oms
+    module Console = import "standard/1/Console.oms";
     module Greet = import "greet";
     function main() => int {
         Console.println(Greet.answer());
         return 0;
     }
 
-    os src/main.os
+    os src/main.oms
 
 Ship a fix with `os pkg publish`, a feature with `publish minor`, a breaking change with `publish major`.
 Users get it with `os pkg update greet`. Nothing else is needed: GitHub tags are the registry.
@@ -29,15 +29,15 @@ Users get it with `os pkg update greet`. Nothing else is needed: GitHub tags are
 ## Use a package
     os pkg init app
     os pkg add json github:alice/json@v1.2.0     # leave out @tag for the newest
-    os pkg install                               # download what is missing, write omni.lock.json
+    os pkg install                               # download what is missing, write omogi.lock.json
 
     module Json = import "json";                 // preferred
     import json                                  // also works, the JS homage
 
-Commit `omni.json` and `omni.lock.json`; ignore `.omni/`.
+Commit `omogi.json` and `omogi.lock.json`; ignore `.omogi/`.
 
-`add`, `remove` and `update` keep `omni.lock.json` in step with `omni.json`, and they edit only the dependency
-entries that change: your comments and layout in `omni.json` stay. `install --locked` checks that the lockfile
+`add`, `remove` and `update` keep `omogi.lock.json` in step with `omogi.json`, and they edit only the dependency
+entries that change: your comments and layout in `omogi.json` stay. `install --locked` checks that the lockfile
 matches (use it in CI).
 
 A GitHub dependency can also be imported by `"owner/repo"`, which is useful when names clash:
@@ -54,14 +54,14 @@ with your own sign-in. Install `gh` (https://cli.github.com) and run `gh auth lo
     os i github:my-company/tools
 
 `os` never reads or stores a token. In CI, set `GH_TOKEN` and `gh` uses it. Teammates need access to the
-repository and `gh` signed in; downloaded files are still checked against the hash in `omni.json`.
+repository and `gh` signed in; downloaded files are still checked against the hash in `omogi.json`.
 
 ## Version ranges
     os i "github:alice/json@^1.2"      # newest 1.x from 1.2.0 up
     os i "github:alice/json@~1.2.0"    # newest 1.2.x
     os pkg update                      # move every ranged dependency to the newest tag in its range
 
-`^0.1.2` stays below `0.2.0`. The range is saved in `omni.json`; `install` keeps the tag already chosen until you
+`^0.1.2` stays below `0.2.0`. The range is saved in `omogi.json`; `install` keeps the tag already chosen until you
 run `update`. `os pkg update json "^2"` moves one dependency to a new range; naming an exact tag
 (`os pkg update json v1.4.0`) removes the range. Ranges apply to your own dependencies only:
 there is no solver that merges the ranges of different packages.

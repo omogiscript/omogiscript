@@ -1,5 +1,5 @@
 // docs/examples/dual_window_city/city_raymarch.vk.frag
-// Vulkan build of the neon-city raymarch shader used by dual_window_city.os.
+// Vulkan build of the neon-city raymarch shader used by dual_window_city.oms.
 // Compile (from project root):
 //   glslangValidator -V docs\examples\dual_window_city\city_raymarch.vk.frag -o docs\examples\dual_window_city\city_raymarch.frag.spv
 #version 450

@@ -1,10 +1,10 @@
 # TargetInfo
 
 ## Purpose
-The `TargetInfo` component in the OmniScript++ (OS) compiler provides utilities for detecting and managing target architectures, operating systems, and target triples for cross-compilation and code generation. It enables the compiler to adapt to different platforms (e.g., x86_64, ARM64, Windows, Linux) by offering architecture and OS metadata, triple generation, and compatibility checks. This component is crucial for professional-grade compilers, particularly those using LLVM for code generation, as it ensures correct configuration of target-specific parameters, such as pointer sizes, library paths, and system features, facilitating portable and efficient code output.
+The `TargetInfo` component in the OmogiScript++ (OS) compiler provides utilities for detecting and managing target architectures, operating systems, and target triples for cross-compilation and code generation. It enables the compiler to adapt to different platforms (e.g., x86_64, ARM64, Windows, Linux) by offering architecture and OS metadata, triple generation, and compatibility checks. This component is crucial for professional-grade compilers, particularly those using LLVM for code generation, as it ensures correct configuration of target-specific parameters, such as pointer sizes, library paths, and system features, facilitating portable and efficient code output.
 
 ## Declarations
-Below is the header file for `TargetInfo`, with `<omniscript/omniscript_pch.h>` replaced by the necessary standard library includes.
+Below is the header file for `TargetInfo`, with `<omogiscript/omogiscript_pch.h>` replaced by the necessary standard library includes.
 
 ```cpp
 #pragma once
@@ -854,7 +854,7 @@ namespace TargetInfo {
 - **Debug Utilities**: `printHostInfo()` and `getTargetSummary()` provide diagnostic output for target configuration.
 
 ## Usage in OS Compiler
-The `TargetInfo` component is used during code generation to configure the LLVM backend for the target platform. For example, when compiling the `starfield.os` script:
+The `TargetInfo` component is used during code generation to configure the LLVM backend for the target platform. For example, when compiling the `starfield.oms` script:
 
 ```cpp
 auto triple = TargetInfo::generateTriple(TargetArch::X86_64, TargetOS::Linux);
@@ -871,7 +871,7 @@ if (TargetInfo::isCrossCompilation(TargetArch::ARM64, TargetOS::Android)) {
 }
 ```
 
-For the `types.os` example, `TargetInfo` provides pointer sizes for type layouts:
+For the `types.oms` example, `TargetInfo` provides pointer sizes for type layouts:
 
 ```cpp
 int ptrSize = TargetInfo::getPointerSize(TargetArch::X86_64); // Returns 8
@@ -893,12 +893,12 @@ Challenges included supporting a wide range of architectures and OSes while main
 - **No OS Components**: `TargetInfo` is standalone, with no direct dependencies on `FileSpan`, `Console`, or `Core`, though it may interact with `Console` for diagnostic output in practice.
 
 ## Source Code
-- Header: [https://github.com/0m0g1/omniscript/blob/main/include/omniscript/TargetInfo.h](https://github.com/0m0g1/omniscript/blob/main/include/omniscript/TargetInfo.h)
+- Header: [https://github.com/omogiscript/omogiscript/blob/main/include/omogiscript/TargetInfo.h](https://github.com/omogiscript/omogiscript/blob/main/include/omogiscript/TargetInfo.h)
 - Implementation: Inline in the header, no separate `.cpp` file.
 
 ## Integration with Project
 - **File Placement**:
-  - Header: `include/omniscript/TargetInfo.h`
+  - Header: `include/omogiscript/TargetInfo.h`
 - **Build System**: The `premake5.lua` script includes `TargetInfo.h` in the include path. No separate `.cpp` file is needed due to inline implementation. On macOS/iOS, the build system must handle `<TargetConditionals.h>` availability.
 - **Compatibility**: Supports Debug/Release modes and integrates with the OS build system, particularly for LLVM-based code generation. No additional libraries are required beyond the standard library.
 

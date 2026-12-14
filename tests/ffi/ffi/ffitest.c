@@ -40,7 +40,7 @@ int ft_sizeof_event(void)   { return (int)sizeof(FtEvent); }
 int ft_sizeof_packed(void)  { return (int)sizeof(FtPacked); }
 int ft_sizeof_private(void) { return (int)sizeof(FtPrivate); }
 
-/* symbols the generation probes (gen_cpp.os / gen_umbrella.os) bind, so linking succeeds */
+/* symbols the generation probes (gen_cpp.oms / gen_umbrella.oms) bind, so linking succeeds */
 int ft_streq(const char* a, const char* b) { return strcmp(a, b) == 0; }
 FT_API int ft_c_in_cpp(int a)               { return a; }   /* declared only in the .hpp: needs FT_API to be exported */
 int ft_sub_id(FtSub s)                     { return s.id; }

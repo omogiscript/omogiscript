@@ -1,24 +1,24 @@
-#include <omniscript/Statements/Statement.h>
-#include <omniscript/Statements/AccessStatements.h>
-#include <omniscript/Statements/FunctionStatement.h>
-#include <omniscript/Statements/CallableStatement.h>
-#include <omniscript/Statements/LiteralStatements.h>
-#include <omniscript/Statements/AssignmentAndGetterStatements.h>
+#include <omogiscript/Statements/Statement.h>
+#include <omogiscript/Statements/AccessStatements.h>
+#include <omogiscript/Statements/FunctionStatement.h>
+#include <omogiscript/Statements/CallableStatement.h>
+#include <omogiscript/Statements/LiteralStatements.h>
+#include <omogiscript/Statements/AssignmentAndGetterStatements.h>
 
-#include <omniscript/Core/Core.h>
-#include <omniscript/Core/utils.h>
-#include <omniscript/Frontend/Lexer.h>
-#include <omniscript/Frontend/Tokens.h>
-#include <omniscript/Frontend/Parser.h>
-#include <omniscript/Semantic/Symboltable.h>
-#include <omniscript/Types/Types.h>
-#include <omniscript/omniscript_pch.h>
-#include <omniscript/Target/LibraryPaths.h>
+#include <omogiscript/Core/Core.h>
+#include <omogiscript/Core/utils.h>
+#include <omogiscript/Frontend/Lexer.h>
+#include <omogiscript/Frontend/Tokens.h>
+#include <omogiscript/Frontend/Parser.h>
+#include <omogiscript/Semantic/Symboltable.h>
+#include <omogiscript/Types/Types.h>
+#include <omogiscript/omogiscript_pch.h>
+#include <omogiscript/Target/LibraryPaths.h>
 
 #include <cstdio>
 #include <cstdlib>
 
-namespace Omniscript {
+namespace Omogiscript {
 
 extern std::shared_ptr<FunctionType> g_lambdaExprHint;   // defined in ParseFunctions.cpp
 extern bool g_lambdaExprForm;

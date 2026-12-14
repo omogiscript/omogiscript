@@ -1,9 +1,9 @@
 // src/PkgCli.cpp
-#include <omniscript/Modules/PkgCli.h>
-#include <omniscript/Modules/PkgFetch.h>
-#include <omniscript/Modules/PackageManifest.h>
-#include <omniscript/Modules/Lockfile.h>
-#include <omniscript/Modules/Sha256.h>
+#include <omogiscript/Modules/PkgCli.h>
+#include <omogiscript/Modules/PkgFetch.h>
+#include <omogiscript/Modules/PackageManifest.h>
+#include <omogiscript/Modules/Lockfile.h>
+#include <omogiscript/Modules/Sha256.h>
 
 #include <algorithm>
 #include <cctype>
@@ -21,7 +21,7 @@
 
 namespace fs = std::filesystem;
 
-namespace Omniscript {
+namespace Omogiscript {
 namespace {
 
 // ---------------------------------------------------------------------------
@@ -148,7 +148,7 @@ std::string manifestJson(const PackageManifest& m) {
 }
 
 // ---------------------------------------------------------------------------
-// Comment-keeping edits of omni.json: only the dependency entries that changed are touched.
+// Comment-keeping edits of omogi.json: only the dependency entries that changed are touched.
 // ---------------------------------------------------------------------------
 bool sameDependency(const Dependency& a, const Dependency& b) {
     return a.kind == b.kind && a.package == b.package && a.location == b.location &&
@@ -356,11 +356,11 @@ bool sameDependencies(const std::map<std::string, Dependency>& a, const std::map
     return true;
 }
 
-// Updates <root>/omni.json from the manifest. Comments, formatting and fields this tool does not know survive:
+// Updates <root>/omogi.json from the manifest. Comments, formatting and fields this tool does not know survive:
 // only the dependency entries that changed are edited. If the file is not shaped as expected, or the edit does
-// not read back as intended, it is rewritten whole and the previous file is saved as omni.json.bak.
+// not read back as intended, it is rewritten whole and the previous file is saved as omogi.json.bak.
 bool saveManifest(const PackageManifest& m) {
-    const fs::path file = fs::path(m.root) / "omni.json";
+    const fs::path file = fs::path(m.root) / "omogi.json";
     std::string old;
     if (readText(file, old)) {
         std::string error;
@@ -380,9 +380,9 @@ bool saveManifest(const PackageManifest& m) {
                 }
             }
         }
-        writeText(fs::path(m.root) / "omni.json.bak", old);
+        writeText(fs::path(m.root) / "omogi.json.bak", old);
         if (hasComments(old))
-            std::cerr << "note: omni.json had comments that could not be kept. The old file is saved as omni.json.bak\n";
+            std::cerr << "note: omogi.json had comments that could not be kept. The old file is saved as omogi.json.bak\n";
     }
     if (!writeText(file, manifestJson(m))) {
         std::cerr << "error: cannot write " << file.string() << "\n";
@@ -395,7 +395,7 @@ std::optional<PackageManifest> currentManifest() {
     std::string error;
     auto m = findManifest(fs::current_path().string(), error);
     if (!m) {
-        std::cerr << (error.empty() ? "error: no omni.json found here or in a parent folder (run `os pkg init`)" : "error: " + error) << "\n";
+        std::cerr << (error.empty() ? "error: no omogi.json found here or in a parent folder (run `os pkg init`)" : "error: " + error) << "\n";
     }
     return m;
 }
@@ -430,7 +430,7 @@ void usage(std::ostream& out) {
            "  publish [patch|minor|major|x.y.z] [--dry-run] bump the version, tag and push (needs git)\n"
            "  remove <alias>                                remove a dependency\n"
            "  tree [--json]                                 show the dependency tree\n"
-           "  install [--locked]                            check dependencies and write omni.lock.json\n"
+           "  install [--locked]                            check dependencies and write omogi.lock.json\n"
            "                                                (--locked: only verify it)\n"
            "Shortcuts: `os pckg` = `os pkg`; `os i` / `os install` = `os pkg install`;\n"
            "           `os i github:user/repo` adds it\n";
@@ -444,8 +444,8 @@ int cmdInstall(const Args& args);   // defined below; add/remove refresh the loc
 
 int cmdInit(const Args& args) {
     const fs::path cwd = fs::current_path();
-    if (fs::exists(cwd / "omni.json")) {
-        std::cerr << "error: omni.json already exists in " << cwd.string() << "\n";
+    if (fs::exists(cwd / "omogi.json")) {
+        std::cerr << "error: omogi.json already exists in " << cwd.string() << "\n";
         return 1;
     }
     std::string name = args.positional.size() > 1 ? args.positional[1] : cwd.filename().string();
@@ -465,22 +465,22 @@ int cmdInit(const Args& args) {
     if (!saveManifest(m)) return 1;
 
     const bool lib = args.flags.count("--lib") > 0;
-    const fs::path mainFile = cwd / "src" / (lib ? "mod.os" : "main.os");
+    const fs::path mainFile = cwd / "src" / (lib ? "mod.oms" : "main.oms");
     std::error_code ec;
     fs::create_directories(mainFile.parent_path(), ec);
-    if (lib && !fs::exists(cwd / ".gitignore")) writeText(cwd / ".gitignore", ".omni/\n.oscache/\nomni.json.bak\n");
+    if (lib && !fs::exists(cwd / ".gitignore")) writeText(cwd / ".gitignore", ".omogi/\n.oscache/\nomogi.json.bak\n");
     if (!fs::exists(mainFile)) {
         writeText(mainFile, lib ? "function answer() => int {\n    return 42;\n}\n" :
-            "module Console = import \"standard/1/Console.os\";\n\n"
+            "module Console = import \"standard/1/Console.oms\";\n\n"
             "function main() => int {\n"
             "    Console.println(\"Hello from " + name + "\");\n"
             "    return 0;\n"
             "}\n");
     }
-    if (lib) std::cout << "created omni.json (" << name << "@0.1.0) and src/mod.os\n"
+    if (lib) std::cout << "created omogi.json (" << name << "@0.1.0) and src/mod.oms\n"
                        << "publish it with: os pkg publish 0.1.0\n";
-    else std::cout << "created omni.json (" << name << "@0.1.0) and src/main.os\n"
-                   << "run it with: os src/main.os\n";
+    else std::cout << "created omogi.json (" << name << "@0.1.0) and src/main.oms\n"
+                   << "run it with: os src/main.oms\n";
     return 0;
 }
 
@@ -526,7 +526,7 @@ int cmdAdd(const Args& args) {
         if (!saveManifest(*manifest)) return 1;
         std::cout << "added " << alias << " (" << got->name << "@" << got->version << ")\n"
                   << "use it with: " << importLine(alias) << "\n";
-        return cmdInstall(Args{});   // keep omni.lock.json in step with omni.json
+        return cmdInstall(Args{});   // keep omogi.lock.json in step with omogi.json
     }
 
     std::error_code ec;
@@ -551,7 +551,7 @@ int cmdAdd(const Args& args) {
     if (!fs::is_directory(target / "src", ec))
         std::cerr << "warning: " << target.string() << " has no src/ folder; imports will not find any module there\n";
     if (!depManifest)
-        std::cerr << "warning: " << target.string() << " has no omni.json; its name and version are unknown\n";
+        std::cerr << "warning: " << target.string() << " has no omogi.json; its name and version are unknown\n";
 
     Dependency dep;
     dep.alias = alias;
@@ -576,7 +576,7 @@ int cmdRemove(const Args& args) {
     if (n == 0) { std::cerr << "error: no dependency '" << alias << "'\n"; return 1; }
     if (!saveManifest(*manifest)) return 1;
     std::cout << "removed " << alias << "\n";
-    return cmdInstall(Args{});   // drops the removed package from omni.lock.json
+    return cmdInstall(Args{});   // drops the removed package from omogi.lock.json
 }
 
 // The folder a path or url dependency of `m` lives in.
@@ -588,11 +588,11 @@ fs::path dependencyDir(const PackageManifest& m, const Dependency& dep, const fs
 // A downloaded package must not point at folders on this machine.
 bool isDownloaded(const PackageManifest& m, const fs::path& projectRoot) {
     const std::string rel = fs::path(m.root).lexically_relative(projectRoot).generic_string();
-    return rel.rfind(".omni/packages/", 0) == 0;
+    return rel.rfind(".omogi/packages/", 0) == 0;
 }
 
 struct TreeState {
-    fs::path root;                                     // the project folder (holds .omni/packages)
+    fs::path root;                                     // the project folder (holds .omogi/packages)
     std::set<std::string> stack;                       // folders on the current path (cycle check)
     std::set<std::string> printed;                     // folders already expanded (shown with "(*)" afterwards)
     std::map<std::string, std::string> claimed;        // "name@version" -> folder
@@ -628,13 +628,13 @@ void walkTree(const PackageManifest& m, const std::string& prefix, TreeState& st
         std::string error;
         auto sub = readManifestInDir(dir.string(), error);
         if (!error.empty()) {
-            line(alias + "  invalid omni.json: " + error);
+            line(alias + "  invalid omogi.json: " + error);
             ++st.problems;
             continue;
         }
         const std::string key = fs::weakly_canonical(dir, ec).generic_string();
         if (!sub) {
-            line(alias + "  (no omni.json)  " + dep.location);
+            line(alias + "  (no omogi.json)  " + dep.location);
             if (st.printed.insert(key).second) ++st.packages;
             continue;
         }
@@ -646,8 +646,8 @@ void walkTree(const PackageManifest& m, const std::string& prefix, TreeState& st
             continue;
         }
         auto claim = st.claimed.emplace(id, key);
-        const bool bothDownloaded = !claim.second && key.find("/.omni/packages/") != std::string::npos &&
-                                    claim.first->second.find("/.omni/packages/") != std::string::npos;
+        const bool bothDownloaded = !claim.second && key.find("/.omogi/packages/") != std::string::npos &&
+                                    claim.first->second.find("/.omogi/packages/") != std::string::npos;
         if (!claim.second && claim.first->second != key && !bothDownloaded) {
             line(label + "  (CONFLICT: " + id + " is also at " + claim.first->second + ")");
             ++st.problems;
@@ -720,7 +720,7 @@ void printTreeJson(const PackageManifest& root) {
                     std::string error;
                     auto sub = readManifestInDir(dir.string(), error);
                     if (!error.empty()) {
-                        problem = "invalid omni.json";
+                        problem = "invalid omogi.json";
                     } else if (sub) {
                         version = sub->version;
                         std::set<std::string> stack{rootKey}, cleared;
@@ -762,12 +762,12 @@ int cmdTree(const Args& args) {
 // lockfile
 // ---------------------------------------------------------------------------
 
-// Hash of omni.json and everything under src/ and native/ (relative path + content, sorted). CRLF counts as LF so a
+// Hash of omogi.json and everything under src/ and native/ (relative path + content, sorted). CRLF counts as LF so a
 // checkout with git's autocrlf gives the same hash. Names starting with '.' (.oscache etc.) are skipped.
 bool packageIntegrity(const fs::path& root, std::string& out, std::string& error) {
     std::map<std::string, fs::path> files;
     std::error_code ec;
-    if (fs::is_regular_file(root / "omni.json", ec)) files["omni.json"] = root / "omni.json";
+    if (fs::is_regular_file(root / "omogi.json", ec)) files["omogi.json"] = root / "omogi.json";
     for (const char* folder : {"src", "native"}) {
         if (!fs::is_directory(root / folder, ec)) continue;
         fs::recursive_directory_iterator it(root / folder, ec), end;
@@ -909,19 +909,19 @@ int cmdInstall(const Args& args) {
         std::cerr << "error: " << error << "\n";
         return 1;
     }
-    const std::string file = (root / "omni.lock.json").string();
+    const std::string file = (root / "omogi.lock.json").string();
     if (locked) {
         auto old = Lockfile::read(file, error);
         if (!old) { std::cerr << "error: " << error << "\n"; return 1; }
         if (lockDifferences(*old, now)) {
-            std::cerr << "error: omni.lock.json is out of date (run `os pkg install`)\n";
+            std::cerr << "error: omogi.lock.json is out of date (run `os pkg install`)\n";
             return 1;
         }
-        std::cout << "ok: " << now.packages.size() << " package(s) match omni.lock.json\n";
+        std::cout << "ok: " << now.packages.size() << " package(s) match omogi.lock.json\n";
         return 0;
     }
     if (!now.write(file, error)) { std::cerr << "error: " << error << "\n"; return 1; }
-    std::cout << "ok: " << now.packages.size() << " package(s) written to omni.lock.json\n";
+    std::cout << "ok: " << now.packages.size() << " package(s) written to omogi.lock.json\n";
     return 0;
 }
 
@@ -1106,7 +1106,7 @@ int git(const std::string& args, std::string* out = nullptr) {
     return rc;
 }
 
-// Replaces only the top-level "version" value, so comments and other fields in omni.json survive.
+// Replaces only the top-level "version" value, so comments and other fields in omogi.json survive.
 bool setVersion(std::string& json, const std::string& version) {
     int depth = 0;
     auto stringEnd = [&](size_t i) {
@@ -1152,7 +1152,7 @@ int cmdPublish(const Args& args) {
     auto fail = [](const std::string& why) { std::cerr << "error: " << why << "\n"; return 1; };
 
     const auto old = parseVersion(manifest->version);
-    if (!old) return fail("version '" + manifest->version + "' in omni.json is not x.y.z");
+    if (!old) return fail("version '" + manifest->version + "' in omogi.json is not x.y.z");
     const std::string kind = args.positional.size() > 1 ? args.positional[1] : "patch";
     Version next = *old;
     if (kind == "major") next = {old->major + 1, 0, 0};
@@ -1166,7 +1166,7 @@ int cmdPublish(const Args& args) {
     std::error_code ec;
     fs::current_path(manifest->root, ec);
     if (ec) return fail("cannot enter " + manifest->root);
-    if (!fs::is_regular_file("src/mod.os", ec)) return fail("src/mod.os is missing: it is what people import");
+    if (!fs::is_regular_file("src/mod.oms", ec)) return fail("src/mod.oms is missing: it is what people import");
     for (const auto& [alias, dep] : manifest->dependencies)
         if (dep.kind == Dependency::Kind::Path)
             return fail("'" + alias + "' is a path dependency, which will not work for other people");
@@ -1177,17 +1177,17 @@ int cmdPublish(const Args& args) {
     if (git("rev-parse --show-prefix", &out) != 0) {
         if (dryRun || !confirm("This is not a git repository. Create one and commit these files?"))
             return fail("not a git repository (run `git init` and commit first)");
-        if (!fs::exists(".gitignore", ec)) writeText(".gitignore", ".omni/\n.oscache/\nomni.json.bak\n");
+        if (!fs::exists(".gitignore", ec)) writeText(".gitignore", ".omogi/\n.oscache/\nomogi.json.bak\n");
         if (git("init -q") != 0 || git("add .") != 0 || git("commit -q -m \"first version\"") != 0)
             return fail("git setup failed (is your git user.name and user.email set?)");
         out.clear();
         git("rev-parse --show-prefix", &out);
     }
-    if (!out.empty()) return fail("omni.json must be at the top of the git repository");
+    if (!out.empty()) return fail("omogi.json must be at the top of the git repository");
     if (git("symbolic-ref --short HEAD", &out) != 0) return fail("not on a branch");
     if (git("status --porcelain", &out) != 0) return fail("git status failed");
     if (!out.empty()) return fail("commit or ignore these changes first:\n" + out);
-    if (git("ls-files src/mod.os", &out) != 0 || out.empty()) return fail("src/mod.os is not committed");
+    if (git("ls-files src/mod.oms", &out) != 0 || out.empty()) return fail("src/mod.oms is not committed");
     if (git("tag --list " + tag, &out) != 0 || !out.empty()) return fail("tag " + tag + " already exists");
     std::string origin;
     if (git("remote get-url origin", &origin) != 0) {
@@ -1211,13 +1211,13 @@ int cmdPublish(const Args& args) {
     if (!out.empty()) return fail("tag " + tag + " is already on origin");
 
     std::string json;
-    if (!readText("omni.json", json) || !setVersion(json, next.str())) return fail("cannot find \"version\" in omni.json");
+    if (!readText("omogi.json", json) || !setVersion(json, next.str())) return fail("cannot find \"version\" in omogi.json");
     std::cout << "version: " << old->str() << " -> " << next.str() << "\n";
     if (dryRun) { std::cout << "dry run: nothing changed\n"; return 0; }
 
     if (next != *old) {
-        if (!writeText("omni.json", json)) return fail("cannot write omni.json");
-        if (git("add omni.json") != 0 || git("commit -q -m " + tag) != 0) return fail("git commit failed");
+        if (!writeText("omogi.json", json)) return fail("cannot write omogi.json");
+        if (git("add omogi.json") != 0 || git("commit -q -m " + tag) != 0) return fail("git commit failed");
     }
     if (git("tag " + tag) != 0) return fail("git tag failed");
     if (git("push --atomic origin HEAD refs/tags/" + tag) != 0) {
@@ -1314,4 +1314,4 @@ int runPkgCli(int argc, char* argv[]) {
     return 2;
 }
 
-} // namespace Omniscript
+} // namespace Omogiscript

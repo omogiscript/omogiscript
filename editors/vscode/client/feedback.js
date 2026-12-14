@@ -5,8 +5,8 @@ const os = require('os');
 const path = require('path');
 const engineLib = require('../shared/engine');
 
-const REPO = 'https://github.com/0m0g1/omniscript';   // one place to change if the repo moves
-const cfg = () => vscode.workspace.getConfiguration('omniscript');
+const REPO = 'https://github.com/omogiscript/omogiscript';   // one place to change if the repo moves
+const cfg = () => vscode.workspace.getConfiguration('omogiscript');
 
 const KINDS = {
   bug:        { label: 'Report a bug',       icon: 'bug',         template: 'bug.yml',        labels: 'bug' },
@@ -16,8 +16,8 @@ const KINDS = {
 
 async function info() {
   const ws = ((vscode.workspace.workspaceFolders || [])[0] || {}).uri?.fsPath;
-  const ext = vscode.extensions.getExtension('omniscript.omniscript-langserver') ||
-    vscode.extensions.all.find(e => /omniscript/i.test(e.id) && e.packageJSON.contributes);
+  const ext = vscode.extensions.getExtension('omogiscript.omogiscript-langserver') ||
+    vscode.extensions.all.find(e => /omogiscript/i.test(e.id) && e.packageJSON.contributes);
   let engine = 'not found';
   if (ws) {
     const res = engineLib.resolveEngine({ setting: cfg().get('enginePath', ''), workspaceRoot: ws });
@@ -44,21 +44,21 @@ function activate(context) {
     await vscode.env.openExternal(vscode.Uri.parse(`${REPO}/issues/new?${q}`));
   };
   const items = [
-    ...Object.entries(KINDS).map(([k, v]) => ({ label: v.label, icon: v.icon, command: 'omniscript.feedback.' + k })),
-    { label: 'Copy diagnostic info', icon: 'copy', command: 'omniscript.feedback.copy' },
-    { label: 'Open documentation', icon: 'book', command: 'omniscript.feedback.docs' },
-    { label: 'Browse open issues', icon: 'issues', command: 'omniscript.feedback.issues' }
+    ...Object.entries(KINDS).map(([k, v]) => ({ label: v.label, icon: v.icon, command: 'omogiscript.feedback.' + k })),
+    { label: 'Copy diagnostic info', icon: 'copy', command: 'omogiscript.feedback.copy' },
+    { label: 'Open documentation', icon: 'book', command: 'omogiscript.feedback.docs' },
+    { label: 'Browse open issues', icon: 'issues', command: 'omogiscript.feedback.issues' }
   ];
   const node = i => { const t = new vscode.TreeItem(i.label); t.iconPath = new vscode.ThemeIcon(i.icon); t.command = { command: i.command, title: i.label }; return t; };
   context.subscriptions.push(
-    vscode.window.registerTreeDataProvider('omniscript.help', { getTreeItem: i => i, getChildren: p => (p ? [] : items.map(node)) }),
-    ...Object.keys(KINDS).map(k => vscode.commands.registerCommand('omniscript.feedback.' + k, () => open(k))),
-    vscode.commands.registerCommand('omniscript.feedback.copy', async () => {
+    vscode.window.registerTreeDataProvider('omogiscript.help', { getTreeItem: i => i, getChildren: p => (p ? [] : items.map(node)) }),
+    ...Object.keys(KINDS).map(k => vscode.commands.registerCommand('omogiscript.feedback.' + k, () => open(k))),
+    vscode.commands.registerCommand('omogiscript.feedback.copy', async () => {
       await vscode.env.clipboard.writeText(await info());
       vscode.window.showInformationMessage('Diagnostic info copied.');
     }),
-    vscode.commands.registerCommand('omniscript.feedback.docs', () => vscode.env.openExternal(vscode.Uri.parse(REPO + '#readme'))),
-    vscode.commands.registerCommand('omniscript.feedback.issues', () => vscode.env.openExternal(vscode.Uri.parse(REPO + '/issues')))
+    vscode.commands.registerCommand('omogiscript.feedback.docs', () => vscode.env.openExternal(vscode.Uri.parse(REPO + '#readme'))),
+    vscode.commands.registerCommand('omogiscript.feedback.issues', () => vscode.env.openExternal(vscode.Uri.parse(REPO + '/issues')))
   );
 }
 module.exports = { activate };

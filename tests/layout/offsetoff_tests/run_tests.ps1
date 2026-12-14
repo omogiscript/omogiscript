@@ -9,25 +9,25 @@ function Report($name, $ok, $out) {
     else     { Write-Host "FAIL  $name" -ForegroundColor Red; Write-Host $out }
 }
 
-$r = Run "t1_ok.os"
+$r = Run "t1_ok.oms"
 Report "t1 ok (values 8,16,8,24)" ($r.code -eq 0 -and $r.out -match "= 8" -and $r.out -match "= 16" -and $r.out -match "= 24") $r.out
 
-$r = Run "t2_fail_offset.os"
+$r = Run "t2_fail_offset.oms"
 Report "t2 offset mismatch rejected" ($r.code -ne 0 -and $r.out -match "static_assert") $r.out
 Write-Host "      message shown? " ($r.out -match "offset 9")
 
-$r = Run "t3_fail_sizeof.os"
+$r = Run "t3_fail_sizeof.oms"
 Report "t3 sizeof mismatch rejected" ($r.code -ne 0 -and $r.out -match "static_assert") $r.out
 
-$r = Run "t4_fail_nonconst.os"
+$r = Run "t4_fail_nonconst.oms"
 Report "t4 non-constant rejected" ($r.code -ne 0 -and $r.out -match "compile-time constant") $r.out
 
-$r = Run "t5_generic.os"
+$r = Run "t5_generic.oms"
 Report "t5 generic offsetof (4 then 8)" ($r.code -eq 0 -and $r.out -match "= 4" -and $r.out -match "= 8") $r.out
 
-$r = Run "t6_bad_field.os"
+$r = Run "t6_bad_field.oms"
 Report "t6 unknown field is a clean error" ($r.code -ne 0 -and $r.out -notmatch "Exception|0xC0000005") $r.out
 
 # AOT path (checks the LLVM backend folds the constants too)
-& $Os --make --dry "$dir\t1_ok.os"
+& $Os --make --dry "$dir\t1_ok.oms"
 Report "t1 --make --dry (AOT compile)" ($LASTEXITCODE -eq 0) ""

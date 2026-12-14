@@ -1,32 +1,32 @@
 // MemberAccessStatement.cpp
 #include <unordered_set>
-#include <omniscript/Statements/Statement.h>
-#include <omniscript/Statements/AccessStatements.h>
-#include <omniscript/Statements/CallableStatement.h>
-#include <omniscript/Statements/AssignmentAndGetterStatements.h>
-#include <omniscript/Statements/ClassConstructorStatement.h>
+#include <omogiscript/Statements/Statement.h>
+#include <omogiscript/Statements/AccessStatements.h>
+#include <omogiscript/Statements/CallableStatement.h>
+#include <omogiscript/Statements/AssignmentAndGetterStatements.h>
+#include <omogiscript/Statements/ClassConstructorStatement.h>
 
-#include <omniscript/Semantic/Genericinstantiator.h>
-#include <omniscript/Expressions/ClassExpression.h>
-#include <omniscript/Expressions/FunctionExpression.h>
-#include <omniscript/Expressions/FunctionInputExpression.h>
-#include <omniscript/Expressions/StructExpression.h>
-#include <omniscript/Expressions/AccessExpressions.h>
-#include <omniscript/Expressions/AggregateExpressions.h>
-#include <omniscript/Expressions/AssignmentExpression.h>
-#include <omniscript/Statements/ModuleAndImportStatements.h>
-#include <omniscript/Expressions/VariableAccessExpression.h>
+#include <omogiscript/Semantic/Genericinstantiator.h>
+#include <omogiscript/Expressions/ClassExpression.h>
+#include <omogiscript/Expressions/FunctionExpression.h>
+#include <omogiscript/Expressions/FunctionInputExpression.h>
+#include <omogiscript/Expressions/StructExpression.h>
+#include <omogiscript/Expressions/AccessExpressions.h>
+#include <omogiscript/Expressions/AggregateExpressions.h>
+#include <omogiscript/Expressions/AssignmentExpression.h>
+#include <omogiscript/Statements/ModuleAndImportStatements.h>
+#include <omogiscript/Expressions/VariableAccessExpression.h>
 
-#include <omniscript/Core/Core.h>
-#include <omniscript/Core/utils.h>
-#include <omniscript/omniscript_pch.h>
-#include <omniscript/Semantic/Symboltable.h>
-#include <omniscript/Safety/SafeRegions.h>
-#include <omniscript/Safety/NullCheckLint.h>
-#include <omniscript/Expressions/EntityExpressions.h>
-#include <omniscript/Expressions/NullableExpressions.h>   // NEW: NullableValueExpression, NullableValueOrExpression
+#include <omogiscript/Core/Core.h>
+#include <omogiscript/Core/utils.h>
+#include <omogiscript/omogiscript_pch.h>
+#include <omogiscript/Semantic/Symboltable.h>
+#include <omogiscript/Safety/SafeRegions.h>
+#include <omogiscript/Safety/NullCheckLint.h>
+#include <omogiscript/Expressions/EntityExpressions.h>
+#include <omogiscript/Expressions/NullableExpressions.h>   // NEW: NullableValueExpression, NullableValueOrExpression
 
-namespace Omniscript {
+namespace Omogiscript {
 
 namespace {
 // `Stats?` has no members of its own: member lookups (fields and methods) go through the wrapped
@@ -386,7 +386,7 @@ std::shared_ptr<Expression> MemberAccess::express(SymbolTableType scope) {
         // The alias is not a value, so it has no type to mangle the method name from
         // (that is where "<null>.fabs" came from) and there is no 'this' argument.
         // Only alias-qualified names are tried: falling back to the bare name could
-        // resolve to a wrapper of the same name (Math.os abs -> abs) and recurse forever.
+        // resolve to a wrapper of the same name (Math.oms abs -> abs) and recurse forever.
         std::string moduleCallName;
         if (!method) {
             std::string aliasName = resolvedObjectName.empty() ? objectName : resolvedObjectName;
@@ -943,4 +943,4 @@ MemberAccess::processAssignment(SymbolTableType scope) {
     return assignmentExpr;
 }
 
-} // namespace Omniscript
+} // namespace Omogiscript

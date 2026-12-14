@@ -1,5 +1,5 @@
 /* ffitest.h - exercises the extern header importer (CHeaderParser / ClangHeaderParser + OsEmitter).
- * Companion: ffitest.c (the DLL), ffitest.os (runtime test), run.ps1 (does everything). */
+ * Companion: ffitest.c (the DLL), ffitest.oms (runtime test), run.ps1 (does everything). */
 #ifndef FFITEST_H
 #define FFITEST_H
 
@@ -68,7 +68,7 @@ FT_API void        ft_close(FtOpaque* h);
 FT_API int         ft_opaque_value(const FtOpaque* h);
 FT_API FtMode      ft_next_mode(FtMode m);
 FT_API int         ft_streq(const char* a, const char* b);   /* 1 if equal            */
-FT_API int         ft_keywords(int from, int type, int new);   /* OmniScript keywords as parameter names */
+FT_API int         ft_keywords(int from, int type, int new);   /* OmogiScript keywords as parameter names */
 FT_API void        ft_apply(int* arr, int n, FtCallback cb, void* user);
 FT_API void        ft_fill_event(FtEvent* e);
 FT_API int         ft_event_sum(const FtEvent* e);

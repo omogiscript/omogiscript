@@ -1,6 +1,6 @@
 #include "CHeaderParserInternal.h"
 
-namespace Omniscript {
+namespace Omogiscript {
 
 namespace extern_support {
 
@@ -533,7 +533,7 @@ int main(int argc, char** argv) {
         std::ifstream f(argv[i]);
         if (!f) { std::cerr << "Cannot open: " << argv[i] << '\n'; continue; }
         std::ostringstream ss; ss << f.rdbuf();
-        Omniscript::extern_support::CHeaderParser p(ss.str(), argv[i]);
+        Omogiscript::extern_support::CHeaderParser p(ss.str(), argv[i]);
         auto r = p.parse();
         r.print(std::cout);
     }

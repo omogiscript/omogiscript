@@ -1,5 +1,5 @@
 // docs/examples/bench/langs/bench.js
-// JavaScript (Node) reference for the OmniScript benchmark suite. Same algorithms, sizes and checks as bench.c.
+// JavaScript (Node) reference for the OmogiScript benchmark suite. Same algorithms, sizes and checks as bench.c.
 // Run: node bench.js fib|sieve|nbody|spectral|fannkuch|trees [n]
 "use strict";
 

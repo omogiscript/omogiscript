@@ -1,6 +1,6 @@
-#include <omniscript/Backends/LLVM/IRGenerator.h>
+#include <omogiscript/Backends/LLVM/IRGenerator.h>
 
-namespace Omniscript {
+namespace Omogiscript {
 llvm::Value* IRGenerator::createEnum(
     const std::vector<std::string>& names,
     const std::vector<llvm::Value*>& values,

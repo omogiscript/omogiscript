@@ -257,7 +257,7 @@ function localDiagnostics(text) {
 }
 
 // ---------------------------------------------------------------- safety (PROVISIONAL: the `safe` design is not committed yet)
-// `safe` regions (soft keyword, OMNISCRIPT_SAFETY_GUIDE 3.1): `safe;` (rest of the enclosing block / file), `safe { }`, `safe function|fn f(..) { }`.
+// `safe` regions (soft keyword, OMOGISCRIPT_SAFETY_GUIDE 3.1): `safe;` (rest of the enclosing block / file), `safe { }`, `safe function|fn f(..) { }`.
 // Returns [{ start, end }] offsets. `safe` used as an ordinary name (`let safe = 1;`) is ignored.
 function safeRegions(text) {
   const code = lex(text).tokens.filter(t => t.kind !== 'comment');
@@ -454,7 +454,7 @@ function safetyDiagnostics(text) {
 }
 
 // ---------------------------------------------------------------- include graph / directives
-// Paths from `include "x.os"` statements (comments and strings are lexed properly).
+// Paths from `include "x.oms"` statements (comments and strings are lexed properly).
 function includePaths(text) {
   const code = lex(text).tokens.filter(t => t.kind !== 'comment');
   const out = [];
@@ -468,7 +468,7 @@ function includePaths(text) {
 }
 
 // Header comments (first 40 lines):
-//   // @entry docs/examples/mini_os/main.os     compile this file through that entry file
+//   // @entry docs/examples/mini_os/main.oms     compile this file through that entry file
 //   // @lint-args --target uefi                 extra engine args when THIS file is the compile target
 function directives(text) {
   let entry = null;
@@ -537,7 +537,7 @@ const ANSI = /\x1b\[[0-9;]*m/g;
 
 // Parses:
 //   syntax error: Unterminated string literal
-//     --> docs/examples/test.os:30:28-44
+//     --> docs/examples/test.oms:30:28-44
 //     ...frame...
 //   help: Close the string with a matching quote
 // Columns are 1-based, end column exclusive (16 carets for 28-44).

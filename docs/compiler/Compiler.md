@@ -1,10 +1,10 @@
-# Omniscript Compiler Documentation
+# Omogiscript Compiler Documentation
 
 ## Overview
 
-Omniscript is a high-performance, modular compiler designed for compiling and executing code in a flexible, target-agnostic manner. It supports both Just-In-Time (JIT) and Ahead-Of-Time (AOT) compilation modes, with features like parallel compilation, incremental caching, profiling, and robust error handling. The compiler is built with C++ and leverages LLVM for backend code generation, targeting multiple architectures (x86_64, ARM64, etc.) and operating systems (Linux, Windows, macOS, WebAssembly, etc.).
+Omogiscript is a high-performance, modular compiler designed for compiling and executing code in a flexible, target-agnostic manner. It supports both Just-In-Time (JIT) and Ahead-Of-Time (AOT) compilation modes, with features like parallel compilation, incremental caching, profiling, and robust error handling. The compiler is built with C++ and leverages LLVM for backend code generation, targeting multiple architectures (x86_64, ARM64, etc.) and operating systems (Linux, Windows, macOS, WebAssembly, etc.).
 
-This documentation covers the Omniscript compiler's architecture, usage, and implementation details, focusing on the core components (`Compiler`, `Engine`, `Application`) and their features.
+This documentation covers the Omogiscript compiler's architecture, usage, and implementation details, focusing on the core components (`Compiler`, `Engine`, `Application`) and their features.
 
 ## Table of Contents
 
@@ -31,11 +31,11 @@ This documentation covers the Omniscript compiler's architecture, usage, and imp
 
 ## Architecture
 
-The Omniscript compiler is structured around three main classes: `Compiler`, `Engine`, and `Application`. Each class has a specific role, ensuring modularity and maintainability.
+The Omogiscript compiler is structured around three main classes: `Compiler`, `Engine`, and `Application`. Each class has a specific role, ensuring modularity and maintainability.
 
 ### Compiler
 
-The `Compiler` class (`Compiler.h`, `Compiler.cpp`) is responsible for the core compilation process, transforming Omniscript source code into executable machine code or intermediate representations.
+The `Compiler` class (`Compiler.h`, `Compiler.cpp`) is responsible for the core compilation process, transforming Omogiscript source code into executable machine code or intermediate representations.
 
 - **Responsibilities**:
   - Parses and compiles statements in JIT, AOT, or hybrid modes.
@@ -69,7 +69,7 @@ The `Engine` class (`Engine.h`, `Engine.cpp`) serves as the orchestrator, handli
 
 ### Application
 
-The `Application` class (`Application.h`, `Application.cpp`) provides the entry point for the Omniscript compiler, managing global state and execution.
+The `Application` class (`Application.h`, `Application.cpp`) provides the entry point for the Omogiscript compiler, managing global state and execution.
 
 - **Responsibilities**:
   - Initializes console, signal handlers, and memory limits.
@@ -105,10 +105,10 @@ The `Application` class (`Application.h`, `Application.cpp`) provides the entry 
 
 ### Command-Line Interface
 
-Run the Omniscript compiler using the command:
+Run the Omogiscript compiler using the command:
 
 ```bash
-./omniscript [options] <file>
+./omogiscript [options] <file>
 ```
 
 Use `-` as the file path to read from stdin. When multiple files are provided without `--source`, a warning is issued, but all files are processed.
@@ -175,32 +175,32 @@ Use `-` as the file path to read from stdin. When multiple files are provided wi
 
 1. **Compile a single file in AOT mode**:
    ```bash
-   ./omniscript --make --output program.bin main.osc
+   ./omogiscript --make --output program.bin main.osc
    ```
 
 2. **Run in JIT mode with debugging**:
    ```bash
-   ./omniscript --execute --debug main.osc
+   ./omogiscript --execute --debug main.osc
    ```
 
 3. **Compile multiple files with parallel jobs**:
    ```bash
-   ./omniscript --main-source main.osc --source lib1.osc --source lib2.osc --parallel-jobs 4 --make
+   ./omogiscript --main-source main.osc --source lib1.osc --source lib2.osc --parallel-jobs 4 --make
    ```
 
 4. **Enable profiling and error logging**:
    ```bash
-   ./omniscript --profiler perf --error-log errors.log --max-errors 5 main.osc
+   ./omogiscript --profiler perf --error-log errors.log --max-errors 5 main.osc
    ```
 
 5. **Read from stdin**:
    ```bash
-   cat main.osc | ./omniscript --execute -
+   cat main.osc | ./omogiscript --execute -
    ```
 
 6. **Run in hybrid mode**:
    ```bash
-   ./omniscript --execute --make --main-source main.osc --output program.bin
+   ./omogiscript --execute --make --main-source main.osc --output program.bin
    ```
 
 ## Implementation Details
@@ -247,7 +247,7 @@ Use `-` as the file path to read from stdin. When multiple files are provided wi
 
 ### Utility Components
 
-- **Namespaces**: `detail`, `perf`, `error` (assumed in `omniscript_pch.h`)
+- **Namespaces**: `detail`, `perf`, `error` (assumed in `omogiscript_pch.h`)
 - **Key Utilities**:
   - `detail::StringInterner`: Interns strings for memory efficiency using a thread-safe `std::shared_mutex`.
   - `perf::ScopedTimer`: Measures execution time for profiling critical sections.
@@ -271,7 +271,7 @@ Use `-` as the file path to read from stdin. When multiple files are provided wi
 
 3. **Run Instructions**:
    ```bash
-   ./omniscript [options] <file>
+   ./omogiscript [options] <file>
    ```
 
 ## Error Handling and Debugging
@@ -290,7 +290,7 @@ Use `-` as the file path to read from stdin. When multiple files are provided wi
 
 ## Future Improvements
 
-- **Language Syntax Documentation**: Add detailed syntax and semantics for the Omniscript language.
+- **Language Syntax Documentation**: Add detailed syntax and semantics for the Omogiscript language.
 - **Advanced Optimizations**: Implement more aggressive optimizations (e.g., loop unrolling, advanced vectorization).
 - **Module System Enhancements**: Support for dynamic module loading and dependency resolution.
 - **Extended Profiling**: Integrate more profiling tools and detailed performance reports.

@@ -1,5 +1,5 @@
 name: Bug report
-description: Something in OmniScript (compiler or VS Code extension) is wrong
+description: Something in OmogiScript (compiler or VS Code extension) is wrong
 labels: [bug]
 body:
   - type: dropdown
@@ -17,7 +17,7 @@ body:
     attributes: { label: Error message }
   - type: textarea
     id: repro
-    attributes: { label: Smallest code that shows it, render: omniscript }
+    attributes: { label: Smallest code that shows it, render: omogiscript }
   - type: textarea
     id: environment
     attributes: { label: Environment }

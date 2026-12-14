@@ -1,9 +1,9 @@
-#include <omniscript/Core/Core.h>
-#include <omniscript/Types/TraitCapability.h>
-#include <omniscript/Types/BaseType.h>
-#include <omniscript/Types/DerivedTypes.h>
+#include <omogiscript/Core/Core.h>
+#include <omogiscript/Types/TraitCapability.h>
+#include <omogiscript/Types/BaseType.h>
+#include <omogiscript/Types/DerivedTypes.h>
 
-namespace Omniscript {
+namespace Omogiscript {
 
 bool FunctionTrait::isImplementedBy(const std::shared_ptr<Type>& type) const {
     if (!type) return false;
@@ -329,4 +329,4 @@ void initializeBuiltinTraits() {
 
 } // namespace BuiltinTraits
 
-} // namespace Omniscript
+} // namespace Omogiscript

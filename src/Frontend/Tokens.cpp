@@ -1,8 +1,8 @@
-#include <omniscript/Frontend/Tokens.h>
+#include <omogiscript/Frontend/Tokens.h>
 #include <sstream>
 #include <iomanip>
 
-namespace Omniscript {
+namespace Omogiscript {
 
 std::unordered_map<TokenTypes, std::string> tokenTypeNames = {
     // ... (previous tokenTypeNames map unchanged, included for context)
@@ -529,4 +529,4 @@ Token createInvalid(const std::string& value, size_t line, size_t column, const 
 
 } // namespace TokenFactory
 
-} // namespace Omniscript
+} // namespace Omogiscript

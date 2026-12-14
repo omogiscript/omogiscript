@@ -1,14 +1,14 @@
-#include <omniscript/Core/Core.h>
-#include <omniscript/Core/utils.h>
-#include <omniscript/Frontend/Lexer.h>
-#include <omniscript/Frontend/Tokens.h>
-#include <omniscript/Frontend/Parser.h>
-#include <omniscript/Statements/Statement.h>
-#include <omniscript/Semantic/Symboltable.h>
-#include <omniscript/Statements/LiteralStatements.h>
-#include <omniscript/omniscript_pch.h>
+#include <omogiscript/Core/Core.h>
+#include <omogiscript/Core/utils.h>
+#include <omogiscript/Frontend/Lexer.h>
+#include <omogiscript/Frontend/Tokens.h>
+#include <omogiscript/Frontend/Parser.h>
+#include <omogiscript/Statements/Statement.h>
+#include <omogiscript/Semantic/Symboltable.h>
+#include <omogiscript/Statements/LiteralStatements.h>
+#include <omogiscript/omogiscript_pch.h>
 
-namespace Omniscript {
+namespace Omogiscript {
 
 std::u32string Parser::parseStringLiteral() {
     FileSpan span;
@@ -144,4 +144,4 @@ std::shared_ptr<Statement> Parser::parseStringTemplate() {
     return templateStmt;
 }
 
-} // namespace Omniscript
+} // namespace Omogiscript

@@ -1,14 +1,14 @@
-include/omniscript/omniscript_pch.h.gch
+include/omogiscript/omogiscript_pch.h.gch
 error_log.txt
 example.txt
 *.o
 *.d
 /bin-int
 /bin/*
-/omniscript-language-server
+/omogiscript-language-server
 .VSCodeCounter
-.omniscript
-omniscript_errors.log
+.omogiscript
+omogiscript_errors.log
 Osengine.make
 zlib.make
 /dependencies/vk
@@ -22,7 +22,7 @@ dependencies/toolchain
 bin/
 /.vscode/*
 browser_cookies.txt
-# --- Omniscript benchmark outputs (docs/examples/bench) ---
+# --- Omogiscript benchmark outputs (docs/examples/bench) ---
 file_cache.json
 docs/examples/bench/bench_build_0M0G1.csv
 docs/examples/bench/bench_c.exe
@@ -31,7 +31,7 @@ docs/examples/bench/bench_fib.exe
 docs/examples/bench/bench_go.exe
 docs/examples/bench/bench_langs_0M0G1.csv
 docs/examples/bench/bench_nbody.exe
-docs/examples/bench/bench_nbody.os
+docs/examples/bench/bench_nbody.oms
 docs/examples/bench/bench_results_0M0G1.csv
 docs/examples/bench/bench_rs.exe
 docs/examples/bench/bench_sieve.exe

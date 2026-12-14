@@ -1,5 +1,5 @@
 // src/Modules/Lockfile.cpp
-#include <omniscript/Modules/Lockfile.h>
+#include <omogiscript/Modules/Lockfile.h>
 
 #include <cctype>
 #include <cstdio>
@@ -8,7 +8,7 @@
 #include <memory>
 #include <sstream>
 
-namespace Omniscript {
+namespace Omogiscript {
 namespace {
 
 // Minimal JSON reader: objects, arrays, strings and plain integers, which is all a lockfile holds.
@@ -149,4 +149,4 @@ bool Lockfile::write(const std::string& path, std::string& error) const {
     return true;
 }
 
-} // namespace Omniscript
+} // namespace Omogiscript

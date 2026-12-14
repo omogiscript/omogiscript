@@ -3,8 +3,8 @@
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
 #endif
-#include <omniscript/Modules/PkgFetch.h>
-#include <omniscript/Modules/Sha256.h>
+#include <omogiscript/Modules/PkgFetch.h>
+#include <omogiscript/Modules/Sha256.h>
 
 #include <curl/curl.h>
 #include <zlib.h>
@@ -23,7 +23,7 @@
 
 namespace fs = std::filesystem;
 
-namespace Omniscript {
+namespace Omogiscript {
 namespace {
 
 constexpr size_t kMaxDownload = 50u * 1024 * 1024;
@@ -48,7 +48,7 @@ bool download(const std::string& url, std::string& body, std::string& error, lon
     curl_easy_setopt(c, CURLOPT_FAILONERROR, 1L);
     curl_easy_setopt(c, CURLOPT_CONNECTTIMEOUT, 30L);
     curl_easy_setopt(c, CURLOPT_TIMEOUT, 300L);
-    curl_easy_setopt(c, CURLOPT_USERAGENT, "omniscript-pkg");
+    curl_easy_setopt(c, CURLOPT_USERAGENT, "omogiscript-pkg");
     curl_easy_setopt(c, CURLOPT_WRITEFUNCTION, onData);
     curl_easy_setopt(c, CURLOPT_WRITEDATA, &body);
 #if LIBCURL_VERSION_NUM >= 0x075500
@@ -110,8 +110,8 @@ std::string firstLine(std::string s) {
 bool ghFetch(const std::string& args, std::string& body, std::string& why) {
     std::error_code ec;
     const std::string stamp = std::to_string(std::chrono::steady_clock::now().time_since_epoch().count());
-    const fs::path outFile = fs::temp_directory_path(ec) / ("omni-gh-" + stamp + ".out");
-    const fs::path errFile = fs::temp_directory_path(ec) / ("omni-gh-" + stamp + ".err");
+    const fs::path outFile = fs::temp_directory_path(ec) / ("omogi-gh-" + stamp + ".out");
+    const fs::path errFile = fs::temp_directory_path(ec) / ("omogi-gh-" + stamp + ".err");
     std::string command = "gh api " + args + " > \"" + outFile.string() + "\" 2> \"" + errFile.string() + "\"";
 #ifdef _WIN32
     command = "\"" + command + "\"";   // cmd /c strips one outer pair of quotes
@@ -239,7 +239,7 @@ bool readTar(const std::string& tar, std::map<std::string, std::string>& files, 
 
 // GitHub and GitLab wrap everything in one top folder; remove it.
 void stripTopFolder(std::map<std::string, std::string>& files) {
-    if (files.empty() || files.count("omni.json")) return;
+    if (files.empty() || files.count("omogi.json")) return;
     const std::string& first = files.begin()->first;
     const std::string top = first.substr(0, first.find('/') + 1);
     if (top.empty()) return;
@@ -257,7 +257,7 @@ bool hidden(const std::string& name) { return name.rfind(".", 0) == 0 || name.fi
 fs::path packageStoreDir(const fs::path& projectRoot, const std::string& integrity) {
     const std::string hex = integrity.rfind("sha256-", 0) == 0 ? integrity.substr(7) : integrity;
     const bool ok = hex.size() == 64 && hex.find_first_not_of("0123456789abcdef") == std::string::npos;
-    return projectRoot / ".omni" / "packages" / (ok ? hex.substr(0, 32) : std::string("invalid-integrity"));
+    return projectRoot / ".omogi" / "packages" / (ok ? hex.substr(0, 32) : std::string("invalid-integrity"));
 }
 
 bool treeIntegrity(const fs::path& dir, std::string& out, std::string& error) {
@@ -286,10 +286,10 @@ bool unpackPackage(const std::string& gz, const fs::path& projectRoot, std::stri
     std::map<std::string, std::string> files;
     if (!gunzip(gz, tar, error) || !readTar(tar, files, error)) return false;
     stripTopFolder(files);
-    if (!files.count("omni.json")) { error = "the archive has no omni.json at its top level"; return false; }
+    if (!files.count("omogi.json")) { error = "the archive has no omogi.json at its top level"; return false; }
 
     std::error_code ec;
-    const fs::path temp = projectRoot / ".omni" / "packages" / "partial";
+    const fs::path temp = projectRoot / ".omogi" / "packages" / "partial";
     fs::remove_all(temp, ec);
     for (const auto& [name, data] : files) {
         if (hidden(name)) continue;
@@ -323,4 +323,4 @@ bool fetchPackage(const std::string& url, const fs::path& projectRoot, std::stri
     return fetchUrl(url, body, error) && unpackPackage(body, projectRoot, integrity, error);
 }
 
-} // namespace Omniscript
+} // namespace Omogiscript

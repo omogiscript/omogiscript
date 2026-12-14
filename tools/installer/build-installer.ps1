@@ -1,5 +1,5 @@
 # build-installer.ps1
-# Builds dist\OmniScript-<version>-windows-x64-setup.exe from bin\Release-windows-x86_64.
+# Builds dist\OmogiScript-<version>-windows-x64-setup.exe from bin\Release-windows-x86_64.
 #
 # Usage (repo root):
 #   .\build-installer.ps1 -Version 0.0.1
@@ -40,10 +40,10 @@ if (-not $iscc) { throw "Inno Setup 6 not found. Install it: winget install JRSo
 
 # 4. Build.
 Write-Host "Building the installer (LZMA2 on ~750 MB, this takes a few minutes)..."
-& $iscc "/DAppVersion=$Version" "tools/installer/omniscript.iss"
+& $iscc "/DAppVersion=$Version" "tools/installer/omogiscript.iss"
 if ($LASTEXITCODE -ne 0) { throw "ISCC failed" }
 
-$out = Get-ChildItem "dist\OmniScript-$Version-windows-x64-setup.exe"
+$out = Get-ChildItem "dist\OmogiScript-$Version-windows-x64-setup.exe"
 Write-Host ""
 Write-Host ("Created {0}  ({1:N0} MB)" -f $out.FullName, ($out.Length / 1MB))
 Write-Host "Test it in Windows Sandbox or a VM before publishing."

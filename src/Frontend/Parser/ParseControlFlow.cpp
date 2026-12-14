@@ -1,20 +1,20 @@
-#include <omniscript/Statements/Statement.h>
-#include <omniscript/Safety/SafeRegions.h>
-#include <omniscript/Statements/ControlFlowStatements.h>
-#include <omniscript/Statements/LiteralStatements.h>
-#include <omniscript/Statements/ExpressionStatements.h>
-#include <omniscript/Statements/AssignmentAndGetterStatements.h>
-#include <omniscript/Statements/AccessStatements.h>
+#include <omogiscript/Statements/Statement.h>
+#include <omogiscript/Safety/SafeRegions.h>
+#include <omogiscript/Statements/ControlFlowStatements.h>
+#include <omogiscript/Statements/LiteralStatements.h>
+#include <omogiscript/Statements/ExpressionStatements.h>
+#include <omogiscript/Statements/AssignmentAndGetterStatements.h>
+#include <omogiscript/Statements/AccessStatements.h>
 
-#include <omniscript/Core/Core.h>
-#include <omniscript/Core/utils.h>
-#include <omniscript/Frontend/Parser.h>
-#include <omniscript/Frontend/Tokens.h>
-#include <omniscript/omniscript_pch.h>
-#include <omniscript/Statements/Statement.h>
-#include <omniscript/Semantic/Symboltable.h>
+#include <omogiscript/Core/Core.h>
+#include <omogiscript/Core/utils.h>
+#include <omogiscript/Frontend/Parser.h>
+#include <omogiscript/Frontend/Tokens.h>
+#include <omogiscript/omogiscript_pch.h>
+#include <omogiscript/Statements/Statement.h>
+#include <omogiscript/Semantic/Symboltable.h>
 
-namespace Omniscript {
+namespace Omogiscript {
 
 namespace {
 // Inside a loop body, `continue` belongs to that loop again, even if the loop sits inside a switch case.
@@ -1366,4 +1366,4 @@ std::shared_ptr<Statement> Parser::parseMatch() {
     return outer;
 }
 
-} // namespace Omniscript
+} // namespace Omogiscript

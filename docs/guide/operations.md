@@ -1,6 +1,6 @@
 # Operators and Expressions
 
-This page describes the operators available in OmniScript, their typing rules, and how they behave. Where behavior is not yet confirmed for compiled (LLVM) output, it is marked.
+This page describes the operators available in OmogiScript, their typing rules, and how they behave. Where behavior is not yet confirmed for compiled (LLVM) output, it is marked.
 
 ## Type rules
 

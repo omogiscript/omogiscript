@@ -1,9 +1,9 @@
 // [ExternResolver] tests/ffi/ffi/third_party/imgui/imgui.h parsed with libclang
 
 // ========================================================================
-// [ExternResolver] generated .os for: tests/ffi/ffi/third_party/imgui/imgui.h
+// [ExternResolver] generated .oms for: tests/ffi/ffi/third_party/imgui/imgui.h
 // ========================================================================
-// -- structs from: C:\dev\omniscript\omniscript\tests\ffi\ffi\third_party\imgui\imgui.h --
+// -- structs from: C:\dev\omogiscript\omogiscript\tests\ffi\ffi\third_party\imgui\imgui.h --
 // [opaque struct] ImDrawListSharedData
 // [opaque struct] ImFontBuilderIO
 // [opaque struct] ImGuiContext

@@ -1,7 +1,7 @@
-#include <omniscript/Backends/LLVM/IRGenerator.h>
-#include <omniscript/Target/CPUFeatures.h>
+#include <omogiscript/Backends/LLVM/IRGenerator.h>
+#include <omogiscript/Target/CPUFeatures.h>
 
-namespace Omniscript {
+namespace Omogiscript {
 bool IRGenerator::supportsAVX512() {
     // llvm::StringMap<bool> Features;
     // llvm::sys::getHostCPUFeatures(Features);
@@ -180,4 +180,4 @@ bool IRGenerator::validateTargetTripleCompatibility(const std::string& triple, c
     return true;
 }
 
-} // namespace Omniscript
+} // namespace Omogiscript

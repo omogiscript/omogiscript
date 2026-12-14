@@ -1,6 +1,6 @@
 #version 450
 // GPU stress test: animated Mandelbulb, raymarched, with `load` jittered samples per pixel.
-// Push constants (16 bytes, must match PushConstants in vk_extreme.os).
+// Push constants (16 bytes, must match PushConstants in vk_extreme.oms).
 layout(push_constant) uniform PC {
     float resX;
     float resY;

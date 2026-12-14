@@ -1,15 +1,15 @@
 ﻿<#
 .SYNOPSIS
-  Run OmniScript probe files and write one report you can paste or upload.
+  Run OmogiScript probe files and write one report you can paste or upload.
 
 .EXAMPLES
   .\run_probes.ps1                              # every probe under this folder (JIT)
   .\run_probes.ps1 -Path .\safety -Filter 's03*' # only the bounds probes
-  .\run_probes.ps1 -Path .\safety\s06_narrowing_contexts.os -ShowOutput
+  .\run_probes.ps1 -Path .\safety\s06_narrowing_contexts.oms -ShowOutput
   .\run_probes.ps1 -Path .\safety -Filter 's01*' -Mode aot   # build each to an .exe, run the .exe
   .\run_probes.ps1 -Path .\safety -Filter 's02*' -EngineArgs '-O','0'
 
-  Options in -EngineArgs go BEFORE the .os file (engine rule).
+  Options in -EngineArgs go BEFORE the .oms file (engine rule).
   Output: <folder>\results\<timestamp>\report.md  (+ one .txt per probe).
 #>
 [CmdletBinding()]
@@ -30,7 +30,7 @@ function Find-Root([string]$start) {
     $d = Get-Item -LiteralPath $start
     if (-not $d.PSIsContainer) { $d = $d.Directory }
     while ($null -ne $d) {
-        if (Test-Path -LiteralPath (Join-Path $d.FullName 'standard\1\Console.os')) { return $d.FullName }
+        if (Test-Path -LiteralPath (Join-Path $d.FullName 'standard\1\Console.oms')) { return $d.FullName }
         $d = $d.Parent
     }
     return $null
@@ -107,7 +107,7 @@ function Clip([string]$s, [int]$max) {
 
 # ---- locate project root, engine, probes ----
 $root = Find-Root $PSScriptRoot
-if ($null -eq $root) { throw "Could not find the project root (a folder containing standard\1\Console.os) above $PSScriptRoot" }
+if ($null -eq $root) { throw "Could not find the project root (a folder containing standard\1\Console.oms) above $PSScriptRoot" }
 if ($Exe -eq '') { $Exe = Join-Path $root 'bin\Release-windows-x86_64\Osengine.exe' }
 if (-not (Test-Path -LiteralPath $Exe)) { throw "Engine not found: $Exe (build Release, or pass -Exe)" }
 
@@ -115,13 +115,13 @@ $item = Get-Item -LiteralPath $Path
 $base = ''
 if ($item.PSIsContainer) { $base = $item.FullName } else { $base = $item.DirectoryName }
 if ($item.PSIsContainer) {
-    $files = @(Get-ChildItem -LiteralPath $item.FullName -Recurse -File -Filter *.os |
+    $files = @(Get-ChildItem -LiteralPath $item.FullName -Recurse -File -Filter *.oms |
         Where-Object { $_.BaseName -like $Filter -and $_.FullName -notmatch '\\results\\' -and $_.BaseName -notlike '_*' } |
         Sort-Object FullName)
 } else {
     $files = @($item)
 }
-if ($files.Count -eq 0) { throw "No .os probes matched under $Path with filter '$Filter'" }
+if ($files.Count -eq 0) { throw "No .oms probes matched under $Path with filter '$Filter'" }
 
 $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
 if ($OutDir -eq '') { $OutDir = Join-Path (Join-Path $base 'results') $stamp }

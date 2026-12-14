@@ -1,10 +1,10 @@
 // Compiler.cpp (replaces the repo's Compiler.cpp; change: do not re-parse sources the engine already parsed)
-#include <omniscript/Driver/Compiler.h>
-#include <omniscript/Driver/Engine.h>
-#include <omniscript/Driver/EngineConfigs.h>
-#include <omniscript/Frontend/Parser.h>
-#include <omniscript/extern/ExternResolver.h>
-#include <omniscript/Statements/ExternHeaderBlock.h>
+#include <omogiscript/Driver/Compiler.h>
+#include <omogiscript/Driver/Engine.h>
+#include <omogiscript/Driver/EngineConfigs.h>
+#include <omogiscript/Frontend/Parser.h>
+#include <omogiscript/extern/ExternResolver.h>
+#include <omogiscript/Statements/ExternHeaderBlock.h>
 #include <filesystem>
 #include <iostream>
 #include <fstream>
@@ -21,20 +21,20 @@
 #include <sys/resource.h>
 #endif
 
-namespace Omniscript {
+namespace Omogiscript {
 
 namespace fs = std::filesystem;
 
 Compiler::Compiler() noexcept 
     : memoryBaseline_(getCurrentMemoryUsage()) {
-    OMNISCRIPT_PROFILE_FUNCTION();
+    OMOGISCRIPT_PROFILE_FUNCTION();
     validationCache_.reserve(64);
     jitBackend_ = std::make_unique<LLVMJITBackend>();
     aotBackend_ = std::make_unique<LLVMAOTBackend>();
 }
 
 Compiler::~Compiler() noexcept {
-    OMNISCRIPT_PROFILE_FUNCTION();
+    OMOGISCRIPT_PROFILE_FUNCTION();
     cleanupResources();
 }
 
@@ -42,8 +42,8 @@ std::expected<Compiler::CompilationStats, std::string>
 Compiler::compile(const std::vector<std::shared_ptr<Statement>>& statements, 
                  const Config& config, 
                  CompileCallback callback) noexcept {
-    OMNISCRIPT_PROFILE_FUNCTION();
-    if (busy_.exchange(true, std::memory_order_acq_rel)) OMNISCRIPT_UNLIKELY {
+    OMOGISCRIPT_PROFILE_FUNCTION();
+    if (busy_.exchange(true, std::memory_order_acq_rel)) OMOGISCRIPT_UNLIKELY {
         return std::unexpected("Compiler is already busy");
     }
 
@@ -62,18 +62,18 @@ Compiler::compile(const std::vector<std::shared_ptr<Statement>>& statements,
     }
 
     std::string error;
-    if (!validateTargetConfiguration(config, error)) OMNISCRIPT_UNLIKELY {
+    if (!validateTargetConfiguration(config, error)) OMOGISCRIPT_UNLIKELY {
         error::globalErrorCollector.addError(error::Severity::Error, error, "Target validation");
         return std::unexpected("Configuration validation failed: " + error);
     }
     updateProgress(callback, "Configuration validated", 10.0);
 
-    if (config.diagnostics.debugMode) OMNISCRIPT_LIKELY {
+    if (config.diagnostics.debugMode) OMOGISCRIPT_LIKELY {
         printTargetInfo(config);
     }
 
     auto backendResult = initializeBackend(config);
-    if (!backendResult) OMNISCRIPT_UNLIKELY {
+    if (!backendResult) OMOGISCRIPT_UNLIKELY {
         error::globalErrorCollector.addError(error::Severity::Error, backendResult.error(), "Backend initialization");
         return std::unexpected("Backend initialization failed: " + backendResult.error());
     }
@@ -143,7 +143,7 @@ Compiler::compile(const std::vector<std::shared_ptr<Statement>>& statements,
     parseTimer.reset();
     updateProgress(callback, "Parsing complete", 50.0);
 
-    if (cancelled_.load(std::memory_order_acquire)) OMNISCRIPT_UNLIKELY {
+    if (cancelled_.load(std::memory_order_acquire)) OMOGISCRIPT_UNLIKELY {
         error::globalErrorCollector.addError(error::Severity::Info, "Compilation cancelled", "User request");
         return std::unexpected("Compilation cancelled");
     }
@@ -165,7 +165,7 @@ Compiler::compile(const std::vector<std::shared_ptr<Statement>>& statements,
         lastStats_.optimizationsApplied = config.optimization.level > 0 ? 1 : 0;
         lastStats_.linesProcessed = parsedStatements.size();
     } catch (const std::exception& e) {
-        OMNISCRIPT_UNLIKELY
+        OMOGISCRIPT_UNLIKELY
         error::globalErrorCollector.addError(error::Severity::Error, e.what(), "Compilation");
         return std::unexpected("Compilation failed: " + std::string(e.what()));
     }
@@ -368,4 +368,4 @@ Compiler::compileParallel(const std::vector<std::shared_ptr<Statement>>& stateme
     }
 }
 
-} // namespace Omniscript
+} // namespace Omogiscript

@@ -1,10 +1,10 @@
 // DerivedTypes.cpp
-#include <omniscript/Types/BaseType.h>
-#include <omniscript/Types/DerivedTypes.h>
-#include <omniscript/Types/TraitCapability.h>
-#include <omniscript/Core/Console.h>
+#include <omogiscript/Types/BaseType.h>
+#include <omogiscript/Types/DerivedTypes.h>
+#include <omogiscript/Types/TraitCapability.h>
+#include <omogiscript/Core/Console.h>
 
-namespace Omniscript {
+namespace Omogiscript {
 
 // ModuleAndImportStatements.cpp: `Str.String` (an import alias of an already loaded module) -> `String`.
 std::string canonicalTypeName(const std::string& name);
@@ -409,4 +409,4 @@ bool Type::hasCommonTrait(const std::shared_ptr<Type>& type1, const std::shared_
     return type1 && type2 && type1->implementsTrait(traitName) && type2->implementsTrait(traitName);
 }
 
-} // namespace Omniscript
+} // namespace Omogiscript

@@ -16,24 +16,24 @@
 #include <signal.h>
 #include <sys/wait.h>
 #endif
-#include <omniscript/Driver/Engine.h>
-#include <omniscript/Safety/SafeRegions.h>
-#include <omniscript/Diagnostics/FixSuggestions.h>
-#include <omniscript/Frontend/Lexer.h>
-#include <omniscript/Frontend/Parser.h>
-#include <omniscript/Tooling/DocGen.h>
-#include <omniscript/Tooling/Formatter.h>
-#include <omniscript/Modules/PkgCli.h>
-#include <omniscript/Driver/BuildCache.h>
-#include <omniscript/Modules/Sha256.h>
-#include <omniscript/Modules/ModuleResolver.h>
-#include <omniscript/Toolchain/Toolchain.h>
-#include <omniscript/Modules/PackageManifest.h>
-#include <omniscript/Core/utils.h>
+#include <omogiscript/Driver/Engine.h>
+#include <omogiscript/Safety/SafeRegions.h>
+#include <omogiscript/Diagnostics/FixSuggestions.h>
+#include <omogiscript/Frontend/Lexer.h>
+#include <omogiscript/Frontend/Parser.h>
+#include <omogiscript/Tooling/DocGen.h>
+#include <omogiscript/Tooling/Formatter.h>
+#include <omogiscript/Modules/PkgCli.h>
+#include <omogiscript/Driver/BuildCache.h>
+#include <omogiscript/Modules/Sha256.h>
+#include <omogiscript/Modules/ModuleResolver.h>
+#include <omogiscript/Toolchain/Toolchain.h>
+#include <omogiscript/Modules/PackageManifest.h>
+#include <omogiscript/Core/utils.h>
 #include <llvm/Support/FileSystem.h>
 #include <llvm/TargetParser/Host.h>
-#include <omniscript/extern/ExternResolver.h>
-#include <omniscript/Statements/ExternHeaderBlock.h>
+#include <omogiscript/extern/ExternResolver.h>
+#include <omogiscript/Statements/ExternHeaderBlock.h>
 #include <filesystem>
 #include <iostream>
 #include <fstream>
@@ -50,7 +50,7 @@
 #include <vector>
 #include <string_view>
 
-namespace Omniscript {
+namespace Omogiscript {
 
 namespace fs = std::filesystem;
 
@@ -70,7 +70,7 @@ std::string pathProblem(const std::string& option, const std::string& given, con
             if (fs::exists(fs::path("." + resolved), ec)) {
                 msg += "\n  Did you mean '." + resolved + "'? A leading '/' means the root of the drive, not this folder.";
             } else {
-                msg += "\n  A leading '/' means the root of the drive. Use a relative path such as ./folder/file.os instead.";
+                msg += "\n  A leading '/' means the root of the drive. Use a relative path such as ./folder/file.oms instead.";
             }
         } else {
             msg += "\n  Paths are relative to the folder you run from (" + fs::current_path(ec).string() + ").";
@@ -78,7 +78,7 @@ std::string pathProblem(const std::string& option, const std::string& given, con
         return msg;
     }
     if (fs::is_directory(p, ec)) {
-        return option + ": " + shown + " is a folder, but a source file (like std.os) is needed.";
+        return option + ": " + shown + " is a folder, but a source file (like std.oms) is needed.";
     }
     std::ifstream probe(resolved, std::ios::binary);
     if (!probe) return option + ": cannot read " + shown + " - permission denied or the file is locked.";
@@ -159,7 +159,7 @@ std::string describeOptionError(const std::string& option, const std::string& va
 
 // ---------------------------------------------------------------- --debug log file
 // --debug writes the compiler/runtime debug lines to a file, one per run, and says where. Nothing is overwritten or deleted.
-//   folder: --log-dir <dir>  >  OMNISCRIPT_LOG_DIR  >  <working folder>/.omniscript/logs
+//   folder: --log-dir <dir>  >  OMOGISCRIPT_LOG_DIR  >  <working folder>/.omogiscript/logs
 //   name:   <entry>.<yyyymmdd-hhmmss>.debug.log (errors go to the sibling <entry>.<stamp>.errors.log)
 //   --log-file <path> sets the exact file, --debug-console keeps the debug lines on the terminal.
 // Only the Debug build emits debug lines; a Release build says so instead of leaving an empty file.
@@ -200,10 +200,10 @@ void startDebugLog(const std::string& sourceFile) {
     } else {
         dir = g_debugLog.dir;
         if (dir.empty()) {
-            if (const char* d = std::getenv("OMNISCRIPT_LOG_DIR"); d && *d) dir = d;
+            if (const char* d = std::getenv("OMOGISCRIPT_LOG_DIR"); d && *d) dir = d;
         }
         if (dir.empty()) {
-            dir = fs::current_path(ec) / ".omniscript" / "logs";
+            dir = fs::current_path(ec) / ".omogiscript" / "logs";
             defaultDir = true;
         }
         std::string base = (sourceFile.empty() || sourceFile == "-") ? "session" : fs::path(sourceFile).stem().string();
@@ -221,7 +221,7 @@ void startDebugLog(const std::string& sourceFile) {
     }
     if (file.has_parent_path()) fs::create_directories(file.parent_path(), ec);
     if (!dir.empty()) {
-        // Keep logs out of the repo: a `.gitignore` containing `*` in .omniscript (default) or in the chosen folder.
+        // Keep logs out of the repo: a `.gitignore` containing `*` in .omogiscript (default) or in the chosen folder.
         const fs::path gi = (defaultDir ? dir.parent_path() : dir) / ".gitignore";
         if (!fs::exists(gi, ec)) { std::ofstream g(gi); if (g) g << "*\n"; }
     }
@@ -309,7 +309,7 @@ std::vector<std::string> stdPlatformsFor(TargetOS os) {
 }
 
 // Points the module system at this build: std platform overlay for the target, and the package
-// manifest (omni.json) found by walking up from the entry file's folder. Returns "" or an error
+// manifest (omogi.json) found by walking up from the entry file's folder. Returns "" or an error
 // for a manifest that exists but is broken.
 std::string configureModules(const Config& config) {
     setStdPlatforms(stdPlatformsFor(config.resolveTargetOS()));
@@ -485,7 +485,7 @@ std::string currentExecutable(const Config& config) {
     ssize_t n = readlink("/proc/self/exe", buf, sizeof(buf) - 1);
     if (n > 0) return std::string(buf, static_cast<size_t>(n));
 #endif
-    return config.rawArgs.empty() ? std::string("omniscript") : config.rawArgs[0];
+    return config.rawArgs.empty() ? std::string("omogiscript") : config.rawArgs[0];
 }
 } // namespace
 
@@ -728,9 +728,9 @@ std::string packageAndroidApk(const Config& config) {
     run({adb, "logcat", "-c"}, "adb logcat -c");
     if (auto e = run({adb, "shell", "am", "start", "-n", config.androidPackage + "/android.app.NativeActivity"}, "Starting the app"); !e.empty()) return e;
     std::this_thread::sleep_for(std::chrono::seconds(3));
-    run({adb, "logcat", "-d", "-s", "omniscript", "AndroidRuntime", "DEBUG"}, "adb logcat");
+    run({adb, "logcat", "-d", "-s", "omogiscript", "AndroidRuntime", "DEBUG"}, "adb logcat");
     return "";
 }
 } // namespace
 
-} // namespace Omniscript
+} // namespace Omogiscript

@@ -1,5 +1,5 @@
 // src/Backends/LLVM/DebugInfo.cpp
-#include <omniscript/Backends/LLVM/DebugInfo.h>
+#include <omogiscript/Backends/LLVM/DebugInfo.h>
 
 #include <llvm/BinaryFormat/Dwarf.h>
 #include <llvm/IR/DataLayout.h>
@@ -13,7 +13,7 @@
 #include <string>
 #include <vector>
 
-namespace Omniscript {
+namespace Omogiscript {
 
 namespace {
 
@@ -22,7 +22,7 @@ unsigned clampToUnsigned(size_t value) {
     return static_cast<unsigned>(std::min<size_t>(value, 0xFFFFFFu));
 }
 
-// Best-effort DebugTypeHint from an Omniscript type spelling ("u8", "bool", "char", "UI.Node*", ...).
+// Best-effort DebugTypeHint from an Omogiscript type spelling ("u8", "bool", "char", "UI.Node*", ...).
 DebugTypeHint hintFromName(const std::string& name) {
     DebugTypeHint hint;
     hint.name = name;
@@ -50,7 +50,7 @@ DebugInfo::DebugInfo(llvm::Module& module, const std::string& mainFile, bool opt
     llvm::DIFile* mainDI = fileFor(mainFile_.empty() ? std::string("<stdin>") : mainFile_);
     // C11 is the closest language for lldb: it evaluates `print x` with its C support.
     unit_ = builder_.createCompileUnit(llvm::DISourceLanguageName(llvm::dwarf::DW_LANG_C11), mainDI,
-                                       "Omniscript", optimized_, "", 0);
+                                       "Omogiscript", optimized_, "", 0);
 }
 
 DebugInfo::~DebugInfo() = default;
@@ -206,7 +206,7 @@ llvm::DIType* DebugInfo::buildType(llvm::Type* type, const DebugTypeHint& hint) 
     }
 
     if (type->isPointerTy()) {
-        // Opaque pointers carry no pointee; the Omniscript spelling ("T*") recovers it for char and named structs.
+        // Opaque pointers carry no pointee; the Omogiscript spelling ("T*") recovers it for char and named structs.
         llvm::DIType* pointee = pointeeFor(hint.name);
         return builder_.createPointerType(pointee, dl.getPointerSizeInBits(0), 0, std::nullopt, pointee ? std::string() : hint.name);
     }
@@ -383,4 +383,4 @@ void DebugInfo::finalize() {
     builder_.finalize();
 }
 
-} // namespace Omniscript
+} // namespace Omogiscript

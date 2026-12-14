@@ -3,28 +3,28 @@
 #include <cstdio>
 #include <unordered_map>
 #include <vector>
-#include <omniscript/Statements/Statement.h>
-#include <omniscript/Safety/SafeRegions.h>
-#include <omniscript/Safety/SafeRanges.h>
-#include <omniscript/Statements/ExpressionStatements.h>
-#include <omniscript/Statements/AccessStatements.h>
-#include <omniscript/Statements/LiteralStatements.h>
-#include <omniscript/Statements/FunctionStatement.h>
-#include <omniscript/Statements/AssignmentAndGetterStatements.h>
-#include <omniscript/Statements/CallableStatement.h>      // Call (used to build default struct instances)
+#include <omogiscript/Statements/Statement.h>
+#include <omogiscript/Safety/SafeRegions.h>
+#include <omogiscript/Safety/SafeRanges.h>
+#include <omogiscript/Statements/ExpressionStatements.h>
+#include <omogiscript/Statements/AccessStatements.h>
+#include <omogiscript/Statements/LiteralStatements.h>
+#include <omogiscript/Statements/FunctionStatement.h>
+#include <omogiscript/Statements/AssignmentAndGetterStatements.h>
+#include <omogiscript/Statements/CallableStatement.h>      // Call (used to build default struct instances)
 
-#include <omniscript/Expressions/GetterExpressions.h>
-#include <omniscript/Expressions/EntityExpressions.h>
-#include <omniscript/Expressions/ClassExpression.h>
-#include <omniscript/Expressions/StructExpression.h>      // StructExpression, InstanceExpression
-#include <omniscript/Expressions/CallableExpression.h>    // CallExpression
-#include <omniscript/Expressions/FunctionExpression.h>
-#include <omniscript/Expressions/LiteralExpressions.h>
-#include <omniscript/Expressions/AssignmentExpression.h>
-#include <omniscript/Expressions/CastExpression.h>
-#include <omniscript/Expressions/VariableAccessExpression.h>
+#include <omogiscript/Expressions/GetterExpressions.h>
+#include <omogiscript/Expressions/EntityExpressions.h>
+#include <omogiscript/Expressions/ClassExpression.h>
+#include <omogiscript/Expressions/StructExpression.h>      // StructExpression, InstanceExpression
+#include <omogiscript/Expressions/CallableExpression.h>    // CallExpression
+#include <omogiscript/Expressions/FunctionExpression.h>
+#include <omogiscript/Expressions/LiteralExpressions.h>
+#include <omogiscript/Expressions/AssignmentExpression.h>
+#include <omogiscript/Expressions/CastExpression.h>
+#include <omogiscript/Expressions/VariableAccessExpression.h>
 
-namespace Omniscript {
+namespace Omogiscript {
 
 std::string findStaticFieldOwner(SymbolTableType scope, const std::string& member);   // PrototypeStatements.cpp
 bool checkClassMemberAccess(SymbolTableType scope, const std::string& ownerClass, const std::string& member, const FileSpan& span);
@@ -1257,4 +1257,4 @@ std::shared_ptr<Expression> AssignVariable::express(SymbolTableType scope) {
     return assignment;
 }
 
-} // namespace Omniscript
+} // namespace Omogiscript

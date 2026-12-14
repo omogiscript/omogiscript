@@ -1,7 +1,7 @@
-#include <omniscript/Core/Core.h>
-#include <omniscript/Types/TypeKind.h>
+#include <omogiscript/Core/Core.h>
+#include <omogiscript/Types/TypeKind.h>
 
-namespace Omniscript {
+namespace Omogiscript {
 
 const char* kindToString(Kind kind) {
     switch (kind) {
@@ -112,4 +112,4 @@ bool isSmartPointerKind(Kind kind) {
     return kind == Kind::UniquePtr || kind == Kind::SharedPtr || kind == Kind::WeakPtr;
 }
 
-} // namespace Omniscript
+} // namespace Omogiscript

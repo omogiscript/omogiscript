@@ -1,0 +1,109 @@
+// standard/1/std.oms
+module std {
+    // ---------------- Tier 0: raw C, the escape hatch ----------------
+    public module CMem = import "standard/1/c/mem.oms";
+    public module CString = import "standard/1/c/string.oms";
+    public module CFile = import "standard/1/c/file.oms";
+    public module CConsole = import "standard/1/c/console.oms";
+    public module CMath = import "standard/1/c/math.oms";
+    public module CTime = import "standard/1/c/time.oms";
+    public module COs = import "standard/1/c/os.oms";
+    public module CStdioExtra = import "standard/1/c/stdio_extra.oms";
+    public module CThread = import "standard/1/c/thread.oms";
+    public module CNet = import "standard/1/c/net.oms";
+    public module CDl = import "standard/1/c/dl.oms";
+    public module CGlfw = import "standard/1/c/glfw.oms";
+    public module CVulkan = import "standard/1/c/vulkan.oms";
+    public module COpenGL = import "standard/1/c/opengl.oms";
+    public module COpenAL = import "standard/1/c/openal.oms";
+    public module CCurl = import "standard/1/c/curl.oms";
+    public module CSqlite = import "standard/1/c/sqlite.oms";
+    public module CSsl = import "standard/1/c/ssl.oms";
+    public module CZlib = import "standard/1/c/zlib.oms";
+    public module CFfmpeg = import "standard/1/c/ffmpeg.oms";
+    public module CImage = import "standard/1/c/image.oms";
+    public module CFont = import "standard/1/c/font.oms";
+
+    // // ---------------- Tier 1: core ----------------
+    public module Core = import "standard/1/Core.oms";
+    public module Mem = import "standard/1/Mem.oms";
+    public module String = import "standard/1/String.oms";
+    public module StringView = import "standard/1/StrView.oms";
+    public module Math = import "standard/1/Math.oms";
+    public module Random = import "standard/1/Random.oms";
+    public module Time = import "standard/1/Time.oms";
+    public module Arena = import "standard/1/Arena.oms";
+
+    // //  ---------------- Tier 2: collections and iteration ----------------
+    public module List = import "standard/1/List.oms";
+    public module Collections = import "standard/1/Collections.oms";
+    public module Map = import "standard/1/Map.oms";
+    public module Set = import "standard/1/Set.oms";
+    public module Queue = import "standard/1/Queue.oms";
+    public module Stack = import "standard/1/Stack.oms";
+    public module Deque = import "standard/1/Deque.oms";
+    public module PriorityQueue = import "standard/1/PriorityQueue.oms";
+    public module Algo = import "standard/1/Algo.oms";
+    public module Iter = import "standard/1/Iter.oms";            
+
+    // // ---------------- Tier 3: text and data formats ----------------
+    public module Text = import "standard/1/Text.oms";
+    public module Regex = import "standard/1/Regex.oms";
+    public module Json = import "standard/1/Json.oms";
+    public module Csv = import "standard/1/Csv.oms";
+    public module Toml = import "standard/1/Toml.oms";            
+    public module Yaml = import "standard/1/Yaml.oms";            
+    public module Xml = import "standard/1/Xml.oms";
+    public module Binary = import "standard/1/Binary.oms";
+
+    // // ---------------- Tier 4: input/output, filesystem, process ----------------
+    public module Console = import "standard/1/Console.oms";
+    public module IO = import "standard/1/IO.oms";
+    public module Sys = import "standard/1/Sys.oms";
+    public module Path = import "standard/1/Path.oms";
+    public module Fs = import "standard/1/Fs.oms";
+    public module FileIo = import "standard/1/FileIo.oms";
+    public module Dialogs = import "standard/1/Dialogs.oms";
+    public module Fp = import "standard/1/FilePicker.oms";
+    public module Process = import "standard/1/Process.oms";
+    public module Log = import "standard/1/Log.oms";
+    public module Cli = import "standard/1/Cli.oms";
+
+    // // ---------------- Tier 5: concurrency and networking ----------------
+    public module Thread = import "standard/1/Thread.oms";
+    public module Channel = import "standard/1/Channel.oms";
+    public module Tasks = import "standard/1/Async.oms";              
+    public module Net = import "standard/1/Net.oms";
+    public module Http = import "standard/1/Http.oms";
+    public module HttpServer = import "standard/1/HttpServer.oms";   
+    public module Ws = import "standard/1/Ws.oms";                
+    public module Tls = import "standard/1/Tls.oms";              
+
+    // // ---------------- Tier 6: security, storage, compression ----------------
+    public module Crypto = import "standard/1/Crypto.oms";
+    public module Compress = import "standard/1/Compress.oms";
+    public module Db = import "standard/1/Db.oms";
+    public module Uuid = import "standard/1/Uuid.oms";
+    public module DateTime = import "standard/1/DateTime.oms";
+    public module Config = import "standard/1/Config.oms";
+
+    // // ---------------- Tier 7: graphics, windowing, audio, media ----------------
+    public module Window = import "standard/1/Window.oms";
+    public module Input = import "standard/1/Input.oms";
+    public module OpenGL = import "standard/1/OpenGL.oms";
+    public module Vk = import "standard/1/Vulkan.oms";
+    public module Canvas = import "standard/1/Canvas.oms";        
+    public module Color = import "standard/1/Color.oms";
+    public module Image = import "standard/1/Image.oms";
+    public module Font = import "standard/1/Font.oms";
+    public module Audio = import "standard/1/Audio.oms";
+    public module Video = import "standard/1/Video.oms";          
+    public module Ui = import "standard/1/Ui.oms";                         
+
+    // ---------------- Tier 8: language tooling and interop ----------------
+    public module Ffi = import "standard/1/Ffi.oms";
+    public module Reflect = import "standard/1/Reflect.oms";      
+    public module Test = import "standard/1/Test.oms";          
+    public module Bench = import "standard/1/Bench.oms";
+    public module Debug = import "standard/1/Debug.oms";
+}

@@ -1,8 +1,8 @@
-#include <omniscript/Core/Application.h>
-#include <omniscript/Core/Core.h>
-#include <omniscript/Diagnostics/FixSuggestions.h>
-#include <omniscript/Safety/SafeRegions.h>
-#include <omniscript/Safety/SafeRanges.h>
+#include <omogiscript/Core/Application.h>
+#include <omogiscript/Core/Core.h>
+#include <omogiscript/Diagnostics/FixSuggestions.h>
+#include <omogiscript/Safety/SafeRegions.h>
+#include <omogiscript/Safety/SafeRanges.h>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
@@ -13,7 +13,7 @@
 #include <windows.h>
 #endif
 
-namespace Omniscript {
+namespace Omogiscript {
 
 namespace fs = std::filesystem;
 
@@ -21,7 +21,7 @@ std::atomic<bool> Application::shutdownRequested_{false};
 
 Application::Application(int argc, char* argv[]) noexcept 
     : startTime_(std::chrono::steady_clock::now()) {
-    OMNISCRIPT_PROFILE_FUNCTION();
+    OMOGISCRIPT_PROFILE_FUNCTION();
     DEBUG_PHASE("Application Initialization");
     initializeGlobalState();
     config_ = Engine::parseArguments(argc, argv);
@@ -29,18 +29,18 @@ Application::Application(int argc, char* argv[]) noexcept
 }
 
 Application::~Application() noexcept {
-    OMNISCRIPT_PROFILE_FUNCTION();
+    OMOGISCRIPT_PROFILE_FUNCTION();
     DEBUG_PHASE("Application Cleanup");
     cleanupGlobalState();
     DEBUG_PHASE_END();
 }
 
 int Application::run() noexcept {
-    OMNISCRIPT_PROFILE_FUNCTION();
+    OMOGISCRIPT_PROFILE_FUNCTION();
     DEBUG_PHASE("Application Run");
     
     if (!config_) {
-        OMNISCRIPT_UNLIKELY
+        OMOGISCRIPT_UNLIKELY
         // Use proper console error reporting instead of console.error
         console.reportError(Console::ErrorType::PARSE_ERROR, config_.error());   // message already says which option and why
         error::globalErrorCollector.addError(error::Severity::Fatal, config_.error(), "Configuration");
@@ -52,7 +52,7 @@ int Application::run() noexcept {
 
     // Keep stdout clean for scripts (grep | findstr, etc.): the banner is only shown with --verbose or in watch mode.
     if (config_->diagnostics.verbose || config_->hotReload.enabled) {
-        console.info("Starting Omniscript engine execution...");
+        console.info("Starting Omogiscript engine execution...");
     }
     DEBUG_NOTE("Configuration loaded successfully");
 
@@ -83,7 +83,7 @@ int Application::run() noexcept {
         console.info("Applied " + std::to_string(fixed) + " quick fix(es). Run again to check the result.");
     }
     if (!result) {
-        OMNISCRIPT_UNLIKELY
+        OMOGISCRIPT_UNLIKELY
         // Use proper console error reporting
         // Not REPORT_ERROR: that carries no source location and Console::reportError exits the process on
         // RUNTIME_ERROR, which would skip logErrors() below. The detailed diagnostics were already printed.
@@ -97,7 +97,7 @@ int Application::run() noexcept {
     // Errors reported through the console (codegen, type, semantic) do not make
     // Engine::run fail, so honor them in the exit code.
     if (console.getErrorCount() > 0) {
-        OMNISCRIPT_UNLIKELY
+        OMOGISCRIPT_UNLIKELY
         console.error("Execution finished with " + std::to_string(console.getErrorCount()) + " error(s)");
         error::globalErrorCollector.addError(error::Severity::Error, "Errors reported during compilation or execution", "Execution");
         logErrors(*config_);
@@ -122,7 +122,7 @@ int Application::run() noexcept {
     logErrors(*config_);
 
     if (error::globalErrorCollector.hasFatalErrors()) {
-        OMNISCRIPT_UNLIKELY
+        OMOGISCRIPT_UNLIKELY
         console.fatal("Fatal errors encountered during execution:");
         for (const auto& err : error::globalErrorCollector.getErrors()) {
             if (err.severity == error::Severity::Fatal) {
@@ -139,7 +139,7 @@ int Application::run() noexcept {
 }
 
 void Application::initializeGlobalState() noexcept {
-    OMNISCRIPT_PROFILE_FUNCTION();
+    OMOGISCRIPT_PROFILE_FUNCTION();
     DEBUG_LOG("Initializing global state");
     
     error::globalErrorCollector.clear();
@@ -151,7 +151,7 @@ void Application::initializeGlobalState() noexcept {
 }
 
 void Application::cleanupGlobalState() noexcept {
-    OMNISCRIPT_PROFILE_FUNCTION();
+    OMOGISCRIPT_PROFILE_FUNCTION();
     DEBUG_LOG("Cleaning up global state");
     
     // Reset signal handlers first
@@ -207,7 +207,7 @@ void Application::signalHandler(int signal) {
 }
 
 void Application::setupSignalHandlers() noexcept {
-    OMNISCRIPT_PROFILE_FUNCTION();
+    OMOGISCRIPT_PROFILE_FUNCTION();
     DEBUG_LOG("Setting up signal handlers");
     
     std::signal(SIGINT, signalHandler);
@@ -221,7 +221,7 @@ void Application::setupSignalHandlers() noexcept {
 }
 
 void Application::setupMemoryLimits() noexcept {
-    OMNISCRIPT_PROFILE_FUNCTION();
+    OMOGISCRIPT_PROFILE_FUNCTION();
     DEBUG_LOG("Setting up memory limits");
 
 #ifdef __linux__
@@ -361,4 +361,4 @@ void Application::logErrors(const Config& config) noexcept {
     }
 }
 
-} // namespace Omniscript
+} // namespace Omogiscript

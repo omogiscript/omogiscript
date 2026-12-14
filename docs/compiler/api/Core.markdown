@@ -1,7 +1,7 @@
 # Core
 
 ## Purpose
-The `Core` component in the OmniScript++ (OS) compiler provides foundational utilities for performance optimization, memory management, and error handling. It includes `StringInterner` for memory-efficient string storage, `ScopedTimer` for performance profiling, `MemoryTracker` for monitoring memory usage, and `ErrorCollector` for thread-safe error aggregation. These utilities are critical for building a professional-grade compiler, enabling efficient resource use, precise diagnostics, and robust error management. The `Core` component underpins other compiler stages, such as parsing and code generation, by providing tools to optimize and debug the compilation process.
+The `Core` component in the OmogiScript++ (OS) compiler provides foundational utilities for performance optimization, memory management, and error handling. It includes `StringInterner` for memory-efficient string storage, `ScopedTimer` for performance profiling, `MemoryTracker` for monitoring memory usage, and `ErrorCollector` for thread-safe error aggregation. These utilities are critical for building a professional-grade compiler, enabling efficient resource use, precise diagnostics, and robust error management. The `Core` component underpins other compiler stages, such as parsing and code generation, by providing tools to optimize and debug the compilation process.
 
 ## Declarations
 Below is the header file for `Core`, defining the utility classes, namespaces, and macros.
@@ -19,10 +19,10 @@ Below is the header file for `Core`, defining the utility classes, namespaces, a
 #include <thread>
 #include <atomic>
 
-#include <omniscript/FileSpan.h>
-#include <omniscript/Console.h>
+#include <omogiscript/FileSpan.h>
+#include <omogiscript/Console.h>
 
-namespace Omniscript {
+namespace Omogiscript {
 // Compile-time utilities
 namespace detail {
     // Fast string comparison using SIMD when available
@@ -111,22 +111,22 @@ namespace error {
     extern ErrorCollector globalErrorCollector;
 }
 
-} // namespace Omniscript
+} // namespace Omogiscript
 
 // Convenience macros for performance-critical sections
-#define OMNISCRIPT_LIKELY [[likely]]
-#define OMNISCRIPT_UNLIKELY [[unlikely]]
-#define OMNISCRIPT_COLD [[gnu::cold]]
-#define OMNISCRIPT_HOT [[gnu::hot]]
-#define OMNISCRIPT_FORCE_INLINE [[gnu::always_inline]] inline
+#define OMOGISCRIPT_LIKELY [[likely]]
+#define OMOGISCRIPT_UNLIKELY [[unlikely]]
+#define OMOGISCRIPT_COLD [[gnu::cold]]
+#define OMOGISCRIPT_HOT [[gnu::hot]]
+#define OMOGISCRIPT_FORCE_INLINE [[gnu::always_inline]] inline
 
 // Profiling macros (compiled out in release builds)
-#ifdef OMNISCRIPT_ENABLE_PROFILING
-    #define OMNISCRIPT_PROFILE_SCOPE(name) ::perf::ScopedTimer _timer_##__LINE__(name)
-    #define OMNISCRIPT_PROFILE_FUNCTION() OMNISCRIPT_PROFILE_SCOPE(__func__)
+#ifdef OMOGISCRIPT_ENABLE_PROFILING
+    #define OMOGISCRIPT_PROFILE_SCOPE(name) ::perf::ScopedTimer _timer_##__LINE__(name)
+    #define OMOGISCRIPT_PROFILE_FUNCTION() OMOGISCRIPT_PROFILE_SCOPE(__func__)
 #else
-    #define OMNISCRIPT_PROFILE_SCOPE(name) ((void)0)
-    #define OMNISCRIPT_PROFILE_FUNCTION() ((void)0)
+    #define OMOGISCRIPT_PROFILE_SCOPE(name) ((void)0)
+    #define OMOGISCRIPT_PROFILE_FUNCTION() ((void)0)
 #endif
 ```
 
@@ -145,8 +145,8 @@ namespace error {
   - `ErrorCollector`: Aggregates errors in a thread-safe manner using a mutex-protected vector.
   - `globalErrorCollector`: A global instance for error collection.
 - **Macros**:
-  - Performance: `OMNISCRIPT_LIKELY`, `OMNISCRIPT_UNLIKELY`, `OMNISCRIPT_COLD`, `OMNISCRIPT_HOT`, `OMNISCRIPT_FORCE_INLINE` optimize branch prediction and inlining.
-  - Profiling: `OMNISCRIPT_PROFILE_SCOPE` and `OMNISCRIPT_PROFILE_FUNCTION` enable timing in profiling builds, disabled in release mode.
+  - Performance: `OMOGISCRIPT_LIKELY`, `OMOGISCRIPT_UNLIKELY`, `OMOGISCRIPT_COLD`, `OMOGISCRIPT_HOT`, `OMOGISCRIPT_FORCE_INLINE` optimize branch prediction and inlining.
+  - Profiling: `OMOGISCRIPT_PROFILE_SCOPE` and `OMOGISCRIPT_PROFILE_FUNCTION` enable timing in profiling builds, disabled in release mode.
 
 ## Definitions
 Below is the implementation file for `Core`, defining the methods declared in the header.
@@ -168,10 +168,10 @@ Below is the implementation file for `Core`, defining the methods declared in th
 #include <shared_mutex>
 #include <algorithm>
 
-#include <omniscript/Core.h>
-#include <omniscript/FileSpan.h>
+#include <omogiscript/Core.h>
+#include <omogiscript/FileSpan.h>
 
-namespace Omniscript {
+namespace Omogiscript {
 // StringInterner implementation
 namespace detail {
     StringInterner globalInterner;
@@ -295,7 +295,7 @@ namespace perf {
 
 ## Usage in OS Compiler
 The `Core` utilities are used across the OS compiler to optimize and debug compilation. Examples include:
-- **StringInterner**: In the parser, identifiers like `Vec2` or `Sprite` in `examples/types.os` are interned to reduce memory usage:
+- **StringInterner**: In the parser, identifiers like `Vec2` or `Sprite` in `examples/types.oms` are interned to reduce memory usage:
   ```cpp
   auto ident = detail::globalInterner.intern(token.text);
   ```
@@ -304,7 +304,7 @@ The `Core` utilities are used across the OS compiler to optimize and debug compi
   ```cpp
   std::chrono::milliseconds parse_time;
   {
-      OMNISCRIPT_PROFILE_SCOPE(parse_time);
+      OMOGISCRIPT_PROFILE_SCOPE(parse_time);
       parse_program();
   }
   console.info("Parsing took " + std::to_string(parse_time.count()) + "ms");
@@ -337,12 +337,12 @@ Challenges included balancing thread-safety with performance in `StringInterner`
 - **Platform-Specific**: On Windows, requires `<windows.h>` and `<psapi.h>`; on Linux, uses `/proc/self/status` via `<fstream>`.
 
 ## Source Code
-- Header: [https://github.com/0m0g1/omniscript/blob/main/include/omniscript/Core.h](https://github.com/0m0g1/omniscript/blob/main/include/omniscript/Core.h)
-- Implementation: [https://github.com/0m0g1/omniscript/blob/main/src/Core.cpp](https://github.com/0m0g1/omniscript/blob/main/src/Core.cpp)
+- Header: [https://github.com/omogiscript/omogiscript/blob/main/include/omogiscript/Core.h](https://github.com/omogiscript/omogiscript/blob/main/include/omogiscript/Core.h)
+- Implementation: [https://github.com/omogiscript/omogiscript/blob/main/src/Core.cpp](https://github.com/omogiscript/omogiscript/blob/main/src/Core.cpp)
 
 ## Integration with Project
 - **File Placement**:
-  - Header: `include/omniscript/Core.h`
+  - Header: `include/omogiscript/Core.h`
   - Implementation: `src/Core.cpp`
 - **Build System**: The `premake5.lua` script includes `Core.cpp` in the source file list. The header depends on `FileSpan.h` and `Console.h`, which must be in the include path. On Windows, links against `psapi.lib` for memory tracking.
 - **Compatibility**: Supports Debug/Release modes and integrates with the OS build system, including LLVM dependencies. Platform-specific code ensures portability.

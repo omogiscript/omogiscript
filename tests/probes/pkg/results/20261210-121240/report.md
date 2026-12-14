@@ -1,7 +1,7 @@
 # Probe report 20261210-121240
 
-- engine: C:\dev\omniscript\omniscript\bin\Release-windows-x86_64\Osengine.exe
-- version: Omniscript version 1.0.0
+- engine: C:\dev\omogiscript\omogiscript\bin\Release-windows-x86_64\Osengine.exe
+- version: Omogiscript version 1.0.0
 - mode: jit   engine args:    probes: 25
 
 | probe | status | exit | secs | warn/err | note |
@@ -145,15 +145,15 @@ _pk10_ambiguous_quoted - bare quoted name matching a dependency AND a local file
 
 status: **PASS**  exit: **1**  secs: 0.26  warnings/errors: 0/1
 diagnostics (line, kind, message):
-- L6 runtime error: Import "json2.os" is ambiguous: it matches the package module 'acme.json@2.1.0/mod' (C:/dev/omniscript/omniscript/tests/probes/pkg/libs/json2-a/src/mod.os) and the local file C:/dev/omniscript/omniscript/tests/probes/pkg/app/src/json2.os.
+- L6 runtime error: Import "json2.oms" is ambiguous: it matches the package module 'acme.json@2.1.0/mod' (C:/dev/omogiscript/omogiscript/tests/probes/pkg/libs/json2-a/src/mod.oms) and the local file C:/dev/omogiscript/omogiscript/tests/probes/pkg/app/src/json2.oms.
 
 stdout:
 ```
-runtime error: Import "json2.os" is ambiguous: it matches the package module 'acme.json@2.1.0/mod' (C:/dev/omniscript/omniscript/tests/probes/pkg/libs/json2-a/src/mod.os) and the local file C:/dev/omniscript/omniscript/tests/probes/pkg/app/src/json2.os.
-To resolve this: write "./json2.os" for the file, or rename one of them.
-  --> C:\dev\omniscript\omniscript\tests\probes\pkg\app\src\pk10_ambiguous_quoted.os:6:1-29
-   5 | module Console = import "standard/1/Console.os";
-   6 | module J = import "json2.os";
+runtime error: Import "json2.oms" is ambiguous: it matches the package module 'acme.json@2.1.0/mod' (C:/dev/omogiscript/omogiscript/tests/probes/pkg/libs/json2-a/src/mod.oms) and the local file C:/dev/omogiscript/omogiscript/tests/probes/pkg/app/src/json2.oms.
+To resolve this: write "./json2.oms" for the file, or rename one of them.
+  --> C:\dev\omogiscript\omogiscript\tests\probes\pkg\app\src\pk10_ambiguous_quoted.oms:6:1-29
+   5 | module Console = import "standard/1/Console.oms";
+   6 | module J = import "json2.oms";
      | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
    7 | function main() => int { return 0; }
 ```
@@ -178,7 +178,7 @@ diagnostics (line, kind, message):
 stdout:
 ```
 runtime error: Module 'json2' not found.
-  --> C:/dev/omniscript/omniscript/tests/probes/pkg/libs/bad/src/mod.os:2:1-24
+  --> C:/dev/omogiscript/omogiscript/tests/probes/pkg/libs/bad/src/mod.oms:2:1-24
    1 | // "bad" does not declare json2, so this import must fail (a package sees only its own dependencies)
    2 | module J = import json2;
      | ^^^^^^^^^^^^^^^^^^^^^^^
@@ -195,10 +195,10 @@ diagnostics (line, kind, message):
 stdout:
 ```
 runtime error: Two different packages are both 'acme.json@2.1.0':
-  C:\dev\omniscript\omniscript\tests\probes\pkg\libs\json2-a
-  C:\dev\omniscript\omniscript\tests\probes\pkg\libs\dupe
-To resolve this: give one of them a different name or version in its omni.json.
-  --> C:\dev\omniscript\omniscript\tests\probes\pkg\app\src\pk13_duplicate_name_version.os:7:1-23
+  C:\dev\omogiscript\omogiscript\tests\probes\pkg\libs\json2-a
+  C:\dev\omogiscript\omogiscript\tests\probes\pkg\libs\dupe
+To resolve this: give one of them a different name or version in its omogi.json.
+  --> C:\dev\omogiscript\omogiscript\tests\probes\pkg\app\src\pk13_duplicate_name_version.oms:7:1-23
    6 | module A = import json2;
    7 | module B = import dupe;
      | ^^^^^^^^^^^^^^^^^^^^^^
@@ -220,14 +220,14 @@ _pk15_walk_stops_at_root - the search for bare quoted files stops at the package
 
 status: **PASS**  exit: **1**  secs: 0.2  warnings/errors: 0/1
 diagnostics (line, kind, message):
-- L5 runtime error: Module 'outside.os' not found.
+- L5 runtime error: Module 'outside.oms' not found.
 
 stdout:
 ```
-runtime error: Module 'outside.os' not found.
-  --> C:\dev\omniscript\omniscript\tests\probes\pkg\app\src\pk15_walk_stops_at_root.os:5:1-31
-   4 | module Console = import "standard/1/Console.os";
-   5 | module O = import "outside.os";
+runtime error: Module 'outside.oms' not found.
+  --> C:\dev\omogiscript\omogiscript\tests\probes\pkg\app\src\pk15_walk_stops_at_root.oms:5:1-31
+   4 | module Console = import "standard/1/Console.oms";
+   5 | module O = import "outside.oms";
      | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
    6 | function main() => int { return 0; }
 ```
@@ -250,7 +250,7 @@ diagnostics (line, kind, message):
 stdout:
 ```
 runtime error: Module 'json2' not found.
-  --> C:\dev\omniscript\omniscript\tests\probes\pkg\libs\bad\src\mod.os:2:1-24
+  --> C:\dev\omogiscript\omogiscript\tests\probes\pkg\libs\bad\src\mod.oms:2:1-24
    1 | // "bad" does not declare json2, so this import must fail (a package sees only its own dependencies)
    2 | module J = import json2;
      | ^^^^^^^^^^^^^^^^^^^^^^^

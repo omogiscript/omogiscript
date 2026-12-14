@@ -1,4 +1,4 @@
-# OmniScript changelog (history moved out of the syntax guide)
+# OmogiScript changelog (history moved out of the syntax guide)
 
 Newest first. Extracted unchanged from the v0 syntax guide; probe ids (T01, C25b, ...) refer to `tests/probes`.
 
@@ -9,8 +9,8 @@ Newest first. Extracted unchanged from the v0 syntax guide; probe ids (T01, C25b
 
 **Changed 2026-12-13, later**
 - Android: apps are now compiled for API 29 (was 24), fixing `unable to find library -laaudio`.
-- `standard/1/Test.os`: removed a stray copy of the Text base64 helpers that failed with `Callable 'isSpace' not found`.
-- Omni Emu: each core lists its file types; the Open ROM dialog now offers N64 files, folder scans accept PlayStation disc images, and N64 games are labelled N64.
+- `standard/1/Test.oms`: removed a stray copy of the Text base64 helpers that failed with `Callable 'isSpace' not found`.
+- Omogi Emu: each core lists its file types; the Open ROM dialog now offers N64 files, folder scans accept PlayStation disc images, and N64 games are labelled N64.
 - Docs: the syntax guide covers Android API level and screen behaviour, the debug log options and reserved words. Not run.
 
 **Changed 2026-12-13** (documentation, tooling and repository fixes; no compiler behaviour changed)
@@ -38,14 +38,14 @@ Newest first. Extracted unchanged from the v0 syntax guide; probe ids (T01, C25b
 - Corrected: uncalled non-generic code IS checked (uncalled generics are not); module-qualified fn as a value fails in general (`M.f`, `H.f`), not only as an HTTP handler.
 - By design [author, 2026-12-04]: only `class` has inheritance and access modifiers; a `struct` is a simple all-public class. `struct D : Base` and a modifier inside a struct body are errors on purpose.
 - New [bug] entries: implicit widening of unsigned locals/params sign-extends; narrow-unsigned arithmetic wraps at the narrow width; literals truncated to the variable's width in comparisons and arithmetic; constrained-generic inference; `packed` ignored for generic instances; classes do not inherit members and ignore field defaults; return-only overloads accepted (last wins); `char = -3` is an internal compiler error.
-- Bugs and limitations, with repros and fix hints, now live in `OMNISCRIPT_BUGS_AND_LIMITATIONS.md` (BUG-/LIM- ids).
-- Silent truncation is fully mapped in §3. IR is dumped with `--emit-ir -O 2 -o f.ll file.os` (§12b).
+- Bugs and limitations, with repros and fix hints, now live in `OMOGISCRIPT_BUGS_AND_LIMITATIONS.md` (BUG-/LIM- ids).
+- Silent truncation is fully mapped in §3. IR is dumped with `--emit-ir -O 2 -o f.ll file.oms` (§12b).
 
 **Changed 2026-12-04, before that**
-- `volatile` now resolves in types: `volatile u32*` (pointer-only in a type; every load/store through it is volatile). On a plain variable the qualifier belongs to the variable: `let x: volatile u32 = 0;`. Anywhere else (parameter, return type, field of non-pointer type) it is a type error. Compile-checked [test 2026-12-04, `k_volatile_ptr.os`, `k_volatile_var.os`]; `-O 2` IR still unchecked.
+- `volatile` now resolves in types: `volatile u32*` (pointer-only in a type; every load/store through it is volatile). On a plain variable the qualifier belongs to the variable: `let x: volatile u32 = 0;`. Anywhere else (parameter, return type, field of non-pointer type) it is a type error. Compile-checked [test 2026-12-04, `k_volatile_ptr.oms`, `k_volatile_var.oms`]; `-O 2` IR still unchecked.
 - `volatile_load_*` / `volatile_store_*` are intrinsics and must be DECLARED before use (`intrinsic fn ...`); without a declaration the call is `Callable not found`.
 - `packed` generic structs work [author]; the "not supported" note is gone. (Contradicted by probe C20 in an earlier revision: `sizeof(Box<u32>)` is 8, not 5.)
-- `align(3)` is rejected with one clear syntax error [test 2026-12-04, `k_neg_align.os`]; the redundant second "Failed to parse statement" is gone.
+- `align(3)` is rejected with one clear syntax error [test 2026-12-04, `k_neg_align.oms`]; the redundant second "Failed to parse statement" is gone.
 
 **Changed 2026-12-03** (round3 + syntax_probe)
 - Global initialisers: `int` const/var widens to `i64`/`f64`, u32 const works, function call and top-level assignment work, init order is file order. The old "type error" note is gone.

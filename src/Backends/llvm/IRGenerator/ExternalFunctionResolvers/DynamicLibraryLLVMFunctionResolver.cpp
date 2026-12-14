@@ -1,6 +1,6 @@
-#include <omniscript/Backends/LLVM/IRGenerator.h>
-#include <omniscript/Backends/LLVM/LLVMExternalFunctionResolver.h>
-#include <omniscript/Backends/LLVM/ExternalFunctionResolvers/DynamicLibraryLLVMResolver.h>
+#include <omogiscript/Backends/LLVM/IRGenerator.h>
+#include <omogiscript/Backends/LLVM/LLVMExternalFunctionResolver.h>
+#include <omogiscript/Backends/LLVM/ExternalFunctionResolvers/DynamicLibraryLLVMResolver.h>
 #include <filesystem>
 #ifdef _WIN32
 #ifndef NOMINMAX
@@ -12,7 +12,7 @@
 #include <windows.h>
 #endif
 
-namespace Omniscript {
+namespace Omogiscript {
 namespace {
 // Directory containing the running engine executable ("" if unknown).
 std::filesystem::path executableDir() {
@@ -177,4 +177,4 @@ std::string DynamicLibraryResolver::normalizePath(const std::string& path) {
     return normalized;
 }
 
-} // namespace Omniscript
+} // namespace Omogiscript

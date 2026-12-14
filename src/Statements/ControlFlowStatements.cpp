@@ -1,22 +1,22 @@
 // ControlFlowStatements.cpp
 #include <cstdio>
-#include <omniscript/Statements/Statement.h>
-#include <omniscript/Statements/ExpressionStatements.h>
-#include <omniscript/Statements/ControlFlowStatements.h>
-#include <omniscript/Statements/AssignmentAndGetterStatements.h>
-#include <omniscript/Core/Core.h>
-#include <omniscript/Core/utils.h>
-#include <omniscript/Semantic/Symboltable.h>
-#include <omniscript/Expressions/ControlFlowExpressions.h>
-#include <omniscript/Types/BaseType.h>
-#include <omniscript/Types/Types.h>
-#include <omniscript/Types/DerivedTypes.h>
-#include <omniscript/Expressions/CastExpression.h>
-#include <omniscript/Expressions/LiteralExpressions.h>
-#include <omniscript/Safety/SafeRegions.h>
-#include <omniscript/Safety/SafeRanges.h>
+#include <omogiscript/Statements/Statement.h>
+#include <omogiscript/Statements/ExpressionStatements.h>
+#include <omogiscript/Statements/ControlFlowStatements.h>
+#include <omogiscript/Statements/AssignmentAndGetterStatements.h>
+#include <omogiscript/Core/Core.h>
+#include <omogiscript/Core/utils.h>
+#include <omogiscript/Semantic/Symboltable.h>
+#include <omogiscript/Expressions/ControlFlowExpressions.h>
+#include <omogiscript/Types/BaseType.h>
+#include <omogiscript/Types/Types.h>
+#include <omogiscript/Types/DerivedTypes.h>
+#include <omogiscript/Expressions/CastExpression.h>
+#include <omogiscript/Expressions/LiteralExpressions.h>
+#include <omogiscript/Safety/SafeRegions.h>
+#include <omogiscript/Safety/SafeRanges.h>
 
-namespace Omniscript {
+namespace Omogiscript {
 
 // C2b (ParseObjects.cpp)
 void rebindUserTypeName(const std::shared_ptr<Type>& type, const SymbolTableType& scope);   // AssignmentsAndGetterStatements.cpp
@@ -490,4 +490,4 @@ std::shared_ptr<Expression> ContinueStatement::express(SymbolTableType scope) {
     return continueExpr;
 }
 
-} // namespace Omniscript
+} // namespace Omogiscript

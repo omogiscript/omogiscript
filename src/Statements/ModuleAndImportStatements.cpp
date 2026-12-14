@@ -5,32 +5,32 @@
 #include <filesystem>
 #include <functional>
 #include <unordered_map>
-#include <omniscript/Statements/Statement.h>
-#include <omniscript/Statements/FunctionStatement.h>
-#include <omniscript/Statements/ExpressionStatements.h>
-#include <omniscript/Statements/ModuleAndImportStatements.h>
-#include <omniscript/Statements/ClassConstructorStatement.h>
-#include <omniscript/Statements/StructConstructorStatement.h>
-#include <omniscript/Statements/AssignmentAndGetterStatements.h>
+#include <omogiscript/Statements/Statement.h>
+#include <omogiscript/Statements/FunctionStatement.h>
+#include <omogiscript/Statements/ExpressionStatements.h>
+#include <omogiscript/Statements/ModuleAndImportStatements.h>
+#include <omogiscript/Statements/ClassConstructorStatement.h>
+#include <omogiscript/Statements/StructConstructorStatement.h>
+#include <omogiscript/Statements/AssignmentAndGetterStatements.h>
 
-#include <omniscript/Core/Core.h>
-#include <omniscript/Core/utils.h>
-#include <omniscript/Frontend/Lexer.h>
-#include <omniscript/Frontend/Parser.h>
-#include <omniscript/omniscript_pch.h>
-#include <omniscript/Semantic/Symboltable.h>
+#include <omogiscript/Core/Core.h>
+#include <omogiscript/Core/utils.h>
+#include <omogiscript/Frontend/Lexer.h>
+#include <omogiscript/Frontend/Parser.h>
+#include <omogiscript/omogiscript_pch.h>
+#include <omogiscript/Semantic/Symboltable.h>
 
-#include <omniscript/Expressions/AggregateExpressions.h>
-#include <omniscript/Expressions/BlockExpression.h>
-#include <omniscript/Expressions/ClassExpression.h>
-#include <omniscript/Expressions/StructExpression.h>
-#include <omniscript/Expressions/FunctionInputExpression.h>
-#include <omniscript/extern/ExternResolver.h>
-#include <omniscript/Statements/ExternHeaderBlock.h>
-#include <omniscript/Modules/ModuleResolver.h>
-#include <omniscript/Driver/BuildCache.h>
+#include <omogiscript/Expressions/AggregateExpressions.h>
+#include <omogiscript/Expressions/BlockExpression.h>
+#include <omogiscript/Expressions/ClassExpression.h>
+#include <omogiscript/Expressions/StructExpression.h>
+#include <omogiscript/Expressions/FunctionInputExpression.h>
+#include <omogiscript/extern/ExternResolver.h>
+#include <omogiscript/Statements/ExternHeaderBlock.h>
+#include <omogiscript/Modules/ModuleResolver.h>
+#include <omogiscript/Driver/BuildCache.h>
 
-namespace Omniscript {
+namespace Omogiscript {
 
 namespace {
 std::string resolveSourcePath(const std::string& path, const std::string& importerFile) {
@@ -44,7 +44,7 @@ std::string resolveSourcePath(const std::string& path, const std::string& import
     ? fs::current_path()
     : toolchainRoot();
 
-    std::string edition = Omniscript::latestEdition(tcRoot);
+    std::string edition = Omogiscript::latestEdition(tcRoot);
     if (edition.empty()) edition = "1";   // same fallback StdSource uses
 
     if (path.rfind("std/", 0) == 0 || path.rfind("std\\", 0) == 0) {
@@ -53,7 +53,7 @@ std::string resolveSourcePath(const std::string& path, const std::string& import
             candidates.emplace_back(dir / rest);
     } else if (path.rfind("standard/", 0) == 0 || path.rfind("standard\\", 0) == 0) {
         fs::path rest = path.substr(9);
-        // Platform overlay: "standard/1/c/x.os" is looked up in standard/1/platform/<folder>/c/x.os first
+        // Platform overlay: "standard/1/c/x.oms" is looked up in standard/1/platform/<folder>/c/x.oms first
         // (ahead of the cwd- and importer-relative candidates), the same overlay `import` uses.
         const std::string ed = rest.begin()->string();
         if (!ed.empty() && std::all_of(ed.begin(), ed.end(), [](char c) { return c >= '0' && c <= '9'; })) {
@@ -63,9 +63,9 @@ std::string resolveSourcePath(const std::string& path, const std::string& import
                 if (dir != tcRoot / "standard" / ed) overlays.emplace_back(dir / inEdition);
             candidates.insert(candidates.begin(), overlays.begin(), overlays.end());
         }
-        // "standard/1/c/x.os" already names its edition: resolve it as-is under the root.
+        // "standard/1/c/x.oms" already names its edition: resolve it as-is under the root.
         candidates.emplace_back(tcRoot / "standard" / rest);
-        // "standard/c/x.os" is shorthand for the latest edition.
+        // "standard/c/x.oms" is shorthand for the latest edition.
         for (const auto& dir : stdSearchDirs(tcRoot, edition))
             candidates.emplace_back(dir / rest);
     }
@@ -162,8 +162,8 @@ std::string IncludeStatement::getSourceText() const {
             "2. Check file permissions\n";
         if (isStdPath) {
             hint += "3. 'std/' and 'standard/' resolve against the toolchain root ("
-                  + Omniscript::toolchainRoot().string()
-                  + "), not the importer; set OMNISCRIPT_ROOT to override\n";
+                  + Omogiscript::toolchainRoot().string()
+                  + "), not the importer; set OMOGISCRIPT_ROOT to override\n";
         } else {
             hint += "3. Relative includes resolve against the importing file's directory ("
                   + std::filesystem::path(importerPath).parent_path().string() + ")\n";
@@ -944,11 +944,11 @@ std::shared_ptr<Expression> ImportModule::express(SymbolTableType scope) {
         return nullptr;
     }
 
-    // A path with a directory separator or a `.os` suffix is always a file path.
+    // A path with a directory separator or a `.oms` suffix is always a file path.
     const bool pathLooksLikeFile =
         path.find('/') != std::string::npos ||
         path.find('\\') != std::string::npos ||
-        (path.size() > 3 && path.compare(path.size() - 3, 3, ".os") == 0);
+        (path.size() > 3 && path.compare(path.size() - 3, 3, ".oms") == 0);
 
     ModuleRequest request;
     request.name = path;
@@ -966,7 +966,7 @@ std::shared_ptr<Expression> ImportModule::express(SymbolTableType scope) {
             found.error.empty() ? Console::formatString("Module '%s' not found.", path.c_str()) : found.error,
             "Searched:" + tried + "\n\nTo resolve this:\n"
             "1. Check the module name (e.g. 'std.console', 'std.vulkan')\n"
-            "2. Use a quoted path for a file: import \"./helpers.os\";\n"
+            "2. Use a quoted path for a file: import \"./helpers.oms\";\n"
             "3. Check that the module file exists at one of the locations above",
             getSpan()
         );
@@ -1213,4 +1213,4 @@ std::shared_ptr<Expression> ModuleMember::express(SymbolTableType scope) {
     return val;
 }
 
-} // namespace Omniscript
+} // namespace Omogiscript

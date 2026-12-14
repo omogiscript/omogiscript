@@ -1,15 +1,15 @@
-#include <omniscript/Backends/LLVM/IRGenerator.h>
-#include <omniscript/Backends/LLVM/LLVMExternalFunctionResolver.h>
-#include <omniscript/Backends/LLVM/ExternalFunctionResolvers/CLLVMResolver.h>
-#include <omniscript/Backends/LLVM/ExternalFunctionResolvers/LinuxLLVMResolver.h>
-#include <omniscript/Backends/LLVM/ExternalFunctionResolvers/PosixLLVMResolver.h>
-#include <omniscript/Backends/LLVM/ExternalFunctionResolvers/DarwinLLVMResolver.h>
-#include <omniscript/Backends/LLVM/ExternalFunctionResolvers/AndroidLLVMResolver.h>
-#include <omniscript/Backends/LLVM/ExternalFunctionResolvers/WindowsAPILLVMResolver.h>
-#include <omniscript/Backends/LLVM/ExternalFunctionResolvers/WebAssemblyLLVMResolver.h>
-#include <omniscript/Backends/LLVM/ExternalFunctionResolvers/SmartPlatformLLVMResolver.h>
-#include <omniscript/Backends/LLVM/ExternalFunctionResolvers/StaticLibraryLLVMResolver.h>
-#include <omniscript/Backends/LLVM/ExternalFunctionResolvers/DynamicLibraryLLVMResolver.h>
+#include <omogiscript/Backends/LLVM/IRGenerator.h>
+#include <omogiscript/Backends/LLVM/LLVMExternalFunctionResolver.h>
+#include <omogiscript/Backends/LLVM/ExternalFunctionResolvers/CLLVMResolver.h>
+#include <omogiscript/Backends/LLVM/ExternalFunctionResolvers/LinuxLLVMResolver.h>
+#include <omogiscript/Backends/LLVM/ExternalFunctionResolvers/PosixLLVMResolver.h>
+#include <omogiscript/Backends/LLVM/ExternalFunctionResolvers/DarwinLLVMResolver.h>
+#include <omogiscript/Backends/LLVM/ExternalFunctionResolvers/AndroidLLVMResolver.h>
+#include <omogiscript/Backends/LLVM/ExternalFunctionResolvers/WindowsAPILLVMResolver.h>
+#include <omogiscript/Backends/LLVM/ExternalFunctionResolvers/WebAssemblyLLVMResolver.h>
+#include <omogiscript/Backends/LLVM/ExternalFunctionResolvers/SmartPlatformLLVMResolver.h>
+#include <omogiscript/Backends/LLVM/ExternalFunctionResolvers/StaticLibraryLLVMResolver.h>
+#include <omogiscript/Backends/LLVM/ExternalFunctionResolvers/DynamicLibraryLLVMResolver.h>
 
 #include <algorithm>
 #include <cctype>
@@ -23,7 +23,7 @@
 #include <TargetConditionals.h>   // used by PlatformInfo::getCurrentPlatform (an #include inside a function body does not compile)
 #endif
 
-namespace Omniscript {
+namespace Omogiscript {
 bool ExternalFunctionResolver::isSystemLibrary(const std::string& libPath) {
     static const std::unordered_set<std::string> systemLibs = {
         // Windows System Libraries (.lib for static, .dll for dynamic)

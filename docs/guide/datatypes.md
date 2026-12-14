@@ -1,6 +1,6 @@
 # Data Types
 
-OmniScript has a static type system with precise control over size and layout. Types are checked strictly: mixing types requires an explicit `as` cast (see [Operations](operations.md)).
+OmogiScript has a static type system with precise control over size and layout. Types are checked strictly: mixing types requires an explicit `as` cast (see [Operations](operations.md)).
 
 ## Aliases
 

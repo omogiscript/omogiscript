@@ -2,9 +2,9 @@
 // Finds Osengine for the language server and the client (run commands, status bar, debugger). No vscode dependency.
 //
 // Lookup order (first hit wins):
-//   1. the omniscript.enginePath setting (an exe, or a folder that holds one)
+//   1. the omogiscript.enginePath setting (an exe, or a folder that holds one)
 //   2. env OSENGINE_PATH / OSENGINE            (the executable, or a folder that holds it)
-//   3. env OMNISCRIPT_HOME / OMNISCRIPT_ROOT / OMNISCRIPT_TOOLCHAIN   (the engine repo / toolchain folder)
+//   3. env OMOGISCRIPT_HOME / OMOGISCRIPT_ROOT / OMOGISCRIPT_TOOLCHAIN   (the engine repo / toolchain folder)
 //   4. bin/Release-*/Osengine(.exe) in the workspace folder or up to 5 folders above it
 //   5. every folder on PATH
 'use strict';
@@ -16,7 +16,7 @@ const IS_WIN = process.platform === 'win32';
 const EXE_NAMES = IS_WIN ? ['Osengine.exe'] : ['Osengine.exe', 'Osengine'];
 const PLATFORM_HINT = IS_WIN ? 'windows' : process.platform;
 const ENV_EXE = ['OSENGINE_PATH', 'OSENGINE'];
-const ENV_DIR = ['OMNISCRIPT_HOME', 'OMNISCRIPT_ROOT', 'OMNISCRIPT_TOOLCHAIN'];
+const ENV_DIR = ['OMOGISCRIPT_HOME', 'OMOGISCRIPT_ROOT', 'OMOGISCRIPT_TOOLCHAIN'];
 
 function isFile(p) { try { return fs.statSync(p).isFile(); } catch (e) { return false; } }
 function isDir(p) { try { return fs.statSync(p).isDirectory(); } catch (e) { return false; } }
@@ -80,7 +80,7 @@ function resolveEngine(opts = {}) {
     if (isFile(p)) return hit(p, 'setting');
     const q = fromFolder(p);
     if (q) return hit(q, 'setting', undefined);
-    notes.push(`omniscript.enginePath "${setting}" does not exist`);
+    notes.push(`omogiscript.enginePath "${setting}" does not exist`);
   }
   for (const name of ENV_EXE) {
     const v = env[name];
@@ -143,7 +143,7 @@ function findDebugEngine(opts = {}) {
 
 const isDebugBuild = exe => /(^|[\\/])debug[^\\/]*[\\/][^\\/]*$/i.test(String(exe));
 
-// `Osengine --version` prints "Omniscript version X". -> { version, debug } (version '' if it could not be read).
+// `Osengine --version` prints "Omogiscript version X". -> { version, debug } (version '' if it could not be read).
 const versionCache = new Map();
 function engineVersion(exe, cwd) {
   let key = exe;
@@ -168,8 +168,8 @@ function statusText(res, info) {
 
 function searchedMessage(res) {
   const notes = res && res.notes && res.notes.length ? ' ' + res.notes.join('. ') + '.' : '';
-  return 'Looked at: omniscript.enginePath, $OSENGINE_PATH / $OSENGINE, $OMNISCRIPT_HOME / $OMNISCRIPT_ROOT / $OMNISCRIPT_TOOLCHAIN, ' +
-    `bin/Release-*/ above the workspace, then PATH.${notes} Set "omniscript.enginePath" to the full path of Osengine.exe.`;
+  return 'Looked at: omogiscript.enginePath, $OSENGINE_PATH / $OSENGINE, $OMOGISCRIPT_HOME / $OMOGISCRIPT_ROOT / $OMOGISCRIPT_TOOLCHAIN, ' +
+    `bin/Release-*/ above the workspace, then PATH.${notes} Set "omogiscript.enginePath" to the full path of Osengine.exe.`;
 }
 
 module.exports = { resolveEngine, findDebugEngine, engineVersion, statusText, searchedMessage, isDebugBuild, findInBin, EXE_NAMES, ENV_EXE, ENV_DIR };

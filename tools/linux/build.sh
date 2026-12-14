@@ -4,7 +4,7 @@
 #   JOBS=4 tools/linux/build.sh     parallel compiles (each needs about 1.5 GB of RAM; default 2)
 set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
-CACHE=${OMNISCRIPT_CACHE:-$HOME/.cache/omniscript}
+CACHE=${OMOGISCRIPT_CACHE:-$HOME/.cache/omogiscript}
 LLVM_ROOT=${LLVM_ROOT:-$CACHE/llvm-23.1.7}
 JOBS=${JOBS:-2}
 

@@ -2,13 +2,13 @@
 #include <string_view>
 #include <unordered_map>
 
-#include <omniscript/Core/Console.h>
-#include <omniscript/Types/Types.h>
-#include <omniscript/Types/BaseType.h>
-#include <omniscript/Types/DerivedTypes.h>
-#include <omniscript/Types/TraitCapability.h>
+#include <omogiscript/Core/Console.h>
+#include <omogiscript/Types/Types.h>
+#include <omogiscript/Types/BaseType.h>
+#include <omogiscript/Types/DerivedTypes.h>
+#include <omogiscript/Types/TraitCapability.h>
 
-namespace Omniscript {
+namespace Omogiscript {
 
 // Map for base type resolution
 static const std::unordered_map<std::string_view, Kind> baseTypeMap = {
@@ -525,4 +525,4 @@ std::shared_ptr<Type> resolveFunctionType(const std::vector<std::string>& dataTy
     return fnType;
 }
 
-} // namespace Omniscript
+} // namespace Omogiscript

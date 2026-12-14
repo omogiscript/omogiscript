@@ -1,10 +1,10 @@
 # EngineConfigs
 
 ## Purpose
-The `EngineConfigs` component in the OmniScript++ (OS) compiler provides a comprehensive configuration system for controlling compilation modes, optimization settings, runtime behavior, and target-specific options. It defines enums and structs for managing Just-In-Time (JIT), Ahead-Of-Time (AOT), and hybrid compilation, along with settings for garbage collection, security, profiling, and diagnostics. This component enables the compiler to adapt to diverse use cases, such as generating executables, libraries, or WebAssembly, while supporting cross-compilation and performance tuning. It integrates with `TargetInfo` to ensure compatibility with target architectures and operating systems.
+The `EngineConfigs` component in the OmogiScript++ (OS) compiler provides a comprehensive configuration system for controlling compilation modes, optimization settings, runtime behavior, and target-specific options. It defines enums and structs for managing Just-In-Time (JIT), Ahead-Of-Time (AOT), and hybrid compilation, along with settings for garbage collection, security, profiling, and diagnostics. This component enables the compiler to adapt to diverse use cases, such as generating executables, libraries, or WebAssembly, while supporting cross-compilation and performance tuning. It integrates with `TargetInfo` to ensure compatibility with target architectures and operating systems.
 
 ## Declarations
-Below is the header file for `EngineConfigs`, with `<omniscript/omniscript_pch.h>` replaced by the necessary standard library includes.
+Below is the header file for `EngineConfigs`, with `<omogiscript/omogiscript_pch.h>` replaced by the necessary standard library includes.
 
 ```cpp
 #pragma once
@@ -17,10 +17,10 @@ Below is the header file for `EngineConfigs`, with `<omniscript/omniscript_pch.h
 #include <regex>
 #include <fstream>
 #include <cstdio>
-#include <omniscript/TargetInfo.h>
+#include <omogiscript/TargetInfo.h>
 #include <nlohmann/json.hpp>
 
-namespace Omniscript {
+namespace Omogiscript {
 
 enum class CompileMode {
     None,
@@ -313,7 +313,7 @@ private:
     static std::string profilerTypeToString(ProfilerType type);
 };
 
-} // namespace Omniscript
+} // namespace Omogiscript
 ```
 
 ### Explanation
@@ -352,10 +352,10 @@ private:
 Below is the implementation file for `EngineConfigs`, with necessary includes.
 
 ```cpp
-#include <omniscript/EngineConfigs.h>
+#include <omogiscript/EngineConfigs.h>
 #include <fstream>
 
-namespace Omniscript {
+namespace Omogiscript {
 
 void AOTConfig::populateDefaultPaths(TargetArch arch, TargetOS os) {
     if (libraryPaths.empty()) {
@@ -765,7 +765,7 @@ std::string Config::profilerTypeToString(ProfilerType type) {
     }
 }
 
-} // namespace Omniscript
+} // namespace Omogiscript
 ```
 
 ### Explanation
@@ -786,7 +786,7 @@ std::string Config::profilerTypeToString(ProfilerType type) {
   - `profilerTypeToString`: Converts `ProfilerType` to string for display.
 
 ## Usage in OS Compiler
-The `EngineConfigs` component is used to configure the compiler’s behavior for scripts like `starfield.os` or `types.os`. Examples include:
+The `EngineConfigs` component is used to configure the compiler’s behavior for scripts like `starfield.oms` or `types.oms`. Examples include:
 
 - **Loading Configuration**:
   ```cpp
@@ -819,12 +819,12 @@ The `EngineConfigs` component is used to configure the compiler’s behavior for
 - **Profiling**:
   ```cpp
   if (config.diagnostics.enableProfiling) {
-      OMNISCRIPT_PROFILE_FUNCTION();
+      OMOGISCRIPT_PROFILE_FUNCTION();
       compile_program();
   }
   ```
 
-These configurations ensure the compiler adapts to the target platform and user requirements, such as generating WebAssembly for `starfield.os` or optimizing `types.os` for performance.
+These configurations ensure the compiler adapts to the target platform and user requirements, such as generating WebAssembly for `starfield.oms` or optimizing `types.oms` for performance.
 
 ## Development Notes
 The `EngineConfigs` component was developed to centralize compiler configuration, supporting flexibility for JIT, AOT, and hybrid modes. Key design decisions include:
@@ -837,16 +837,16 @@ Challenges included balancing flexibility with complexity, particularly for nest
 ## Dependencies
 - **Standard Library**: Uses `<string>`, `<vector>`, `<unordered_map>`, `<chrono>`, `<optional>`, `<filesystem>`, `<regex>`, `<fstream>`, `<cstdio>` for data structures and file operations.
 - **External Library**: `<nlohmann/json.hpp>` for JSON serialization/deserialization.
-- **OS Components**: `<omniscript/TargetInfo.h>` for target-specific queries and path configuration. Indirectly interacts with `Core` (e.g., `error::globalErrorCollector` for validation errors) and `Console` for logging.
+- **OS Components**: `<omogiscript/TargetInfo.h>` for target-specific queries and path configuration. Indirectly interacts with `Core` (e.g., `error::globalErrorCollector` for validation errors) and `Console` for logging.
 - **Note**: `<optional>` is included but unused; it may be intended for future extensions.
 
 ## Source Code
-- Header: [https://github.com/0m0g1/omniscript/blob/main/include/omniscript/EngineConfigs.h](https://github.com/0m0g1/omniscript/blob/main/include/omniscript/EngineConfigs.h)
-- Implementation: [https://github.com/0m0g1/omniscript/blob/main/src/EngineConfigs.cpp](https://github.com/0m0g1/omniscript/blob/main/src/EngineConfigs.cpp)
+- Header: [https://github.com/omogiscript/omogiscript/blob/main/include/omogiscript/EngineConfigs.h](https://github.com/omogiscript/omogiscript/blob/main/include/omogiscript/EngineConfigs.h)
+- Implementation: [https://github.com/omogiscript/omogiscript/blob/main/src/EngineConfigs.cpp](https://github.com/omogiscript/omogiscript/blob/main/src/EngineConfigs.cpp)
 
 ## Integration with Project
 - **File Placement**:
-  - Header: `include/omniscript/EngineConfigs.h`
+  - Header: `include/omogiscript/EngineConfigs.h`
   - Implementation: `src/EngineConfigs.cpp`
 - **Build System**: The `premake5.lua` script includes `EngineConfigs.cpp` in the source file list and `EngineConfigs.h` in the include path. Requires `TargetInfo.h` and `nlohmann/json.hpp` in the include path. The build system must link against the JSON library if it’s not header-only.
 - **Compatibility**: Supports Debug/Release modes and integrates with the OS build system, particularly for LLVM-based compilation. No platform-specific dependencies beyond `TargetInfo`.

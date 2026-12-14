@@ -1,10 +1,10 @@
 // src/Backends/llvm/IRGenerator/IRGeneratorAccess.cpp
-#include <omniscript/Backends/LLVM/IRGenerator.h>
-#include <omniscript/Types/DerivedTypes.h>
+#include <omogiscript/Backends/LLVM/IRGenerator.h>
+#include <omogiscript/Types/DerivedTypes.h>
 
-namespace Omniscript { std::string instanceAliasTarget(const std::string& name); std::string canonicalTypeName(const std::string& name); }
+namespace Omogiscript { std::string instanceAliasTarget(const std::string& name); std::string canonicalTypeName(const std::string& name); }
 
-namespace Omniscript {
+namespace Omogiscript {
 
 // True when the access goes through a pointer declared `volatile T*`: its loads and stores must be volatile
 // (memory-mapped registers, framebuffers), so the optimizer neither removes, merges nor reorders them.
@@ -292,14 +292,14 @@ llvm::Value* IRGenerator::handleArrowAccess(
     }
 
     // Get the actual pointee type (what the pointer points to)
-    auto pointeeOmni = expr->expr->getType()->getPointeeType();
-    llvm::Type* pointeeType = resolveLLVMType(pointeeOmni);
+    auto pointeeOmogi = expr->expr->getType()->getPointeeType();
+    llvm::Type* pointeeType = resolveLLVMType(pointeeOmogi);
     
     // Handle case where we have a pointer-to-pointer: load the inner pointer, then peel one level
     if (pointeeType->isPointerTy()) {
         baseValue = Builder->CreateLoad(pointeeType, baseValue);
-        pointeeOmni = pointeeOmni->getPointeeType();
-        pointeeType = resolveLLVMType(pointeeOmni);
+        pointeeOmogi = pointeeOmogi->getPointeeType();
+        pointeeType = resolveLLVMType(pointeeOmogi);
     }
 
     // Validate we're accessing a struct

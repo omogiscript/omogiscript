@@ -1,8 +1,8 @@
 # Third-party software
 
-OmniScript itself is released under MIT-0 (see `LICENSE`). The repository and
+OmogiScript itself is released under MIT-0 (see `LICENSE`). The repository and
 its releases also bundle or link the third-party components below, which keep
-their own licenses. Those licenses are not changed by OmniScript's license.
+their own licenses. Those licenses are not changed by OmogiScript's license.
 
 The bundled folders are `dependencies/` (listed in `deps.json`). The license
 column is the upstream project's usual license; **the license file inside each
@@ -30,7 +30,7 @@ checking before release.
 
 ## LGPL components (ffmpeg, openal-soft)
 
-If you distribute OmniScript binaries that include these libraries:
+If you distribute OmogiScript binaries that include these libraries:
 - Keep their license texts with the binaries.
 - Link them dynamically (the shipped `.dll` / `.so` files), so users can replace them with their own build.
 - Provide, or point to, the corresponding source for the exact version you ship.

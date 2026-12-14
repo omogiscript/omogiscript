@@ -1,6 +1,6 @@
 # Syntax
 
-The fundamental syntax rules of OmniScript.
+The fundamental syntax rules of OmogiScript.
 
 ## Comments
 
@@ -70,7 +70,7 @@ extern "path/lib.dll", "path/lib.a" {
     fn libInit() => int;
 }
 
-include "std/vulkan.os";
+include "std/vulkan.oms";
 ```
 
 See [External Bindings](externalbindings.md) and [FFI](ffi.md).

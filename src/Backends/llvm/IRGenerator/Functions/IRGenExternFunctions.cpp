@@ -1,7 +1,7 @@
 #include <sys/stat.h>
 #include "IRGenFunctionsInternal.h"
 
-namespace Omniscript {
+namespace Omogiscript {
 
 llvm::Function* IRGenerator::createExternFunction(
     std::shared_ptr<FunctionExpression> func,
@@ -125,7 +125,7 @@ llvm::Function* IRGenerator::createExternFunction(
 
     // Not a library symbol: the backend defines it once `main` exists (for code that must start the program
     // itself, like the Android activity glue).
-    if (externName == "__omni_run_program") {
+    if (externName == "__omogi_run_program") {
         function = llvm::Function::Create(funcType, llvm::Function::ExternalLinkage, externName,
                                           currentModule ? &*currentModule : &*Module);
         activeScope->set(name, function);

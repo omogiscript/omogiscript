@@ -1,11 +1,11 @@
 // src/Backends/llvm/IRGenerator/IRGenTry.cpp
 // try / catch / throw: see the "try / throw" section of IRGenerator.h for the model.
-#include <omniscript/Backends/LLVM/IRGenerator.h>
-#include <omniscript/Expressions/BlockExpression.h>
-#include <omniscript/Expressions/TryExpression.h>
+#include <omogiscript/Backends/LLVM/IRGenerator.h>
+#include <omogiscript/Expressions/BlockExpression.h>
+#include <omogiscript/Expressions/TryExpression.h>
 #include <cstdint>
 
-namespace Omniscript {
+namespace Omogiscript {
 
 // Class name -> name of its base class (IRGeneratorObjects.cpp). Used to let `catch (e: Base)` match a thrown Derived.
 std::unordered_map<std::string, std::string>& classBaseNames();
@@ -63,8 +63,8 @@ bool IRGenerator::errorStateIsThreadLocal() const {
     return true;
 }
 
-// The module-level cells: __omni_err_flag (i8), __omni_err_type (i64 type id), __omni_err_buf ([64 x i8]) and
-// __omni_err_chain ([8 x i64] ancestor ids).
+// The module-level cells: __omogi_err_flag (i8), __omogi_err_type (i64 type id), __omogi_err_buf ([64 x i8]) and
+// __omogi_err_chain ([8 x i64] ancestor ids).
 // linkonce_odr + comdat so every module can define them and the linker keeps one copy.
 llvm::GlobalVariable* IRGenerator::errorGlobal(const char* name, llvm::Type* type) {
     llvm::Module* mod = currentModule ? &*currentModule : &*Module;
@@ -92,7 +92,7 @@ llvm::GlobalVariable* IRGenerator::errorGlobal(const char* name, llvm::Type* typ
 void IRGenerator::emitErrorExit(llvm::Value* skip) {
     if (!Builder->GetInsertBlock() || currentBlockHasTerminator()) return;
     llvm::Function* function = Builder->GetInsertBlock()->getParent();
-    llvm::GlobalVariable* flag = errorGlobal("__omni_err_flag", Builder->getInt8Ty());
+    llvm::GlobalVariable* flag = errorGlobal("__omogi_err_flag", Builder->getInt8Ty());
 
     const bool toHandler = !tryTargets_.empty() && tryTargets_.back().function == function;
     const size_t depth = toHandler ? tryTargets_.back().dtorDepth : dtorBase_;
@@ -128,7 +128,7 @@ void IRGenerator::emitErrorCheckAfterCall(llvm::CallInst* call) {
 
     llvm::Function* function = Builder->GetInsertBlock()->getParent();
     llvm::LLVMContext& ctx = Builder->getContext();
-    llvm::GlobalVariable* flag = errorGlobal("__omni_err_flag", Builder->getInt8Ty());
+    llvm::GlobalVariable* flag = errorGlobal("__omogi_err_flag", Builder->getInt8Ty());
 
     llvm::Value* raised = Builder->CreateICmpNE(Builder->CreateLoad(Builder->getInt8Ty(), flag, "err.flag"),
                                                 Builder->getInt8(0), "err.raised");
@@ -170,8 +170,8 @@ llvm::Value* IRGenerator::createThrow(const std::shared_ptr<ThrowExpression>& th
         return nullptr;
     }
 
-    llvm::GlobalVariable* buf = errorGlobal("__omni_err_buf", llvm::ArrayType::get(Builder->getInt8Ty(), kErrorBufferSize));
-    llvm::GlobalVariable* typeId = errorGlobal("__omni_err_type", Builder->getInt64Ty());
+    llvm::GlobalVariable* buf = errorGlobal("__omogi_err_buf", llvm::ArrayType::get(Builder->getInt8Ty(), kErrorBufferSize));
+    llvm::GlobalVariable* typeId = errorGlobal("__omogi_err_type", Builder->getInt64Ty());
 
     // Aggregates evaluate to their address (see ReturnExpression codegen): copy the bytes. Scalars are stored.
     if (val->getType()->isPointerTy() && (ty->isStructTy() || ty->isArrayTy())) {
@@ -192,7 +192,7 @@ llvm::Value* IRGenerator::createThrow(const std::shared_ptr<ThrowExpression>& th
     {
         // Always rewritten, so the chain of an earlier throw can never match this one.
         llvm::ArrayType* chainTy = llvm::ArrayType::get(Builder->getInt64Ty(), kErrorChainDepth);
-        llvm::GlobalVariable* chain = errorGlobal("__omni_err_chain", chainTy);
+        llvm::GlobalVariable* chain = errorGlobal("__omogi_err_chain", chainTy);
         const std::vector<uint64_t> ids = errorAncestorIds(throwExpr->typeName);
         std::vector<llvm::Constant*> elems;
         for (unsigned i = 0; i < kErrorChainDepth; ++i)
@@ -222,11 +222,11 @@ llvm::Value* IRGenerator::createTry(const std::shared_ptr<TryExpression>& tryExp
     // Detached until the end, like createIfStatement's merge block, so it is the last block of the try in layout.
     llvm::BasicBlock* end = llvm::BasicBlock::Create(ctx, "try.end");
 
-    llvm::GlobalVariable* flag = errorGlobal("__omni_err_flag", Builder->getInt8Ty());
-    llvm::GlobalVariable* typeId = errorGlobal("__omni_err_type", Builder->getInt64Ty());
-    llvm::GlobalVariable* buf = errorGlobal("__omni_err_buf", llvm::ArrayType::get(Builder->getInt8Ty(), kErrorBufferSize));
+    llvm::GlobalVariable* flag = errorGlobal("__omogi_err_flag", Builder->getInt8Ty());
+    llvm::GlobalVariable* typeId = errorGlobal("__omogi_err_type", Builder->getInt64Ty());
+    llvm::GlobalVariable* buf = errorGlobal("__omogi_err_buf", llvm::ArrayType::get(Builder->getInt8Ty(), kErrorBufferSize));
     llvm::ArrayType* chainTy = llvm::ArrayType::get(Builder->getInt64Ty(), kErrorChainDepth);
-    llvm::GlobalVariable* chain = errorGlobal("__omni_err_chain", chainTy);
+    llvm::GlobalVariable* chain = errorGlobal("__omogi_err_chain", chainTy);
     llvm::Module* mod = currentModule ? &*currentModule : &*Module;
 
     // ---- the try body: a throw inside it (or in a callee, via the call check) lands in `dispatch` ----
@@ -323,4 +323,4 @@ llvm::Value* IRGenerator::createTry(const std::shared_ptr<TryExpression>& tryExp
     return nullptr;
 }
 
-} // namespace Omniscript
+} // namespace Omogiscript

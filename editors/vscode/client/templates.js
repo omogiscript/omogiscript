@@ -1,13 +1,13 @@
 // client/templates.js
-// "New GUI app": writes a starter .os file that uses standard/1/Canvas.os (and optionally Ui.os).
-// The templates follow examples/graphics/bouncer.os and docs/guide/OMNISCRIPT_UI_CANVAS_GUIDE.md.
+// "New GUI app": writes a starter .oms file that uses standard/1/Canvas.oms (and optionally Ui.oms).
+// The templates follow examples/graphics/bouncer.oms and docs/guide/OMOGISCRIPT_UI_CANVAS_GUIDE.md.
 const vscode = require('vscode');
 const fs = require('fs');
 const path = require('path');
 
 function canvasTemplate(title) {
   return `// ${title}: Canvas starter. Click to drop a circle, Esc quits.
-module C = import "standard/1/Canvas.os";
+module C = import "standard/1/Canvas.oms";
 
 function main() => int {
     let app: C.Canvas;
@@ -39,9 +39,9 @@ function main() => int {
 
 function uiTemplate(title) {
   return `// ${title}: Ui starter. A label and a button with a click counter, Esc quits.
-module C = import "standard/1/Canvas.os";
-module UI = import "standard/1/Ui.os";
-module CMem = import "standard/1/c/mem.os";
+module C = import "standard/1/Canvas.oms";
+module UI = import "standard/1/Ui.oms";
+module CMem = import "standard/1/c/mem.oms";
 
 // Writes the decimal digits of v (v >= 0) into buf, NUL-terminated. buf needs >= 12 bytes.
 function itoa(buf: char*, v: int) => void {
@@ -118,24 +118,24 @@ async function newGuiApp() {
   const kind = await vscode.window.showQuickPick(KINDS, { title: 'New GUI app', placeHolder: 'What kind of GUI app?' });
   if (!kind) return;
   const name = await vscode.window.showInputBox({
-    title: 'New GUI app', prompt: 'File name (without .os)', value: 'gui_app',
+    title: 'New GUI app', prompt: 'File name (without .oms)', value: 'gui_app',
     validateInput: v => {
       if (!/^[A-Za-z_][A-Za-z0-9_\-]*$/.test(v || '')) return 'Use letters, digits, _ or - (not starting with a digit).';
-      if (fs.existsSync(path.join(folder.uri.fsPath, v + '.os'))) return v + '.os already exists here.';
+      if (fs.existsSync(path.join(folder.uri.fsPath, v + '.oms'))) return v + '.oms already exists here.';
       return null;
     }
   });
   if (!name) return;
-  const target = vscode.Uri.file(path.join(folder.uri.fsPath, name + '.os'));
+  const target = vscode.Uri.file(path.join(folder.uri.fsPath, name + '.oms'));
   await vscode.workspace.fs.writeFile(target, Buffer.from(kind.make(name), 'utf8'));
   await vscode.window.showTextDocument(await vscode.workspace.openTextDocument(target));
-  const pick = await vscode.window.showInformationMessage(name + '.os created.', 'Run', 'Build and run');
-  if (pick === 'Run') vscode.commands.executeCommand('omniscript.run');
-  if (pick === 'Build and run') vscode.commands.executeCommand('omniscript.buildRun');
+  const pick = await vscode.window.showInformationMessage(name + '.oms created.', 'Run', 'Build and run');
+  if (pick === 'Run') vscode.commands.executeCommand('omogiscript.run');
+  if (pick === 'Build and run') vscode.commands.executeCommand('omogiscript.buildRun');
 }
 
 function activate(context) {
-  context.subscriptions.push(vscode.commands.registerCommand('omniscript.newGuiApp', newGuiApp));
+  context.subscriptions.push(vscode.commands.registerCommand('omogiscript.newGuiApp', newGuiApp));
 }
 
 module.exports = { activate, canvasTemplate, uiTemplate };

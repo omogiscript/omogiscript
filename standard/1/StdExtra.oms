@@ -1,0 +1,41 @@
+// standard/1/StdExtra.oms
+// Paste these lines into std.oms (or import this file from it) to expose the new modules.
+module Collections = import "standard/1/Collections.oms";
+module Map = import "standard/1/Map.oms";
+module Set = import "standard/1/Set.oms";
+module Queue = import "standard/1/Queue.oms";
+module Stack = import "standard/1/Stack.oms";
+module Deque = import "standard/1/Deque.oms";
+module PriorityQueue = import "standard/1/PriorityQueue.oms";
+module Algo = import "standard/1/Algo.oms";
+module Text = import "standard/1/Text.oms";
+module Json = import "standard/1/Json.oms";
+module Csv = import "standard/1/Csv.oms";
+module Binary = import "standard/1/Binary.oms";
+module Path = import "standard/1/Path.oms";
+module Process = import "standard/1/Process.oms";
+module Log = import "standard/1/Log.oms";
+module Cli = import "standard/1/Cli.oms";
+module Config = import "standard/1/Config.oms";
+module Uuid = import "standard/1/Uuid.oms";
+module DateTime = import "standard/1/DateTime.oms";
+module Thread = import "standard/1/Thread.oms";
+module Channel = import "standard/1/Channel.oms";
+module Net = import "standard/1/Net.oms";
+module Window = import "standard/1/Window.oms";
+module Input = import "standard/1/Input.oms";
+module OpenGL = import "standard/1/OpenGL.oms";
+module Audio = import "standard/1/Audio.oms";
+module Bench = import "standard/1/Bench.oms";
+module Debug = import "standard/1/Debug.oms";
+module Regex = import "standard/1/Regex.oms";
+module Xml = import "standard/1/Xml.oms";
+module Db = import "standard/1/Db.oms";
+module Http = import "standard/1/Http.oms";
+module Compress = import "standard/1/Compress.oms";
+module Crypto = import "standard/1/Crypto.oms";
+module Image = import "standard/1/Image.oms";
+module Font = import "standard/1/Font.oms";
+module Vulkan = import "standard/1/Vulkan.oms";
+module Ffi = import "standard/1/Ffi.oms";
+// Stubs: Async, Iter, Reflect, Tls, Ws, HttpServer, Video, Gui, Canvas, Yaml, Toml

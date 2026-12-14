@@ -71,7 +71,7 @@ The FFI in OS is built for simplicity, flexibility, and power. Here are the key 
    - `auto` (detects the host OS)
    If an unknown OS is specified, OS falls back to `auto` and warns the user. For example:
    ```bash
-   ./bin/Debug-windows-x86_64/Osengine.exe program.os --target-os linux --make
+   ./bin/Debug-windows-x86_64/Osengine.exe program.oms --target-os linux --make
    ```
    JIT compilation requires the host OS to match the target OS, while AOT supports cross-compilation but may fail for platform-specific symbols (e.g., `CreateThread` on Linux).
 
@@ -178,12 +178,12 @@ function main() => i32 {
 
 Run with (on a Linux host):
 ```bash
-./bin/Debug-linux-x86_64/Osengine.exe curl_example.os --target-os linux
+./bin/Debug-linux-x86_64/Osengine.exe curl_example.oms --target-os linux
 ```
 
 Or compile to an executable for Linux:
 ```bash
-./bin/Debug-windows-x86_64/Osengine.exe curl_example.os --target-os linux --make -o curl_example
+./bin/Debug-windows-x86_64/Osengine.exe curl_example.oms --target-os linux --make -o curl_example
 ```
 
 **Note**: During AOT compilation, the linker flag `-lcurl` (or `libcurl.lib` for MSVC) is automatically generated from `"dependencies/curl/lib/libcurl.a"`. The backend tries `clang++`, then `g++`, and throws an error if both fail, listing available linkers (e.g., "Linking failed. Available linkers: clang++ g++. Last error: Linker clang++ failed with exit code: 1"). If `libcurl.dll` is needed, it will be copied to the output directory only if it's not a system library and is actually required for the application. A symbol table is generated to document the module's symbols, and executable permissions are added on Linux. JIT compilation with `--target-os linux` on a non-Linux host fails with:
@@ -262,12 +262,12 @@ function main() => i32 {
 
 Run with (on a macOS host):
 ```bash
-./bin/Debug-macos-x86_64/Osengine.exe sqlite_example.os --target-os macos
+./bin/Debug-macos-x86_64/Osengine.exe sqlite_example.oms --target-os macos
 ```
 
 Or compile to an executable for macOS:
 ```bash
-./bin/Debug-windows-x86_64/Osengine.exe sqlite_example.os --target-os macos --make -o sqlite_example
+./bin/Debug-windows-x86_64/Osengine.exe sqlite_example.oms --target-os macos --make -o sqlite_example
 ```
 
 **Note**: During AOT compilation, the linker flag `-lsqlite3` (or `libsqlite3.lib` for MSVC) is automatically generated from `"dependencies/sqlite/lib/libsqlite3.a"`. The backend tries `clang++`, then `g++`, and throws an error if both fail, listing available linkers. If `sqlite3.dll` is needed and is not a system library, it will be copied to the output directory only if required for the application. A symbol table is generated, and executable permissions are added on macOS. macOS support is limited as OS is primarily tested on Windows. Use full paths if shorthands fail.
@@ -356,12 +356,12 @@ function main() => i32 {
 
 Run with (on a Windows host):
 ```bash
-./bin/Debug-windows-x86_64/Osengine.exe glad_example.os --target-os windows
+./bin/Debug-windows-x86_64/Osengine.exe glad_example.oms --target-os windows
 ```
 
 Or compile to an executable for Windows:
 ```bash
-./bin/Debug-windows-x86_64/Osengine.exe glad_example.os --target-os windows --make -o glad_example.exe
+./bin/Debug-windows-x86_64/Osengine.exe glad_example.oms --target-os windows --make -o glad_example.exe
 ```
 
 **Note**: During AOT compilation, linker flags like `-lglad_gl` and `-lglfw3` (or `libglad_gl.lib`, `libglfw3.lib` for MSVC) are automatically generated. The backend tries `clang++`, `g++`, and `link`, falling back as needed, and throws an error if all fail. Non-system dynamic libraries like `glfw3.dll` and `glad_gl.dll` will be copied to the output directory only if they're actually needed. System libraries like `kernel32.dll` won't be copied. A symbol table is generated, but no permissions are added on Windows. If `extern "kernel32"` fails, use `extern "C:/Windows/System32/kernel32.dll"`. Using platform-specific symbols (e.g., `GetProcAddress`) with a mismatched `--target-os` may result in errors like:

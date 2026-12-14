@@ -1,7 +1,7 @@
-#include <omniscript/Driver/EngineConfigs.h>
+#include <omogiscript/Driver/EngineConfigs.h>
 #include <fstream>
 
-namespace Omniscript {
+namespace Omogiscript {
 
 void AOTConfig::populateDefaultPaths(TargetArch arch, TargetOS os) {
     if (libraryPaths.empty()) {
@@ -412,4 +412,4 @@ std::string Config::profilerTypeToString(ProfilerType type) {
     }
 }
 
-} // namespace Omniscript
+} // namespace Omogiscript

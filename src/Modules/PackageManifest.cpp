@@ -1,6 +1,6 @@
 // src/Modules/PackageManifest.cpp
-#include <omniscript/Modules/PackageManifest.h>
-#include <omniscript/Driver/BuildCache.h>
+#include <omogiscript/Modules/PackageManifest.h>
+#include <omogiscript/Driver/BuildCache.h>
 
 #include <cctype>
 #include <cstdint>
@@ -12,7 +12,7 @@
 #include <utility>
 #include <vector>
 
-namespace Omniscript {
+namespace Omogiscript {
 
 namespace fs = std::filesystem;
 
@@ -246,7 +246,7 @@ private:
 };
 
 // ---------------------------------------------------------------------------
-// omni.json -> PackageManifest
+// omogi.json -> PackageManifest
 // ---------------------------------------------------------------------------
 bool fieldString(const Json& obj, const char* key, std::string& out, const std::string& where, std::string& error) {
     const Json* f = obj.find(key);
@@ -342,7 +342,7 @@ std::optional<PackageManifest> readManifestFile(const fs::path& file, std::strin
         return std::nullopt;
     }
     if (m.edition.empty()) m.edition = "1";
-    if (m.main.empty()) m.main = "src/main.os";
+    if (m.main.empty()) m.main = "src/main.oms";
 
     if (!parseDependencies(root.find("dependencies"), "dependencies", m.dependencies, name, error) ||
         !parseDependencies(root.find("devDependencies"), "devDependencies", m.devDependencies, name, error))
@@ -358,7 +358,7 @@ std::optional<PackageManifest> readManifestFile(const fs::path& file, std::strin
 class JsonManifestReader : public ManifestReader {
 public:
     bool canRead(const std::string& filename) const override {
-        return fs::path(filename).filename() == "omni.json";
+        return fs::path(filename).filename() == "omogi.json";
     }
     std::optional<PackageManifest> read(const std::string& path, std::string& error) override {
         return readManifestFile(fs::path(path), error);
@@ -367,7 +367,7 @@ public:
 
 } // namespace
 
-// nullopt with an empty `error`  => no omni.json above startDir (single-file script mode).
+// nullopt with an empty `error`  => no omogi.json above startDir (single-file script mode).
 // nullopt with a non-empty `error` => one was found but could not be read; callers should report it.
 std::optional<PackageManifest> findManifest(const std::string& startDir, std::string& error) {
     error.clear();
@@ -380,13 +380,13 @@ std::optional<PackageManifest> findManifest(const std::string& startDir, std::st
 
     JsonManifestReader reader;
     for (;;) {
-        const fs::path candidate = dir / "omni.json";
+        const fs::path candidate = dir / "omogi.json";
         if (reader.canRead(candidate.string()) && fs::is_regular_file(candidate, ec)) {
-            // A cached build must be rebuilt when omni.json changes (e.g. a dependency re-pointed).
+            // A cached build must be rebuilt when omogi.json changes (e.g. a dependency re-pointed).
             BuildCache::global().record(candidate.string());
             return reader.read(candidate.string(), error);
         }
-        BuildCache::global().recordMissing(candidate.string());   // a nearer omni.json appearing also invalidates
+        BuildCache::global().recordMissing(candidate.string());   // a nearer omogi.json appearing also invalidates
         const fs::path parent = dir.parent_path();
         if (parent.empty() || parent == dir) break;   // reached the root
         dir = parent;
@@ -397,7 +397,7 @@ std::optional<PackageManifest> findManifest(const std::string& startDir, std::st
 std::optional<PackageManifest> readManifestInDir(const std::string& dir, std::string& error) {
     error.clear();
     std::error_code ec;
-    const fs::path file = fs::absolute(fs::path(dir), ec).lexically_normal() / "omni.json";
+    const fs::path file = fs::absolute(fs::path(dir), ec).lexically_normal() / "omogi.json";
     if (!fs::is_regular_file(file, ec)) {
         BuildCache::global().recordMissing(file.string());
         return std::nullopt;
@@ -406,4 +406,4 @@ std::optional<PackageManifest> readManifestInDir(const std::string& dir, std::st
     return readManifestFile(file, error);
 }
 
-} // namespace Omniscript
+} // namespace Omogiscript

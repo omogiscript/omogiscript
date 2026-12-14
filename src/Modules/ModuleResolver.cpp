@@ -1,9 +1,9 @@
 // src/Modules/ModuleResolver.cpp
-#include <omniscript/Modules/ModuleResolver.h>
-#include <omniscript/Modules/Sha256.h>
-#include <omniscript/Driver/BuildCache.h>
-#include <omniscript/Modules/PkgFetch.h>
-#include <omniscript/Core/utils.h>
+#include <omogiscript/Modules/ModuleResolver.h>
+#include <omogiscript/Modules/Sha256.h>
+#include <omogiscript/Driver/BuildCache.h>
+#include <omogiscript/Modules/PkgFetch.h>
+#include <omogiscript/Core/utils.h>
 #include <algorithm>
 #include <cctype>
 #include <cstdlib>
@@ -14,7 +14,7 @@
 #include <unordered_map>
 #include <utility>
 
-namespace Omniscript {
+namespace Omogiscript {
 
 namespace fs = std::filesystem;
 
@@ -33,7 +33,7 @@ std::string dottedToPath(std::string s) {
 }
 
 std::string stripOsExtension(const std::string& s) {
-    if (s.size() > 3 && s.compare(s.size() - 3, 3, ".os") == 0) return s.substr(0, s.size() - 3);
+    if (s.size() > 3 && s.compare(s.size() - 3, 3, ".oms") == 0) return s.substr(0, s.size() - 3);
     return s;
 }
 
@@ -69,10 +69,10 @@ std::optional<ResolvedModule> load(const fs::path& file, const ModuleId& id, std
     return m;
 }
 
-// <dir>/<rest>.os and <dir>/<rest>/mod.os (module with submodules)
+// <dir>/<rest>.oms and <dir>/<rest>/mod.oms (module with submodules)
 void addModuleCandidates(std::vector<fs::path>& out, const fs::path& dir, const std::string& rest) {
-    out.push_back(dir / (rest + ".os"));
-    out.push_back(dir / rest / "mod.os");
+    out.push_back(dir / (rest + ".oms"));
+    out.push_back(dir / rest / "mod.oms");
 }
 
 fs::path importerDirOf(const ModuleRequest& req) {
@@ -82,9 +82,9 @@ fs::path importerDirOf(const ModuleRequest& req) {
 std::string packageVersion(const PackageManifest& m) { return m.version.empty() ? "0" : m.version; }
 
 // The name a file under <root>/src has as a package module, as `import "<package>.<name>"` would spell it
-// (dots shown as '/'): src/mod.os -> "mod", src/a/mod.os -> "a", src/a/b.os -> "a/b". Nothing for other files.
+// (dots shown as '/'): src/mod.oms -> "mod", src/a/mod.oms -> "a", src/a/b.oms -> "a/b". Nothing for other files.
 std::optional<std::string> packageModuleName(const fs::path& file, const fs::path& root) {
-    if (file.extension() != ".os") return std::nullopt;
+    if (file.extension() != ".oms") return std::nullopt;
     std::error_code ec;
     const fs::path rel = fs::relative(fs::weakly_canonical(file, ec), fs::weakly_canonical(root / "src", ec), ec);
     if (ec || rel.empty()) return std::nullopt;
@@ -96,13 +96,13 @@ std::optional<std::string> packageModuleName(const fs::path& file, const fs::pat
     }
     if (parts.empty()) return std::nullopt;
     parts.back() = stripOsExtension(parts.back());
-    if (parts.back() == "mod" && parts.size() > 1) parts.pop_back();   // dir/mod.os is the module `dir`
+    if (parts.back() == "mod" && parts.size() > 1) parts.pop_back();   // dir/mod.oms is the module `dir`
     std::string name;
     for (const auto& p : parts) name += (name.empty() ? "" : "/") + p;
     return name;
 }
 
-// File imports: import "./helpers.os"; and the local-file fallback of bare quoted names.
+// File imports: import "./helpers.oms"; and the local-file fallback of bare quoted names.
 class PathSource : public ModuleSource {
 public:
     explicit PathSource(std::shared_ptr<PackageIndex> packages) : packages_(std::move(packages)) {}
@@ -122,7 +122,7 @@ public:
         if (!inPackage || given.is_absolute() || dir.empty()) candidates.push_back(given);
 
         // 2. importer-relative, then every ancestor of the importer's dir (up to the package root).
-        //    Handles the "<project-root>/browser/main.os imports 'browser/browser.os'" idiom: the target sits
+        //    Handles the "<project-root>/browser/main.oms imports 'browser/browser.oms'" idiom: the target sits
         //    one level ABOVE the importer's directory. First hit wins, so the closest path shadows the rest.
         if (!dir.empty() && given.is_relative()) {
             fs::path up = dir;
@@ -136,11 +136,11 @@ public:
             }
         }
 
-        // 3. Try "<candidate>.os" for extension-less imports.
+        // 3. Try "<candidate>.oms" for extension-less imports.
         if (given.extension().empty()) {
             const size_t n = candidates.size();
             for (size_t i = 0; i < n; ++i)
-                candidates.push_back(candidates[i].string() + ".os");
+                candidates.push_back(candidates[i].string() + ".oms");
         }
 
         auto found = firstExisting(candidates, tried);
@@ -236,14 +236,14 @@ private:
     std::string root_, edition_;
 };
 
-// The importing file's own package: <name>.util -> <root>/src/util.os, <name> -> <root>/src/mod.os
+// The importing file's own package: <name>.util -> <root>/src/util.oms, <name> -> <root>/src/mod.oms
 class PackageSource : public ModuleSource {
 public:
     explicit PackageSource(std::shared_ptr<PackageIndex> packages) : packages_(std::move(packages)) {}
     std::string describe() const override { return "own package"; }
     std::optional<ResolvedModule> resolve(const ModuleRequest& req, std::vector<std::string>& tried) override {
         const PackageIndex::Owner owner = packages_->ownerOf(req.importerFile);
-        if (!owner.error.empty()) tried.push_back("  ignoring an omni.json above the importing file: " + owner.error);
+        if (!owner.error.empty()) tried.push_back("  ignoring an omogi.json above the importing file: " + owner.error);
         if (!owner.manifest || owner.manifest->name.empty()) return std::nullopt;
         const PackageManifest& pkg = *owner.manifest;
         std::string rest;
@@ -263,7 +263,7 @@ private:
 };
 
 // The direct dependencies of the importing file's package. `path` and `url` dependencies work;
-// registry/git are reserved. A dependency's real name and version come from its own omni.json.
+// registry/git are reserved. A dependency's real name and version come from its own omogi.json.
 class DependencySource : public ModuleSource {
 public:
     explicit DependencySource(std::shared_ptr<PackageIndex> packages) : packages_(std::move(packages)) {}
@@ -344,7 +344,7 @@ private:
     std::unordered_set<std::string> verified_;
 };
 
-// Std names are reserved: "std", "std.x", "std/x", "standard/1/x.os". They never reach a local file or a dependency.
+// Std names are reserved: "std", "std.x", "std/x", "standard/1/x.oms". They never reach a local file or a dependency.
 bool isStdReserved(const std::string& name) {
     const size_t sep = name.find_first_of("./\\");
     const std::string first = name.substr(0, sep);
@@ -359,7 +359,7 @@ bool isPathShaped(const std::string& name) {
     return fs::path(name).has_root_path();
 }
 
-// "json2/parser.os" -> "json2.parser": the dotted name the package and dependency sources understand.
+// "json2/parser.oms" -> "json2.parser": the dotted name the package and dependency sources understand.
 std::string logicalName(std::string name) {
     name = stripOsExtension(name);
     std::replace(name.begin(), name.end(), '/', '.');
@@ -367,8 +367,8 @@ std::string logicalName(std::string name) {
     return name;
 }
 
-// One module per standard-library file. The same file can be reached under different spellings (`Fs.os` /
-// `fs.os`) and from different copies of the library (the repo's standard/ via a cwd-relative import, the
+// One module per standard-library file. The same file can be reached under different spellings (`Fs.oms` /
+// `fs.oms`) and from different copies of the library (the repo's standard/ via a cwd-relative import, the
 // toolchain's via std/ or standard/ imports). Each gets the id `std/<edition>/<path under the edition>`, and a
 // file that is already known (same file on disk) keeps the id it was first given, so it is loaded only once.
 std::optional<ModuleId> stdIdentityFromPath(const fs::path& file) {
@@ -388,7 +388,7 @@ std::optional<ModuleId> stdIdentityFromPath(const fs::path& file) {
             std::string seg = parts[j];
             if (j + 1 == parts.size()) {
                 seg = stripOsExtension(seg);
-                if (seg == "mod" && !rest.empty()) break;   // dir/mod.os is the module `dir`
+                if (seg == "mod" && !rest.empty()) break;   // dir/mod.oms is the module `dir`
             }
             if (!rest.empty()) rest += "/";
             rest += seg;
@@ -414,7 +414,7 @@ void unifyStdIdentity(ResolvedModule& m) {
     known.emplace_back(fs::path(m.displayPath), *derived);
 }
 
-// A source file is one module, however it was reached ("pkg.a.mod" and "pkg.a" are both src/a/mod.os; a path
+// A source file is one module, however it was reached ("pkg.a.mod" and "pkg.a" are both src/a/mod.oms; a path
 // import and a package import can name the same file). The first identity given to a file is kept for it.
 struct FileIdentities {
     std::mutex mu;
@@ -447,11 +447,11 @@ std::unique_ptr<ModuleResolver>& globalSlot() {
 
 } // namespace
 
-// --watch support. When the supervisor sets OMNISCRIPT_DEPS_FILE, every source file the compiler pulls in
+// --watch support. When the supervisor sets OMOGISCRIPT_DEPS_FILE, every source file the compiler pulls in
 // (resolved modules here, `include`d headers from the parser) is appended to that file so the watcher can
 // follow imports and not just the files named on the command line. A no-op in every normal run.
 void recordWatchDependency(const std::string& path) {
-    const char* file = std::getenv("OMNISCRIPT_DEPS_FILE");
+    const char* file = std::getenv("OMOGISCRIPT_DEPS_FILE");
     if (!file || !*file || path.empty()) return;
     static std::mutex m;
     std::lock_guard<std::mutex> lock(m);
@@ -553,7 +553,7 @@ ModuleResolver& ModuleResolver::global() {
 bool ModuleResolver::claimPackage(ResolvedModule& m, std::string& error) {
     if (m.packageRoot.empty() || m.id.package == "std" || m.id.package == "path") return true;
     auto downloaded = [](const std::string& root) {
-        return fs::path(root).generic_string().find("/.omni/packages/") != std::string::npos;
+        return fs::path(root).generic_string().find("/.omogi/packages/") != std::string::npos;
     };
     const std::string version = m.id.version;
     std::string key = m.id.package + "@" + version;
@@ -569,7 +569,7 @@ bool ModuleResolver::claimPackage(ResolvedModule& m, std::string& error) {
     }
     if (inserted.second) return true;
     error = "Two different packages are both '" + key + "':\n  " + inserted.first->second + "\n  " + m.packageRoot +
-            "\nTo resolve this: give one of them a different name or version in its omni.json.";
+            "\nTo resolve this: give one of them a different name or version in its omogi.json.";
     return false;
 }
 
@@ -607,7 +607,7 @@ ResolveResult ModuleResolver::resolve(const ModuleRequest& req) {
                 result.error = "Import \"" + req.name + "\" is ambiguous: it matches the package module '" +
                                fromLib->id.toString() + "' (" + fromLib->displayPath + ") and the local file " +
                                fromFile->displayPath + ".\nTo resolve this: write \"./" + req.name +
-                               (fs::path(req.name).extension().empty() ? ".os" : "") +
+                               (fs::path(req.name).extension().empty() ? ".oms" : "") +
                                "\" for the file, or rename one of them.";
             } else {
                 found = std::move(fromLib);
@@ -630,4 +630,4 @@ ResolveResult ModuleResolver::resolve(const ModuleRequest& req) {
 bool ModuleResolver::beginLoad(const ModuleId& id) { return loading_.insert(id.toString()).second; }
 void ModuleResolver::endLoad(const ModuleId& id) { loading_.erase(id.toString()); }
 
-} // namespace Omniscript
+} // namespace Omogiscript

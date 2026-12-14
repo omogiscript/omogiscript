@@ -1,14 +1,14 @@
-#include <omniscript/Frontend/Lexer.h>
-#include <omniscript/Frontend/Tokens.h>
-#include <omniscript/Core/Console.h>
-#include <omniscript/Core/utils.h>
+#include <omogiscript/Frontend/Lexer.h>
+#include <omogiscript/Frontend/Tokens.h>
+#include <omogiscript/Core/Console.h>
+#include <omogiscript/Core/utils.h>
 #include <stdexcept>
 #include <cctype>
 #include <algorithm>
 #include <sstream>
 #include <regex>
 
-namespace Omniscript {
+namespace Omogiscript {
 
 const std::unordered_map<std::string, TokenTypes> Lexer::keywordMap_ = {
     {"if", TokenTypes::If}, {"else", TokenTypes::Else}, {"while", TokenTypes::While},
@@ -1088,7 +1088,7 @@ std::string getDirectory(const std::string& path) {
 
 bool isSourceFile(const std::string& path) {
     std::string ext = getFileExtension(path);
-    return ext == ".oms" || ext == ".os" || ext == ".omniscript";
+    return ext == ".oms" || ext == ".oms" || ext == ".omogiscript";
 }
 
 size_t hashString(const std::string& str) {
@@ -1105,4 +1105,4 @@ int stringCompare(const std::string& a, const std::string& b) {
 
 } // namespace LexerUtils
 
-} // namespace Omniscript
+} // namespace Omogiscript

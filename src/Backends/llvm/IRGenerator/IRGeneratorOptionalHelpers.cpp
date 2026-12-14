@@ -1,6 +1,6 @@
-#include <omniscript/Backends/LLVM/IRGenerator.h>
+#include <omogiscript/Backends/LLVM/IRGenerator.h>
 
-namespace Omniscript {
+namespace Omogiscript {
 // Nullable<T> is lowered as an unnamed literal struct { i1 hasValue, T value } (see resolveLLVMType).
 // Named structs (user types such as Stats) are never nullables, even if their first field is a bool.
 bool IRGenerator::isNullableStruct(llvm::Type* type) {
@@ -35,4 +35,4 @@ llvm::Value* IRGenerator::createNullableValueOr(llvm::Value* opt, llvm::Value* f
     return Builder->CreateSelect(has, val, alt, "nullable_or");
 }
 
-} // namespace Omniscript
+} // namespace Omogiscript

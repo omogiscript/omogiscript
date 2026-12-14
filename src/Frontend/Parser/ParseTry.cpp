@@ -1,16 +1,16 @@
 // src\Parser\ParseTry.cpp
-#include <omniscript/Core/Core.h>
-#include <omniscript/Core/utils.h>
-#include <omniscript/Frontend/Lexer.h>
-#include <omniscript/Frontend/Tokens.h>
-#include <omniscript/Frontend/Parser.h>
-#include <omniscript/Statements/Statement.h>
-#include <omniscript/Semantic/Symboltable.h>
-#include <omniscript/omniscript_pch.h>
-#include <omniscript/Statements/TryStatement.h>
+#include <omogiscript/Core/Core.h>
+#include <omogiscript/Core/utils.h>
+#include <omogiscript/Frontend/Lexer.h>
+#include <omogiscript/Frontend/Tokens.h>
+#include <omogiscript/Frontend/Parser.h>
+#include <omogiscript/Statements/Statement.h>
+#include <omogiscript/Semantic/Symboltable.h>
+#include <omogiscript/omogiscript_pch.h>
+#include <omogiscript/Statements/TryStatement.h>
 #include <cctype>
 
-namespace Omniscript {
+namespace Omogiscript {
 
 namespace {
 
@@ -192,4 +192,4 @@ std::shared_ptr<Statement> Parser::parseThrow() {
     return stmt;
 }
 
-} // namespace Omniscript
+} // namespace Omogiscript

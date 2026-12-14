@@ -3,7 +3,7 @@
 #   Repo/Ref   GitHub repository and a tag (pinned) - or a branch name (not pinned)
 #   Files      Remote = path inside the repository, Local = path under third_party
 #   Entry      main header(s) to feed to the importer
-#   Defines    extra -D macros for ffi_dump only (the engine cannot pass defines from an .os file)
+#   Defines    extra -D macros for ffi_dump only (the engine cannot pass defines from an .oms file)
 @{
     Headers = @(
         @{ Name = 'glfw'; Repo = 'glfw/glfw'; Ref = '3.4'

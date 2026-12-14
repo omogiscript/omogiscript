@@ -1,16 +1,16 @@
-#include <omniscript/Statements/Statement.h>
-#include <omniscript/Statements/TypeStatements.h>
-#include <omniscript/Expressions/TypeExpressions.h>
+#include <omogiscript/Statements/Statement.h>
+#include <omogiscript/Statements/TypeStatements.h>
+#include <omogiscript/Expressions/TypeExpressions.h>
 
-#include <omniscript/Core/Core.h>
-#include <omniscript/Core/utils.h>
-#include <omniscript/omniscript_pch.h>
-#include <omniscript/Semantic/Symboltable.h>
-#include <omniscript/Types/DerivedTypes.h>
+#include <omogiscript/Core/Core.h>
+#include <omogiscript/Core/utils.h>
+#include <omogiscript/omogiscript_pch.h>
+#include <omogiscript/Semantic/Symboltable.h>
+#include <omogiscript/Types/DerivedTypes.h>
 
-#include <omniscript/Expressions/BlockExpression.h>
+#include <omogiscript/Expressions/BlockExpression.h>
 
-namespace Omniscript {
+namespace Omogiscript {
 
 std::shared_ptr<Expression> TypeDeclaration::express(SymbolTableType scope) {
     bool isAliasingOtherType = false;
@@ -117,4 +117,4 @@ std::shared_ptr<Expression> TypeDeclaration::express(SymbolTableType scope) {
     return typeDeclExpr;
 }
 
-} // namespace Omniscript
+} // namespace Omogiscript

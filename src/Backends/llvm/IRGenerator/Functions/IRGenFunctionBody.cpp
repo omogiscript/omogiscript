@@ -1,6 +1,6 @@
 #include "IRGenFunctionsInternal.h"
 
-namespace Omniscript {
+namespace Omogiscript {
 
 void IRGenerator::generateFunctionBody( 
     const std::string& name,
@@ -442,7 +442,7 @@ void IRGenerator::generateFunctionBody(
 
     Builder->restoreIP(savedIP); 
 
-    // A user-defined main (JIT: "__main"): a throw that nothing caught leaves __omni_err_flag set when it returns.
+    // A user-defined main (JIT: "__main"): a throw that nothing caught leaves __omogi_err_flag set when it returns.
     // addMainFunction only covers the generated main, so wrap the user's: the real body is renamed and a function
     // with the original name calls it, then reports the uncaught exception on stderr and exits non-zero.
     if ((name == "main" || name == "__main") && !function->empty() && !function->isDeclaration()) {
@@ -466,7 +466,7 @@ void IRGenerator::generateFunctionBody(
         llvm::Value* userResult = wb.CreateCall(function, forwarded);
 
         llvm::Type* i32 = llvm::Type::getInt32Ty(*Context);
-        llvm::GlobalVariable* flag = errorGlobal("__omni_err_flag", wb.getInt8Ty());
+        llvm::GlobalVariable* flag = errorGlobal("__omogi_err_flag", wb.getInt8Ty());
         llvm::Value* raised = wb.CreateICmpNE(wb.CreateLoad(wb.getInt8Ty(), flag), wb.getInt8(0));
         llvm::BasicBlock* uncaught = llvm::BasicBlock::Create(*Context, "uncaught", wrapper);
         llvm::BasicBlock* clean = llvm::BasicBlock::Create(*Context, "clean", wrapper);

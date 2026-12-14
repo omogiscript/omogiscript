@@ -1,6 +1,6 @@
 #include "EngineInternal.h"
 
-namespace Omniscript {
+namespace Omogiscript {
 
 std::expected<Engine::ExecutionStats, std::string>
 Engine::run(const Config& config) noexcept {
@@ -39,11 +39,11 @@ void Engine::runSupervised(const Config& config, const std::atomic<bool>& stop) 
         // The child appends every module file it resolves to this file; we watch those too.
         const fs::path depsPath = fs::temp_directory_path() /
 #ifdef _WIN32
-            ("omniscript-deps-" + std::to_string(static_cast<unsigned long>(GetCurrentProcessId())) + ".txt");
-        SetEnvironmentVariableA("OMNISCRIPT_DEPS_FILE", depsPath.string().c_str());
+            ("omogiscript-deps-" + std::to_string(static_cast<unsigned long>(GetCurrentProcessId())) + ".txt");
+        SetEnvironmentVariableA("OMOGISCRIPT_DEPS_FILE", depsPath.string().c_str());
 #else
-            ("omniscript-deps-" + std::to_string(static_cast<unsigned long>(getpid())) + ".txt");
-        setenv("OMNISCRIPT_DEPS_FILE", depsPath.string().c_str(), 1);
+            ("omogiscript-deps-" + std::to_string(static_cast<unsigned long>(getpid())) + ".txt");
+        setenv("OMOGISCRIPT_DEPS_FILE", depsPath.string().c_str(), 1);
 #endif
         auto readDeps = [&] {
             std::vector<std::string> v;
@@ -150,7 +150,7 @@ Engine::runWithHotReload(const Config& config, const std::atomic<bool>& stop) no
 
 std::expected<Engine::ExecutionStats, std::string>
 Engine::runImpl(const Config& config) noexcept {
-    OMNISCRIPT_PROFILE_FUNCTION();
+    OMOGISCRIPT_PROFILE_FUNCTION();
     currentStats_ = {};
     perf::ScopedTimer totalTimer(currentStats_.totalTime);
 
@@ -190,7 +190,7 @@ Engine::runImpl(const Config& config) noexcept {
 
     if (const std::string moduleError = configureModules(config); !moduleError.empty()) {
         currentStats_.result = ParseResult::ConfigurationError;
-        return std::unexpected("Package manifest (omni.json) is invalid: " + moduleError);
+        return std::unexpected("Package manifest (omogi.json) is invalid: " + moduleError);
     }
 
     resetInterfaceRegistries();   // process-wide parser registries: start every program from empty (once, not per source file)
@@ -201,13 +201,13 @@ Engine::runImpl(const Config& config) noexcept {
     perf::ScopedTimer parseTimer(currentStats_.parseTime);
     for (const auto& source : config.sourcePaths.empty() ? std::vector<std::string>{config.filePath} : config.sourcePaths) {
         auto sourceResult = readSourceCode({.filePath = source, .mainSourceFile = source});
-        if (!sourceResult) OMNISCRIPT_UNLIKELY {
+        if (!sourceResult) OMOGISCRIPT_UNLIKELY {
             currentStats_.result = ParseResult::FileAccessError;
             error::globalErrorCollector.addError(error::Severity::Error, sourceResult.error(), "Source reading");
             return std::unexpected("Failed to read source: " + sourceResult.error());
         }
         cache.record(source);
-        if (sourceResult->find("standard/1/App.os") != std::string::npos) androidGlueImported = true;
+        if (sourceResult->find("standard/1/App.oms") != std::string::npos) androidGlueImported = true;
         Lexer lexer(*sourceResult, source);
         Parser parser(lexer);
         parser.setDebugMode(config.diagnostics.debugMode);
@@ -231,16 +231,16 @@ Engine::runImpl(const Config& config) noexcept {
         // }
     }
     // Android apps need the NativeActivity glue (it exports ANativeActivity_onCreate), so an APK build imports it
-    // by itself and the program does not need its own `import "standard/1/App.os"` line.
+    // by itself and the program does not need its own `import "standard/1/App.oms"` line.
     if (config.androidApk && !androidGlueImported) {
-        const std::string glueSource = "module AndroidGlue = import \"standard/1/App.os\";\n";
+        const std::string glueSource = "module AndroidGlue = import \"standard/1/App.oms\";\n";
         Lexer glueLexer(glueSource, "<android-glue>");
         Parser glueParser(glueLexer);
         auto glue = glueParser.parse();
         statements.insert(statements.begin(), glue.begin(), glue.end());
     }
     }   // parseTimer destroyed here
-    if (std::getenv("OMNISCRIPT_TIMINGS")) {
+    if (std::getenv("OMOGISCRIPT_TIMINGS")) {
         std::cerr << "[timings] parse_ms=" << std::chrono::duration<double, std::milli>(
             std::chrono::steady_clock::now() - parseStart).count() << std::endl;
     }
@@ -248,17 +248,17 @@ Engine::runImpl(const Config& config) noexcept {
     // Gate 1: stop if lexing/parsing/extern expansion reported errors.
     // (Parser errors are reported through the console; if your Parser keeps
     // its own list, re-enable the getErrors() loop above instead.)
-    if (console.getErrorCount() > 0) OMNISCRIPT_UNLIKELY {
+    if (console.getErrorCount() > 0) OMOGISCRIPT_UNLIKELY {
         currentStats_.result = ParseResult::ConfigurationError;
         return std::unexpected("Parsing failed with " +
             std::to_string(console.getErrorCount()) + " error(s); nothing was compiled or executed.");
     }
 
-    if (config.diagnostics.verbose) OMNISCRIPT_UNLIKELY {
+    if (config.diagnostics.verbose) OMOGISCRIPT_UNLIKELY {
         // parser.printParseTree();
         // parser.printTokenStream();
     }
-    if (config.diagnostics.debugMode) OMNISCRIPT_LIKELY {
+    if (config.diagnostics.debugMode) OMOGISCRIPT_LIKELY {
         printConfigDebugInfo(config);
     }
 
@@ -278,12 +278,12 @@ Engine::runImpl(const Config& config) noexcept {
                                 std::to_string(static_cast<int>(progress)) + "%)");
                     }
                 });
-        if (!compileResult) OMNISCRIPT_UNLIKELY {
+        if (!compileResult) OMOGISCRIPT_UNLIKELY {
             currentStats_.result = ParseResult::ConfigurationError;
             error::globalErrorCollector.addError(error::Severity::Error, compileResult.error(), "Compilation");
             return std::unexpected("Compilation failed: " + compileResult.error());
         }
-        if (console.getErrorCount() > 0) OMNISCRIPT_UNLIKELY {
+        if (console.getErrorCount() > 0) OMOGISCRIPT_UNLIKELY {
             currentStats_.result = ParseResult::ConfigurationError;
             return std::unexpected("Compilation reported " +
                 std::to_string(console.getErrorCount()) + " error(s); output is not valid.");
@@ -317,7 +317,7 @@ Engine::runImpl(const Config& config) noexcept {
         auto jitStart = std::chrono::steady_clock::now();
         backend->execute(statements, config);
         auto jitEnd = std::chrono::steady_clock::now();
-        if (console.getErrorCount() > 0) OMNISCRIPT_UNLIKELY {
+        if (console.getErrorCount() > 0) OMOGISCRIPT_UNLIKELY {
             currentStats_.result = ParseResult::ConfigurationError;
             return std::unexpected("Execution reported " +
                 std::to_string(console.getErrorCount()) + " error(s).");

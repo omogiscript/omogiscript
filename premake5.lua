@@ -100,7 +100,7 @@ local function sync_llvm()
     end
 end
 
--- Copies shaderc_shared.dll (GLSL -> SPIR-V compiler used by Vulkan.os) from the installed
+-- Copies shaderc_shared.dll (GLSL -> SPIR-V compiler used by Vulkan.oms) from the installed
 -- Vulkan SDK into dependencies/vk, but only if it is missing. The SDK installer sets the
 -- VULKAN_SDK env var (e.g. C:\VulkanSDK\1.4.xxx.x); override the lookup with it if needed.
 local function sync_vulkan()
@@ -125,7 +125,7 @@ end
 sync_llvm()
 sync_vulkan()
 
-workspace "OmniScript++"
+workspace "OmogiScript++"
     configurations { "Debug", "Release" }
     architecture "x64"
 
@@ -209,7 +209,7 @@ project "Osengine"
         postbuildcommands {
             "powershell -Command \"if (-not (Test-Path -Path 'bin/%{cfg.buildcfg}-%{cfg.system}-%{cfg.architecture}')) { New-Item -ItemType Directory -Force -Path 'bin/%{cfg.buildcfg}-%{cfg.system}-%{cfg.architecture}' }\"",
             "powershell -Command \"Copy-Item 'dependencies/llvm/bin/*.dll' -Destination 'bin/%{cfg.buildcfg}-%{cfg.system}-%{cfg.architecture}' -Force\"",
-            -- shaderc_shared.dll must sit next to the exe (shaderc.os loads it by bare name)
+            -- shaderc_shared.dll must sit next to the exe (shaderc.oms loads it by bare name)
             "powershell -Command \"if (Test-Path 'dependencies/vk/shaderc_shared.dll') { Copy-Item 'dependencies/vk/shaderc_shared.dll' -Destination 'bin/%{cfg.buildcfg}-%{cfg.system}-%{cfg.architecture}' -Force } else { Write-Warning 'shaderc_shared.dll missing in dependencies/vk' }\"",
             -- standard/ travels with the exe so findToolchainRoot() finds it at
             -- exe.parent_path()/standard wherever bin/ is moved. /MIR also deletes files

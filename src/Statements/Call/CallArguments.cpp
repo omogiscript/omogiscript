@@ -1,6 +1,6 @@
 #include "CallInternal.h"
 
-namespace Omniscript {
+namespace Omogiscript {
 
 std::vector<std::shared_ptr<FunctionInputExpression>> Call::evaluateArguments(SymbolTableType scope) {
     std::vector<std::shared_ptr<FunctionInputExpression>> evaluatedArgs;

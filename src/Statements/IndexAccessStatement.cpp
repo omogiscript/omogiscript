@@ -1,30 +1,30 @@
 // IndexAccessStatment.cpp
 #include <map>
-#include <omniscript/Statements/Statement.h>
-#include <omniscript/Statements/AccessStatements.h>
-#include <omniscript/Statements/CallableStatement.h>
-#include <omniscript/Statements/AssignmentAndGetterStatements.h>
-#include <omniscript/Statements/ExpressionStatements.h>
-#include <omniscript/Statements/LiteralStatements.h>
+#include <omogiscript/Statements/Statement.h>
+#include <omogiscript/Statements/AccessStatements.h>
+#include <omogiscript/Statements/CallableStatement.h>
+#include <omogiscript/Statements/AssignmentAndGetterStatements.h>
+#include <omogiscript/Statements/ExpressionStatements.h>
+#include <omogiscript/Statements/LiteralStatements.h>
 
-#include <omniscript/Expressions/ClassExpression.h>
-#include <omniscript/Expressions/StructExpression.h>
-#include <omniscript/Expressions/AccessExpressions.h>
-#include <omniscript/Expressions/AssignmentExpression.h>
-#include <omniscript/Expressions/VariableAccessExpression.h>
+#include <omogiscript/Expressions/ClassExpression.h>
+#include <omogiscript/Expressions/StructExpression.h>
+#include <omogiscript/Expressions/AccessExpressions.h>
+#include <omogiscript/Expressions/AssignmentExpression.h>
+#include <omogiscript/Expressions/VariableAccessExpression.h>
 
-#include <omniscript/Core/Core.h>
-#include <omniscript/Core/utils.h>
-#include <omniscript/omniscript_pch.h>
-#include <omniscript/Semantic/Symboltable.h>
-#include <omniscript/Safety/SafeRegions.h>
-#include <omniscript/Safety/SafeConstant.h>
-#include <omniscript/Safety/SafeRanges.h>
-#include <omniscript/Diagnostics/FixSuggestions.h>
+#include <omogiscript/Core/Core.h>
+#include <omogiscript/Core/utils.h>
+#include <omogiscript/omogiscript_pch.h>
+#include <omogiscript/Semantic/Symboltable.h>
+#include <omogiscript/Safety/SafeRegions.h>
+#include <omogiscript/Safety/SafeConstant.h>
+#include <omogiscript/Safety/SafeRanges.h>
+#include <omogiscript/Diagnostics/FixSuggestions.h>
 #include <cctype>
-#include <omniscript/Types/DerivedTypes.h>
+#include <omogiscript/Types/DerivedTypes.h>
 
-namespace Omniscript {
+namespace Omogiscript {
 
 namespace {
 
@@ -916,4 +916,4 @@ std::shared_ptr<Expression> IndexAccess::processAssignment(SymbolTableType scope
     return assignmentExpr;
 }
 
-} // namespace Omniscript
+} // namespace Omogiscript

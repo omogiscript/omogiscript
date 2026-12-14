@@ -2,7 +2,7 @@
 
 ## Overview
 
-The `SymbolTable` class in the Omniscript library is a versatile, thread-safe, and hierarchical symbol table implementation designed for managing symbols, types, modules, and scopes in a programming language or scripting environment. It supports variables, constants, function overloads, type definitions, and module management, with features like symbol validation, event listeners, and serialization for debugging.
+The `SymbolTable` class in the Omogiscript library is a versatile, thread-safe, and hierarchical symbol table implementation designed for managing symbols, types, modules, and scopes in a programming language or scripting environment. It supports variables, constants, function overloads, type definitions, and module management, with features like symbol validation, event listeners, and serialization for debugging.
 
 The class is templated to allow flexibility in the type of values (`T`) and optional type information (`TypeT`). It is particularly suited for applications requiring robust symbol management, such as compilers, interpreters, or runtime environments.
 
@@ -24,7 +24,7 @@ The class is templated to allow flexibility in the type of values (`T`) and opti
 To use the `SymbolTable` class, include the header file:
 
 ```cpp
-#include <omniscript/SymbolTable.h>
+#include <omogiscript/SymbolTable.h>
 ```
 
 ### Instantiating a SymbolTable
@@ -32,10 +32,10 @@ To use the `SymbolTable` class, include the header file:
 The `SymbolTable` is a template class. You must specify the value type (`T`) and optionally a type for type definitions (`TypeT`). For example:
 
 ```cpp
-#include <omniscript/SymbolTable.h>
+#include <omogiscript/SymbolTable.h>
 #include <string>
 
-using namespace Omniscript;
+using namespace Omogiscript;
 
 // SymbolTable with int values, no type definitions
 SymbolTable<int> table;
@@ -287,11 +287,11 @@ std::cout << "Memory usage: " << stats.memoryUsage << " bytes\n";
 ## Example: Building a Simple Interpreter Scope
 
 ```cpp
-#include <omniscript/SymbolTable.h>
+#include <omogiscript/SymbolTable.h>
 #include <iostream>
 
 int main() {
-    using namespace Omniscript;
+    using namespace Omogiscript;
     
     // Create a global scope
     auto global = std::make_shared<SymbolTable<int>>("global");
@@ -348,7 +348,7 @@ int main() {
 ## Dependencies
 
 - Requires C++17 or later for `std::shared_mutex` and other features.
-- Depends on `omniscript/Console.h` for logging (DEBUG_LOG, console.debug, console.error).
+- Depends on `omogiscript/Console.h` for logging (DEBUG_LOG, console.debug, console.error).
 - Uses standard library containers (`unordered_map`, `vector`, `set`) and synchronization primitives.
 
 ## API Reference

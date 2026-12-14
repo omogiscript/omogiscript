@@ -1,5 +1,5 @@
 // src/Toolchain/Toolchain.cpp
-#include <omniscript/Toolchain/Toolchain.h>
+#include <omogiscript/Toolchain/Toolchain.h>
 
 #include <algorithm>
 #include <array>
@@ -16,7 +16,7 @@
 #include <system_error>
 #include <thread>
 
-namespace Omniscript::Toolchain {
+namespace Omogiscript::Toolchain {
 
 namespace fs = std::filesystem;
 
@@ -218,7 +218,7 @@ std::vector<Root> sdkRoots(const Locations& loc) {
     if (const auto v = env("ANDROID_HOME"); !v.empty()) add(v, "ANDROID_HOME");
     if (const auto v = env("ANDROID_SDK_ROOT"); !v.empty()) add(v, "ANDROID_SDK_ROOT");
 #ifdef _WIN32
-    if (const auto v = env("LOCALAPPDATA"); !v.empty()) add(Path(v) / "Omniscript" / "android-sdk", "short path");
+    if (const auto v = env("LOCALAPPDATA"); !v.empty()) add(Path(v) / "Omogiscript" / "android-sdk", "short path");
     if (const auto v = env("LOCALAPPDATA"); !v.empty()) add(Path(v) / "Android" / "Sdk", "default location");
 #elif defined(__APPLE__)
     if (const auto v = env("HOME"); !v.empty()) add(Path(v) / "Library" / "Android" / "sdk", "default location");
@@ -478,7 +478,7 @@ long countFiles(const Path& dir) {
 
 bool installCmdlineTools(const Path& sdkRoot, std::ostream& out) {
     const CmdlineArchive a = cmdlineArchive();
-    const Path work = sdkRoot / ".omniscript-download";
+    const Path work = sdkRoot / ".omogiscript-download";
     const Path zip = work / a.file;
     const Path extracted = work / "extracted";
     std::error_code ec;
@@ -520,7 +520,7 @@ bool installCmdlineTools(const Path& sdkRoot, std::ostream& out) {
         }
         if (rc == 0 && expected > 0 && got != expected) {
             out << "Extraction was incomplete: " << got << " of " << expected << " files were written to " << plain(dest)
-                << ".\nThe path is probably too long for Windows. Set OMNISCRIPT_TOOLCHAIN_DIR to a short folder (for example C:\\osdk) and run again.\n";
+                << ".\nThe path is probably too long for Windows. Set OMOGISCRIPT_TOOLCHAIN_DIR to a short folder (for example C:\\osdk) and run again.\n";
             fs::remove_all(dest, ec);
             return false;
         }
@@ -616,7 +616,7 @@ bool extractArchive(const Path& file, const Path& dest, std::ostream& out) {
 
 // Downloads Temurin into <bundledDir>/jdk (no admin rights, no PATH change). findJava() looks there.
 bool installJdk(const Path& bundledDir, std::ostream& out) {
-    const Path work = bundledDir / ".omniscript-download-jdk";
+    const Path work = bundledDir / ".omogiscript-download-jdk";
     std::error_code ec;
     fs::create_directories(work, ec);
     if (ec) {
@@ -739,7 +739,7 @@ std::string sha256File(const Path& file, std::string& error) {
 }
 
 Path defaultBundledDir(const Path& engineRoot, const Path& exeDir) {
-    if (const auto v = env("OMNISCRIPT_TOOLCHAIN_DIR"); !v.empty()) return v;
+    if (const auto v = env("OMOGISCRIPT_TOOLCHAIN_DIR"); !v.empty()) return v;
     if (!engineRoot.empty()) {
         const Path dev = engineRoot / "dependencies" / "toolchain";
         if (isDir(dev)) return dev;
@@ -841,7 +841,7 @@ int setupAndroid(const Locations& loc, const SetupOptions& opt, std::ostream& ou
         // The SDK has deeply nested folders; past ~260 characters Windows tools silently drop files.
         if (plain(sdkRoot).size() > 80) {
             if (const auto v = env("LOCALAPPDATA"); !v.empty()) {
-                sdkRoot = Path(v) / "Omniscript" / "android-sdk";
+                sdkRoot = Path(v) / "Omogiscript" / "android-sdk";
                 out << "Note: the engine folder path is long, so the Android SDK goes into " << plain(sdkRoot)
                     << " (Windows limits paths to 260 characters).\n";
                 where.explicitSdk = sdkRoot;
@@ -897,7 +897,7 @@ int setupAndroid(const Locations& loc, const SetupOptions& opt, std::ostream& ou
         AndroidToolchain done = locateAndroid(where);
         out << describeAndroid(done);
         if (!done.ready()) return 5;
-        out << "\nDone. Build for Android with:\n  osengine game.os --make --target android\n";
+        out << "\nDone. Build for Android with:\n  osengine game.oms --make --target android\n";
         return 0;
     }
 
@@ -922,7 +922,7 @@ int setupAndroid(const Locations& loc, const SetupOptions& opt, std::ostream& ou
     // sdkmanager (a Java program) finds its JVM through JAVA_HOME.
     setEnv("JAVA_HOME", plain(tc.java.path.parent_path().parent_path()));
 
-    const Path yes = sdkRoot / ".omniscript-yes.txt";
+    const Path yes = sdkRoot / ".omogiscript-yes.txt";
     {
         std::ofstream f(yes, std::ios::binary);
         for (int i = 0; i < 64; ++i) f << "y\n";
@@ -950,8 +950,8 @@ int setupAndroid(const Locations& loc, const SetupOptions& opt, std::ostream& ou
         for (const auto& m : final.missing()) out << "  " << m << "\n";
         return 5;
     }
-    out << "\nDone. Build for Android with:\n  osengine game.os --make --target android\n";
+    out << "\nDone. Build for Android with:\n  osengine game.oms --make --target android\n";
     return 0;
 }
 
-} // namespace Omniscript::Toolchain
+} // namespace Omogiscript::Toolchain

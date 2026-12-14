@@ -1,23 +1,23 @@
 {
-  "name": "OmniScript",
+  "name": "OmogiScript",
   "type": "light",
   "colors": {},
   "tokenColors": [
     {
       "scope": [
-        "string.quoted.double.raw.omniscript",
-        "string.quoted.single.raw.omniscript",
-        "string.quoted.other.backtick.raw.omniscript",
-        "string.quoted.double.triple.raw.omniscript",
-        "string.quoted.single.triple.raw.omniscript",
-        "string.quoted.other.backtick.triple.raw.omniscript"
+        "string.quoted.double.raw.omogiscript",
+        "string.quoted.single.raw.omogiscript",
+        "string.quoted.other.backtick.raw.omogiscript",
+        "string.quoted.double.triple.raw.omogiscript",
+        "string.quoted.single.triple.raw.omogiscript",
+        "string.quoted.other.backtick.triple.raw.omogiscript"
       ],
       "settings": {
         "foreground": "#D16969"
       }
     },
     {
-      "scope": "keyword.operator.string.omniscript",
+      "scope": "keyword.operator.string.omogiscript",
       "settings": {
         "foreground": "#569CD6"
       }

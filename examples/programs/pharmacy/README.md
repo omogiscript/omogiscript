@@ -1,14 +1,14 @@
 # Pharmacy Manager
 
-A pharmacy stock and sales site written in OmniScript, served by OmniScript's own `HttpServer.os`, stored in SQLite.
+A pharmacy stock and sales site written in OmogiScript, served by OmogiScript's own `HttpServer.oms`, stored in SQLite.
 
 ## Run
 
 From the repository root:
 
-    os examples/programs/pharmacy/server/main.os --watch
+    os examples/programs/pharmacy/server/main.oms --watch
 
-Open `http://localhost:8090` in any browser (change `PORT` in `server/config.os`).
+Open `http://localhost:8090` in any browser (change `PORT` in `server/config.oms`).
 First run creates `data/pharmacy.db` with sample drugs and three accounts:
 
 | Username | Password | Role |
@@ -31,14 +31,14 @@ Dashboard (counts, needs-attention list, top sellers), Drugs (search, category f
 Stock movements, New sale and receipts, Sales, Suppliers, Reports (low stock with CSV, expiring, sales summary),
 Users, Account (change password).
 
-## OmniBrowser compatibility
+## OmogiBrowser compatibility
 
-The site is written for the OmniScript browser (`examples/graphics/osbrowser/browser/main.os`) as well as normal browsers:
+The site is written for the OmogiScript browser (`examples/graphics/osbrowser/browser/main.oms`) as well as normal browsers:
 
 - Plain server-rendered HTML and forms; no JavaScript is needed. POST forms, redirects (303) and the session cookie are
   all handled by the browser's loader.
 - `static/app.css` only uses properties in the engine's supported list
-  (`standard/1/Ui/Css/Properties/Property.os`). Check after editing the CSS:
+  (`standard/1/Ui/Css/Properties/Property.oms`). Check after editing the CSS:
 
       python3 examples/programs/pharmacy/tools/check_css.py
 
@@ -50,7 +50,7 @@ The site is written for the OmniScript browser (`examples/graphics/osbrowser/bro
 ## Images
 
 All pictures are optional: a missing file is simply not shown. Put them in `static/` exactly as named
-(OmniBrowser decodes PNG, JPG, GIF, BMP and WebP; use PNG/JPG).
+(OmogiBrowser decodes PNG, JPG, GIF, BMP and WebP; use PNG/JPG).
 
 | File | Size to save at | Shown where |
 |---|---|---|

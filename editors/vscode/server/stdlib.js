@@ -1,6 +1,6 @@
 // server/stdlib.js
 // Pure logic (no vscode imports). Parses the markdown printed by
-//   Osengine.exe --doc-list standard/1/std.os
+//   Osengine.exe --doc-list standard/1/std.oms
 // Layout (from DocGen.cpp, listLibraryDocs):
 //   ## std/Audio
 //   <optional one-line module summary>
@@ -8,7 +8,7 @@
 //   - `Engine.init() => bool` — ...        (method:  Owner.name(...))
 //   - `Engine.mem: void* = nullptr` — ...  (field:   Owner.name: type)
 //   - `function nowNs() => i64` — ...      (free function, signature as written)
-//   - `public module CMem = import "standard/1/c/mem.os"` — ...
+//   - `public module CMem = import "standard/1/c/mem.oms"` — ...
 
 const ANSI = /\x1b\[[0-9;]*m/g;
 const NO_DOC = '(no doc comment)';

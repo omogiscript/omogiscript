@@ -1,12 +1,12 @@
-#include <omniscript/Core/utils.h>
-#include <omniscript/Diagnostics/CompilationErrors.h>
-#include <omniscript/Core/Console.h>
-#include <omniscript/omniscript_pch.h>
+#include <omogiscript/Core/utils.h>
+#include <omogiscript/Diagnostics/CompilationErrors.h>
+#include <omogiscript/Core/Console.h>
+#include <omogiscript/omogiscript_pch.h>
 #include <cstdlib>
 #include <filesystem>
 namespace fs = std::filesystem;
 
-namespace Omniscript {
+namespace Omogiscript {
 
 namespace {
 std::filesystem::path g_toolchainRoot;
@@ -39,7 +39,7 @@ fs::path findToolchainRoot(const char* argv0) {
     std::error_code ec;
 
     // 1. Explicit override (useful for CI, dev builds, unusual layouts).
-    if (const char* env = std::getenv("OMNISCRIPT_ROOT")) {
+    if (const char* env = std::getenv("OMOGISCRIPT_ROOT")) {
         fs::path p(env);
         if (fs::is_directory(p / "standard", ec)) return fs::canonical(p, ec);
     }
@@ -426,7 +426,7 @@ void sleep_ms(int milliseconds) {
 std::string readFile(const std::string& path) {
     std::ifstream file(path);
     if (!file) {
-        throw Omniscript::CompilationFailed("Could not open file '" + path + "'",
+        throw Omogiscript::CompilationFailed("Could not open file '" + path + "'",
                                             "Check that the path is correct, the file exists and you have permission to read it.");
     }
 
@@ -619,4 +619,4 @@ std::string utf16_to_utf8(const std::u16string& utf16str) {
     return utf32_to_utf8(utf16_to_utf32(utf16str));
 }
 
-} // namespace Omniscript
+} // namespace Omogiscript

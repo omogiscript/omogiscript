@@ -8,7 +8,7 @@ A nullable type is a type that may hold a value or may be absent. You declare on
 let count: int? = 42;
 let missing: int? = null;
 
-let name: char*? = "OmniScript";
+let name: char*? = "OmogiScript";
 let nothing: char*? = nullptr;
 ```
 
@@ -129,7 +129,7 @@ function safeLength(s: char*?) => i32 {
 }
 
 function main() => i32 {
-    let a: char*? = "Hello, OmniScript!";
+    let a: char*? = "Hello, OmogiScript!";
     let b: char*? = nullptr;
     printf("%d %d\n", safeLength(a), safeLength(b));   // 18 0
     return 0;

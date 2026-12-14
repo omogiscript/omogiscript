@@ -1,14 +1,14 @@
 // src/Parser/ParseModulesAndImports.cpp
-#include <omniscript/omniscript_pch.h>
-#include <omniscript/Statements/Statement.h>
-#include <omniscript/Statements/ModuleAndImportStatements.h>
-#include <omniscript/Statements/AssignmentAndGetterStatements.h>
-#include <omniscript/Core/Core.h>
-#include <omniscript/Core/utils.h>
-#include <omniscript/Frontend/Lexer.h>
-#include <omniscript/Frontend/Parser.h>
-#include <omniscript/Frontend/Tokens.h>
-#include <omniscript/Semantic/Symboltable.h>
+#include <omogiscript/omogiscript_pch.h>
+#include <omogiscript/Statements/Statement.h>
+#include <omogiscript/Statements/ModuleAndImportStatements.h>
+#include <omogiscript/Statements/AssignmentAndGetterStatements.h>
+#include <omogiscript/Core/Core.h>
+#include <omogiscript/Core/utils.h>
+#include <omogiscript/Frontend/Lexer.h>
+#include <omogiscript/Frontend/Parser.h>
+#include <omogiscript/Frontend/Tokens.h>
+#include <omogiscript/Semantic/Symboltable.h>
 #include <memory>
 #include <string>
 #include <unordered_map>
@@ -16,7 +16,7 @@
 #include <filesystem>
 
 
-namespace Omniscript {
+namespace Omogiscript {
 
 // Defined in ModuleResolver.cpp. Records a source file for the --watch supervisor; no-op otherwise.
 void recordWatchDependency(const std::string& path);
@@ -313,7 +313,7 @@ std::shared_ptr<Statement> Parser::parseModuleImport() {
             return nullptr;
         }
     }
-    // Handle wildcard import: `import * from "test.os";`
+    // Handle wildcard import: `import * from "test.oms";`
     else if (currentToken.getType() == TokenTypes::Multiply) {
         eat(TokenTypes::Multiply);
         eatFrom("wildcard import");
@@ -336,7 +336,7 @@ std::shared_ptr<Statement> Parser::parseModuleImport() {
         }
         importAll = true;
     }
-    // Handle full module import: `import "test.os";`, `import std;` or `import std.net.http [as h];`
+    // Handle full module import: `import "test.oms";`, `import std;` or `import std.net.http [as h];`
     else if (currentToken.getType() == TokenTypes::Identifier || currentToken.getType() == TokenTypes::StringLiteral) {
         if (currentToken.getType() == TokenTypes::Identifier) {
             moduleName = currentToken.getValue();

@@ -1,0 +1,50 @@
+// standard/1/Ui/Css.oms
+// CSS engine umbrella. `include` pastes each file in place, so the order below is the dependency order.
+// Layout and how to extend it: standard/1/Ui/Css/README.md
+//
+// Pipeline (Blink names in brackets):
+//   Parser/   text -> declarations, selectors, rules           [CSSParser, StyleSheetContents, RuleSet]
+//   Values/   value grammar: colours, lengths, calc/min/max/clamp, grid tracks, var()   [CSSValue]
+//   Media/    @media, @supports evaluation                      [MediaQueryEvaluator]
+//   Selectors/ matching                                         [SelectorChecker]
+//   Properties/ one file per property area; Property.oms dispatches   [CSSProperty::ApplyValue]
+//   Cascade/  tag defaults -> rules -> inline -> !important     [StyleCascade, StyleResolver]
+//   Diagnostics/ StyleNote recording for the inspector
+//
+// Properties: see Properties/*.oms. Selectors: tag .class #id * [attr ops] descendant > + ~, :hover :focus :focus-visible
+//   :active :checked :disabled :enabled :first-child :last-child :only-child :empty :first-of-type :last-of-type :link :root.
+// At-rules: @media @supports @layer (entered), everything else skipped.   NEXT: :not() :nth-child() ::before.
+
+include "standard/1/Ui/Css/Core/Constants.oms";
+include "standard/1/Ui/Css/Core/State.oms";
+include "standard/1/Ui/Css/Core/Strings.oms";
+include "standard/1/Ui/Css/Diagnostics/Notes.oms";
+include "standard/1/Ui/Css/Values/Color.oms";
+include "standard/1/Ui/Css/Values/Calc.oms";
+include "standard/1/Ui/Css/Values/Length.oms";
+include "standard/1/Ui/Css/Values/Keywords.oms";
+include "standard/1/Ui/Css/Values/Grid.oms";
+include "standard/1/Ui/Css/Values/Font.oms";
+include "standard/1/Ui/Css/Values/Var.oms";
+include "standard/1/Ui/Css/Media/MediaQuery.oms";
+include "standard/1/Ui/Css/Media/Supports.oms";
+include "standard/1/Ui/Css/Parser/Declarations.oms";
+include "standard/1/Ui/Css/Parser/Selectors.oms";
+include "standard/1/Ui/Css/Parser/AtRules.oms";
+include "standard/1/Ui/Css/Parser/StyleSheet.oms";
+include "standard/1/Ui/Css/Selectors/Pseudo.oms";
+include "standard/1/Ui/Css/Selectors/Matcher.oms";
+include "standard/1/Ui/Css/Properties/Text.oms";
+include "standard/1/Ui/Css/Properties/Box.oms";
+include "standard/1/Ui/Css/Properties/Border.oms";
+include "standard/1/Ui/Css/Properties/Paint.oms";
+include "standard/1/Ui/Css/Properties/Display.oms";
+include "standard/1/Ui/Css/Properties/Flex.oms";
+include "standard/1/Ui/Css/Properties/Grid.oms";
+include "standard/1/Ui/Css/Properties/Misc.oms";
+include "standard/1/Ui/Css/Properties/Wide.oms";
+include "standard/1/Ui/Css/Properties/Property.oms";
+include "standard/1/Ui/Css/Cascade/Apply.oms";
+include "standard/1/Ui/Css/Cascade/Defaults.oms";
+include "standard/1/Ui/Css/Cascade/Important.oms";
+include "standard/1/Ui/Css/Cascade/Cascade.oms";

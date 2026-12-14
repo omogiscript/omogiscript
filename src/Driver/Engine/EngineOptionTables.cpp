@@ -1,12 +1,12 @@
 #include "EngineInternal.h"
 
-namespace Omniscript {
+namespace Omogiscript {
 // Shared by all Engine/*.cpp (were file-local when this was one Engine.cpp).
 bool g_noCache = false;               // set by --no-cache
 DebugLogOptions g_debugLog;           // --debug log file settings
 }
 
-namespace Omniscript {
+namespace Omogiscript {
 
 thread_local Engine::ExecutionStats Engine::currentStats_;
 

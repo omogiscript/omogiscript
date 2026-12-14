@@ -1,1 +1,1 @@
-#include <omniscript/Target/Target_config.h>
+#include <omogiscript/Target/Target_config.h>

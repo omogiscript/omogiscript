@@ -15,10 +15,10 @@
 #include <shared_mutex>
 #include <algorithm>
 
-#include <omniscript/Core/Core.h>
-#include <omniscript/Core/FileSpan.h>
+#include <omogiscript/Core/Core.h>
+#include <omogiscript/Core/FileSpan.h>
 
-namespace Omniscript {
+namespace Omogiscript {
 // StringInterner implementation
 namespace detail {
     StringInterner globalInterner;

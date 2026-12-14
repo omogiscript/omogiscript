@@ -1,0 +1,47 @@
+// standard/1/Canvas.oms
+// Tier 7: the display root. Canvas creates windows; every Win owns one GL backend and two pens:
+//   Canvas  app root: createWindow(), frame(), present(), time(), quit()
+//   Win     one native window + context. Input (mouse/keys/typed text, with per-frame edges) lives here.
+//   Pen2D   batched 2D drawing: fillRect, rect, line, circle, triangle, text, image, clip, shaderRect.
+//           Everything draws through ONE texture atlas (font + white pixel) so a whole GUI is 1 draw call.
+//           2D is flushed in present(), so it always lands on top of 3D drawn earlier in the frame.
+//   Pen3D   immediate 3D: meshes, camera, lit shader, textures, depth. Draws on the call.
+// Gui.oms sits on a Pen2D + Win and never touches GL.
+//
+// Backends (one per window, chosen at creation; Pen2D code is identical on all three):
+//   API_GL        OpenGL 3.3 core. Windows share textures. Pen2D + Pen3D.
+//   API_VULKAN    Vulkan 1.1 through Vulkan.oms: one shared device (initCore) + one swapchain per window (attach).
+//                 Pen2D only; for 3D use win.vk (a Vulkan.oms target) directly. Needs shaders/*.spv next to the
+//                 working directory (or app.shaderDir).
+//   API_SOFTWARE  CPU rasteriser into an RGBA buffer (pen.pixels()); shown in a GL window by a texture blit, or
+//                 used headless via Pen2D.initSoftware() with no window at all. Custom 2D shaders are skipped.
+// Every layer also works on its own: Window.oms, OpenGL.oms, Vulkan.oms are used exactly as before, and a Pen2D
+// can be driven without Canvas: pen.init(glWindow) / pen.initVulkan(&vk, dir) / pen.initSoftware(w, h).
+// Portable images: pen.createImage(rgba, w, h) -> id for pen.image(); portable shaders: pen.createShaderBoth().
+// Colours are 0xRRGGBBAA. Not compiled/run yet. No `return` inside loop bodies (compiler quirk).
+module W = import "standard/1/Window.oms";
+module G = import "standard/1/c/glfw.oms";
+module GL = import "standard/1/c/opengl.oms";
+module OGL = import "standard/1/OpenGL.oms";
+module F = import "standard/1/FontData.oms";
+module L = import "standard/1/List.oms";
+module LF = import "standard/1/ListF32.oms";
+module LU = import "standard/1/ListU32.oms";
+module VK = import "standard/1/Vulkan.oms";
+module VKC = import "standard/1/c/vulkan.oms";
+module CMem = import "standard/1/c/mem.oms";
+module Console = import "standard/1/Console.oms";
+module SoftKb = import "standard/1/SoftKeyboard.oms";
+module SVG = import "standard/1/c/svg.oms";
+module SPV = import "standard/1/Canvas/SpvData.oms";   // embedded canvas2d SPIR-V (Android); empty on desktop
+
+// Implementation is split under standard/1/Canvas/; `include` pastes each file in place (order matters).
+include "standard/1/Canvas/Constants.oms";
+include "standard/1/Canvas/Math.oms";
+include "standard/1/Canvas/Shaders.oms";
+include "standard/1/Canvas/Util.oms";
+include "standard/1/Canvas/Types.oms";
+include "standard/1/Canvas/Pen2D.oms";
+include "standard/1/Canvas/Pen3D.oms";
+include "standard/1/Canvas/Win.oms";
+include "standard/1/Canvas/Root.oms";

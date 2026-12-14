@@ -31,7 +31,7 @@ const defaults = {
   enginePath: '',          // '' = auto-detect (bin/Release-*/Osengine.exe above the workspace, then PATH)
   engineRoot: '',          // working dir for the engine; '' = workspace folder
   lint: 'onSave',          // 'onSave' | 'off'
-  stdlibRoot: 'standard/1/std.os',
+  stdlibRoot: 'standard/1/std.oms',
   autoEntry: true,         // lint a fragment through the single sibling file that includes it
   engineArgs: [],          // extra args for every --dry run, e.g. ["--target", "uefi"]
   engineTimeoutMs: 15000,
@@ -84,7 +84,7 @@ connection.onInitialize(params => {
 async function refreshSettings() {
   if (!hasConfigCapability) return;
   try {
-    const cfg = await connection.workspace.getConfiguration('omniscript');
+    const cfg = await connection.workspace.getConfiguration('omogiscript');
     settings = { ...defaults, ...(cfg || {}) };
   } catch (e) { /* keep defaults */ }
 }
@@ -99,7 +99,7 @@ connection.onDidChangeConfiguration(async () => {
 });
 
 // ------------------------------------------------------------ locating the engine
-// All lookup logic lives in shared/engine.js (setting -> $OSENGINE_PATH -> $OMNISCRIPT_HOME... -> bin/Release-* -> PATH).
+// All lookup logic lives in shared/engine.js (setting -> $OSENGINE_PATH -> $OMOGISCRIPT_HOME... -> bin/Release-* -> PATH).
 // Returns { exe, root, found, source, notes }; root is the engine's repo folder (where standard/ lives).
 let engineCache = null;   // found results are cached briefly; a miss is retried every call so installing the engine just works
 function resolveEngine() {
@@ -114,7 +114,7 @@ function resolveEngine() {
   return res;
 }
 
-// Logs "engine: <exe> (<source>) <version>" whenever the resolved engine changes; also what `omniscript/engineInfo` returns.
+// Logs "engine: <exe> (<source>) <version>" whenever the resolved engine changes; also what `omogiscript/engineInfo` returns.
 let lastLogged = '';
 async function engineInfo() {
   const res = resolveEngine();
@@ -133,13 +133,13 @@ function logEngineOnce(res) {
   connection.console.log(`engine: ${res.exe} (${res.source}), root ${res.root}`);
   engineLib.engineVersion(res.exe, settings.engineRoot || res.root).then(i => {
     connection.console.log(`engine: ${engineLib.statusText(res, i)}`);
-    connection.sendNotification('omniscript/engineChanged', { exe: res.exe, source: res.source, version: i.version, debug: i.debug, status: engineLib.statusText(res, i) });
+    connection.sendNotification('omogiscript/engineChanged', { exe: res.exe, source: res.source, version: i.version, debug: i.debug, status: engineLib.statusText(res, i) });
   });
 }
-connection.onRequest('omniscript/engineInfo', () => engineInfo());
+connection.onRequest('omogiscript/engineInfo', () => engineInfo());
 
 // ------------------------------------------------------------ entry files (include fragments)
-// A file like uefi.os is only meaningful as part of main.os (textual include, order matters),
+// A file like uefi.oms is only meaningful as part of main.oms (textual include, order matters),
 // so compile the entry file and show only the errors that belong to the open file.
 const sameFile = (a, b) => {
   const n = x => (process.platform === 'win32' ? path.resolve(x).toLowerCase() : path.resolve(x));
@@ -161,7 +161,7 @@ function readInfo(file) {
 
 // Mirrors the engine (ModuleResolver.cpp PathSource + ModuleAndImportStatements.cpp resolveSourcePath):
 //   1. cwd-relative  2. importer's dir, then each ancestor  3. std/ and standard/ under the toolchain root
-// and "x" also tries "x.os" (extension-less imports).
+// and "x" also tries "x.oms" (extension-less imports).
 function latestEdition(root) {
   try {
     const ds = fs.readdirSync(path.join(root, 'standard')).filter(n => /^\d+$/.test(n));
@@ -171,7 +171,7 @@ function latestEdition(root) {
 }
 
 function resolveFile(p, fromFile) {
-  const exts = path.extname(p) ? [''] : ['', '.os'];
+  const exts = path.extname(p) ? [''] : ['', '.oms'];
   const cands = [];
   if (path.isAbsolute(p)) {
     cands.push(p);
@@ -202,12 +202,12 @@ function resolveFile(p, fromFile) {
 }
 
 // Files that `include` this one: in its own folder, else the nearest folder above that has one
-// (emu.os includes emu/core_gb.os), no higher than the workspace.
+// (emu.oms includes emu/core_gb.oms), no higher than the workspace.
 function findIncluders(file) {
   let dir = path.dirname(file);
   for (let up = 0; up < 5; up++) {
     let names = [];
-    try { names = fs.readdirSync(dir).filter(n => /\.os$/i.test(n)); } catch (e) { break; }
+    try { names = fs.readdirSync(dir).filter(n => /\.oms$/i.test(n)); } catch (e) { break; }
     const out = [];
     for (const n of names) {
       const other = path.join(dir, n);
@@ -265,9 +265,9 @@ function loadStdlib() {
     }
     if (idx && idx.count) {
       stdIndex = idx;
-      connection.console.log(`OmniScript stdlib index: ${idx.count} items in ${idx.sections.length} modules (engine: ${engine})`);
+      connection.console.log(`OmogiScript stdlib index: ${idx.count} items in ${idx.sections.length} modules (engine: ${engine})`);
     } else {
-      connection.console.warn(`OmniScript stdlib index is empty (engine: ${engine}, cwd: ${settings.engineRoot || eng.root}). Output was:\n` + r.out.slice(0, 500));
+      connection.console.warn(`OmogiScript stdlib index is empty (engine: ${engine}, cwd: ${settings.engineRoot || eng.root}). Output was:\n` + r.out.slice(0, 500));
     }
   })();
 }
@@ -294,7 +294,7 @@ function runLocal(doc) {
     range: { start: doc.positionAt(p.start), end: doc.positionAt(p.end) },
     message: p.message,
     code: p.code,
-    source: 'omniscript'
+    source: 'omogiscript'
   }));
   localDiags.set(doc.uri, diags);
   publish(doc);
@@ -323,22 +323,22 @@ function runEngine(doc) {
   // <folder>/esp/EFI/BOOT/BOOTX64.EFI. Send it to a temp file so linting can never
   // overwrite a real build. Options must precede the source file (everything after it goes to the script), and --dry goes last so
   // a `--target uefi` in extraArgs (which selects AOT) cannot override it. An explicit -o in extraArgs still wins.
-  const lintOut = path.join(os.tmpdir(), 'omniscript-lint', path.basename(entry).replace(/[^\w.-]/g, '_') + '.out');
+  const lintOut = path.join(os.tmpdir(), 'omogiscript-lint', path.basename(entry).replace(/[^\w.-]/g, '_') + '.out');
   try { fs.mkdirSync(path.dirname(lintOut), { recursive: true }); } catch (e) { /* ignore */ }
 
   const useJson = settings.diagJson !== false && !jsonUnsupported;
   const useHints = useJson && settings.safetyHints !== false && !hintsUnsupported;
   execFile(engine, ['-o', lintOut, ...extraArgs, ...(useHints ? ['--safety-warnings'] : []), ...(useJson ? ['--diag-json'] : []), '--dry', arg],
     { cwd, timeout: settings.engineTimeoutMs, windowsHide: true, maxBuffer: 10 * 1024 * 1024,
-      env: { ...process.env, OMNISCRIPT_NO_ERROR_LOG: '1' } },   // lint must not append to omniscript_errors.log on every save
+      env: { ...process.env, OMOGISCRIPT_NO_ERROR_LOG: '1' } },   // lint must not append to omogiscript_errors.log on every save
     (err, stdout, stderr) => {
       if (runTokens.get(doc.uri) !== token) return; // stale run
       if (err && err.code === 'ENOENT') {
         if (!warnedMissingEngine) {
           warnedMissingEngine = true;
           connection.window.showWarningMessage(
-            `OmniScript engine not found${eng.found ? ' at ' + engine : ''}. ` +
-            (eng.found ? 'Check "omniscript.enginePath".' : engineLib.searchedMessage(eng)));
+            `OmogiScript engine not found${eng.found ? ' at ' + engine : ''}. ` +
+            (eng.found ? 'Check "omogiscript.enginePath".' : engineLib.searchedMessage(eng)));
         }
         return;
       }
@@ -377,7 +377,7 @@ function runEngine(doc) {
           severity: upgrade ? 1 : d.severity,
           range: { start: { line: d.line, character: d.startCol }, end: { line: d.endLine != null ? d.endLine : d.line, character: d.endCol } },
           message: d.message,
-          source: 'omniscript (engine)'
+          source: 'omogiscript (engine)'
         };
         if (d.related && d.related.length) diag.relatedInformation = d.related.map(r => ({ location: { uri: r.uri, range: r.range }, message: r.message }));
         if (d.fixes && d.fixes.length) diag.data = { fixes: d.fixes };
@@ -424,7 +424,7 @@ documents.onDidChangeContent(e => {
 });
 documents.onDidSave(e => {
   runEngine(e.document);
-  // Saving an entry file (e.g. main.os) can change the errors of fragments open in other tabs.
+  // Saving an entry file (e.g. main.oms) can change the errors of fragments open in other tabs.
   const saved = fileURLToPath(e.document.uri);
   for (const d of documents.all()) {
     if (d.uri === e.document.uri || !d.uri.startsWith('file:')) continue;
@@ -466,7 +466,7 @@ function wordAt(doc, position) {
 
 // ------------------------------------------------------------ go to definition
 function rangeIn(text, start, end) {
-  const d = TextDocument.create('file:///x', 'omniscript', 0, text);
+  const d = TextDocument.create('file:///x', 'omogiscript', 0, text);
   return { start: d.positionAt(start), end: d.positionAt(end) };
 }
 function textOf(file) {
@@ -479,7 +479,7 @@ function locOf(file, text, d) {
   return { uri: pathToFileURL(file).toString(), range: rangeIn(text, d.start, d.end) };
 }
 // Files whose declarations are visible from `docPath`: itself, its includes (transitively),
-// and, for a fragment, its entry file and that file's includes (a fragment sees what main.os included before it).
+// and, for a fragment, its entry file and that file's includes (a fragment sees what main.oms included before it).
 function visibleFiles(docPath, docText) {
   const out = [];
   const seen = new Set();
@@ -578,7 +578,7 @@ connection.onDefinition(({ textDocument, position }) => {
 });
 
 // ------------------------------------------------------------ ctrl+click on paths
-// Any string literal that looks like an OmniScript file path (import/include/from "x.os")
+// Any string literal that looks like an OmogiScript file path (import/include/from "x.oms")
 // becomes a link. The engine resolves paths from its launch dir, so try that first,
 // then the workspace, then the folder of the current file.
 connection.onDocumentLinks(({ textDocument }) => {
@@ -656,7 +656,7 @@ function hoverBlock(docPath, f, capturedBy, docText) {
     ? '\n\n_implicit conversion hook: used by `x as ' + f.d.hookTarget + '` and where the compiler converts implicitly_'
     : '\n\n_explicit conversion hook: used by `x as ' + f.d.hookTarget + '`_';
   else if (docText != null) note += implementsNote(docPath, docText, f.d);
-  return '```omniscript\n' + sig + '\n```' + note + (docs ? '\n\n' + docs : '') + where;
+  return '```omogiscript\n' + sig + '\n```' + note + (docs ? '\n\n' + docs : '') + where;
 }
 
 connection.onHover(({ textDocument, position }) => {
@@ -691,7 +691,7 @@ connection.onHover(({ textDocument, position }) => {
   if (sym) {
     const line = doc.getText({ start: doc.positionAt(sym.declStart), end: { line: doc.positionAt(sym.declStart).line + 1, character: 0 } }).trim();
     const docs = analysis.docCommentFor(text, sym.declStart);
-    return { contents: { kind: 'markdown', value: '```omniscript\n' + line + '\n```' + (docs ? '\n\n' + docs : '') } };
+    return { contents: { kind: 'markdown', value: '```omogiscript\n' + line + '\n```' + (docs ? '\n\n' + docs : '') } };
   }
   // 3. standard-library index
   if (stdIndex) {
@@ -701,7 +701,7 @@ connection.onHover(({ textDocument, position }) => {
     const hit = stdlib.findForHover(stdIndex, text, off, word, q ? q[1] : null);
     if (hit) {
       const where = hit.section ? `\n\n_${hit.section.name}_` : '';
-      return { contents: { kind: 'markdown', value: '```omniscript\n' + hit.sig + '\n```\n\n' + (hit.summary || '_No doc comment._') + where } };
+      return { contents: { kind: 'markdown', value: '```omogiscript\n' + hit.sig + '\n```\n\n' + (hit.summary || '_No doc comment._') + where } };
     }
   }
   if (KEYWORD_HELP[word]) return { contents: { kind: 'markdown', value: KEYWORD_HELP[word] } };
@@ -855,7 +855,7 @@ connection.onImplementation(({ textDocument, position }) => {
 
 // ------------------------------------------------------------ references / highlight / rename
 function lspDoc(file, text) {
-  return TextDocument.create(pathToFileURL(file).toString(), 'omniscript', 0, text);
+  return TextDocument.create(pathToFileURL(file).toString(), 'omogiscript', 0, text);
 }
 
 // -> { name, tok, targets: [{file,text,d}], items: [{file,text,start,end,isDecl}] } or null
@@ -1034,7 +1034,7 @@ function importInsertLine(text, mode) {
 // TextEdit adding `module X = import "p";` to `text`. When the new import lands directly above a
 // non-import statement, a blank line is added after it so imports and code stay visually apart.
 function importEditFor(text, cand, mode) {
-  const d = TextDocument.create('file:///x', 'omniscript', 0, text);
+  const d = TextDocument.create('file:///x', 'omogiscript', 0, text);
   const lines = text.split(/\r?\n/);
   const line = importInsertLine(text, mode);
   const nl = text.includes('\r\n') ? '\r\n' : '\n';
@@ -1244,7 +1244,7 @@ const KEYWORDS = ['let', 'const', 'function', 'if', 'else', 'while', 'for', 'do'
 const TYPES = ['int', 'uint', 'i8', 'i16', 'i32', 'i64', 'i128', 'i256', 'i512', 'i1024', 'bigint',
   'u8', 'u16', 'u32', 'u64', 'u128', 'u256', 'u512', 'u1024', 'usize', 'half', 'f16', 'float', 'f32',
   'double', 'f64', 'f80', 'f128', 'bool', 'void', 'char', 'char16', 'char32'];
-// Snippets live in snippets/omniscript.code-snippets (VS Code offers them itself), so none are duplicated here.
+// Snippets live in snippets/omogiscript.code-snippets (VS Code offers them itself), so none are duplicated here.
 
 const STD_KIND = { function: 3, method: 2, field: 5, struct: 22, class: 7, enum: 13, module: 9, constant: 21, variable: 6 };
 
@@ -1402,7 +1402,7 @@ connection.onCompletion(({ textDocument, position }) => {
 });
 
 // ------------------------------------------------------------ workspace symbols
-const WS_SKIP = new Set(['node_modules', '.git', '.vscode', '.omniscript', 'bin', 'obj', 'out', 'dist', 'build']);
+const WS_SKIP = new Set(['node_modules', '.git', '.vscode', '.omogiscript', 'bin', 'obj', 'out', 'dist', 'build']);
 let wsFiles = { at: 0, list: [] };
 function workspaceOsFiles() {
   if (Date.now() - wsFiles.at < 20000) return wsFiles.list;
@@ -1413,7 +1413,7 @@ function workspaceOsFiles() {
     try { ents = fs.readdirSync(dir, { withFileTypes: true }); } catch (e) { return; }
     for (const e of ents) {
       if (e.isDirectory()) { if (!WS_SKIP.has(e.name)) walk(path.join(dir, e.name), depth + 1); }
-      else if (e.name.endsWith('.os')) list.push(path.join(dir, e.name));
+      else if (e.name.endsWith('.oms')) list.push(path.join(dir, e.name));
     }
   };
   walk(workspaceRoot, 0);
@@ -1507,7 +1507,7 @@ function runFormatter(text) {
     try {
       child = spawn(eng.exe, args, {
         cwd: settings.engineRoot || eng.root, windowsHide: true,
-        env: { ...process.env, OMNISCRIPT_NO_ERROR_LOG: '1' }
+        env: { ...process.env, OMOGISCRIPT_NO_ERROR_LOG: '1' }
       });
     } catch (e) { resolve({ err: String(e.message || e) }); return; }
     const out = [], errs = [];
@@ -1532,11 +1532,11 @@ connection.onDocumentFormatting(async ({ textDocument }) => {
   const text = doc.getText();
   const r = await runFormatter(text);
   if (typeof r.text !== 'string') {
-    connection.console.warn(`OmniScript formatter failed: ${r.err}`);
+    connection.console.warn(`OmogiScript formatter failed: ${r.err}`);
     if (/ENOENT/.test(String(r.err))) {
-      connection.window.showWarningMessage('OmniScript: Osengine was not found, so the document was not formatted. Set omniscript.enginePath.');
+      connection.window.showWarningMessage('OmogiScript: Osengine was not found, so the document was not formatted. Set omogiscript.enginePath.');
     } else {
-      connection.window.showWarningMessage('OmniScript: formatting failed (see the OmniScript output panel). An engine built before --format existed cannot format.');
+      connection.window.showWarningMessage('OmogiScript: formatting failed (see the OmogiScript output panel). An engine built before --format existed cannot format.');
     }
     return [];
   }

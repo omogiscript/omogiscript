@@ -9,10 +9,10 @@ L? runtime error: Two different packages are both 'acme.json@2.1.0':
 
 ----- stdout -----
 runtime error: Two different packages are both 'acme.json@2.1.0':
-  C:\dev\omniscript\omniscript\tests\probes\pkg\libs\json2-a
-  C:\dev\omniscript\omniscript\tests\probes\pkg\libs\dupe
-To resolve this: give one of them a different name or version in its omni.json.
-  --> C:\dev\omniscript\omniscript\tests\probes\pkg\app\src\pk13_duplicate_name_version.os:7:1-23
+  C:\dev\omogiscript\omogiscript\tests\probes\pkg\libs\json2-a
+  C:\dev\omogiscript\omogiscript\tests\probes\pkg\libs\dupe
+To resolve this: give one of them a different name or version in its omogi.json.
+  --> C:\dev\omogiscript\omogiscript\tests\probes\pkg\app\src\pk13_duplicate_name_version.oms:7:1-23
    6 | module A = import json2;
    7 | module B = import dupe;
      | ^^^^^^^^^^^^^^^^^^^^^^

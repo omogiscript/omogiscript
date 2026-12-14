@@ -15,8 +15,8 @@ if (-not $Src) {
 }
 if (-not $Include) {
     $h = Get-ChildItem -Recurse -Filter ClangHeaderParser.h -ErrorAction SilentlyContinue |
-         Where-Object { $_.FullName -match 'omniscript\\extern\\' -and $_.FullName -notmatch '\\(docs|dependencies)\\' } | Select-Object -First 1
-    if (-not $h) { throw "ClangHeaderParser.h not found; pass -Include <the include root that contains omniscript\extern>" }
+         Where-Object { $_.FullName -match 'omogiscript\\extern\\' -and $_.FullName -notmatch '\\(docs|dependencies)\\' } | Select-Object -First 1
+    if (-not $h) { throw "ClangHeaderParser.h not found; pass -Include <the include root that contains omogiscript\extern>" }
     $Include = $h.Directory.Parent.Parent.FullName
 }
 if (-not $ClangC) {
@@ -33,4 +33,4 @@ Write-Host "$cxx $($cargs -join ' ')"
 & $cxx @cargs
 if ($LASTEXITCODE -ne 0) { throw "build failed" }
 Write-Host "built $out"
-Write-Host "libclang.dll must be loadable at run time (next to ffi_dump.exe, on PATH, or via OMNISCRIPT_LIBCLANG)."
+Write-Host "libclang.dll must be loadable at run time (next to ffi_dump.exe, on PATH, or via OMOGISCRIPT_LIBCLANG)."

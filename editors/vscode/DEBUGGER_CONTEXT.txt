@@ -1,22 +1,22 @@
-OMNISCRIPT DEBUGGER - CONTEXT DUMP (v11)
+OMOGISCRIPT DEBUGGER - CONTEXT DUMP (v11)
 Paste this at the start of a new chat, together with CONTEXT.txt (the VS Code extension dump). Ask the user to
 re-upload any file you need to edit. User (@0m0g1, goes by Odvix) prefers complete file rewrites over diffs, terse replies, and for
 compiler bugs wants to be told which engine source files to send so the fix goes into the engine.
 Put a root-relative path comment on the first line of delivered files. Present changed files.
 
 == STATUS (v11, newest) ==
-VERIFIED (chat 8): THE EXTENSION DEBUGGER WORKS in VS Code (F5 / Debug lens): build with -g, lldb-dap, breakpoints, stepping, call stack, locals, on a big program (docs/examples/gb/emu.os). Remaining flaws seen in the Variables panel: struct members named field0.., pointers untyped (bare 0x addresses), loop/if locals visible outside their block.
-EXTENSION FILES (done, chat 7; client side is final unless bugs): client/debug.js (NEW: DebugConfigurationProvider + DebugAdapterDescriptorFactory; builds `Osengine [--toolchain tc] [runArgs] -g --make -o %TEMP%\omniscript-debug\<name>.<ts>.exe [engineArgs] <entry>` (entry via entryFor), then lldb-dap with {program: exe, args, cwd, console (default internalConsole), initCommands (stopOnEntry => `breakpoint set --name main --one-shot true`), env, sourceMap}; temp exe deleted on session end, >1 day old ones on startup; commands omniscript.debugAot / debugJit / lensDebug; JIT mode = same native build (plan B2); a program path not ending in .os is debugged as a ready exe), client/run.js (exports helpers to debug.js via require('./debug').activate(context, {cfg, resolveEngine, engineNotFound, entryFor, workspaceFolderFor, channel}); extra `$(debug) Debug` code lens), package.json v0.6.0 (contributes.debuggers type "omniscript", breakpoints, commands, setting omniscript.debuggerPath). lldb-dap lookup: omniscript.debuggerPath -> <engine dir>\toolchain\bin -> omniscript.toolchain/$OMNISCRIPT_TOOLCHAIN (+/bin) -> <root>\dependencies\toolchain\llvm-mingw\bin -> PATH.
+VERIFIED (chat 8): THE EXTENSION DEBUGGER WORKS in VS Code (F5 / Debug lens): build with -g, lldb-dap, breakpoints, stepping, call stack, locals, on a big program (docs/examples/gb/emu.oms). Remaining flaws seen in the Variables panel: struct members named field0.., pointers untyped (bare 0x addresses), loop/if locals visible outside their block.
+EXTENSION FILES (done, chat 7; client side is final unless bugs): client/debug.js (NEW: DebugConfigurationProvider + DebugAdapterDescriptorFactory; builds `Osengine [--toolchain tc] [runArgs] -g --make -o %TEMP%\omogiscript-debug\<name>.<ts>.exe [engineArgs] <entry>` (entry via entryFor), then lldb-dap with {program: exe, args, cwd, console (default internalConsole), initCommands (stopOnEntry => `breakpoint set --name main --one-shot true`), env, sourceMap}; temp exe deleted on session end, >1 day old ones on startup; commands omogiscript.debugAot / debugJit / lensDebug; JIT mode = same native build (plan B2); a program path not ending in .oms is debugged as a ready exe), client/run.js (exports helpers to debug.js via require('./debug').activate(context, {cfg, resolveEngine, engineNotFound, entryFor, workspaceFolderFor, channel}); extra `$(debug) Debug` code lens), package.json v0.6.0 (contributes.debuggers type "omogiscript", breakpoints, commands, setting omogiscript.debuggerPath). lldb-dap lookup: omogiscript.debuggerPath -> <engine dir>\toolchain\bin -> omogiscript.toolchain/$OMOGISCRIPT_TOOLCHAIN (+/bin) -> <root>\dependencies\toolchain\llvm-mingw\bin -> PATH.
 VERIFIED (chat 8, after the phase 2 build): it COMPILED; in VS Code member names (h, shareWith, ...), typed pointers (win = W.Window, pen = C.Pen2D) and expandable structs work; step into / step out / breakpoints in `include`d files work. Console noise seen at the end of a -g build: "All nodes should be resolved!" + `!N = !DILocalVariable(...)` lines (variables whose struct type was built through createReplaceableCompositeType + replaceTemporary: orphaned cycle). FIX written (chat 8b): buildStruct now creates the struct with createStructType(no elements, uniqueIdentifier = LLVM name), caches it, builds members with the struct as scope, then builder_.replaceArrays(real, members). Re-check after rebuild that the message is gone (build still completed and ran fine with it, so it was non-fatal).
 TEMPLATE-STRING AOT BUGS: user said to ignore them for now.
-VERIFIED (chat 8c, screenshot of gb.os): `this` (expandable), locals, globals (N64.RDP_CI_SIZE, UI.IT_NUMBER, arrays) show in the Variables panel. Two flaws seen and FIXED in chat 8c (not yet rebuilt): (1) locals declared inside an `if (ok) {...}` body (banks, declared) were listed with garbage while stopped on the `if` line, because the lexical block started at the condition: blocks now cover only the BODY (for/while body, each then/else branch; the `for` keeps its own outer block for the loop variable); DebugBlockGuard got an idempotent close(). (2) compiler temp `__sw1` (switch) was listed: DebugInfo::declare now skips names starting with `__`. Known remaining: function-level locals declared later in the same block still show early (hoisted allocas), garbage until initialised.
+VERIFIED (chat 8c, screenshot of gb.oms): `this` (expandable), locals, globals (N64.RDP_CI_SIZE, UI.IT_NUMBER, arrays) show in the Variables panel. Two flaws seen and FIXED in chat 8c (not yet rebuilt): (1) locals declared inside an `if (ok) {...}` body (banks, declared) were listed with garbage while stopped on the `if` line, because the lexical block started at the condition: blocks now cover only the BODY (for/while body, each then/else branch; the `for` keeps its own outer block for the loop variable); DebugBlockGuard got an idempotent close(). (2) compiler temp `__sw1` (switch) was listed: DebugInfo::declare now skips names starting with `__`. Known remaining: function-level locals declared later in the same block still show early (hoisted allocas), garbage until initialised.
 *** DEBUGGER COMPLETE (chat 8e, user-confirmed): the phase 2 engine build runs without the "All nodes should be resolved!" message; Str.String shows as text via the type summary; Watch, step in/out, include-file breakpoints, locals, `this`, globals, typed pointers work. "Debug (JIT)" is deliberately the same native -g build as AOT and is now LABELLED that way (package.json titles/mode description, debug.js session name and header comment); new launch option `summaries` (default true) declared in package.json. ***
 KNOWN LIMITS (documented, accepted): a `let` shows garbage until its line has run (hoisted allocas); hidden class fields (vtable/parent) appear as fieldN; global names containing a dot cannot be used in Watch (use the Globals panel or `target variable`); generic-instance display names are mangled; no UEFI/Android debugging; no in-process JIT debugging (RTDyld COFF on Windows) - only an engine-hosted DAP debugger (plan B3) could debug exact --execute behaviour.
 OPEN (not debugger): the three AOT template-string failures (multi-line string whitespace collapse, backtick interpolation, backtick multiline + dedent); user asked to ignore them for now.
-VERIFIED (chat 8d, Watch panel in gb.os): `banks * 16384` and `len > declared` evaluate; editing a variable value in the Variables panel works (a bool-valued expression result cannot be edited: "true is not a valid integer"). FAILED, expected causes: `this.romBanks` (lldb evaluates with C rules: use `this->romBanks`), `data[0x143]` (try `data[323]`: DIL may not parse hex), `N64.VB_B[0]` (global names contain a dot, so `.` is parsed as member access: use the Globals panel, or the Debug Console command `` `target variable N64.VB_B``). Str.String expands: data, len, cap, arena{head,used,size,dtors}; null `arena` children show `<error: parent is NULL>` (normal). Language server: user tested it in VS Code and it works (tick).
+VERIFIED (chat 8d, Watch panel in gb.oms): `banks * 16384` and `len > declared` evaluate; editing a variable value in the Variables panel works (a bool-valued expression result cannot be edited: "true is not a valid integer"). FAILED, expected causes: `this.romBanks` (lldb evaluates with C rules: use `this->romBanks`), `data[0x143]` (try `data[323]`: DIL may not parse hex), `N64.VB_B[0]` (global names contain a dot, so `.` is parsed as member access: use the Globals panel, or the Debug Console command `` `target variable N64.VB_B``). Str.String expands: data, len, cap, arena{head,used,size,dtors}; null `arena` children show `<error: parent is NULL>` (normal). Language server: user tested it in VS Code and it works (tick).
 ADDED (chat 8d, client/debug.js, not yet run): SUMMARIES = [`type summary add -x "^(Str\\.)?String$" -s "${var.data%s} (len=${var.len}, cap=${var.cap})"`] prepended to initCommands unless the launch config has "summaries": false. If Str.String shows no text, the `data` member's DI type or the type name differs: check the type name via hover and adjust the regex.
 PHASE 2 ENGINE WORK (chat 8, WRITTEN, NOT YET COMPILED/RUN; copy over the originals, all CRLF except DebugInfo.* which are LF):
-  DebugInfo.h / DebugInfo.cpp (include/omniscript/Backends/LLVM/, src/Backends/LLVM/):
+  DebugInfo.h / DebugInfo.cpp (include/omogiscript/Backends/LLVM/, src/Backends/LLVM/):
     - noteStruct(llvmName, displayName, memberNames, memberTypeNames, span): registry (separate from IRGeneratorObjects' structMemberNames(), which only knows module objects and drives codegen lookups - do not mix). Members use real names (fallback fieldN); member type spellings -> DebugTypeHint via hintFromName (u8/uint*/size_t unsigned, bool, char*).
     - Struct DI is cached per llvm::StructType* (structs_), built with createReplaceableCompositeType + replaceTemporary (clang pattern) so self-referencing structs work. Struct display name = hint.name unless it ends with '*', else note display, else LLVM name.
     - Typed pointers: hint.name "T*" -> pointer to DI of T (char => text in lldb; bool/f32/f64/i8..u64 basics; named structs via structAliases_/StructType::getTypeByName). T** stays untyped.
@@ -27,49 +27,49 @@ PHASE 2 ENGINE WORK (chat 8, WRITTEN, NOT YET COMPILED/RUN; copy over the origin
   IRGenFunctions.cpp (generateFunctionBody): with -g, `this` is mirrored into an entry-block alloca "this.addr" (store at the current insert point) and declared as parameter 1 with hint "<prefix of function name before last '.'>*" (e.g. Str.String*); the SSA `this` in activeScope is unchanged.
   Not done on purpose: plain `{}` blocks (BlockExpression is only the program block), ClassExpression hidden fields (vtable/parent: noteStruct vectors are index-aligned to LLVM elements, "" = hidden -> fieldN), strings as char* (Kind::String hint left alone), generic-instance display names.
 (compile risks below were checked: it compiled) RISKS: LLVM 23 API: createReplaceableCompositeType/replaceTemporary(llvm::TempDIType(...)), createLexicalBlock, createPointerType(pointee, bits, 0, std::nullopt, name), DIScope::getFile(); Type::isPointer/isReference/getPointeeType exist per BaseType.h notes; `input->name`. If a struct's LLVM element count differs from the FunctionInputExpression count, names fall back to fieldN for the extra ones (no crash). Expected `this` hint works only if the method's LLVM name is "<Struct>.<method>" (else untyped pointer).
-NEXT (v11): 1) user builds, pastes compile errors; 2) debug emu.os again: check member names, typed pointers (win, root, nv: char*), `this` inside methods, block-scoped locals in loops/ifs, linked structures expand; 3) then optional: hidden class fields, strings, generic-instance names, watch/globals, include-file breakpoints, step/finish; 4) separate: AOT template-string bugs (see v9).
+NEXT (v11): 1) user builds, pastes compile errors; 2) debug emu.oms again: check member names, typed pointers (win, root, nv: char*), `this` inside methods, block-scoped locals in loops/ifs, linked structures expand; 3) then optional: hidden class fields, strings, generic-instance names, watch/globals, include-file breakpoints, step/finish; 4) separate: AOT template-string bugs (see v9).
 == STATUS (v10) ==
-VERIFIED (chat 7): bin\Release-windows-x86_64\toolchain\bin (the toolchain shipped next to Osengine.exe) CONTAINS lldb-dap.exe (752 KB), lldb.exe, liblldb.dll, lldb-server.exe, lldb-mi.exe, lldb-argdumper.exe, lldb-instr.exe. => the extension uses <engine dir>\toolchain\bin\lldb-dap.exe via the existing engine lookup (shared/engine.js; $OMNISCRIPT_TOOLCHAIN / --toolchain / setting override). No extra install needed. Step 1 of NEXT (v9) is DONE.
+VERIFIED (chat 7): bin\Release-windows-x86_64\toolchain\bin (the toolchain shipped next to Osengine.exe) CONTAINS lldb-dap.exe (752 KB), lldb.exe, liblldb.dll, lldb-server.exe, lldb-mi.exe, lldb-argdumper.exe, lldb-instr.exe. => the extension uses <engine dir>\toolchain\bin\lldb-dap.exe via the existing engine lookup (shared/engine.js; $OMOGISCRIPT_TOOLCHAIN / --toolchain / setting override). No extra install needed. Step 1 of NEXT (v9) is DONE.
 NEXT NOW: extension side X1-X3 (see NEXT v9 item 2). User must re-upload CONTEXT.txt (extension dump), run.js, package.json (+ shared/engine.js, client/ files if needed) at the start of the next chat; deliver package.json contributes.debuggers/breakpoints, client/debug.js, run.js hooks (commands, code lens), complete files, root-relative path comment first line.
 == STATUS (v9) ==
-*** ENGINE-SIDE -g WORKS (chat 7, verified by hand with lldb on docs/examples/test2.os built by `Osengine -g --make -o t.exe docs/examples/test2.os`; "AOT Compilation completed.") ***
+*** ENGINE-SIDE -g WORKS (chat 7, verified by hand with lldb on docs/examples/test2.oms built by `Osengine -g --make -o t.exe docs/examples/test2.oms`; "AOT Compilation completed.") ***
 VERIFIED in lldb (the lldb.exe in <exe dir>\toolchain\bin, i.e. bin\Release-windows-x86_64\toolchain\bin; llvm-dwarfdump.exe is NOT in that folder - use the dependencies\toolchain\llvm-mingw\bin one if needed):
-  - `breakpoint set --name testOwnedString` -> "t.exe`testOwnedString + 16 at test2.os:64:5" (prologue skipped, correct source line)
-  - `breakpoint set --file test2.os --line 98` (blank line) -> moved to the next statement line 100 (correct lldb behaviour)
-  - `run` stops at breakpoints; `bt` shows `testOwnedString at test2.os:64:5`, `main at test2.os:128:5`, then CRT frames; source listing with `->` marker is correct; `next` steps line by line (64->65->66 with columns).
-  - `frame variable` shows locals with types: `(Str.String) s = (field0 = 0x.., field1 = 4, field2 = 16, field3 = 0x..)`; values update after `s.set("omni")` (len 4, cap 16). Locals declared later in the function (e.g. `extra`) are already listed before their declaration line (allocas are hoisted, no lexical blocks) and show garbage until initialised.
+  - `breakpoint set --name testOwnedString` -> "t.exe`testOwnedString + 16 at test2.oms:64:5" (prologue skipped, correct source line)
+  - `breakpoint set --file test2.oms --line 98` (blank line) -> moved to the next statement line 100 (correct lldb behaviour)
+  - `run` stops at breakpoints; `bt` shows `testOwnedString at test2.oms:64:5`, `main at test2.oms:128:5`, then CRT frames; source listing with `->` marker is correct; `next` steps line by line (64->65->66 with columns).
+  - `frame variable` shows locals with types: `(Str.String) s = (field0 = 0x.., field1 = 4, field2 = 16, field3 = 0x..)`; values update after `s.set("omogi")` (len 4, cap 16). Locals declared later in the function (e.g. `extra`) are already listed before their declaration line (allocas are hoisted, no lexical blocks) and show garbage until initialised.
 KNOWN LIMITS seen (phase 2 list): struct members are named field0.. (need member-name registry: getStructMemberIndex impl / StructExpression.elementNames); no lexical blocks; `this` not described; pointers untyped; not yet tested: `step`/`finish` into calls, globals (PASS_COUNT/FAIL_COUNT via `target variable`), watchpoints, locals of loops/ifs, `include`d files (DILexicalBlockFile), generic instances, methods, lldb-dap itself.
-SEPARATE (not debugger) FINDINGS from running t.exe (AOT, after the snprintf fix): three checks FAIL in AOT: "multi-line regular string collapses whitespace", "backtick interpolation", "backtick multiline + dedent" (printed via Console.error). May be real AOT/engine bugs in template strings (maybe interpolation formatting under AOT, or the test source itself: the collapse test string in test2.os has no FROM and the user pasted it single-line). Investigate separately when the user asks; do not confuse with -g.
+SEPARATE (not debugger) FINDINGS from running t.exe (AOT, after the snprintf fix): three checks FAIL in AOT: "multi-line regular string collapses whitespace", "backtick interpolation", "backtick multiline + dedent" (printed via Console.error). May be real AOT/engine bugs in template strings (maybe interpolation formatting under AOT, or the test source itself: the collapse test string in test2.oms has no FROM and the user pasted it single-line). Investigate separately when the user asks; do not confuse with -g.
 NEXT (v9):
   1. Check lldb-dap exists next to lldb.exe: `dir bin\Release-windows-x86_64\toolchain\bin | findstr /i "lldb dap"` (also dependencies\toolchain\llvm-mingw\bin has lldb-dap.exe).
-  2. Extension side X1-X3 (needs CONTEXT.txt (extension dump), run.js, package.json re-uploaded): contributes.debuggers type "omniscript", client/debug.js (DebugConfigurationProvider: build with `-g --make -o <temp>.exe` via the engine lookup in shared/engine.js, then DebugAdapterDescriptorFactory returning DebugAdapterExecutable(lldb-dap) with launch config {program: exe, cwd, args, stopOnEntry}); commands "Debug (AOT)" and "Debug (JIT)" (JIT = same AOT temp exe, plan B2); code lens next to Run; sourceMap/path normalisation (X3) if breakpoints do not bind (DIFile paths are absolute native backslash form; lldb matched `test2.os` by basename fine).
+  2. Extension side X1-X3 (needs CONTEXT.txt (extension dump), run.js, package.json re-uploaded): contributes.debuggers type "omogiscript", client/debug.js (DebugConfigurationProvider: build with `-g --make -o <temp>.exe` via the engine lookup in shared/engine.js, then DebugAdapterDescriptorFactory returning DebugAdapterExecutable(lldb-dap) with launch config {program: exe, cwd, args, stopOnEntry}); commands "Debug (AOT)" and "Debug (JIT)" (JIT = same AOT temp exe, plan B2); code lens next to Run; sourceMap/path normalisation (X3) if breakpoints do not bind (DIFile paths are absolute native backslash form; lldb matched `test2.oms` by basename fine).
   3. Phase-2 engine work (optional, after extension works): struct member names, lexical blocks, `this`, typed pointers, strings as char* in lldb.
 == STATUS (v8) ==
 (v8 note, superseded by v9 above: first -g build compiled; os_snprintf link error fixed.)
 
-FIRST -g BUILD RESULT (chat 7): everything compiled; `Osengine -g --make -o t.exe docs/examples/test2.os` passed verifyModule and reached the linker; linker messages already name test2.os:38/45/131 => DWARF line info exists. Link failed on `undefined symbol: os_snprintf` (NOT -g related): template-string interpolation (IRGeneratorCodegen.cpp ~1692) always declared the JIT-only shim os_snprintf. FIX delivered: use "snprintf" when configs.mode != CompileMode::JIT (MinGW libmingwex provides it). Test program: docs/examples/test2.os (string tests: template strings, Str.String, StrView, switch on char*; uses `module X = import "standard/1/..."`).
+FIRST -g BUILD RESULT (chat 7): everything compiled; `Osengine -g --make -o t.exe docs/examples/test2.oms` passed verifyModule and reached the linker; linker messages already name test2.oms:38/45/131 => DWARF line info exists. Link failed on `undefined symbol: os_snprintf` (NOT -g related): template-string interpolation (IRGeneratorCodegen.cpp ~1692) always declared the JIT-only shim os_snprintf. FIX delivered: use "snprintf" when configs.mode != CompileMode::JIT (MinGW libmingwex provides it). Test program: docs/examples/test2.oms (string tests: template strings, Str.String, StrView, switch on char*; uses `module X = import "standard/1/..."`).
 Linker facts: bundled toolchain clang++ used with -fuse-ld=lld; fallbacks clang++/g++ on PATH (msys64 ucrt64 gcc 16.2); link line `-o t.exe t.o -luser32 -lgdi32 -lshell32 -lkernel32 -lntdll -L...`.
 NEXT (still): rebuild, run the -g build, `llvm-dwarfdump --debug-line/--debug-info t.exe`, lldb by hand (see v7 NEXT list).
 == STATUS (v7) ==
 Engine-side debug info (E1-E3) is FULLY WRITTEN, NOT YET COMPILED SUCCESSFULLY / RUN. Files delivered over chats 6-7 (user copies them over the originals; all keep CRLF except Engine.cpp):
-  NEW: DebugInfo.h (include/omniscript/Backends/LLVM/), DebugInfo.cpp (src/Backends/llvm/... next to IRGenerator.cpp; add to build).
+  NEW: DebugInfo.h (include/omogiscript/Backends/LLVM/), DebugInfo.cpp (src/Backends/llvm/... next to IRGenerator.cpp; add to build).
   EDITED: FileSpan.h/.cpp, ParseStatements.cpp, EngineConfigs.h, Engine.cpp, IRGenerator.h, IRGenerator.cpp, IRGeneratorCodegen.cpp, IRGenFunctions.cpp, IRGenAssignmentsAndGetters.cpp, LLVMAOTBackend.cpp.
   The first user compile (before IRGenerator.h was updated) failed only with the expected "DebugTypeHint does not name a type / debugInfo_ not declared" errors; they are fixed by the v7 IRGenerator.h (includes DebugInfo.h, member debugInfo_, finalizeDebugInfo(), codegenImpl()).
   Build layout seen in error paths: src/Backends/llvm/IRGenerator/*.cpp (IRGenControlFlow.cpp, IRGenFunctions.cpp, IRGenAssignmentsAndGetters.cpp ...). DebugInfo.cpp should live in src/Backends/llvm/ (or IRGenerator/) - make sure the build globs it (premake/CMake).
-IRGenerator.h v7: #include <omniscript/Backends/LLVM/DebugInfo.h>; private `std::unique_ptr<DebugInfo> debugInfo_;` right after `Module`; public finalizeDebugInfo() (after finalize()); public codegenImpl() (after codegen()).
+IRGenerator.h v7: #include <omogiscript/Backends/LLVM/DebugInfo.h>; private `std::unique_ptr<DebugInfo> debugInfo_;` right after `Module`; public finalizeDebugInfo() (after finalize()); public codegenImpl() (after codegen()).
 IRGeneratorCodegen.cpp v7: codegen() is now a thin wrapper (RAII restore of Builder debug location; location = debugInfo_->locationFor(insertBlock parent, expr span), kept as parent's if the span has no position) around codegenImpl() (the old body).
 LLVMAOTBackend.cpp v7: `irGen->finalizeDebugInfo();` right before verifyModule (after addMainFunction). JIT backend untouched.
 NEXT: 1) user builds; paste any compile errors (likely: DISourceLanguageName ctor, createStructType/createMemberType overloads, insertDeclare, Triple::isWindowsMSVCEnvironment, DebugLoc API).
-  2) test: `Osengine -g --make -o t.exe t.os`; run it; `llvm-dwarfdump --debug-line t.exe` and `--debug-info`; if verifyModule complains, paste the message (location/scope errors).
-  3) by hand: `lldb-dap`/`lldb` from dependencies\toolchain\llvm-mingw\bin: `b t.os:LINE`, run, `next`, `step`, `bt`, `frame variable`. Report what works.
+  2) test: `Osengine -g --make -o t.exe t.oms`; run it; `llvm-dwarfdump --debug-line t.exe` and `--debug-info`; if verifyModule complains, paste the message (location/scope errors).
+  3) by hand: `lldb-dap`/`lldb` from dependencies\toolchain\llvm-mingw\bin: `b t.oms:LINE`, run, `next`, `step`, `bt`, `frame variable`. Report what works.
   4) then extension X1-X3 (needs CONTEXT.txt, run.js, package.json re-uploaded).
 
 == STATUS (v2) ==
 DONE this project (extension side, not yet run in VS Code, only node --check + fake-layout test):
   - shared/engine.js is now integrated: server/server.js and client/run.js both use it (one engine lookup: setting ->
-    $OSENGINE_PATH/$OSENGINE -> $OMNISCRIPT_HOME/ROOT/TOOLCHAIN -> bin/Release-* walk-up -> PATH).
-    server: resolveEngine() wrapper (10 s cache of hits), request `omniscript/engineInfo`, notification `omniscript/engineChanged`.
-    run.js: status bar "Osengine <ver> (Release|Debug)", "Osengine: not found" -> command omniscript.selectEngine (user must add it
+    $OSENGINE_PATH/$OSENGINE -> $OMOGISCRIPT_HOME/ROOT/TOOLCHAIN -> bin/Release-* walk-up -> PATH).
+    server: resolveEngine() wrapper (10 s cache of hits), request `omogiscript/engineInfo`, notification `omogiscript/engineChanged`.
+    run.js: status bar "Osengine <ver> (Release|Debug)", "Osengine: not found" -> command omogiscript.selectEngine (user must add it
     to package.json contributes.commands) ; resolveDebugEngine -> engineLib.findDebugEngine; not-found prompt on run.
     User must also keep shared/ out of .vscodeignore.
   - Formatter and --diag-json exist (see CONTEXT.txt v12/v13).
@@ -82,7 +82,7 @@ NEXT: engine-side debug info (E1-E3 below). Engine source files were uploaded in
 REAL debuggers, for both execution modes:
   - AOT:  `Osengine --make` executables (native), debugged from VS Code.
   - JIT:  `Osengine --execute` runs, debugged from VS Code.
-Breakpoints, step in/over/out, call stack, locals/watch in the .os source files (including files pulled in by
+Breakpoints, step in/over/out, call stack, locals/watch in the .oms source files (including files pulled in by
 `include`). Must be launchable from the VS Code extension. The formatter was done first; the debugger comes after.
 
 == WHAT IS KNOWN, from files read in the previous chat (v1) ==
@@ -93,13 +93,13 @@ Engine (C++/LLVM, Windows 10, built to bin\Release-windows-x86_64\Osengine.exe):
 - `--debug` / `-d` = DEBUG LOGGING (config.diagnostics.debugMode; only the Debug build writes logs). NOT debug info. Plan: new flag `-g` / `--debug-info`.
 - Included files are lexed with their OWN path (Lexer(src, resolvedPath)), so tokens/spans carry the right filePath. One DIFile per distinct span.start.filePath.
 - JIT runs are CACHED (BuildCache; default on, --no-cache disables).
-- AOT links with a bundled llvm-mingw clang++ + lld (-fuse-ld=lld) from <exe dir>/toolchain/bin or $OMNISCRIPT_TOOLCHAIN, or PATH clang++/g++/ld.
+- AOT links with a bundled llvm-mingw clang++ + lld (-fuse-ld=lld) from <exe dir>/toolchain/bin or $OMOGISCRIPT_TOOLCHAIN, or PATH clang++/g++/ld.
   UEFI uses lld-link (/machine:x64 /subsystem:efi_application). Android: NDK clang wrapper.
 - Useful flags: --emit-ir, --keep-obj, --log-asm, --log-final-code, --no-cache, -O <0-3>, --output/-o, --toolchain <dir>, --target <os>,
-  --target-arch <arch>, --setup <android|linux>, --run (UEFI+QEMU). Options go BEFORE the .os file; everything after goes to the script.
-- Engine writes errors to ./omniscript_errors.log unless OMNISCRIPT_ERROR_LOG is set; OMNISCRIPT_NO_ERROR_LOG=1 disables it.
-- VS Code debugging is driven from the CLIENT (extension host), not the language server. Extension contributes debugger type "omniscript"
-  (package.json contributes.debuggers + breakpoints [{language:"omniscript"}]).
+  --target-arch <arch>, --setup <android|linux>, --run (UEFI+QEMU). Options go BEFORE the .oms file; everything after goes to the script.
+- Engine writes errors to ./omogiscript_errors.log unless OMOGISCRIPT_ERROR_LOG is set; OMOGISCRIPT_NO_ERROR_LOG=1 disables it.
+- VS Code debugging is driven from the CLIENT (extension host), not the language server. Extension contributes debugger type "omogiscript"
+  (package.json contributes.debuggers + breakpoints [{language:"omogiscript"}]).
 
 == WHAT IS KNOWN (v2, from the files uploaded in this chat) ==
 Files received: Statement.h, ParseStatements.cpp, Parser.cpp, FileSpan.h, Expression.h, IRGenerator.h, IRGenerator.cpp, IRGeneratorCodegen.cpp,
@@ -164,13 +164,13 @@ E3 BACKENDS:
  - Hybrid mode (config.isHybridMode) emits an AOT .o via emitAOTOutput(cloneModule()).
 
 == WHAT IS KNOWN (v3, from the third batch of files + the user's console output) ==
-VERSIONS: `Osengine --version` -> "Omniscript version 1.0.0" (the VERSION constant lives in include\omniscript\Engine.h).
+VERSIONS: `Osengine --version` -> "Omogiscript version 1.0.0" (the VERSION constant lives in include\omogiscript\Engine.h).
  `llvm-config --version` -> 23.1.5 (NEWER than Claude's training knowledge: DO NOT write DIBuilder code from memory; check the real
  headers in dependencies\llvm\include\llvm\IR\DIBuilder.h, DebugInfoMetadata.h, and Module flags; at least DbgRecord-era API (LLVM 19+) applies:
  DIBuilder::insertDeclare returns DbgInstPtr, no dbg.declare intrinsics). Ask the user to paste the signatures of createCompileUnit, createFile,
  createFunction, createLexicalBlock, createAutoVariable/createParameterVariable, insertDeclare, createBasicType, createPointerType,
  createStructType/createMemberType, createArrayType if anything fails to compile.
-TOOLCHAIN: bundled llvm-mingw is at C:\dev\omniscript\omniscript\dependencies\toolchain\llvm-mingw (folders: aarch64-w64-mingw32, armv7-w64-mingw32,
+TOOLCHAIN: bundled llvm-mingw is at C:\dev\omogiscript\omogiscript\dependencies\toolchain\llvm-mingw (folders: aarch64-w64-mingw32, armv7-w64-mingw32,
  bin, busybox, i686-w64-mingw32, include, lib, python, share, x86_64-w64-mingw32). So Windows AOT = MinGW triple (x86_64-w64-mingw32) => DWARF, not CodeView.
  `bin` contents NOT listed yet: need `dir ...\llvm-mingw\bin | findstr /i "lldb gdb dap"` to see if lldb / lldb-dap / gdb exist.
 FILESPAN BUG (important for E1): FileSpan::isValid() in FileSpan.cpp is `start.line >= 0 && end.line >= 0` on size_t => ALWAYS TRUE.
@@ -217,10 +217,10 @@ BaseType.h (Type): fields kind (Kind enum, TypeKind.h), returnType, elementType,
  isChar()/isString()/isBool()/isPointer()/isFixedArray()/isDynamicArray()/isStruct()/isClass()/isFunction()/isReference()/isNullable()/isSmartPointer(), getSize() (bits),
  getName(), getKind(), getElementType()/getPointeeType()/getReturnType(). Struct/class member lists are NOT in Type (they live in StructExpression/ClassExpression and
  llvm::StructType); DIType for user types must be built from the struct declarations (need StructExpression.h and where struct layouts are registered).
- Kind list is in include/omniscript/Types/TypeKind.h (NOT seen): needed for the DIBasicType mapping (encodings: signed, unsigned, float, boolean, UTF char).
+ Kind list is in include/omogiscript/Types/TypeKind.h (NOT seen): needed for the DIBasicType mapping (encodings: signed, unsigned, float, boolean, UTF char).
 WHERE `let` CODEGEN LIVES: a VS Code search for `<VariableAssignment>` (screenshot) lists the IRGenerator pieces: IRGenAssignmentsAndGetters.cpp (src\Backends\...,
  the one that creates the local alloca / global for a variable: THIS is where DILocalVariable + insertDeclare goes), IRGenControlFlow.cpp, IRGeneratorCodegen.cpp,
- IRGenFunctions.cpp, IRGenerator.h (`std::shared_ptr<VariableAssignment> stat...` decl), AssignmentExpression.h (VariableAssignment class, include\omniscript\...),
+ IRGenFunctions.cpp, IRGenerator.h (`std::shared_ptr<VariableAssignment> stat...` decl), AssignmentExpression.h (VariableAssignment class, include\omogiscript\...),
  AssignmentsAndGetterStatements.cpp (parser-side statement). Files seen so far: all of these except IRGenAssignmentsAndGetters.cpp, IRGenControlFlow.cpp, AssignmentExpression.h.
 
 == WHAT IS KNOWN (v5, from IRGenAssignmentsAndGetters.cpp, IRGenControlFlow.cpp, FunctionDeclaration.cpp, AssignmentExpression.h, StructExpression.h, TypeKind.h, ClassExpression.h) ==
@@ -240,7 +240,7 @@ WHERE `let` CODEGEN LIVES: a VS Code search for `<VariableAssignment>` (screensh
    (implementation NOT seen). Kind enum (TypeKind.h): Bool, Char/Char16/Char32, Size_t, Int8..Int1024/BigInt, UInt8..UInt1024, Half/Float/Double/FP128/X86_FP80/PPC_FP128, Struct/Class/Enum/Array/Vector,
    Pointer/Reference, Function, String/Utf8/Utf16/Utf32, FixedArray/DynamicArray/HeterogeneousArray, UserDefined, Generic, UniquePtr/SharedPtr/WeakPtr, Nullable etc.
 IMPLEMENTATION DECISIONS (v5, being written now; see STATUS):
- - New files include/omniscript/Backends/llvm/DebugInfo.h + src/Backends/.../DebugInfo.cpp: class DebugInfo wraps llvm::DIBuilder (all LLVM-version-sensitive calls isolated there:
+ - New files include/omogiscript/Backends/llvm/DebugInfo.h + src/Backends/.../DebugInfo.cpp: class DebugInfo wraps llvm::DIBuilder (all LLVM-version-sensitive calls isolated there:
    createCompileUnit (LLVM 21+ takes DISourceLanguageName), insertDeclare position argument).
  - IRGenerator owns `std::unique_ptr<DebugInfo> debugInfo_` (created at the end of the IRGenerator constructor when configs.aot.generateDebugInfo); codegen() becomes a thin wrapper
    (old body renamed codegenImpl) that applies the expression's span as the current debug location and RESTORES the parent's location on exit.
@@ -254,15 +254,15 @@ IMPLEMENTATION DECISIONS (v5, being written now; see STATUS):
 
 == WHAT IS KNOWN / DECIDED (v6, chat 6: files Engine.cpp, IRGenFunctions.cpp, IRGenAssignmentsAndGetters.cpp, ParseStatements.cpp, DIBuilder.h, BuildCache.h, EngineConfigs.h, IRGenerator.cpp, FileSpan.cpp/.h) ==
 LINE ENDINGS: all files are CRLF except Engine.cpp (LF). IRGenFunctions/IRGenAssignments are UTF-8 with non-ASCII. Edits were done with a python script that preserves CRLF; keep doing that.
-INCLUDE PATHS seen: <omniscript/Backends/LLVM/IRGenerator.h> (casing varies llvm/LLVM in sources), <omniscript/FileSpan.h>, <omniscript/Types/DerivedTypes.h>, <omniscript/Expressions/...>, <omniscript/Statements/...>. Path of BaseType.h (Type) still UNKNOWN: DebugInfo.h therefore does NOT use Type; it takes llvm::Type* + DebugTypeHint.
+INCLUDE PATHS seen: <omogiscript/Backends/LLVM/IRGenerator.h> (casing varies llvm/LLVM in sources), <omogiscript/FileSpan.h>, <omogiscript/Types/DerivedTypes.h>, <omogiscript/Expressions/...>, <omogiscript/Statements/...>. Path of BaseType.h (Type) still UNKNOWN: DebugInfo.h therefore does NOT use Type; it takes llvm::Type* + DebugTypeHint.
 CONFIG: AOTConfig::generateDebugInfo DEFAULTS TO TRUE (so it cannot be the -g switch). Added Config::debugInfo (EngineConfigs.h, top-level, next to keepIntermediateFiles). debugMode (--debug/-d) stays logging.
 ENGINE.CPP FACTS: options live in ArgumentParser::argHandlers (map name -> lambda(Config&, std::span<char*>&) returning ParseResult); plain flags are also an if/else chain in parseArguments; unknown-option suggestions use argHandlers keys + otherOptions[].
   Added handlers "-g" and "--debug-info" (set config.debugInfo). After the parse loop: debugInfo && no -O/--optimization-level (hasFlag) => optimization.level = 0. cacheSettings() now includes config.debugInfo (so -g and non-g builds never share a cache entry; JIT -g therefore needs no cache bypass). Help line added.
   runImpl: useCache = !g_noCache && (aotCache || JIT) && !hybrid && !logFinalCode && !hotReload && filePath!="-"; BuildCache::begin(dir, cacheSettings(config), compilerStamp()). AOT cache compares output hash.
 E1 DONE: FileSpan::hasPosition() (start.line != (size_t)-1 && != 0 && end.line != (size_t)-1); ParseStatements.cpp parseStatement end: `if (statement && !statement->getSpan().hasPosition()) statement->setSpan(span);`. RISK: declaredAfter()/noteVariableDeclaration "declared later" checks and error locations now see real spans; if valid programs start erroring, investigate there.
-DEBUGINFO CLASS (include/omniscript/Backends/LLVM/DebugInfo.h, src/Backends/LLVM/DebugInfo.cpp):
+DEBUGINFO CLASS (include/omogiscript/Backends/LLVM/DebugInfo.h, src/Backends/LLVM/DebugInfo.cpp):
   - DebugTypeHint {name,isUnsigned,isBool,isChar}; makeDebugTypeHint(shared_ptr<Type>) is DEFINED in IRGenAssignmentsAndGetters.cpp (after isUnsignedKind) and forward-declared in IRGenFunctions.cpp.
-  - ctor(Module&, mainFile, optimized): module flags "Debug Info Version", "CodeView"=1 if MSVC triple else "Dwarf Version"=4 (Max); CU language DW_LANG_C11 (lldb evaluates with C support), producer "Omniscript".
+  - ctor(Module&, mainFile, optimized): module flags "Debug Info Version", "CodeView"=1 if MSVC triple else "Dwarf Version"=4 (Max); CU language DW_LANG_C11 (lldb evaluates with C support), producer "Omogiscript".
   - LAZY subprograms: subprogramFor(F, span) creates DISubprogram on first use (name from noteFunction() else LLVM name; line from note/span; adds fn attr frame-pointer=all). So __top_level__, methods, generic instances need no registration.
   - noteFunction(mangled, display, span) called from compileAllFunctionBodies (IRGenerator.cpp). enterFunction(F, firstBodySpan) -> DebugLoc at function line, used at top of generateFunctionBody with an RAII struct restoring the outer location.
   - locationFor(F, span): empty DebugLoc if span has no position; code from `include`d files uses DILexicalBlockFile(subprogram, DIFile).
@@ -281,7 +281,7 @@ Engine work (needed for ANY real debugger, shared by JIT and AOT):
       (see fix idea above); make sure each Statement::express() copies the span to the returned Expression and that call/binary/member/etc
       expression nodes get their start token span in the parser. Verify nothing else breaks (formatter uses statementRanges_, unaffected).
   E2. DIBuilder in IRGenerator: define setupDebugInfo() (called from initialize() when config.aot.generateDebugInfo): DIBuilder, DICompileUnit
-      (language DW_LANG_C or a custom id; producer "Omniscript"; isOptimized=false), one DIFile per distinct span.start.filePath (absolute, normalised
+      (language DW_LANG_C or a custom id; producer "Omogiscript"; isOptimized=false), one DIFile per distinct span.start.filePath (absolute, normalised
       like VS Code expects), module flags "Debug Info Version"=DEBUG_METADATA_VERSION and "Dwarf Version"=4/5 (or CodeView), DISubprogram per function/method/lambda/generic instance
       (setSubprogram), DILexicalBlock per scope, SetCurrentDebugLocation in codegen() (restore after), DILocalVariable + insertDeclare for params/locals
       (alloca-based), DIType for u8..u64/i8..i64/f32/f64/bool/char, pointers, fixed arrays, structs/classes, strings; builder->SetCurrentDebugLocation({}) for
@@ -290,7 +290,7 @@ Engine work (needed for ANY real debugger, shared by JIT and AOT):
       "frame-pointer"="all" on functions, BuildCache bypassed (JIT). Keep `--debug` (logging) as is. Engine.cpp parseArguments needs the flag.
   E4. defer/arena/closures/async lowering: generated code gets line 0 or the statement's line, never garbage.
 AOT debugger (Track A):
-  - Build: `Osengine -g -O0 --make -o <out>.exe file.os` (+ --toolchain etc. from the extension settings).
+  - Build: `Osengine -g -O0 --make -o <out>.exe file.oms` (+ --toolchain etc. from the extension settings).
   - Debug it with an existing adapter: lldb-dap (ships with LLVM; check the bundled llvm-mingw toolchain folder - not yet listed) or gdb DAP/MI.
     Extension registers a DebugAdapterDescriptorFactory returning DebugAdapterExecutable(lldb-dap path). VERIFY FIRST: lldb on a PE/COFF exe with DWARF.
     Alternative: MSVC-style target + CodeView/PDB + cppvsdbg (needs lld-link /debug and a different CRT story).
@@ -301,13 +301,13 @@ JIT debugger (Track B), in order of preference:
       full debugger to write, cannot step native C. Decide only if native debug info is unreliable on Windows.
   Recommendation (unchanged): E1-E3, then Track A (AOT), then B2 on Windows (B1 elsewhere).
 Extension work (after the engine emits debug info):
-  X1. package.json: contributes.debuggers { type "omniscript", label, languages ["omniscript"], configurationAttributes (program/entry, mode "aot"|"jit", args,
-      cwd, target, stopOnEntry, engineArgs, toolchain), initialConfigurations, configurationSnippets } + contributes.breakpoints [{language:"omniscript"}].
-  X2. client/debug.js: DebugConfigurationProvider.resolveDebugConfiguration (defaults from the active .os via entryFor(); build with -g under a progress
-      notification; surface diagnostics) and DebugAdapterDescriptorFactory (lldb-dap/gdb path from omniscript.debuggerPath; auto-detect in the toolchain folder).
-      Commands "OmniScript: Debug (JIT)" / "Debug (AOT)", code lens "Debug" next to Run (run.js already has code lenses, entryFor(), engineLib, runMode).
+  X1. package.json: contributes.debuggers { type "omogiscript", label, languages ["omogiscript"], configurationAttributes (program/entry, mode "aot"|"jit", args,
+      cwd, target, stopOnEntry, engineArgs, toolchain), initialConfigurations, configurationSnippets } + contributes.breakpoints [{language:"omogiscript"}].
+  X2. client/debug.js: DebugConfigurationProvider.resolveDebugConfiguration (defaults from the active .oms via entryFor(); build with -g under a progress
+      notification; surface diagnostics) and DebugAdapterDescriptorFactory (lldb-dap/gdb path from omogiscript.debuggerPath; auto-detect in the toolchain folder).
+      Commands "OmogiScript: Debug (JIT)" / "Debug (AOT)", code lens "Debug" next to Run (run.js already has code lenses, entryFor(), engineLib, runMode).
   X3. sourceMap handling (relative/absolute, case and backslash differences on Windows).
-  X4. Later: lldb data formatters for OmniScript strings/arrays/structs/classes/closures; UEFI via QEMU -s -S + gdb remote; Android via adb (out of scope).
+  X4. Later: lldb data formatters for OmogiScript strings/arrays/structs/classes/closures; UEFI via QEMU -s -S + gdb remote; Android via adb (out of scope).
 
 == FILES STILL NEEDED FROM THE USER (v7) ==
   1. Compile errors / verifyModule output / dwarfdump output after the first -g build (see NEXT in STATUS v7).

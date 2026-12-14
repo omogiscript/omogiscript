@@ -1,11 +1,11 @@
-#include <omniscript/Frontend/Lexer.h>
-#include <omniscript/Frontend/Tokens.h>
-#include <omniscript/Core/Console.h>
+#include <omogiscript/Frontend/Lexer.h>
+#include <omogiscript/Frontend/Tokens.h>
+#include <omogiscript/Core/Console.h>
 #include <stdexcept>
 #include <cctype>
 #include <string>
 
-namespace Omniscript {
+namespace Omogiscript {
 
 namespace {
 
@@ -268,4 +268,4 @@ Token Lexer::parseBigIntLiteral() {
     return Token(TokenTypes::BigInt, std::string("0"), startLine, startColumn, sourceFilePath_);
 }
 
-} // namespace Omniscript
+} // namespace Omogiscript

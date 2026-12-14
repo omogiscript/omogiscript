@@ -5,7 +5,7 @@ This project is in **early development** and not ready for general use. APIs and
 
 ## Overview
 
-**OS** (formerly OmniScript) is a modern systems programming language that combines the performance of compiled languages with the flexibility of just-in-time compilation. It supports both ahead-of-time (AOT) and just-in-time (JIT) compilation modes.
+**OS** (formerly OmogiScript) is a modern systems programming language that combines the performance of compiled languages with the flexibility of just-in-time compilation. It supports both ahead-of-time (AOT) and just-in-time (JIT) compilation modes.
 
 ## Key Features
 
@@ -82,15 +82,15 @@ function main() => i32 {
 
 This language is in active development. Feedback, ideas, and discussion are very welcome!
 
-- **GitHub Repository**: [OS Language](https://github.com/0m0g1/omniscript)
-- **Language Server**: [OmniScript Language Server](https://github.com/0m0g1/omniscript-language-server)
-- **Temporary Documentation**: [Current docs](https://github.com/0m0g1/omniscript/blob/main/docs/internal/temp.md)
+- **GitHub Repository**: [OS Language](https://github.com/omogiscript/omogiscript)
+- **Language Server**: [OmogiScript Language Server](https://github.com/omogiscript/omogiscript)
+- **Temporary Documentation**: [Current docs](https://github.com/omogiscript/omogiscript/blob/main/docs/internal/temp.md)
 
 ## Syntax Highlighting
 
 To enable syntax highlighting in VSCode:
 
-1. Download the [OmniScript Language Server](https://github.com/0m0g1/omniscript-language-server)
+1. Download the [OmogiScript Language Server](https://github.com/omogiscript/omogiscript)
 2. Open VSCode
 3. Run: `Developer: Install Extension from Location`
 4. Select the downloaded folder

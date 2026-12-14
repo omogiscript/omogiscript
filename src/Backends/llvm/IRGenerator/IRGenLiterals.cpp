@@ -1,11 +1,11 @@
 #if defined(__SSE2__) || defined(_M_X64)
 #include <emmintrin.h>
 #endif
-#include <omniscript/Backends/LLVM/IRGenerator.h>
-#include <omniscript/Expressions/CastExpression.h>
-#include <omniscript/Expressions/LiteralExpressions.h>
+#include <omogiscript/Backends/LLVM/IRGenerator.h>
+#include <omogiscript/Expressions/CastExpression.h>
+#include <omogiscript/Expressions/LiteralExpressions.h>
 
-namespace Omniscript {
+namespace Omogiscript {
 llvm::Value* IRGenerator::codegenPrimitive(std::shared_ptr<Expression> value, SymbolTableType scope) {
     if (auto integer8 = std::dynamic_pointer_cast<Integer<int8_t>>(value)) {
         return create8BitInteger(integer8->getValue());

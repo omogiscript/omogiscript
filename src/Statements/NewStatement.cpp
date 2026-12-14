@@ -1,15 +1,15 @@
 // NewStatement.cpp
-#include <omniscript/Statements/NewStatement.h>
-#include <omniscript/Statements/CallableStatement.h>     // ObjectConstructorStatement
-#include <omniscript/Expressions/NewExpression.h>
-#include <omniscript/Expressions/BlockExpression.h>
-#include <omniscript/Expressions/StructExpression.h>     // InstanceExpression
-#include <omniscript/Core/Core.h>
-#include <omniscript/Core/utils.h>
-#include <omniscript/Types/Types.h>   // resolveType
+#include <omogiscript/Statements/NewStatement.h>
+#include <omogiscript/Statements/CallableStatement.h>     // ObjectConstructorStatement
+#include <omogiscript/Expressions/NewExpression.h>
+#include <omogiscript/Expressions/BlockExpression.h>
+#include <omogiscript/Expressions/StructExpression.h>     // InstanceExpression
+#include <omogiscript/Core/Core.h>
+#include <omogiscript/Core/utils.h>
+#include <omogiscript/Types/Types.h>   // resolveType
 #include <set>
 
-namespace Omniscript {
+namespace Omogiscript {
 
 std::shared_ptr<Expression> NewStatement::express(SymbolTableType scope) {
     static int counter = 0;
@@ -90,4 +90,4 @@ std::shared_ptr<Expression> NewStatement::express(SymbolTableType scope) {
     return result;
 }
 
-} // namespace Omniscript
+} // namespace Omogiscript

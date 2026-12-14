@@ -2,7 +2,7 @@
 #   powershell -ExecutionPolicy Bypass -File tests\probes\diagjson\test.ps1
 param([string]$Compiler = ".\bin\Release-windows-x86_64\Osengine.exe")
 
-$file = "tests/probes/diagjson/text_plus_number.os"
+$file = "tests/probes/diagjson/text_plus_number.oms"
 $lines = & $Compiler --dry --diag-json $file 2>$null
 $diag = $lines | Where-Object { $_ -like '{*' } | ForEach-Object { $_ | ConvertFrom-Json } |
         Where-Object { $_.message -like 'Cannot add a number to a text literal*' } | Select-Object -First 1

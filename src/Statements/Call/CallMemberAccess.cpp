@@ -1,6 +1,6 @@
 #include "CallInternal.h"
 
-namespace Omniscript {
+namespace Omogiscript {
 
 std::shared_ptr<Expression> Call::handleMemberAccessCall(
     std::shared_ptr<Statement> memberAccess, SymbolTableType scope) {

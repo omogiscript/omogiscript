@@ -1,0 +1,1231 @@
+{
+  "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+  "name": "OmogiScript",
+  "scopeName": "source.omogiscript",
+  "fileTypes": [
+    "os"
+  ],
+  "patterns": [
+    {
+      "include": "#shebang"
+    },
+    {
+      "include": "#statements"
+    }
+  ],
+  "repository": {
+    "comments": {
+      "patterns": [
+        {
+          "name": "comment.line.double-slash.documentation.omogiscript",
+          "match": "///(?!/).*$"
+        },
+        {
+          "name": "comment.line.double-slash.omogiscript",
+          "match": "//.*$"
+        },
+        {
+          "include": "#block-comment"
+        }
+      ]
+    },
+    "block-comment": {
+      "name": "comment.block.omogiscript",
+      "begin": "/\\*",
+      "end": "\\*/",
+      "patterns": [
+        {
+          "include": "#block-comment"
+        }
+      ]
+    },
+    "shebang": {
+      "name": "comment.line.shebang.omogiscript",
+      "match": "\\A#!.*$"
+    },
+    "strings": {
+      "patterns": [
+        {
+          "name": "string.quoted.double.triple.raw.omogiscript",
+          "begin": "(?<!\\w)r\"\"\"",
+          "end": "\"\"\""
+        },
+        {
+          "name": "string.quoted.double.raw.omogiscript",
+          "begin": "(?<!\\w)r\"",
+          "end": "\""
+        },
+        {
+          "name": "string.quoted.single.raw.omogiscript",
+          "begin": "(?<!\\w)r'",
+          "end": "'|$"
+        },
+        {
+          "name": "string.quoted.other.backtick.raw.omogiscript",
+          "begin": "(?<!\\w)r`",
+          "end": "`"
+        },
+        {
+          "name": "string.quoted.double.triple.omogiscript",
+          "begin": "\"\"\"",
+          "end": "\"\"\"",
+          "patterns": [
+            {
+              "name": "constant.character.escape.omogiscript",
+              "match": "\\\\."
+            }
+          ]
+        },
+        {
+          "name": "string.quoted.single.triple.omogiscript",
+          "begin": "'''",
+          "end": "'''",
+          "patterns": [
+            {
+              "name": "constant.character.escape.omogiscript",
+              "match": "\\\\."
+            }
+          ]
+        },
+        {
+          "name": "string.quoted.other.backtick.triple.omogiscript",
+          "begin": "```",
+          "end": "```",
+          "patterns": [
+            {
+              "name": "constant.character.escape.omogiscript",
+              "match": "\\\\."
+            }
+          ]
+        },
+        {
+          "name": "string.quoted.double.omogiscript",
+          "begin": "\"",
+          "end": "\"",
+          "patterns": [
+            {
+              "name": "constant.character.escape.omogiscript",
+              "match": "\\\\."
+            }
+          ]
+        },
+        {
+          "name": "string.quoted.single.char.omogiscript",
+          "begin": "'",
+          "end": "'|$",
+          "patterns": [
+            {
+              "name": "constant.character.escape.omogiscript",
+              "match": "\\\\."
+            }
+          ]
+        },
+        {
+          "name": "string.quoted.other.backtick.omogiscript",
+          "begin": "`",
+          "end": "`",
+          "patterns": [
+            {
+              "name": "constant.character.escape.omogiscript",
+              "match": "\\\\."
+            },
+            {
+              "name": "meta.template.expression.omogiscript",
+              "begin": "\\$\\{",
+              "end": "\\}",
+              "beginCaptures": {
+                "0": {
+                  "name": "punctuation.definition.template-expression.begin.omogiscript"
+                }
+              },
+              "endCaptures": {
+                "0": {
+                  "name": "punctuation.definition.template-expression.end.omogiscript"
+                }
+              },
+              "contentName": "meta.embedded.line.omogiscript",
+              "patterns": [
+                {
+                  "include": "#statements"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "type-core": {
+      "patterns": [
+        {
+          "include": "#comments"
+        },
+        {
+          "name": "keyword.control.can.omogiscript",
+          "match": "\\bcan\\b(?=\\s+[A-Za-z_])"
+        },
+        {
+          "name": "keyword.control.extends.omogiscript",
+          "match": "\\bextends\\b"
+        },
+        {
+          "match": "\\b(align)\\s*(\\()\\s*(\\d+)\\s*(\\))",
+          "captures": {
+            "1": {
+              "name": "storage.modifier.omogiscript"
+            },
+            "2": {
+              "name": "meta.brace.round.omogiscript"
+            },
+            "3": {
+              "name": "constant.numeric.integer.omogiscript"
+            },
+            "4": {
+              "name": "meta.brace.round.omogiscript"
+            }
+          }
+        },
+        {
+          "name": "storage.modifier.omogiscript",
+          "match": "\\bvolatile\\b"
+        },
+        {
+          "include": "#fn-type"
+        },
+        {
+          "include": "#generic-args-type"
+        },
+        {
+          "name": "keyword.type.omogiscript",
+          "match": "\\b(?:int|int8|int16|int32|int64|int128|int256|int512|int1024|i8|i16|i32|i64|i128|i256|i512|i1024|BigInt|bigint|uint|uint8|uint16|uint32|uint64|uint128|uint256|uint512|uint1024|u8|u16|u32|u64|u128|u256|u512|u1024|usize|size_t|bool|char|char16|char32|void|any|variant|string|utf8|utf16|utf32|half|f16|float|f32|double|f64|f80|f128|fp128|long_double|x86_fp80|x86_80bit|x87_FP80|Intel_FP80|ppc_fp128|PPC_double_extended|PPC_F128|PPC_Quad)\\b"
+        },
+        {
+          "name": "entity.name.type.parameter.omogiscript",
+          "match": "\\b[A-Za-z_]\\w*\\b(?=\\s+extends\\b)"
+        },
+        {
+          "match": "\\b([A-Za-z_]\\w*)\\s*(\\.)(?=\\s*[A-Za-z_])",
+          "captures": {
+            "1": {
+              "name": "entity.name.namespace.omogiscript"
+            },
+            "2": {
+              "name": "punctuation.accessor.omogiscript"
+            }
+          }
+        },
+        {
+          "name": "entity.name.type.omogiscript",
+          "match": "\\b[A-Za-z_]\\w*\\b"
+        },
+        {
+          "name": "keyword.array.omogiscript",
+          "match": "\\[\\s*(?:\\d[\\d_]*|[A-Za-z_]\\w*)?\\s*\\]"
+        },
+        {
+          "name": "keyword.pointer.omogiscript",
+          "match": "\\*+"
+        },
+        {
+          "name": "keyword.reference.omogiscript",
+          "match": "&+"
+        },
+        {
+          "name": "keyword.optional.omogiscript",
+          "match": "\\?"
+        },
+        {
+          "name": "punctuation.separator.arrow.omogiscript",
+          "match": "=>"
+        },
+        {
+          "name": "punctuation.separator.union.omogiscript",
+          "match": "\\|"
+        },
+        {
+          "name": "punctuation.separator.comma.omogiscript",
+          "match": ","
+        },
+        {
+          "name": "punctuation.definition.variadic.omogiscript",
+          "match": "\\.\\.\\."
+        },
+        {
+          "include": "#ctor-args"
+        }
+      ]
+    },
+    "fn-type": {
+      "name": "meta.type.function.omogiscript",
+      "begin": "\\b(fn|closure)\\b\\s*(\\()",
+      "end": "\\)",
+      "beginCaptures": {
+        "1": {
+          "name": "storage.type.function.omogiscript"
+        },
+        "2": {
+          "name": "meta.brace.round.omogiscript"
+        }
+      },
+      "endCaptures": {
+        "0": {
+          "name": "meta.brace.round.omogiscript"
+        }
+      },
+      "patterns": [
+        {
+          "match": "(?<![\\w.])([A-Za-z_]\\w*)\\s*(:)",
+          "captures": {
+            "1": {
+              "name": "variable.parameter.omogiscript"
+            },
+            "2": {
+              "name": "punctuation.separator.key-value"
+            }
+          }
+        },
+        {
+          "include": "#type-core"
+        }
+      ]
+    },
+    "generic-args-type": {
+      "name": "meta.generic.omogiscript",
+      "begin": "<",
+      "end": ">",
+      "beginCaptures": {
+        "0": {
+          "name": "punctuation.definition.generic.begin.omogiscript"
+        }
+      },
+      "endCaptures": {
+        "0": {
+          "name": "punctuation.definition.generic.end.omogiscript"
+        }
+      },
+      "patterns": [
+        {
+          "include": "#type-core"
+        }
+      ]
+    },
+    "paren-type": {
+      "begin": "\\G\\(",
+      "end": "\\)",
+      "beginCaptures": {
+        "0": {
+          "name": "meta.brace.round.omogiscript"
+        }
+      },
+      "endCaptures": {
+        "0": {
+          "name": "meta.brace.round.omogiscript"
+        }
+      },
+      "patterns": [
+        {
+          "include": "#type-core"
+        }
+      ]
+    },
+    "ctor-args": {
+      "begin": "\\(",
+      "end": "\\)",
+      "beginCaptures": {
+        "0": {
+          "name": "meta.brace.round.omogiscript"
+        }
+      },
+      "endCaptures": {
+        "0": {
+          "name": "meta.brace.round.omogiscript"
+        }
+      },
+      "patterns": [
+        {
+          "include": "#statements"
+        }
+      ]
+    },
+    "type-annotation": {
+      "name": "meta.type.annotation.omogiscript",
+      "begin": "(?<=:)[ \\t]*(?=(?:\\b(?:int|int8|int16|int32|int64|int128|int256|int512|int1024|i8|i16|i32|i64|i128|i256|i512|i1024|BigInt|bigint|uint|uint8|uint16|uint32|uint64|uint128|uint256|uint512|uint1024|u8|u16|u32|u64|u128|u256|u512|u1024|usize|size_t|bool|char|char16|char32|void|any|variant|string|utf8|utf16|utf32|half|f16|float|f32|double|f64|f80|f128|fp128|long_double|x86_fp80|x86_80bit|x87_FP80|Intel_FP80|ppc_fp128|PPC_double_extended|PPC_F128|PPC_Quad)\\b|\\bvolatile\\b|\\b(?:fn|closure)\\b|(?![A-Z][A-Z0-9_]+\\b(?!\\s*\\.))(?>[A-Z]\\w*)(?!\\s*\\()|[a-z_]\\w*(?:\\.\\w+)*(?=[*&?<\\[])))",
+      "end": "(?=\\s*(?:=(?!>)|[;,){}]|//|/\\*))|$",
+      "patterns": [
+        {
+          "include": "#type-core"
+        }
+      ]
+    },
+    "variable-declaration": {
+      "patterns": [
+        {
+          "name": "meta.variable.declaration.omogiscript",
+          "begin": "\\b(let|var)\\b\\s+([A-Za-z_]\\w*)\\s*(:)\\s*",
+          "end": "(?=\\s*(?:=(?!>)|[;,){}]|//|/\\*))|$",
+          "beginCaptures": {
+            "1": {
+              "name": "storage.type.declaration.omogiscript"
+            },
+            "2": {
+              "name": "variable.other.readwrite.omogiscript"
+            },
+            "3": {
+              "name": "punctuation.separator.key-value"
+            }
+          },
+          "patterns": [
+            {
+              "include": "#paren-type"
+            },
+            {
+              "include": "#type-core"
+            }
+          ]
+        },
+        {
+          "name": "meta.variable.declaration.omogiscript",
+          "begin": "\\b(const)\\b\\s+([A-Za-z_]\\w*)\\s*(:)\\s*",
+          "end": "(?=\\s*(?:=(?!>)|[;,){}]|//|/\\*))|$",
+          "beginCaptures": {
+            "1": {
+              "name": "storage.type.declaration.omogiscript"
+            },
+            "2": {
+              "name": "variable.other.constant.omogiscript"
+            },
+            "3": {
+              "name": "punctuation.separator.key-value"
+            }
+          },
+          "patterns": [
+            {
+              "include": "#paren-type"
+            },
+            {
+              "include": "#type-core"
+            }
+          ]
+        },
+        {
+          "name": "meta.variable.declaration.omogiscript",
+          "match": "\\b(let|var)\\b\\s+([A-Za-z_]\\w*)",
+          "captures": {
+            "1": {
+              "name": "storage.type.declaration.omogiscript"
+            },
+            "2": {
+              "name": "variable.other.readwrite.omogiscript"
+            }
+          }
+        },
+        {
+          "name": "meta.variable.declaration.omogiscript",
+          "match": "\\b(const)\\b\\s+([A-Za-z_]\\w*)",
+          "captures": {
+            "1": {
+              "name": "storage.type.declaration.omogiscript"
+            },
+            "2": {
+              "name": "variable.other.constant.omogiscript"
+            }
+          }
+        }
+      ]
+    },
+    "return-type": {
+      "name": "meta.type.return.omogiscript",
+      "begin": "(?<=\\))\\s*=>\\s*",
+      "end": "(?=[{;,)=]|//|/\\*)|$",
+      "beginCaptures": {
+        "0": {
+          "name": "punctuation.separator.arrow.omogiscript"
+        }
+      },
+      "patterns": [
+        {
+          "include": "#type-core"
+        }
+      ]
+    },
+    "import-statement": {
+      "name": "meta.import.omogiscript",
+      "begin": "\\b(import|include)\\b",
+      "end": ";|$",
+      "beginCaptures": {
+        "1": {
+          "name": "keyword.control.import.omogiscript"
+        }
+      },
+      "patterns": [
+        {
+          "include": "#comments"
+        },
+        {
+          "include": "#strings"
+        },
+        {
+          "begin": "\\{",
+          "end": "\\}",
+          "name": "meta.import.names.omogiscript",
+          "patterns": [
+            {
+              "name": "keyword.control.as.omogiscript",
+              "match": "\\bas\\b"
+            },
+            {
+              "name": "variable.other.import.omogiscript",
+              "match": "\\b[A-Za-z_]\\w*\\b"
+            },
+            {
+              "name": "punctuation.separator.comma.omogiscript",
+              "match": ","
+            }
+          ]
+        },
+        {
+          "match": "\\b(as)\\b\\s+([A-Za-z_]\\w*)",
+          "captures": {
+            "1": {
+              "name": "keyword.control.as.omogiscript"
+            },
+            "2": {
+              "name": "entity.name.namespace.omogiscript"
+            }
+          }
+        },
+        {
+          "name": "keyword.control.from.omogiscript",
+          "match": "\\bfrom\\b"
+        },
+        {
+          "name": "keyword.operator.wildcard.omogiscript",
+          "match": "\\*"
+        }
+      ]
+    },
+    "module-declaration": {
+      "match": "\\b(module)\\b\\s+([A-Za-z_]\\w*)",
+      "captures": {
+        "1": {
+          "name": "storage.type.module.omogiscript"
+        },
+        "2": {
+          "name": "entity.name.namespace.omogiscript"
+        }
+      }
+    },
+    "enum-declaration": {
+      "patterns": [
+        {
+          "name": "meta.enum.omogiscript",
+          "begin": "\\b(enum)\\b(?:\\s+(class)\\b)?\\s+([A-Za-z_]\\w*)\\s*(\\{)",
+          "end": "\\}",
+          "beginCaptures": {
+            "1": {
+              "name": "storage.type.declaration.omogiscript"
+            },
+            "2": {
+              "name": "storage.modifier.omogiscript"
+            },
+            "3": {
+              "name": "entity.name.type.enum.omogiscript"
+            },
+            "4": {
+              "name": "punctuation.definition.block.begin.omogiscript"
+            }
+          },
+          "endCaptures": {
+            "0": {
+              "name": "punctuation.definition.block.end.omogiscript"
+            }
+          },
+          "patterns": [
+            {
+              "include": "#comments"
+            },
+            {
+              "name": "variable.other.enummember.omogiscript",
+              "match": "\\b[A-Za-z_]\\w*\\b(?=\\s*(?:[=,}]|$|//|/\\*))"
+            },
+            {
+              "include": "#numbers"
+            },
+            {
+              "include": "#operators"
+            },
+            {
+              "name": "punctuation.separator.comma.omogiscript",
+              "match": ","
+            }
+          ]
+        },
+        {
+          "match": "\\b(enum)\\b(?:\\s+(class)\\b)?\\s+([A-Za-z_]\\w*)",
+          "captures": {
+            "1": {
+              "name": "storage.type.declaration.omogiscript"
+            },
+            "2": {
+              "name": "storage.modifier.omogiscript"
+            },
+            "3": {
+              "name": "entity.name.type.enum.omogiscript"
+            }
+          }
+        }
+      ]
+    },
+    "type-declaration": {
+      "match": "\\b(struct|class|union|interface|mixin)\\b\\s+([A-Za-z_]\\w*)",
+      "captures": {
+        "1": {
+          "name": "storage.type.declaration.omogiscript"
+        },
+        "2": {
+          "name": "entity.name.type.omogiscript"
+        }
+      }
+    },
+    "type-alias": {
+      "name": "meta.type.alias.omogiscript",
+      "begin": "\\b(type|using)\\b\\s+([A-Za-z_]\\w*)\\s*(=)",
+      "end": ";|$",
+      "beginCaptures": {
+        "1": {
+          "name": "storage.type.declaration.omogiscript"
+        },
+        "2": {
+          "name": "entity.name.type.omogiscript"
+        },
+        "3": {
+          "name": "keyword.operator.assignment.omogiscript"
+        }
+      },
+      "patterns": [
+        {
+          "include": "#type-core"
+        }
+      ]
+    },
+    "function-declaration": {
+      "patterns": [
+        {
+          "match": "\\b(function)\\b(?:\\s+([A-Za-z_]\\w*))?",
+          "captures": {
+            "1": {
+              "name": "storage.type.function.omogiscript"
+            },
+            "2": {
+              "name": "entity.name.function.omogiscript"
+            }
+          }
+        },
+        {
+          "match": "\\b(fn)\\b\\s+([A-Za-z_]\\w*)(?=\\s*[(<])",
+          "captures": {
+            "1": {
+              "name": "storage.type.function.omogiscript"
+            },
+            "2": {
+              "name": "entity.name.function.omogiscript"
+            }
+          }
+        }
+      ]
+    },
+    "bare-metal": {
+      "patterns": [
+        {
+          "name": "storage.modifier.safe.omogiscript",
+          "match": "\\bsafe\\b(?=\\s*(?:\\{|function\\b|fn\\b|class\\b|struct\\b|(?:public|private|protected|static|async)\\b)|\\s*;\\s*$)"
+        },
+        {
+          "name": "storage.modifier.omogiscript",
+          "match": "\\b(?:interrupt|naked)\\b(?=\\s+(?:function|fn)\\b)"
+        },
+        {
+          "name": "storage.modifier.omogiscript",
+          "match": "\\bpacked\\b(?=\\s+struct\\b)"
+        },
+        {
+          "name": "meta.asm.omogiscript",
+          "begin": "\\b(asm)\\b\\s*(\\{)(?=\\s*(?:code|in|out|clobber|dialect)\\b)",
+          "end": "\\}",
+          "beginCaptures": {
+            "1": {
+              "name": "keyword.other.asm.omogiscript"
+            },
+            "2": {
+              "name": "punctuation.definition.block.begin.omogiscript"
+            }
+          },
+          "endCaptures": {
+            "0": {
+              "name": "punctuation.definition.block.end.omogiscript"
+            }
+          },
+          "patterns": [
+            {
+              "match": "(?:^|(?<=[{;]))\\s*\\b(code|in|out|clobber|dialect)\\b",
+              "captures": {
+                "1": {
+                  "name": "keyword.control.asm-entry.omogiscript"
+                }
+              }
+            },
+            {
+              "include": "#statements"
+            }
+          ]
+        },
+        {
+          "match": "\\b(asm)\\b(?:\\s+(att|intel)\\b)?(?=\\s*\\(\\s*\\\")",
+          "captures": {
+            "1": {
+              "name": "keyword.other.asm.omogiscript"
+            },
+            "2": {
+              "name": "storage.modifier.omogiscript"
+            }
+          }
+        }
+      ]
+    },
+    "attributes": {
+      "name": "entity.other.attribute-name.omogiscript",
+      "match": "\\[\\[[^\\]\\n]*\\]\\]"
+    },
+    "keywords": {
+      "patterns": [
+        {
+          "match": "\\b(for)\\s*(\\()\\s*([A-Za-z_]\\w*)\\s+(in)\\b",
+          "captures": {
+            "1": {
+              "name": "keyword.control.omogiscript"
+            },
+            "2": {
+              "name": "punctuation.definition.parameters.begin.omogiscript"
+            },
+            "3": {
+              "name": "variable.other.readwrite.omogiscript"
+            },
+            "4": {
+              "name": "keyword.control.in.omogiscript"
+            }
+          }
+        },
+        {
+          "name": "keyword.control.omogiscript",
+          "match": "\\b(?:if|else|while|for|do|switch|case|default|break|continue|return|defer|delete|as|extends|with|try|catch|finally|throw|await)\\b"
+        },
+        {
+          "name": "keyword.control.match.omogiscript",
+          "match": "\\bmatch\\b(?=\\s*\\([^\\n]*\\)\\s*(?:\\{|$))"
+        },
+        {
+          "name": "keyword.control.arena.omogiscript",
+          "match": "\\barena\\b(?=\\s+[A-Za-z_]\\w*\\s*\\{)"
+        },
+        {
+          "name": "storage.type.function.omogiscript",
+          "match": "\\b(?:function|fn)\\b|\\bclosure\\b(?=\\s*\\()"
+        },
+        {
+          "name": "storage.type.declaration.omogiscript",
+          "match": "\\b(?:let|const|struct|enum|class)\\b"
+        },
+        {
+          "name": "storage.modifier.omogiscript",
+          "match": "\\b(?:static|public|private|protected|abstract|constexpr|mutable|thread_local|extern|virtual|override|final|inline|noexcept|explicit|volatile|intrinsic|async)\\b"
+        },
+        {
+          "name": "variable.language.omogiscript",
+          "match": "\\bthis\\b"
+        },
+        {
+          "name": "keyword.operator.sizeof.omogiscript",
+          "match": "\\bsizeof\\b"
+        },
+        {
+          "name": "support.function.builtin.omogiscript",
+          "match": "\\b(?:offsetof|static_assert)\\b"
+        },
+        {
+          "name": "keyword.type.omogiscript",
+          "match": "\\b(?:int|int8|int16|int32|int64|int128|int256|int512|int1024|i8|i16|i32|i64|i128|i256|i512|i1024|BigInt|bigint|uint|uint8|uint16|uint32|uint64|uint128|uint256|uint512|uint1024|u8|u16|u32|u64|u128|u256|u512|u1024|usize|size_t|bool|char|char16|char32|void|any|variant|string|utf8|utf16|utf32|half|f16|float|f32|double|f64|f80|f128|fp128|long_double|x86_fp80|x86_80bit|x87_FP80|Intel_FP80|ppc_fp128|PPC_double_extended|PPC_F128|PPC_Quad)\\b"
+        }
+      ]
+    },
+    "sizeof-region": {
+      "begin": "\\b(sizeof|offsetof)\\b\\s*(\\()",
+      "end": "\\)",
+      "beginCaptures": {
+        "1": {
+          "name": "keyword.operator.sizeof.omogiscript"
+        },
+        "2": {
+          "name": "meta.brace.round.omogiscript"
+        }
+      },
+      "endCaptures": {
+        "0": {
+          "name": "meta.brace.round.omogiscript"
+        }
+      },
+      "patterns": [
+        {
+          "name": "keyword.type.omogiscript",
+          "match": "\\b(?:int|int8|int16|int32|int64|int128|int256|int512|int1024|i8|i16|i32|i64|i128|i256|i512|i1024|BigInt|bigint|uint|uint8|uint16|uint32|uint64|uint128|uint256|uint512|uint1024|u8|u16|u32|u64|u128|u256|u512|u1024|usize|size_t|bool|char|char16|char32|void|any|variant|string|utf8|utf16|utf32|half|f16|float|f32|double|f64|f80|f128|fp128|long_double|x86_fp80|x86_80bit|x87_FP80|Intel_FP80|ppc_fp128|PPC_double_extended|PPC_F128|PPC_Quad)\\b"
+        },
+        {
+          "name": "entity.name.type.omogiscript",
+          "match": "\\b[A-Z]\\w*\\b(?!\\s*[(.])"
+        },
+        {
+          "include": "#statements"
+        }
+      ]
+    },
+    "new-expression": {
+      "match": "\\b(new)\\b(\\s*\\([^()]*\\))?\\s*(?:\\b(heap)\\b\\s+)?([A-Za-z_]\\w*(?:\\s*\\.\\s*[A-Za-z_]\\w*)*)?",
+      "captures": {
+        "1": {
+          "name": "keyword.control.new.omogiscript"
+        },
+        "2": {
+          "patterns": [
+            {
+              "include": "#statements"
+            }
+          ]
+        },
+        "3": {
+          "name": "storage.modifier.omogiscript"
+        },
+        "4": {
+          "patterns": [
+            {
+              "name": "keyword.type.omogiscript",
+              "match": "\\b(?:int|int8|int16|int32|int64|int128|int256|int512|int1024|i8|i16|i32|i64|i128|i256|i512|i1024|BigInt|bigint|uint|uint8|uint16|uint32|uint64|uint128|uint256|uint512|uint1024|u8|u16|u32|u64|u128|u256|u512|u1024|usize|size_t|bool|char|char16|char32|void|any|variant|string|utf8|utf16|utf32|half|f16|float|f32|double|f64|f80|f128|fp128|long_double|x86_fp80|x86_80bit|x87_FP80|Intel_FP80|ppc_fp128|PPC_double_extended|PPC_F128|PPC_Quad)\\b"
+            },
+            {
+              "match": "\\b([A-Za-z_]\\w*)\\s*(\\.)",
+              "captures": {
+                "1": {
+                  "name": "entity.name.namespace.omogiscript"
+                },
+                "2": {
+                  "name": "punctuation.accessor.omogiscript"
+                }
+              }
+            },
+            {
+              "name": "entity.name.type.omogiscript",
+              "match": "[A-Za-z_]\\w*"
+            }
+          ]
+        }
+      }
+    },
+    "cast-expression": {
+      "match": "\\b(as)\\b\\s+((?:volatile\\s+)?[A-Za-z_]\\w*(?:\\s*\\.\\s*[A-Za-z_]\\w*)*(?:<[^<>;]*(?:<[^<>;]*>[^<>;]*)*>)?(?:\\s*(?:\\*+(?!\\s*[\\w(])|&(?!&)(?!\\s*[\\w(])|\\?(?!\\s*[\\w(])|\\[\\s*\\d*\\s*\\]))*)",
+      "captures": {
+        "1": {
+          "name": "keyword.control.as.omogiscript"
+        },
+        "2": {
+          "patterns": [
+            {
+              "include": "#type-core"
+            }
+          ]
+        }
+      }
+    },
+    "special-functions": {
+      "patterns": [
+        {
+          "match": "\\b(can)\\s*(\\[\\]=?|<<=?|>>=?|[-+*/%]=?|==|!=|<=?|>=?|&|\\||\\^|!|~|\\+\\+|--)(?=\\s*\\()",
+          "captures": {
+            "1": {
+              "name": "keyword.control.can.omogiscript"
+            },
+            "2": {
+              "name": "entity.name.function.operator.omogiscript"
+            }
+          }
+        },
+        {
+          "name": "meta.can-clause.omogiscript",
+          "begin": "\\b(can)\\b(?=\\s+(?!as\\b|implicit\\b)[A-Za-z_])",
+          "end": "(?=[{;])",
+          "beginCaptures": {
+            "1": {
+              "name": "keyword.control.can.omogiscript"
+            }
+          },
+          "patterns": [
+            {
+              "include": "#comments"
+            },
+            {
+              "name": "entity.name.type.interface.omogiscript",
+              "match": "\\b[A-Za-z_]\\w*\\b(?=\\s*(?:[,{;]|$))"
+            },
+            {
+              "include": "#type-core"
+            }
+          ]
+        },
+        {
+          "match": "\\b(can)\\b(?=\\s+(?:implicit\\s+)?as\\b)",
+          "captures": {
+            "1": {
+              "name": "keyword.control.can.omogiscript"
+            }
+          }
+        },
+        {
+          "name": "storage.modifier.implicit.omogiscript",
+          "match": "\\bimplicit\\b(?=\\s+as\\b)"
+        },
+        {
+          "match": "(~)\\s*(destructor)(?=\\s*\\()",
+          "captures": {
+            "1": {
+              "name": "punctuation.definition.destructor.omogiscript"
+            },
+            "2": {
+              "name": "entity.name.function.destructor.omogiscript"
+            }
+          }
+        },
+        {
+          "name": "entity.name.function.constructor.omogiscript",
+          "match": "\\bconstructor(?=\\s*\\()"
+        },
+        {
+          "name": "entity.name.function.destructor.omogiscript",
+          "match": "\\bdestructor(?=\\s*\\()"
+        }
+      ]
+    },
+    "numbers": {
+      "patterns": [
+        {
+          "name": "constant.numeric.hex.omogiscript",
+          "match": "\\b0[xX][0-9a-fA-F_]+\\b"
+        },
+        {
+          "name": "constant.numeric.binary.omogiscript",
+          "match": "\\b0[bB][01_]+\\b"
+        },
+        {
+          "name": "constant.numeric.float.omogiscript",
+          "match": "\\b\\d[\\d_]*\\.\\d[\\d_]*(?:[eE][-+]?\\d+)?\\b|\\b\\d[\\d_]*[eE][-+]?\\d+\\b"
+        },
+        {
+          "name": "constant.numeric.integer.omogiscript",
+          "match": "\\b\\d[\\d_]*\\b"
+        }
+      ]
+    },
+    "constants": {
+      "patterns": [
+        {
+          "name": "constant.language.boolean.omogiscript",
+          "match": "\\b(?:true|false)\\b"
+        },
+        {
+          "name": "constant.language.null.omogiscript",
+          "match": "\\b(?:null|nullptr)\\b"
+        }
+      ]
+    },
+    "generic-call": {
+      "patterns": [
+        {
+          "name": "meta.generic.omogiscript",
+          "begin": "\\b([A-Z]\\w*)\\s*(<)(?=(?>(?:(?:[\\w\\s,*?.\\[\\]]|\\|(?!\\|))|<(?>(?:(?:[\\w\\s,*?.\\[\\]]|\\|(?!\\|))|<(?:[\\w\\s,*?.\\[\\]]|\\|(?!\\|))*>)*)>)*)>\\s*[({:])",
+          "end": ">",
+          "beginCaptures": {
+            "1": {
+              "name": "entity.name.type.omogiscript"
+            },
+            "2": {
+              "name": "punctuation.definition.generic.begin.omogiscript"
+            }
+          },
+          "endCaptures": {
+            "0": {
+              "name": "punctuation.definition.generic.end.omogiscript"
+            }
+          },
+          "patterns": [
+            {
+              "include": "#type-core"
+            }
+          ]
+        },
+        {
+          "name": "meta.generic.omogiscript",
+          "begin": "\\b([a-z_]\\w*)\\s*(<)(?=(?>(?:(?:[\\w\\s,*?.\\[\\]]|\\|(?!\\|))|<(?>(?:(?:[\\w\\s,*?.\\[\\]]|\\|(?!\\|))|<(?:[\\w\\s,*?.\\[\\]]|\\|(?!\\|))*>)*)>)*)>\\s*[({:])",
+          "end": ">",
+          "beginCaptures": {
+            "1": {
+              "name": "entity.name.function.omogiscript"
+            },
+            "2": {
+              "name": "punctuation.definition.generic.begin.omogiscript"
+            }
+          },
+          "endCaptures": {
+            "0": {
+              "name": "punctuation.definition.generic.end.omogiscript"
+            }
+          },
+          "patterns": [
+            {
+              "include": "#type-core"
+            }
+          ]
+        },
+        {
+          "name": "meta.generic.omogiscript",
+          "begin": "(?<=\\w)\\s*(<)(?=(?>(?:(?:[\\w\\s,*?.\\[\\]]|\\|(?!\\|))|<(?>(?:(?:[\\w\\s,*?.\\[\\]]|\\|(?!\\|))|<(?:[\\w\\s,*?.\\[\\]]|\\|(?!\\|))*>)*)>)*)>\\s*[({:])",
+          "end": ">",
+          "beginCaptures": {
+            "1": {
+              "name": "punctuation.definition.generic.begin.omogiscript"
+            }
+          },
+          "endCaptures": {
+            "0": {
+              "name": "punctuation.definition.generic.end.omogiscript"
+            }
+          },
+          "patterns": [
+            {
+              "include": "#type-core"
+            }
+          ]
+        }
+      ]
+    },
+    "names": {
+      "patterns": [
+        {
+          "name": "entity.name.function.omogiscript",
+          "match": "\\b[A-Za-z_]\\w*\\b(?=\\s*\\()"
+        },
+        {
+          "name": "entity.name.function.omogiscript",
+          "match": "(?<=\\.|->)[A-Za-z_]\\w*(?=\\s*\\()"
+        },
+        {
+          "name": "variable.other.property.omogiscript",
+          "match": "(?<=\\.|->)[A-Za-z_]\\w*\\b"
+        },
+        {
+          "name": "entity.name.type.omogiscript",
+          "match": "\\b[A-Z]\\w*\\b(?=\\s*\\{)"
+        },
+        {
+          "name": "entity.name.namespace.omogiscript",
+          "match": "\\b[A-Z]\\w*\\b(?=\\s*\\.)"
+        },
+        {
+          "name": "variable.other.constant.omogiscript",
+          "match": "\\b[A-Z][A-Z0-9_]+\\b"
+        }
+      ]
+    },
+    "operators": {
+      "patterns": [
+        {
+          "name": "keyword.operator.range.omogiscript",
+          "match": "\\.\\.<"
+        },
+        {
+          "name": "keyword.operator.range.omogiscript",
+          "match": "(?<=[\\w)\\]]|[\\w)\\]]\\s)\\.\\.\\."
+        },
+        {
+          "name": "punctuation.accessor.arrow.omogiscript",
+          "match": "->"
+        },
+        {
+          "name": "punctuation.separator.arrow.omogiscript",
+          "match": "=>"
+        },
+        {
+          "name": "keyword.operator.assignment.compound.omogiscript",
+          "match": "<<=|>>=|[-+*/%&|^]="
+        },
+        {
+          "name": "keyword.operator.bitwise.omogiscript",
+          "match": "<<|>>"
+        },
+        {
+          "name": "keyword.operator.comparison.omogiscript",
+          "match": "==|!=|<=|>=|<|>"
+        },
+        {
+          "name": "keyword.operator.logical.omogiscript",
+          "match": "&&|\\|\\||!"
+        },
+        {
+          "name": "keyword.operator.nullish.omogiscript",
+          "match": "\\?\\?"
+        },
+        {
+          "name": "keyword.operator.increment.omogiscript",
+          "match": "\\+\\+|--"
+        },
+        {
+          "name": "keyword.operator.bitwise.omogiscript",
+          "match": "[&|^~]"
+        },
+        {
+          "name": "keyword.operator.arithmetic.omogiscript",
+          "match": "[-+*/%]"
+        },
+        {
+          "name": "keyword.operator.assignment.omogiscript",
+          "match": "="
+        },
+        {
+          "name": "keyword.operator.ternary.omogiscript",
+          "match": "\\?"
+        }
+      ]
+    },
+    "punctuation": {
+      "patterns": [
+        {
+          "name": "punctuation.accessor.arrow.omogiscript",
+          "match": "->"
+        },
+        {
+          "name": "punctuation.definition.variadic.omogiscript",
+          "match": "\\.\\.\\."
+        },
+        {
+          "name": "punctuation.accessor.omogiscript",
+          "match": "\\."
+        },
+        {
+          "name": "punctuation.separator.key-value",
+          "match": ":"
+        },
+        {
+          "name": "punctuation.terminator.statement.omogiscript",
+          "match": ";"
+        },
+        {
+          "name": "punctuation.separator.comma.omogiscript",
+          "match": ","
+        },
+        {
+          "name": "punctuation.definition.block.begin.omogiscript",
+          "match": "\\{"
+        },
+        {
+          "name": "punctuation.definition.block.end.omogiscript",
+          "match": "\\}"
+        },
+        {
+          "name": "meta.brace.round.omogiscript",
+          "match": "[()]"
+        },
+        {
+          "name": "meta.brace.square.omogiscript",
+          "match": "[\\[\\]]"
+        }
+      ]
+    },
+    "variables": {
+      "name": "variable.other.omogiscript",
+      "match": "\\b[A-Za-z_]\\w*\\b"
+    },
+    "statements": {
+      "patterns": [
+        {
+          "include": "#comments"
+        },
+        {
+          "include": "#strings"
+        },
+        {
+          "include": "#import-statement"
+        },
+        {
+          "include": "#module-declaration"
+        },
+        {
+          "include": "#enum-declaration"
+        },
+        {
+          "include": "#type-declaration"
+        },
+        {
+          "include": "#type-alias"
+        },
+        {
+          "include": "#variable-declaration"
+        },
+        {
+          "include": "#function-declaration"
+        },
+        {
+          "include": "#return-type"
+        },
+        {
+          "include": "#bare-metal"
+        },
+        {
+          "include": "#attributes"
+        },
+        {
+          "include": "#special-functions"
+        },
+        {
+          "include": "#new-expression"
+        },
+        {
+          "include": "#cast-expression"
+        },
+        {
+          "include": "#sizeof-region"
+        },
+        {
+          "include": "#keywords"
+        },
+        {
+          "include": "#constants"
+        },
+        {
+          "include": "#numbers"
+        },
+        {
+          "include": "#generic-call"
+        },
+        {
+          "include": "#names"
+        },
+        {
+          "include": "#type-annotation"
+        },
+        {
+          "include": "#operators"
+        },
+        {
+          "include": "#punctuation"
+        },
+        {
+          "include": "#variables"
+        }
+      ]
+    }
+  }
+}

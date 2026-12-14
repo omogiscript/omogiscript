@@ -1,4 +1,4 @@
-// C reference for the OmniScript benchmark suite. Same algorithms, same sizes, same checks.
+// C reference for the OmogiScript benchmark suite. Same algorithms, same sizes, same checks.
 // Build: gcc -O3 -march=native bench.c -o bench_c -lm      (or: clang -O3 -march=native ...)
 // Run:   bench_c fib|sieve|nbody|spectral|fannkuch|trees [n]
 #include <stdio.h>

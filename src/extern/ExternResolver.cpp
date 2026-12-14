@@ -1,11 +1,11 @@
-// engine/src/omniscript/extern/ExternResolver.cpp
+// engine/src/omogiscript/extern/ExternResolver.cpp
 //
-// Expands ExternHeaderBlock statements into real OmniScript declarations.
+// Expands ExternHeaderBlock statements into real OmogiScript declarations.
 
-#include <omniscript/extern/ExternResolver.h>
-#include <omniscript/Frontend/Lexer.h>
-#include <omniscript/Frontend/Parser.h>
-#include <omniscript/Driver/BuildCache.h>
+#include <omogiscript/extern/ExternResolver.h>
+#include <omogiscript/Frontend/Lexer.h>
+#include <omogiscript/Frontend/Parser.h>
+#include <omogiscript/Driver/BuildCache.h>
 
 #include <algorithm>
 #include <iterator>
@@ -19,7 +19,7 @@
 
 namespace fs = std::filesystem;
 
-namespace Omniscript {
+namespace Omogiscript {
 namespace extern_support {
 
 // =============================================================================
@@ -31,8 +31,8 @@ ExternResolver::ExternResolver(ResolverConfig cfg, std::string sourceDir)
     , m_sourceDir(std::move(sourceDir))
     , m_emitter(m_cfg.emitOpts)
 {
-    // OMNISCRIPT_FFI_DEBUG=1 prints the generated declarations (same as debugPrint) without touching the CLI.
-    if (const char* d = std::getenv("OMNISCRIPT_FFI_DEBUG")) { if (*d && *d != '0') m_cfg.debugPrint = true; }
+    // OMOGISCRIPT_FFI_DEBUG=1 prints the generated declarations (same as debugPrint) without touching the CLI.
+    if (const char* d = std::getenv("OMOGISCRIPT_FFI_DEBUG")) { if (*d && *d != '0') m_cfg.debugPrint = true; }
 }
 
 // =============================================================================
@@ -54,7 +54,7 @@ std::string ExternResolver::findHeader(const std::string& hp) const {
         fs::path p(hp);
         if (p.is_absolute() && found(p)) return p.string();
     }
-    // 2. relative to the .os source file
+    // 2. relative to the .oms source file
     {
         fs::path p = fs::path(m_sourceDir) / hp;
         if (found(p)) return p.lexically_normal().string();
@@ -113,7 +113,7 @@ std::string ExternResolver::readFile(const std::string& path) const {
 }
 
 // =============================================================================
-// Generated .os text -> statements
+// Generated .oms text -> statements
 // =============================================================================
 
 std::vector<std::shared_ptr<Statement>>
@@ -131,7 +131,7 @@ ExternResolver::parseOsText(const std::string& osSource,
         // let an exception escape (callers are noexcept).
         console.reportError(
             Console::INTERNAL_ERROR,
-            "Failed to parse OmniScript generated from header '" + syntheticFilename + "': " + e.what(),
+            "Failed to parse OmogiScript generated from header '" + syntheticFilename + "': " + e.what(),
             "To resolve this:\n1. Re-run with --debug to print the generated declarations\n"
             "2. Check the header for constructs the FFI emitter does not support",
             where
@@ -145,8 +145,8 @@ ExternResolver::parseOsText(const std::string& osSource,
 // =============================================================================
 
 bool ExternResolver::parseWithClang(const std::string& fullPath, CHeaderResult& out) const {
-    // Escape hatch for comparing the two parsers: OMNISCRIPT_NO_CLANG=1 forces CHeaderParser.
-    if (const char* nc = std::getenv("OMNISCRIPT_NO_CLANG")) { if (*nc && *nc != '0') return false; }
+    // Escape hatch for comparing the two parsers: OMOGISCRIPT_NO_CLANG=1 forces CHeaderParser.
+    if (const char* nc = std::getenv("OMOGISCRIPT_NO_CLANG")) { if (*nc && *nc != '0') return false; }
 
     if (!ClangHeaderParser::available()) {
         if (m_cfg.debugPrint) {
@@ -224,7 +224,7 @@ ExternResolver::expandOne(const ExternHeaderBlock& block) {
                 Console::INTERNAL_ERROR,
                 "Header not found: '" + hp + "'",
                 "To resolve this:\n1. Check the path in the extern declaration\n"
-                "2. Use a path relative to the .os file or an absolute path",
+                "2. Use a path relative to the .oms file or an absolute path",
                 block.getSpan()
             );
             continue;
@@ -266,7 +266,7 @@ ExternResolver::expandOne(const ExternHeaderBlock& block) {
         if (m_cfg.debugPrint) {
             std::ostream& dbg = m_cfg.debugOut ? *m_cfg.debugOut : std::cout;
             dbg << "\n// " << std::string(72, '=') << '\n'
-                << "// [ExternResolver] generated .os for: " << hp << '\n'
+                << "// [ExternResolver] generated .oms for: " << hp << '\n'
                 << "// " << std::string(72, '=') << '\n'
                 << osText << '\n';
         }
@@ -302,4 +302,4 @@ void ExternResolver::expand(std::vector<std::shared_ptr<Statement>>& statements)
 }
 
 } // namespace extern_support
-} // namespace Omniscript
+} // namespace Omogiscript

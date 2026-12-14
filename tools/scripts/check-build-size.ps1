@@ -68,7 +68,7 @@ if ($Zip) {
     Write-Host ""
     Write-Host "Compressed size (this can take a minute)..."
 
-    $tmpZip = Join-Path $env:TEMP "omniscript-size-check.zip"
+    $tmpZip = Join-Path $env:TEMP "omogiscript-size-check.zip"
     if (Test-Path $tmpZip) { Remove-Item $tmpZip -Force }
     Compress-Archive -Path (Join-Path $root "*") -DestinationPath $tmpZip -CompressionLevel Optimal
     $zipSize = (Get-Item $tmpZip).Length
@@ -80,7 +80,7 @@ if ($Zip) {
         $sevenZip = "C:\Program Files\7-Zip\7z.exe"
     }
     if ($sevenZip) {
-        $tmp7z = Join-Path $env:TEMP "omniscript-size-check.7z"
+        $tmp7z = Join-Path $env:TEMP "omogiscript-size-check.7z"
         if (Test-Path $tmp7z) { Remove-Item $tmp7z -Force }
         & $sevenZip a -t7z -mx=9 $tmp7z (Join-Path $root "*") | Out-Null
         $sevenSize = (Get-Item $tmp7z).Length

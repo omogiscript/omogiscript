@@ -1,6 +1,6 @@
 #include "LiteralsInternal.h"
 
-namespace Omniscript {
+namespace Omogiscript {
 
 std::shared_ptr<Expression> StringLiteral::express(SymbolTableType scope) {
     setSpanFromPosition(span.start.line, span.start.col, span.start.filePath);

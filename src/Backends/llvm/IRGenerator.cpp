@@ -1,6 +1,6 @@
-#include <omniscript/Backends/LLVM/IRGenerator.h>
-#include <omniscript/Diagnostics/CompilationErrors.h>
-#include <omniscript/Backends/LLVM/ExternalFunctionResolvers/CLLVMResolver.h>
+#include <omogiscript/Backends/LLVM/IRGenerator.h>
+#include <omogiscript/Diagnostics/CompilationErrors.h>
+#include <omogiscript/Backends/LLVM/ExternalFunctionResolvers/CLLVMResolver.h>
 
 #include <llvm/ADT/StringMap.h>
 #include <llvm/IR/BasicBlock.h>
@@ -29,7 +29,7 @@
     #include <unistd.h>
 #endif
 
-namespace Omniscript {
+namespace Omogiscript {
 IRGenerator::IRGenerator(const Config& configs) {
     this->configs = configs;
     Context = std::make_unique<llvm::LLVMContext>();
@@ -353,4 +353,4 @@ std::unique_ptr<llvm::Module> IRGenerator::cloneModule() {
     return clonedModule;
 }
 
-} // namespace Omniscript
+} // namespace Omogiscript

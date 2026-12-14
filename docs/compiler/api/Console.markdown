@@ -1,7 +1,7 @@
 # Console
 
 ## Purpose
-The `Console` component is the central diagnostic and logging system in the OmniScript++ (OS) compiler. It provides a flexible, thread-safe interface for reporting errors, warnings, notes, and debugging information, complete with source location context via `FileSpan`. `Console` supports advanced features like colored output, performance timing, and source code context display, making it a cornerstone of user-friendly diagnostics. In professional compiler design, a robust diagnostic system is crucial for developer productivity, and `Console` exemplifies this with its comprehensive error reporting and macro-based utilities.
+The `Console` component is the central diagnostic and logging system in the OmogiScript++ (OS) compiler. It provides a flexible, thread-safe interface for reporting errors, warnings, notes, and debugging information, complete with source location context via `FileSpan`. `Console` supports advanced features like colored output, performance timing, and source code context display, making it a cornerstone of user-friendly diagnostics. In professional compiler design, a robust diagnostic system is crucial for developer productivity, and `Console` exemplifies this with its comprehensive error reporting and macro-based utilities.
 
 ## Declarations
 Below is the header file for `Console`, defining the `Console` class, enums, and debugging macros.
@@ -9,7 +9,7 @@ Below is the header file for `Console`, defining the `Console` class, enums, and
 ```cpp
 #pragma once
 
-#include <omniscript/FileSpan.h>
+#include <omogiscript/FileSpan.h>
 #include <unordered_map>
 #include <chrono>
 #include <iomanip>
@@ -18,7 +18,7 @@ Below is the header file for `Console`, defining the `Console` class, enums, and
 #include <vector>
 #include <utility>
 
-namespace Omniscript {
+namespace Omogiscript {
 
 class Console {
 public:
@@ -130,9 +130,9 @@ void Console::table(const std::vector<T>& items, const std::vector<std::string>&
     }
 }
 
-}  // namespace Omniscript
+}  // namespace Omogiscript
 
-#define console Omniscript::Console::instance()
+#define console Omogiscript::Console::instance()
 
 // Debug macros
 #ifdef DEBUG
@@ -274,11 +274,11 @@ void Console::table(const std::vector<T>& items, const std::vector<std::string>&
 Below is the implementation file for `Console`, defining the methods declared in the header.
 
 ```cpp
-#include <omniscript/Console.h>
+#include <omogiscript/Console.h>
 #include <cstdarg>
 #include <fstream> 
 
-namespace Omniscript {
+namespace Omogiscript {
 
 std::string Console::formatString(const char* format, ...) {
     va_list args;
@@ -596,7 +596,7 @@ void Console::addDiagnosticNote(const std::string& note) {
 }
 
 void Console::writeToLogFile(const std::string& content) const {
-    std::ofstream logFile("omniscript_errors.log", std::ios::app);
+    std::ofstream logFile("omogiscript_errors.log", std::ios::app);
     if (logFile.is_open()) {
         auto now = std::chrono::system_clock::now();
         auto time_t = std::chrono::system_clock::to_time_t(now);
@@ -631,7 +631,7 @@ void Console::clear() {
 
 Console::Console(bool debugEnabled) : debugEnabled(debugEnabled) {}
 
-} // namespace Omniscript
+} // namespace Omogiscript
 ```
 
 ### Explanation
@@ -645,7 +645,7 @@ Console::Console(bool debugEnabled) : debugEnabled(debugEnabled) {}
 - **State Management**: Methods like `enableDebug()`, `setColorEnabled()`, and `resetCounts()` manage console state.
 
 ## Usage in OS Compiler
-The `Console` is used extensively for diagnostic output. For example, in the `starfield` example (`examples/starfield.os`):
+The `Console` is used extensively for diagnostic output. For example, in the `starfield` example (`examples/starfield.oms`):
 
 ```os
 let sprite: Sprite = null; // Invalid initialization
@@ -660,8 +660,8 @@ SYNTAX_ERROR_F("Invalid initialization of Sprite at %s", getSpan().toString().c_
 This produces output like:
 
 ```
-syntax error: Invalid initialization of Sprite at starfield.os:3:14
-  --> starfield.os:3:14-18
+syntax error: Invalid initialization of Sprite at starfield.oms:3:14
+  --> starfield.oms:3:14-18
     3 | let sprite: Sprite = null;
                   ^^^^
 ```
@@ -682,12 +682,12 @@ Challenges included ensuring thread-safety (not fully addressed, as the singleto
 - **No Other OS Components**: `Console` is a standalone diagnostic system, though it interacts with components like the parser via `FileSpan`.
 
 ## Source Code
-- Header: [https://github.com/0m0g1/omniscript/blob/main/include/omniscript/Console.h](https://github.com/0m0g1/omniscript/blob/main/include/omniscript/Console.h)
-- Implementation: [https://github.com/0m0g1/omniscript/blob/main/src/Console.cpp](https://github.com/0m0g1/omniscript/blob/main/src/Console.cpp)
+- Header: [https://github.com/omogiscript/omogiscript/blob/main/include/omogiscript/Console.h](https://github.com/omogiscript/omogiscript/blob/main/include/omogiscript/Console.h)
+- Implementation: [https://github.com/omogiscript/omogiscript/blob/main/src/Console.cpp](https://github.com/omogiscript/omogiscript/blob/main/src/Console.cpp)
 
 ## Integration with Project
 - **File Placement**:
-  - Header: `include/omniscript/Console.h`
+  - Header: `include/omogiscript/Console.h`
   - Implementation: `src/Console.cpp`
 - **Build System**: The `premake5.lua` script includes `Console.cpp` in the source file list. The header depends on `FileSpan.h`, which must be in the include path. No special build flags are required.
 - **Compatibility**: Fully compatible with the OS build system, supporting Debug/Release modes and LLVM integration.

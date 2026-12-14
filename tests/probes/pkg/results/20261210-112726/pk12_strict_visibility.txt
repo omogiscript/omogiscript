@@ -9,7 +9,7 @@ L2 runtime error: Module 'json2' not found.
 
 ----- stdout -----
 runtime error: Module 'json2' not found.
-  --> C:/dev/omniscript/omniscript/tests/probes/pkg/libs/bad/src/mod.os:2:1-24
+  --> C:/dev/omogiscript/omogiscript/tests/probes/pkg/libs/bad/src/mod.oms:2:1-24
    1 | // "bad" does not declare json2, so this import must fail (a package sees only its own dependencies)
    2 | module J = import json2;
      | ^^^^^^^^^^^^^^^^^^^^^^^

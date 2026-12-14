@@ -1,4 +1,4 @@
-# Runs every test_*.os in this folder with the Omniscript engine.
+# Runs every test_*.oms in this folder with the Omogiscript engine.
 # Works from any location: finds the repo root by walking up until the engine exe is found.
 param([string]$Config = "Debug-windows-x86_64")
 
@@ -13,14 +13,14 @@ if (-not $root) {
     exit 2
 }
 
-$omni = Join-Path $root "bin\$Config\Osengine.exe"
+$omogi = Join-Path $root "bin\$Config\Osengine.exe"
 Set-Location $root   # the engine resolves "standard/1/..." imports from the repo root
 
 $failed = 0
-Get-ChildItem -Path $PSScriptRoot -Filter "test_*.os" | Sort-Object Name | ForEach-Object {
+Get-ChildItem -Path $PSScriptRoot -Filter "test_*.oms" | Sort-Object Name | ForEach-Object {
     Write-Host "=== $($_.Name) ==="
     $rel = Resolve-Path -Relative $_.FullName
-    & $omni $rel
+    & $omogi $rel
     if ($LASTEXITCODE -ne 0) {
         Write-Host "FAILED: $($_.Name)" -ForegroundColor Red
         $failed++

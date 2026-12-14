@@ -1,8 +1,8 @@
-# Getting Started with OmniScript
+# Getting Started with OmogiScript
 
 This guide takes you from a fresh clone to running and compiling your first program.
 
-> ⚠️ OmniScript is in early development. Windows x86_64 is the primary tested platform.
+> ⚠️ OmogiScript is in early development. Windows x86_64 is the primary tested platform.
 
 ## Prerequisites
 
@@ -18,8 +18,8 @@ This guide takes you from a fresh clone to running and compiling your first prog
 ## 1. Get the source
 
 ```bash
-git clone https://github.com/0m0g1/omniscript.git
-cd omniscript
+git clone https://github.com/omogiscript/omogiscript.git
+cd omogiscript
 ```
 
 ## 2. Build the compiler
@@ -35,24 +35,24 @@ The binary is written to `bin/{config}-{system}-{arch}/`, for example `bin/Relea
 
 ## 3. Hello, world
 
-Create `hello.os`:
+Create `hello.oms`:
 
 ```os
 extern "C" fn printf(fmt: char*, ...) => int;
 
-printf("Hello, OmniScript!\n");
+printf("Hello, OmogiScript!\n");
 ```
 
 Run it with the JIT:
 
 ```bash
-./bin/Release-windows-x86_64/Osengine.exe hello.os --execute
+./bin/Release-windows-x86_64/Osengine.exe hello.oms --execute
 ```
 
 Expected output:
 
 ```
-Hello, OmniScript!
+Hello, OmogiScript!
 ```
 
 Every statement ends with a semicolon.
@@ -60,15 +60,15 @@ Every statement ends with a semicolon.
 ## 4. Compile to an executable
 
 ```bash
-./bin/Release-windows-x86_64/Osengine.exe hello.os --make -o hello.exe
+./bin/Release-windows-x86_64/Osengine.exe hello.oms --make -o hello.exe
 ./hello.exe
 ```
 
 | Goal | Command |
 |---|---|
-| Run immediately (JIT) | `Osengine.exe file.os --execute` |
-| Compile to a standalone executable (AOT) | `Osengine.exe file.os --make -o out.exe` |
-| Run with a custom entry function | `Osengine.exe file.os --entry=myStart` |
+| Run immediately (JIT) | `Osengine.exe file.oms --execute` |
+| Compile to a standalone executable (AOT) | `Osengine.exe file.oms --make -o out.exe` |
+| Run with a custom entry function | `Osengine.exe file.oms --entry=myStart` |
 | Verbose compiler logs | add `--debug` |
 | Cross-compile | add `--target-os linux` (AOT only) |
 
@@ -105,13 +105,13 @@ function main() => i32 {
 
 ## Multiple files and libraries
 
-- Add files with `--source other.os` and name the primary file with `--main-source main.os`.
-- Repo examples pull in code with `include "path/file.os";`.
+- Add files with `--source other.oms` and name the primary file with `--main-source main.oms`.
+- Repo examples pull in code with `include "path/file.oms";`.
 - Link C libraries by path in an `extern` block. See [External Bindings](externalbindings.md) and [FFI](ffi.md). In AOT mode the compiler generates linker arguments and copies the DLLs your program needs.
 
 ## Editor support
 
-1. Clone the [OmniScript Language Server](https://github.com/0m0g1/omniscript-language-server).
+1. Clone the [OmogiScript Language Server](https://github.com/omogiscript/omogiscript).
 2. In VS Code run **Developer: Install Extension from Location**.
 3. Select the cloned folder.
 

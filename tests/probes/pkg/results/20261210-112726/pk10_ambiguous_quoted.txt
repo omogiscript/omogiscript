@@ -5,14 +5,14 @@ STATUS : PASS
 EXIT   : 1
 SECONDS: 0.23
 DIAGNOSTICS:
-L6 runtime error: Import "json2.os" is ambiguous: it matches the package module 'acme.json@2.1.0/mod' (C:/dev/omniscript/omniscript/tests/probes/pkg/libs/json2-a/src/mod.os) and the local file C:/dev/omniscript/omniscript/tests/probes/pkg/app/src/json2.os.
+L6 runtime error: Import "json2.oms" is ambiguous: it matches the package module 'acme.json@2.1.0/mod' (C:/dev/omogiscript/omogiscript/tests/probes/pkg/libs/json2-a/src/mod.oms) and the local file C:/dev/omogiscript/omogiscript/tests/probes/pkg/app/src/json2.oms.
 
 ----- stdout -----
-runtime error: Import "json2.os" is ambiguous: it matches the package module 'acme.json@2.1.0/mod' (C:/dev/omniscript/omniscript/tests/probes/pkg/libs/json2-a/src/mod.os) and the local file C:/dev/omniscript/omniscript/tests/probes/pkg/app/src/json2.os.
-To resolve this: write "./json2.os" for the file, or rename one of them.
-  --> C:\dev\omniscript\omniscript\tests\probes\pkg\app\src\pk10_ambiguous_quoted.os:6:1-29
-   5 | module Console = import "standard/1/Console.os";
-   6 | module J = import "json2.os";
+runtime error: Import "json2.oms" is ambiguous: it matches the package module 'acme.json@2.1.0/mod' (C:/dev/omogiscript/omogiscript/tests/probes/pkg/libs/json2-a/src/mod.oms) and the local file C:/dev/omogiscript/omogiscript/tests/probes/pkg/app/src/json2.oms.
+To resolve this: write "./json2.oms" for the file, or rename one of them.
+  --> C:\dev\omogiscript\omogiscript\tests\probes\pkg\app\src\pk10_ambiguous_quoted.oms:6:1-29
+   5 | module Console = import "standard/1/Console.oms";
+   6 | module J = import "json2.oms";
      | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
    7 | function main() => int { return 0; }
 

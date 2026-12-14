@@ -1,5 +1,5 @@
 // docs/examples/bench/langs/Bench.java
-// Java reference for the OmniScript benchmark suite. Same algorithms, sizes and checks as bench.c.
+// Java reference for the OmogiScript benchmark suite. Same algorithms, sizes and checks as bench.c.
 // Build: javac -d out Bench.java        Run: java -cp out Bench fib|sieve|nbody|spectral|fannkuch|trees [n]
 import java.math.BigDecimal;
 import java.math.RoundingMode;

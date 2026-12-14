@@ -1,23 +1,23 @@
 // src\Parser\ParseObjects.cpp
 #include <set>
 #include <algorithm>
-#include <omniscript/Statements/Statement.h>
-#include <omniscript/Statements/CallableStatement.h>
-#include <omniscript/Statements/FunctionStatement.h>
-#include <omniscript/Statements/ModuleAndImportStatements.h>
-#include <omniscript/Statements/ClassConstructorStatement.h>
-#include <omniscript/Statements/StructConstructorStatement.h>
+#include <omogiscript/Statements/Statement.h>
+#include <omogiscript/Statements/CallableStatement.h>
+#include <omogiscript/Statements/FunctionStatement.h>
+#include <omogiscript/Statements/ModuleAndImportStatements.h>
+#include <omogiscript/Statements/ClassConstructorStatement.h>
+#include <omogiscript/Statements/StructConstructorStatement.h>
 
-#include <omniscript/Core/Core.h>
-#include <omniscript/Core/utils.h>
-#include <omniscript/Frontend/Parser.h>
-#include <omniscript/Frontend/Tokens.h>
-#include <omniscript/omniscript_pch.h>
-#include <omniscript/Statements/Statement.h>
-#include <omniscript/Types/Types.h>
-#include <omniscript/Semantic/Symboltable.h>
+#include <omogiscript/Core/Core.h>
+#include <omogiscript/Core/utils.h>
+#include <omogiscript/Frontend/Parser.h>
+#include <omogiscript/Frontend/Tokens.h>
+#include <omogiscript/omogiscript_pch.h>
+#include <omogiscript/Statements/Statement.h>
+#include <omogiscript/Types/Types.h>
+#include <omogiscript/Semantic/Symboltable.h>
 
-namespace Omniscript {
+namespace Omogiscript {
 
 std::shared_ptr<Statement> Parser::parseObject() {
     // eat(TokenTypes::LeftBrace);

@@ -1,7 +1,7 @@
-#include <omniscript/Backends/LLVM/IRGenerator.h>
-#include <omniscript/Backends/LLVM/ExternalFunctionResolvers/WebAssemblyLLVMResolver.h>
+#include <omogiscript/Backends/LLVM/IRGenerator.h>
+#include <omogiscript/Backends/LLVM/ExternalFunctionResolvers/WebAssemblyLLVMResolver.h>
 
-namespace Omniscript {
+namespace Omogiscript {
 llvm::Function* WebAssemblyResolver::resolve(IRGenerator& generator, const std::string& name, 
                                             llvm::FunctionType* funcType, LinkDependencies& deps) {
     if (PlatformInfo::getCurrentPlatform() != PlatformInfo::WebAssembly) {
@@ -60,4 +60,4 @@ void WebAssemblyResolver::applyWasmAttributes(llvm::Function* func, const std::s
     }
 }
 
-} // namespace Omniscript
+} // namespace Omogiscript

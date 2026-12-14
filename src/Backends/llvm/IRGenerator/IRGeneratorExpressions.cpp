@@ -1,7 +1,7 @@
 #include <functional>
-#include <omniscript/Backends/LLVM/IRGenerator.h>
+#include <omogiscript/Backends/LLVM/IRGenerator.h>
 
-namespace Omniscript {
+namespace Omogiscript {
 // Nullable<T> is lowered as an *unnamed* literal struct { i1 hasValue, T value } (see resolveLLVMType).
 // Checked structurally here so this does not depend on isNullableStruct()'s exact rules.
 static bool looksNullable(llvm::Type* t) {
@@ -480,4 +480,4 @@ llvm::Value* IRGenerator::createTernaryExpression(llvm::Value* cond, llvm::Value
     return phi;
 }
 
-} // namespace Omniscript
+} // namespace Omogiscript

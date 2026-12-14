@@ -1,8 +1,8 @@
 # Point the extension at the engine
 
-OmniScript programs run through the **Osengine** compiler. The extension looks for it in this order:
+OmogiScript programs run through the **Osengine** compiler. The extension looks for it in this order:
 
-1. the `omniscript.enginePath` setting,
+1. the `omogiscript.enginePath` setting,
 2. an environment variable,
 3. your workspace (including `bin/<build>/Osengine`),
 4. your `PATH`.

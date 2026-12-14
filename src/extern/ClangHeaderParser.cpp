@@ -1,4 +1,4 @@
-// src/omniscript/extern/ClangHeaderParser.cpp
+// src/omogiscript/extern/ClangHeaderParser.cpp
 //
 // libclang-backed header parser. See ClangHeaderParser.h.
 //
@@ -6,7 +6,7 @@
 // The clang-c headers are only used for type and constant definitions; if they are not on the
 // include path this file compiles to a stub that reports "unavailable".
 
-#include <omniscript/extern/ClangHeaderParser.h>
+#include <omogiscript/extern/ClangHeaderParser.h>
 
 #include <algorithm>
 #include <cctype>
@@ -43,7 +43,7 @@
 
 namespace fs = std::filesystem;
 
-namespace Omniscript {
+namespace Omogiscript {
 namespace extern_support {
 
 ClangHeaderParser::ClangHeaderParser(std::string filePath, Options opts)
@@ -135,7 +135,7 @@ Api& api() {
     static std::once_flag once;
     std::call_once(once, [] {
         std::vector<std::string> names;
-        if (const char* env = std::getenv("OMNISCRIPT_LIBCLANG")) names.emplace_back(env);
+        if (const char* env = std::getenv("OMOGISCRIPT_LIBCLANG")) names.emplace_back(env);
         const fs::path dir = exeDir();
 #ifdef _WIN32
         if (!dir.empty()) names.push_back((dir / "libclang.dll").string());
@@ -152,7 +152,7 @@ Api& api() {
         if (!h) {
             a.error = "libclang could not be loaded. Tried:\n" + err +
                       "Put libclang.dll (and the libclang-cpp / libLLVM DLLs it needs) next to Osengine.exe, "
-                      "or set OMNISCRIPT_LIBCLANG to its full path.";
+                      "or set OMOGISCRIPT_LIBCLANG to its full path.";
             return;
         }
 #define X(n) a.n = reinterpret_cast<decltype(a.n)>(symbol(h, #n)); if (!a.n) missing += std::string(" ") + #n;
@@ -316,7 +316,7 @@ void fill(Ctx& cx, CXType t, CType& ct, std::string& typedefName, int depth) {
         const std::string innerSize = ct.arraySize;
         ct.isArray = false; ct.arraySize.clear();
         fill(cx, A.clang_getArrayElementType(t), ct, typedefName, depth + 1);
-        // T[N][M] -> T[N*M]: OmniScript has no multi-dimensional arrays; the layout is identical.
+        // T[N][M] -> T[N*M]: OmogiScript has no multi-dimensional arrays; the layout is identical.
         if (ct.isArray && n >= 0 && !ct.arraySize.empty()) {
             ct.arraySize = std::to_string(n * std::atoll(ct.arraySize.c_str()));
         } else {
@@ -373,8 +373,8 @@ void fill(Ctx& cx, CXType t, CType& ct, std::string& typedefName, int depth) {
     case CXType_WChar:      ct.base = "wchar_t";            return;
     case CXType_Char16:     ct.base = "char16_t";           return;
     case CXType_Char32:     ct.base = "char32_t";           return;
-    case CXType_Int128:     ct.base = "__int128";          warnOnce(cx, "__int128 has no OmniScript equivalent"); return;
-    case CXType_UInt128:    ct.base = "unsigned __int128"; warnOnce(cx, "unsigned __int128 has no OmniScript equivalent"); return;
+    case CXType_Int128:     ct.base = "__int128";          warnOnce(cx, "__int128 has no OmogiScript equivalent"); return;
+    case CXType_UInt128:    ct.base = "unsigned __int128"; warnOnce(cx, "unsigned __int128 has no OmogiScript equivalent"); return;
 
     default: {
         CXType canon = A.clang_getCanonicalType(t);
@@ -897,7 +897,7 @@ void addSystemArgs(std::vector<std::string>& args, const ClangHeaderParser::Opti
     std::error_code ec;
     std::vector<fs::path> roots;
     if (!o.toolchainDir.empty()) roots.emplace_back(o.toolchainDir);
-    if (const char* e = std::getenv("OMNISCRIPT_TOOLCHAIN")) roots.emplace_back(e);
+    if (const char* e = std::getenv("OMOGISCRIPT_TOOLCHAIN")) roots.emplace_back(e);
     const fs::path dir = exeDir();
     if (!dir.empty()) roots.push_back(dir / "toolchain");
     roots.push_back(fs::current_path(ec) / "dependencies" / "toolchain" / "llvm-mingw");
@@ -953,13 +953,13 @@ bool ClangHeaderParser::parse(CHeaderResult& out) {
         for (const auto& d : m_opts.defines)     args.push_back("-D" + d.first + (d.second.empty() ? "" : "=" + d.second));
         addSystemArgs(args, m_opts);
         for (const auto& a : m_opts.extraArgs)   args.push_back(a);
-        if (const char* env = std::getenv("OMNISCRIPT_CLANG_ARGS")) {     // e.g. "-isystem C:/sdk/include -DFOO=1"
+        if (const char* env = std::getenv("OMOGISCRIPT_CLANG_ARGS")) {     // e.g. "-isystem C:/sdk/include -DFOO=1"
             std::istringstream ss(env); std::string a;
             while (ss >> a) args.push_back(a);
         }
         std::vector<const char*> argv;
         for (const auto& a : args) argv.push_back(a.c_str());
-        if (std::getenv("OMNISCRIPT_CLANG_DEBUG")) {   // shows exactly what clang is given
+        if (std::getenv("OMOGISCRIPT_CLANG_DEBUG")) {   // shows exactly what clang is given
             std::string line;
             for (const auto& a : args) line += a + " ";
             std::fprintf(stderr, "[libclang] %s%s\n", line.c_str(), m_path.c_str());
@@ -1044,4 +1044,4 @@ bool ClangHeaderParser::parse(CHeaderResult& out) {
 #endif // OS_HAVE_CLANG_C
 
 } // namespace extern_support
-} // namespace Omniscript
+} // namespace Omogiscript

@@ -1,25 +1,25 @@
 # benchmarks/run_bench.ps1
-# OmniScript benchmark runner.
-# Run from the PROJECT ROOT (relative paths in OmniScript resolve from the launch dir):
+# OmogiScript benchmark runner.
+# Run from the PROJECT ROOT (relative paths in OmogiScript resolve from the launch dir):
 #   powershell -ExecutionPolicy Bypass -File .\bench\run_bench.ps1
 #   powershell -ExecutionPolicy Bypass -File .\bench\run_bench.ps1 -Only fib,nbody -Reps 5
 #   powershell -ExecutionPolicy Bypass -File .\bench\run_bench.ps1 -Engine .\bin\Debug-windows-x86_64\Osengine.exe
 # For each benchmark it reports the best of -Reps runs for:
 #   C        gcc/clang -O3 -march=native reference (skipped if no compiler is on PATH)
-#   JIT      the whole `os file.os` run, i.e. compile + run
-#   compile  `os file.os --dry` (compile only); JIT-run = run_ms printed by the engine (OMNISCRIPT_TIMINGS=1), else JIT - compile
-#   AOT      `os file.os --make -o x.exe`, then the produced exe (run time only)
+#   JIT      the whole `os file.oms` run, i.e. compile + run
+#   compile  `os file.oms --dry` (compile only); JIT-run = run_ms printed by the engine (OMOGISCRIPT_TIMINGS=1), else JIT - compile
+#   AOT      `os file.oms --make -o x.exe`, then the produced exe (run time only)
 # A run only counts if the program printed PASS (its own correctness check against known values).
 #
 # Other languages (langs\ folder, or the bench folder itself if there is no langs\): node, go, rust, java, dotnet (python is opt-in: it takes minutes to hours at full size).
 # Each tool that is installed is built (release/-O3 settings) and run with the same benchmark names and sizes as bench.c;
 # its output must match the C reference's output (floating-point lines within 5e-9) or the run is marked WRONG.
-# Times are whole-process wall time (best of -Reps), so JVM / .NET / Node startup is included, as it is for the OmniScript JIT.
+# Times are whole-process wall time (best of -Reps), so JVM / .NET / Node startup is included, as it is for the OmogiScript JIT.
 #   powershell -ExecutionPolicy Bypass -File .\bench\run_bench.ps1 -Langs node,go,rust -SkipAot
 #   powershell -ExecutionPolicy Bypass -File .\bench\run_bench.ps1 -Langs python -Only fib -Reps 1 -TimeoutSec 900
-#   -SkipOs skips the OmniScript runs entirely (useful for only measuring the other languages).
+#   -SkipOs skips the OmogiScript runs entirely (useful for only measuring the other languages).
 # Compile times: per bench, AOT_build_ms (`--make`, best of -Reps), JIT_compile_ms / JIT_codegen_ms (engine-reported with
-# OMNISCRIPT_TIMINGS=1: compile_total_ms excludes lex/parse, codegen_ms is machine-code generation) and Compile_ms (`--dry`).
+# OMOGISCRIPT_TIMINGS=1: compile_total_ms excludes lex/parse, codegen_ms is machine-code generation) and Compile_ms (`--dry`).
 # A build-time table (bench_build_<machine>.csv) also lists the other toolchains. Those build all benchmarks from ONE source file
 # once (single build, includes link / restore), while OS AOT builds one file per bench, so its figure there is the SUM over benches.
 # Results are saved as bench_results_<machine>.csv and bench_langs_<machine>.csv so several devices can be compared.
@@ -56,7 +56,7 @@ function Invoke-Timed([string]$exe, [string[]]$argList) {
     return [pscustomobject]@{ Ms = $sw.Elapsed.TotalMilliseconds; Out = $out; Code = $LASTEXITCODE }
 }
 
-# last "<key> ... <number>" in the engine's OMNISCRIPT_TIMINGS output, or $null
+# last "<key> ... <number>" in the engine's OMOGISCRIPT_TIMINGS output, or $null
 function Get-Timing([string]$text, [string]$key) {
     $m = [regex]::Matches($text, $key + '\D{0,5}([0-9]+(?:\.[0-9]+)?)')
     if ($m.Count -eq 0) { return $null }
@@ -72,7 +72,7 @@ function Best-Of([string]$exe, [string[]]$argList, [int]$reps, [bool]$needPass) 
         if ($r.Code -ne 0) { return [pscustomobject]@{ Ms = $null; RunMs = $null; CompMs = $null; GenMs = $null; Out = $r.Out; Status = "ERR($($r.Code))" } }
         if ($needPass -and $r.Out -notmatch "PASS") { return [pscustomobject]@{ Ms = $null; RunMs = $null; CompMs = $null; GenMs = $null; Out = $r.Out; Status = "WRONG" } }
         if ($null -eq $best -or $r.Ms -lt $best) { $best = $r.Ms }
-        # OMNISCRIPT_TIMINGS=1 makes the engine print run_ms, compile_total_ms and codegen_ms on stderr
+        # OMOGISCRIPT_TIMINGS=1 makes the engine print run_ms, compile_total_ms and codegen_ms on stderr
         $bestRun  = Min-Of $bestRun  (Get-Timing $r.Out 'run_ms')
         $bestComp = Min-Of $bestComp (Get-Timing $r.Out 'compile_total_ms')
         $bestGen  = Min-Of $bestGen  (Get-Timing $r.Out 'codegen_ms')
@@ -232,7 +232,7 @@ $cmpRows = @()
 
 $rows = @()
 foreach ($n in $names) {
-    $src = Join-Path $here "bench_$n.os"
+    $src = Join-Path $here "bench_$n.oms"
     Write-Host "== $n" -ForegroundColor Cyan
     $row = [ordered]@{ Bench = $n; C_ms = $null; Compile_ms = $null; JIT_total_ms = $null; JIT_run_ms = $null; JIT_compile_ms = $null; JIT_codegen_ms = $null; AOT_build_ms = $null; AOT_ms = $null; JIT_vs_C = $null; AOT_vs_C = $null; Notes = "" }
 
@@ -249,9 +249,9 @@ foreach ($n in $names) {
     $d = Invoke-Timed $Engine @($src, "--dry")
     if ($d.Code -eq 0) { $row.Compile_ms = [math]::Round($d.Ms) }
 
-    $env:OMNISCRIPT_TIMINGS = "1"
+    $env:OMOGISCRIPT_TIMINGS = "1"
     $j = Best-Of $Engine @($src) $Reps $true
-    Remove-Item Env:OMNISCRIPT_TIMINGS -ErrorAction SilentlyContinue
+    Remove-Item Env:OMOGISCRIPT_TIMINGS -ErrorAction SilentlyContinue
     if ($j.Ms) {
         $row.JIT_total_ms = [math]::Round($j.Ms)
         # prefer the engine's own run_ms; fall back to total - --dry (which overstates run time)

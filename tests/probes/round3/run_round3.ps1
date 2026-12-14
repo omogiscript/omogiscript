@@ -5,7 +5,7 @@ $dir = Split-Path -Parent $MyInvocation.MyCommand.Path
 $out = Join-Path $dir "round3_out.txt"
 $rel = $dir.Substring((Get-Location).Path.Length).TrimStart('\','/')
 Remove-Item $out -ErrorAction SilentlyContinue
-Get-ChildItem $dir -Filter "t*.os" | Sort-Object Name | ForEach-Object {
+Get-ChildItem $dir -Filter "t*.oms" | Sort-Object Name | ForEach-Object {
     $f = Join-Path $rel $_.Name
     "===== $($_.Name) =====" | Add-Content -Encoding utf8 $out
     if ($_.Name -like "t09*") { $res = & $os $f alpha beta *>&1 } else { $res = & $os $f *>&1 }

@@ -1,15 +1,15 @@
 // IRGenAssignmentsAndGetters.cpp
-#include <omniscript/Backends/LLVM/IRGenerator.h>
-#include <omniscript/Semantic/VariableAttributes.h>
-#include <omniscript/Expressions/LiteralExpressions.h>
-#include <omniscript/Expressions/Expressions.h>
-#include <omniscript/Backends/LLVM/ExternalFunctionResolvers/WindowsAPILLVMResolver.h>
-#include <omniscript/Statements/Statement.h>
-#include <omniscript/Statements/AccessStatements.h>
-#include <omniscript/Statements/CallableStatement.h>
-#include <omniscript/Expressions/CallableExpression.h>
-#include <omniscript/Expressions/ClassExpression.h>
-#include <omniscript/Types/DerivedTypes.h>
+#include <omogiscript/Backends/LLVM/IRGenerator.h>
+#include <omogiscript/Semantic/VariableAttributes.h>
+#include <omogiscript/Expressions/LiteralExpressions.h>
+#include <omogiscript/Expressions/Expressions.h>
+#include <omogiscript/Backends/LLVM/ExternalFunctionResolvers/WindowsAPILLVMResolver.h>
+#include <omogiscript/Statements/Statement.h>
+#include <omogiscript/Statements/AccessStatements.h>
+#include <omogiscript/Statements/CallableStatement.h>
+#include <omogiscript/Expressions/CallableExpression.h>
+#include <omogiscript/Expressions/ClassExpression.h>
+#include <omogiscript/Types/DerivedTypes.h>
 #include <string>
 #include <cstdio>
 #include <typeinfo>
@@ -17,7 +17,7 @@
 #include <unordered_map>
 #include <unordered_set>
 
-namespace Omniscript {
+namespace Omogiscript {
 
 // Storage (alloca / global) of variables declared `volatile`. Every later load and store of such a
 // variable is emitted volatile too, so the optimizer cannot remove, merge or reorder them.
@@ -43,7 +43,7 @@ static bool isUnsignedKind(const std::shared_ptr<Type>& t) {
     }
 }
 
-// What the LLVM type alone loses (signedness, bool/char, the Omniscript name), for the debug info (-g).
+// What the LLVM type alone loses (signedness, bool/char, the Omogiscript name), for the debug info (-g).
 DebugTypeHint makeDebugTypeHint(const std::shared_ptr<Type>& type) {
     DebugTypeHint hint;
     if (!type) return hint;
@@ -369,11 +369,11 @@ llvm::Value* IRGenerator::assignVariable(
     auto isPlainStruct = [&]() -> bool {
         auto* st = type ? llvm::dyn_cast<llvm::StructType>(type) : nullptr;
         if (!st || !st->hasName() || st->isOpaque() || st->getNumElements() == 0) { if (std::getenv("OS_TRACE_DEFAULTS")) fprintf(stderr, "[defaults] %s\n", "exit1: not a named struct type"); return false; }   // unnamed = Nullable<T>
-        auto omni = statement->getType();
-        if (!omni || omni->isPointer() || omni->isNullable()) { if (std::getenv("OS_TRACE_DEFAULTS")) fprintf(stderr, "[defaults] %s\n", "exit2: type null/pointer/nullable"); return false; }
-        auto udt = std::dynamic_pointer_cast<UserDefinedType>(omni);
-        if (!udt) { if (std::getenv("OS_TRACE_DEFAULTS")) fprintf(stderr, "[defaults] %s\n", "exit3: not UserDefinedType: %s", omni->toString().c_str()); return false; }
-        // This used to test `omni->getKind() != Kind::Struct`. A user type does not necessarily report
+        auto omogi = statement->getType();
+        if (!omogi || omogi->isPointer() || omogi->isNullable()) { if (std::getenv("OS_TRACE_DEFAULTS")) fprintf(stderr, "[defaults] %s\n", "exit2: type null/pointer/nullable"); return false; }
+        auto udt = std::dynamic_pointer_cast<UserDefinedType>(omogi);
+        if (!udt) { if (std::getenv("OS_TRACE_DEFAULTS")) fprintf(stderr, "[defaults] %s\n", "exit3: not UserDefinedType: %s", omogi->toString().c_str()); return false; }
+        // This used to test `omogi->getKind() != Kind::Struct`. A user type does not necessarily report
         // Kind::Struct (the trace showed defaultsApply=0 for a plain `struct R` with no constructor), so classes
         // are excluded by symbol instead, trying the same spellings as the front end (alias-qualified, bare).
         std::vector<std::string> names{udt->name};

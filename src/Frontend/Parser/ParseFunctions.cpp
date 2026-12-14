@@ -1,29 +1,29 @@
 // ParseFunctions.cpp
-#include <omniscript/Statements/Statement.h>
-#include <omniscript/Statements/ControlFlowStatements.h>
-#include <omniscript/Statements/AccessStatements.h>
-#include <omniscript/Statements/FunctionStatement.h>
-#include <omniscript/Statements/CallableStatement.h>
-#include <omniscript/Statements/LiteralStatements.h>
-#include <omniscript/Statements/AssignmentAndGetterStatements.h>
-#include <omniscript/Statements/ExternHeaderBlock.h>
+#include <omogiscript/Statements/Statement.h>
+#include <omogiscript/Statements/ControlFlowStatements.h>
+#include <omogiscript/Statements/AccessStatements.h>
+#include <omogiscript/Statements/FunctionStatement.h>
+#include <omogiscript/Statements/CallableStatement.h>
+#include <omogiscript/Statements/LiteralStatements.h>
+#include <omogiscript/Statements/AssignmentAndGetterStatements.h>
+#include <omogiscript/Statements/ExternHeaderBlock.h>
 
-#include <omniscript/Core/Core.h>
-#include <omniscript/Core/utils.h>
-#include <omniscript/Frontend/Lexer.h>
-#include <omniscript/Frontend/Tokens.h>
-#include <omniscript/Frontend/Parser.h>
-#include <omniscript/Semantic/Symboltable.h>
-#include <omniscript/Types/Types.h>
-#include <omniscript/omniscript_pch.h>
-#include <omniscript/Target/LibraryPaths.h>
-#include <omniscript/Semantic/Genericinstantiator.h>
+#include <omogiscript/Core/Core.h>
+#include <omogiscript/Core/utils.h>
+#include <omogiscript/Frontend/Lexer.h>
+#include <omogiscript/Frontend/Tokens.h>
+#include <omogiscript/Frontend/Parser.h>
+#include <omogiscript/Semantic/Symboltable.h>
+#include <omogiscript/Types/Types.h>
+#include <omogiscript/omogiscript_pch.h>
+#include <omogiscript/Target/LibraryPaths.h>
+#include <omogiscript/Semantic/Genericinstantiator.h>
 
 #include <algorithm>
 #include <cctype>
 #include <filesystem>
 
-namespace Omniscript {
+namespace Omogiscript {
 
 // Expression-bodied short lambda `(x: int) => x + 1`. The typed `let` sets the hint to the declared function type
 // (ParseAssignments.cpp); checkIfLambdaExpression sets g_lambdaExprForm when it decides the lambda has no block;
@@ -55,7 +55,7 @@ bool looksLikeCHeader(const std::string& path) {
 }
 
 // A package ships its own headers and libraries, so a relative extern path written inside a package is looked up
-// next to the declaring file, then in the package root (the folder with omni.json). Anything not found there, and
+// next to the declaring file, then in the package root (the folder with omogi.json). Anything not found there, and
 // bare library names such as "kernel32.dll", are returned unchanged for the usual search.
 std::string resolvePackagePath(const std::string& path, const std::string& declaringFile, bool isHeader) {
     namespace fs = std::filesystem;
@@ -67,7 +67,7 @@ std::string resolvePackagePath(const std::string& path, const std::string& decla
     const fs::path fileDir = fs::absolute(declaringFile, ec).parent_path();
     if (ec) return path;
     for (fs::path root = fileDir; !root.empty(); root = root.parent_path()) {
-        if (fs::is_regular_file(root / "omni.json", ec)) {
+        if (fs::is_regular_file(root / "omogi.json", ec)) {
             for (const fs::path& base : {fileDir, root}) {
                 const fs::path candidate = base / given;
                 if (fs::is_regular_file(candidate, ec)) return candidate.lexically_normal().generic_string();
@@ -986,4 +986,4 @@ std::shared_ptr<Statement> Parser::parseLambdaFunction(
     return parseFunctionDeclaration(lambdaName, paramTypes, type);
 }
 
-} // namespace Omniscript
+} // namespace Omogiscript

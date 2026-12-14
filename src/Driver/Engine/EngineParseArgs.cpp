@@ -1,16 +1,16 @@
 #include "EngineInternal.h"
 
-namespace Omniscript {
+namespace Omogiscript {
 
 std::expected<Config, std::string> 
 Engine::parseArguments(int argc, char* argv[]) noexcept {
-    OMNISCRIPT_PROFILE_FUNCTION();
-    if (argc > MAX_ARGS) OMNISCRIPT_UNLIKELY {
+    OMOGISCRIPT_PROFILE_FUNCTION();
+    if (argc > MAX_ARGS) OMOGISCRIPT_UNLIKELY {
         return std::unexpected("Too many arguments (" + std::to_string(argc - 1) + " given, the limit is " + std::to_string(MAX_ARGS) + ").");
     }
 
     // `os pkg <command>` (alias `pckg`) and the shortcuts `os install` / `os i`: package manager. Only as the
-    // FIRST argument, so `os main.os pkg` still passes `pkg` to the script.
+    // FIRST argument, so `os main.oms pkg` still passes `pkg` to the script.
     if (argc > 1) {
         const std::string_view first = argv[1];
         if (first == "pkg" || first == "pckg" || first == "install" || first == "i") {
@@ -35,7 +35,7 @@ Engine::parseArguments(int argc, char* argv[]) noexcept {
         std::string_view arg(argv[i]);
 
         // Once a source file is given, every remaining token belongs to the script, including a "--"
-        // (`os main.os -- -n file` must hand "--" to the script so it can end its own options).
+        // (`os main.oms -- -n file` must hand "--" to the script so it can end its own options).
         if (fileSpecified) {
             for (int j = i; j < argc; ++j)
                 config.scriptArgs.emplace_back(argv[j]);
@@ -108,8 +108,8 @@ Engine::parseArguments(int argc, char* argv[]) noexcept {
             ++i;   // value is read by the --doc* options
         } else if (arg == "--doc") {
             // --doc <module or file> [-o <file.md>]: print the file's /// docs as Markdown, then exit.
-            // <module> may be written like an import: "std/Console" -> standard/1/Console.os
-            if (i + 1 >= argc) return std::unexpected("--doc needs a module or file, e.g. --doc std/Console or --doc ./standard/1/Console.os");
+            // <module> may be written like an import: "std/Console" -> standard/1/Console.oms
+            if (i + 1 >= argc) return std::unexpected("--doc needs a module or file, e.g. --doc std/Console or --doc ./standard/1/Console.oms");
             const std::string target = argv[++i];
             if (const auto problem = pathProblem("--doc", target, resolveDocTarget(target)); !problem.empty()) {
                 return std::unexpected(problem);
@@ -140,11 +140,11 @@ Engine::parseArguments(int argc, char* argv[]) noexcept {
         } else if (arg == "--doc-all") {
             // --doc-all <root file> [--split] [--html] [-o <file | dir>]: document a whole library, then exit.
             // Every file the root imports/includes is documented once, sorted alphabetically.
-            //   --doc-all standard/1/std.os                 -> docs/std.md
-            //   --doc-all standard/1/std.os --split         -> docs/std/index.md + one .md per module
-            //   --doc-all standard/1/std.os --split -o out  -> out/index.md + ...
+            //   --doc-all standard/1/std.oms                 -> docs/std.md
+            //   --doc-all standard/1/std.oms --split         -> docs/std/index.md + one .md per module
+            //   --doc-all standard/1/std.oms --split -o out  -> out/index.md + ...
             //   add --html for web pages with a sidebar and search (docs/std.html, or docs/std/index.html with --split)
-            if (i + 1 >= argc) return std::unexpected("--doc-all needs a root file, e.g. --doc-all ./standard/1/std.os");
+            if (i + 1 >= argc) return std::unexpected("--doc-all needs a root file, e.g. --doc-all ./standard/1/std.oms");
             const std::string rootArg = argv[++i];
             const std::string rootFile = resolveDocTarget(rootArg);
             if (const auto problem = pathProblem("--doc-all", rootArg, rootFile); !problem.empty()) {
@@ -171,11 +171,11 @@ Engine::parseArguments(int argc, char* argv[]) noexcept {
             std::exit(0);
         } else if (arg == "--doc-search") {
             // --doc-search <root file> <query> [--kind <kind>] [--limit <n>]: find documented items, then exit.
-            //   --doc-search standard/1/std.os "read file"
-            //   --doc-search standard/1/std.os String.trim --kind method --limit 5
+            //   --doc-search standard/1/std.oms "read file"
+            //   --doc-search standard/1/std.oms String.trim --kind method --limit 5
             // <kind>: module, function, method, struct, class, enum, field, constant, variable,
             //         type (struct/class/enum), member (method/field)
-            if (i + 2 >= argc) return std::unexpected("--doc-search needs a root file and a query, e.g. --doc-search ./standard/1/std.os trim  (optional: --kind <kind> --limit <n>)");
+            if (i + 2 >= argc) return std::unexpected("--doc-search needs a root file and a query, e.g. --doc-search ./standard/1/std.oms trim  (optional: --kind <kind> --limit <n>)");
             const std::string rootArg = argv[++i];
             const std::string rootFile = resolveDocTarget(rootArg);
             if (const auto problem = pathProblem("--doc-search", rootArg, rootFile); !problem.empty()) {
@@ -202,10 +202,10 @@ Engine::parseArguments(int argc, char* argv[]) noexcept {
             // --doc-list <root file> [--kind <kind>] [-o <file.md>]: one Markdown file listing everything
             // that is documented (module by module, one line per item), then exit. Good for showing
             // people what a library offers.
-            //   --doc-list standard/1/std.os                      -> docs/std-index.md
-            //   --doc-list standard/1/std.os --kind function    -> only functions
-            //   --doc-list standard/1/std.os -o -                 -> print to the console instead
-            if (i + 1 >= argc) return std::unexpected("--doc-list needs a root file, e.g. --doc-list ./standard/1/std.os");
+            //   --doc-list standard/1/std.oms                      -> docs/std-index.md
+            //   --doc-list standard/1/std.oms --kind function    -> only functions
+            //   --doc-list standard/1/std.oms -o -                 -> print to the console instead
+            if (i + 1 >= argc) return std::unexpected("--doc-list needs a root file, e.g. --doc-list ./standard/1/std.oms");
             const std::string rootArg = argv[++i];
             const std::string rootFile = resolveDocTarget(rootArg);
             if (const auto problem = pathProblem("--doc-list", rootArg, rootFile); !problem.empty()) {
@@ -240,8 +240,8 @@ Engine::parseArguments(int argc, char* argv[]) noexcept {
             // --doc-show <module or file> [--kind <kind>]: list everything documented in ONE file on the
             // console (kind, signature, summary, line), then exit. <module> may be written like an import.
             //   --doc-show std/Console
-            //   --doc-show ./standard/1/String.os --kind method
-            if (i + 1 >= argc) return std::unexpected("--doc-show needs a module or file, e.g. --doc-show std/Console or --doc-show ./standard/1/Console.os");
+            //   --doc-show ./standard/1/String.oms --kind method
+            if (i + 1 >= argc) return std::unexpected("--doc-show needs a module or file, e.g. --doc-show std/Console or --doc-show ./standard/1/Console.oms");
             const std::string target = argv[++i];
             const std::string file = resolveDocTarget(target);
             if (const auto problem = pathProblem("--doc-show", target, file); !problem.empty()) {
@@ -318,8 +318,8 @@ Engine::parseArguments(int argc, char* argv[]) noexcept {
         if (config.sourcePaths.empty()) std::exit(0);
     }
 
-    if (!fileSpecified && config.sourcePaths.empty()) OMNISCRIPT_UNLIKELY {
-        return std::unexpected("No source file given. Usage: omniscript [options] <file>  (use '-' to read from stdin, --help for all options).");
+    if (!fileSpecified && config.sourcePaths.empty()) OMOGISCRIPT_UNLIKELY {
+        return std::unexpected("No source file given. Usage: omogiscript [options] <file>  (use '-' to read from stdin, --help for all options).");
     }
 
     for (const auto& source : config.sourcePaths) {   // fail early, with a clear reason, if a source cannot be read
@@ -348,7 +348,7 @@ Engine::parseArguments(int argc, char* argv[]) noexcept {
     }
     if (config.androidApk) {
         const std::string src = config.mainSourceFile.empty() ? config.filePath : config.mainSourceFile;
-        const fs::path srcPath = (src.empty() || src == "-") ? fs::path("main.os") : fs::path(src);
+        const fs::path srcPath = (src.empty() || src == "-") ? fs::path("main.oms") : fs::path(src);
         const fs::path base = srcPath.parent_path();
         std::string stem = srcPath.stem().string();
         if (stem.empty()) stem = "app";
@@ -357,7 +357,7 @@ Engine::parseArguments(int argc, char* argv[]) noexcept {
             std::string id;
             for (char c : stem) id += (std::isalnum(static_cast<unsigned char>(c)) ? static_cast<char>(std::tolower(static_cast<unsigned char>(c))) : '_');
             if (id.empty() || std::isdigit(static_cast<unsigned char>(id[0]))) id = "app" + id;
-            config.androidPackage = "com.omniscript." + id;
+            config.androidPackage = "com.omogiscript." + id;
         }
         if (config.outputPath.empty() || config.outputPath == "a.out")
             config.outputPath = (base / "build" / "android" / (stem + ".apk")).generic_string();
@@ -365,12 +365,12 @@ Engine::parseArguments(int argc, char* argv[]) noexcept {
         config.androidLib = (fs::path(config.outputPath).parent_path() / "staging" / "lib" / "arm64-v8a" / "libmain.so").generic_string();
     }
     if (config.runAfterBuild && !config.uefi && !config.androidApk) {
-        return std::unexpected("--run works with --target uefi (boots in QEMU) and --target android (installs on a connected phone). Example: osengine --target android --run main.os");
+        return std::unexpected("--run works with --target uefi (boots in QEMU) and --target android (installs on a connected phone). Example: osengine --target android --run main.oms");
     }
     if (config.uefi) {
         if (config.entry.empty()) config.entry = "efi_main";
         if (config.outputPath.empty() || config.outputPath == "a.out") {
-            // <folder of the .os file>/esp/EFI/BOOT/BOOTX64.EFI, not the folder the compiler was launched from.
+            // <folder of the .oms file>/esp/EFI/BOOT/BOOTX64.EFI, not the folder the compiler was launched from.
             const std::string src = config.mainSourceFile.empty() ? config.filePath : config.mainSourceFile;
             const fs::path base = (src.empty() || src == "-") ? fs::path(".") : fs::path(src).parent_path();
             config.outputPath = (base / "esp" / "EFI" / "BOOT" / "BOOTX64.EFI").generic_string();
@@ -401,11 +401,11 @@ Engine::parseArguments(int argc, char* argv[]) noexcept {
 
     resolveTargetConfiguration(config);
     if ((config.outputPath.empty() || config.outputPath == "a.out") && config.isAOTMode()) {
-        setDefaultOutputPath(config);   // sphere.os -> sphere.exe (Windows), sphere (Linux), ...
+        setDefaultOutputPath(config);   // sphere.oms -> sphere.exe (Windows), sphere (Linux), ...
     }
     config.autoConfigureForTarget();
     std::string validationError;
-    if (!config.validate(validationError)) OMNISCRIPT_UNLIKELY {
+    if (!config.validate(validationError)) OMOGISCRIPT_UNLIKELY {
         return std::unexpected("Invalid combination of options: " + validationError);
     }
     printConfigDebugInfo(config);

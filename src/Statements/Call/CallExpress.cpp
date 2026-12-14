@@ -1,6 +1,6 @@
 #include "CallInternal.h"
 
-namespace Omniscript {
+namespace Omogiscript {
 
 std::shared_ptr<Expression> Call::express(SymbolTableType scope) {
     setSpanFromPosition(span.start.line, span.start.col, span.start.filePath);
@@ -109,7 +109,7 @@ std::shared_ptr<Expression> Call::express(SymbolTableType scope) {
         }
     }
 
-    // `Str.String{}` after `module Str = import "String.os"` of an already loaded module: the
+    // `Str.String{}` after `module Str = import "String.oms"` of an already loaded module: the
     // struct is registered under its canonical name (`String`), not the alias-qualified one.
     {
         const std::string canon = canonicalTypeName(callee);

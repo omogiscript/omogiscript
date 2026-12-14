@@ -1,13 +1,13 @@
-#include <omniscript/Backends/LLVM/IRGenerator.h>
-#include <omniscript/Backends/LLVM/LLVMExternalFunctionResolver.h>
-#include <omniscript/Backends/LLVM/ExternalFunctionResolvers/AndroidLLVMResolver.h>
+#include <omogiscript/Backends/LLVM/IRGenerator.h>
+#include <omogiscript/Backends/LLVM/LLVMExternalFunctionResolver.h>
+#include <omogiscript/Backends/LLVM/ExternalFunctionResolvers/AndroidLLVMResolver.h>
 
 #include <cctype>
 #include <string>
 #include <string_view>
 #include <unordered_set>
 
-namespace Omniscript {
+namespace Omogiscript {
 
 namespace {
 
@@ -118,4 +118,4 @@ std::string AndroidResolver::getRequiredLibrary(const std::string& name) {
     return "";
 }
 
-} // namespace Omniscript
+} // namespace Omogiscript

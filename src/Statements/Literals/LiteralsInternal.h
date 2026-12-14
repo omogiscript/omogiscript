@@ -2,23 +2,23 @@
 // Shared includes and file-local helpers for the LiteralStatements.cpp split.
 // Private to these files: include it only from the .cpp files next to it.
 #pragma once
-#include <omniscript/Statements/Statement.h>
-#include <omniscript/Safety/SafeRegions.h>
-#include <omniscript/Statements/LiteralStatements.h>
-#include <omniscript/Statements/AccessStatements.h>   // MemberAccess (`can as` hook call)
+#include <omogiscript/Statements/Statement.h>
+#include <omogiscript/Safety/SafeRegions.h>
+#include <omogiscript/Statements/LiteralStatements.h>
+#include <omogiscript/Statements/AccessStatements.h>   // MemberAccess (`can as` hook call)
 
-#include <omniscript/Core/Core.h>
-#include <omniscript/Core/utils.h>
-#include <omniscript/Semantic/Symboltable.h>
-#include <omniscript/omniscript_pch.h>
-#include <omniscript/Types/DerivedTypes.h>
-#include <omniscript/Statements/Statement.h>
+#include <omogiscript/Core/Core.h>
+#include <omogiscript/Core/utils.h>
+#include <omogiscript/Semantic/Symboltable.h>
+#include <omogiscript/omogiscript_pch.h>
+#include <omogiscript/Types/DerivedTypes.h>
+#include <omogiscript/Statements/Statement.h>
 
-#include <omniscript/Expressions/LiteralExpressions.h>
-#include <omniscript/Expressions/Expressions.h>
-#include <omniscript/Expressions/CastExpression.h>
+#include <omogiscript/Expressions/LiteralExpressions.h>
+#include <omogiscript/Expressions/Expressions.h>
+#include <omogiscript/Expressions/CastExpression.h>
 
-namespace Omniscript {
+namespace Omogiscript {
 
 // ExpressionStatements.cpp: `can as T` conversion hook lookup (user struct/class VALUE types only).
 bool hasOperatorMethod(SymbolTableType scope, const std::shared_ptr<Type>& t, const std::string& suffix);
@@ -68,4 +68,4 @@ static bool isRawCharUnit(char32_t v) { return v > 0x10FFFF; }
 
 std::string canonicalTypeName(const std::string& name);   // defined elsewhere (see CallStatement.cpp)
 
-} //namespace Omniscript
+} //namespace Omogiscript

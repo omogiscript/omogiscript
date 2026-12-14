@@ -1,16 +1,16 @@
 #include <unordered_set>
-#include <omniscript/Statements/EntityStatements.h>
-#include <omniscript/Statements/LiteralStatements.h>
+#include <omogiscript/Statements/EntityStatements.h>
+#include <omogiscript/Statements/LiteralStatements.h>
 
-#include <omniscript/Core/Core.h>
-#include <omniscript/Core/utils.h>
-#include <omniscript/omniscript_pch.h>
-#include <omniscript/Statements/Statement.h>
-#include <omniscript/Semantic/Symboltable.h>
+#include <omogiscript/Core/Core.h>
+#include <omogiscript/Core/utils.h>
+#include <omogiscript/omogiscript_pch.h>
+#include <omogiscript/Statements/Statement.h>
+#include <omogiscript/Semantic/Symboltable.h>
 
-#include <omniscript/Expressions/EntityExpressions.h>
+#include <omogiscript/Expressions/EntityExpressions.h>
 
-namespace Omniscript {
+namespace Omogiscript {
 
 // Constants exposed by a plain `enum` as bare names. GetVariable::express inlines these instead of
 // emitting an access to an IR variable of that name (there is none: an enumerator is a plain integer).
@@ -63,4 +63,4 @@ std::shared_ptr<Expression> EnumConstructor::express(SymbolTableType scope) {
     return expr;
 }
 
-} // namespace Omniscript
+} // namespace Omogiscript

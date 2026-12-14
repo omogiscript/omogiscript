@@ -1,7 +1,7 @@
 ﻿# Probe report 20261208-123032
 
-- engine: C:\dev\omniscript\omniscript\bin\Release-windows-x86_64\Osengine.exe
-- version: Omniscript version 1.0.0
+- engine: C:\dev\omogiscript\omogiscript\bin\Release-windows-x86_64\Osengine.exe
+- version: Omogiscript version 1.0.0
 - mode: jit   engine args:    probes: 19
 
 | probe | status | exit | secs | warn/err | note |

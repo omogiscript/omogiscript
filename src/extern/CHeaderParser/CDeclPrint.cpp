@@ -1,6 +1,6 @@
 #include "CHeaderParserInternal.h"
 
-namespace Omniscript {
+namespace Omogiscript {
 
 namespace extern_support {
 

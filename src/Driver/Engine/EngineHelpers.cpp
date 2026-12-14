@@ -1,35 +1,35 @@
 #include "EngineInternal.h"
 
-namespace Omniscript {
+namespace Omogiscript {
 
 std::expected<size_t, std::string> Engine::parseSizeString(std::string_view sizeStr) noexcept {
-    OMNISCRIPT_PROFILE_FUNCTION();
+    OMOGISCRIPT_PROFILE_FUNCTION();
     if (sizeStr.empty()) {
-        OMNISCRIPT_UNLIKELY
+        OMOGISCRIPT_UNLIKELY
         return std::unexpected("Empty size string");
     }
     if (sizeStr.back() >= '0' && sizeStr.back() <= '9') {
         try {
             return std::stoull(std::string(sizeStr));
         } catch (...)  {
-            OMNISCRIPT_UNLIKELY
+            OMOGISCRIPT_UNLIKELY
             return std::unexpected("Invalid numeric value");
         }
     }
     auto suffixPos = sizeStr.find_first_not_of("0123456789.");
     if (suffixPos == 0) {
-        OMNISCRIPT_UNLIKELY
+        OMOGISCRIPT_UNLIKELY
         return std::unexpected("Invalid size string: no numeric part");
     }
     double value;
     try {
         value = std::stod(std::string(sizeStr.substr(0, suffixPos)));
     } catch (...) {
-        OMNISCRIPT_UNLIKELY 
+        OMOGISCRIPT_UNLIKELY 
         return std::unexpected("Invalid numeric value");
     }
     if (value < 0) {
-        OMNISCRIPT_UNLIKELY 
+        OMOGISCRIPT_UNLIKELY 
         return std::unexpected("Size cannot be negative");
     }
     size_t multiplier = 1;
@@ -55,7 +55,7 @@ std::expected<size_t, std::string> Engine::parseSizeString(std::string_view size
     }
     double result = value * multiplier;
     if (result > static_cast<double>(SIZE_MAX)) {
-        OMNISCRIPT_UNLIKELY
+        OMOGISCRIPT_UNLIKELY
         return std::unexpected("Size value too large");
     }
     return static_cast<size_t>(result);
@@ -64,7 +64,7 @@ std::expected<size_t, std::string> Engine::parseSizeString(std::string_view size
 TargetArch Engine::parseTargetArch(std::string_view arch) noexcept {
     auto it = ArgumentParser::archMap.find(arch);
     if (it != ArgumentParser::archMap.end()) {
-        OMNISCRIPT_LIKELY
+        OMOGISCRIPT_LIKELY
         return it->second;
     }
     console.reportWarning("Unknown architecture '" + std::string(arch) + "', using auto-detection", FileSpan{});
@@ -74,7 +74,7 @@ TargetArch Engine::parseTargetArch(std::string_view arch) noexcept {
 TargetOS Engine::parseTargetOS(std::string_view os) noexcept {
     auto it = ArgumentParser::osMap.find(os);
     if (it != ArgumentParser::osMap.end()) {
-        OMNISCRIPT_LIKELY
+        OMOGISCRIPT_LIKELY
         return it->second;
     }
     console.reportWarning("Unknown operating system '" + std::string(os) + "', using auto-detection", FileSpan{});
@@ -82,7 +82,7 @@ TargetOS Engine::parseTargetOS(std::string_view os) noexcept {
 }
 
 std::pair<TargetArch, TargetOS> Engine::parseTargetTriple(std::string_view triple) noexcept {
-    OMNISCRIPT_PROFILE_FUNCTION();
+    OMOGISCRIPT_PROFILE_FUNCTION();
     auto parsed = TargetInfo::TargetTriple::parse(std::string(triple));
     TargetArch arch = TargetArch::Auto;
     auto archIt = ArgumentParser::archMap.find(parsed.arch);
@@ -99,7 +99,7 @@ std::pair<TargetArch, TargetOS> Engine::parseTargetTriple(std::string_view tripl
 
 GCStrategy Engine::parseGCStrategy(std::string_view gc) noexcept {
     auto it = ArgumentParser::gcMap.find(gc);
-    if (it != ArgumentParser::gcMap.end()) OMNISCRIPT_LIKELY {
+    if (it != ArgumentParser::gcMap.end()) OMOGISCRIPT_LIKELY {
         return it->second;
     }
     return GCStrategy::RefCounting;
@@ -108,14 +108,14 @@ GCStrategy Engine::parseGCStrategy(std::string_view gc) noexcept {
 SafetyLevel Engine::parseSafetyLevel(std::string_view safety) noexcept {
     auto it = ArgumentParser::safetyMap.find(safety);
     if (it != ArgumentParser::safetyMap.end()) {
-        OMNISCRIPT_LIKELY
+        OMOGISCRIPT_LIKELY
         return it->second;
     }
     return SafetyLevel::Standard;
 }
 
 std::expected<std::string, std::string> Engine::readSourceCode(const Config& config) noexcept {
-    OMNISCRIPT_PROFILE_FUNCTION();
+    OMOGISCRIPT_PROFILE_FUNCTION();
     try {
         auto filePath = config.mainSourceFile.empty() ? config.filePath : config.mainSourceFile;
         if (filePath == "-") {
@@ -125,18 +125,18 @@ std::expected<std::string, std::string> Engine::readSourceCode(const Config& con
         } else {
             fs::path path(filePath);
             if (!fs::exists(path)) {
-                OMNISCRIPT_UNLIKELY
+                OMOGISCRIPT_UNLIKELY
                 return std::unexpected("File not found: " + filePath);
             }
             auto fileSize = fs::file_size(path);
             if (fileSize == 0) {
-                OMNISCRIPT_UNLIKELY 
+                OMOGISCRIPT_UNLIKELY 
                 return std::string{};
             }
             if (fileSize < 1024 * 1024) {
                 std::ifstream file(filePath, std::ios::binary);
                 if (!file) {
-                    OMNISCRIPT_UNLIKELY 
+                    OMOGISCRIPT_UNLIKELY 
                     return std::unexpected("Cannot open file: " + filePath);
                 }
                 std::string content;
@@ -149,7 +149,7 @@ std::expected<std::string, std::string> Engine::readSourceCode(const Config& con
             } else {
                 std::ifstream file(filePath, std::ios::binary);
                 if (!file) {
-                    OMNISCRIPT_UNLIKELY 
+                    OMOGISCRIPT_UNLIKELY 
                     return std::unexpected("Cannot open file: " + filePath);
                 }
                 std::ostringstream buffer;
@@ -158,13 +158,13 @@ std::expected<std::string, std::string> Engine::readSourceCode(const Config& con
             }
         }
     } catch (const std::exception& e) {
-        OMNISCRIPT_UNLIKELY
+        OMOGISCRIPT_UNLIKELY
         return std::unexpected("I/O error: " + std::string(e.what()));
     }
 }
 
 void Engine::printUsage() noexcept {
-    console.log("Usage: omniscript [options] <file>");
+    console.log("Usage: omogiscript [options] <file>");
     console.log("Options:");
     console.log("  --main-source <file>     Specify main source file");
     console.log("  --source <file>          Add additional source file");
@@ -177,8 +177,8 @@ void Engine::printUsage() noexcept {
     console.log("  --profiler <type>        Enable profiling (gprof, perf)");
     console.log("  --error-log <file>       Log errors to file");
     console.log("  --max-errors <n>         Set maximum error count");
-    console.log("  --debug, -d              Enable debug mode (compiler logging) written to <cwd>/.omniscript/logs, the path is printed");
-    console.log("  --log-dir <dir>          Folder for the --debug log (default: OMNISCRIPT_LOG_DIR, then .omniscript/logs)");
+    console.log("  --debug, -d              Enable debug mode (compiler logging) written to <cwd>/.omogiscript/logs, the path is printed");
+    console.log("  --log-dir <dir>          Folder for the --debug log (default: OMOGISCRIPT_LOG_DIR, then .omogiscript/logs)");
     console.log("  --log-file <path>        Exact file for the --debug log");
     console.log("  --debug-console          With --debug, print the debug lines on the terminal instead of a file");
     console.log("  -g, --debug-info         Emit debug info (line tables, variables) for lldb / VS Code; implies -O 0 unless -O is given");
@@ -193,10 +193,10 @@ void Engine::printUsage() noexcept {
     console.log("  --fix                    Dry run that applies the available quick fixes to your files");
     console.log("  --entry <function>       Set entry function");
     console.log("  --doc <module|file>      Print the file's /// docs as Markdown (add -o <file> to save, --html for a web page)");
-    console.log("  --doc-all <root.os>      Document a whole library from its root file (add --split, --html, -o <out>)");
-    console.log("  --doc-search <root.os> <query>  Find functions, types, members (add --kind <kind>, --limit <n>, --all)");
+    console.log("  --doc-all <root.oms>      Document a whole library from its root file (add --split, --html, -o <out>)");
+    console.log("  --doc-search <root.oms> <query>  Find functions, types, members (add --kind <kind>, --limit <n>, --all)");
     console.log("  --doc-show <module|file> List everything documented in one file (add --kind <kind>, --all)");
-    console.log("  --doc-list <root.os>     List everything documented in one Markdown file (add --kind <kind>, --all, -o <file>)");
+    console.log("  --doc-list <root.oms>     List everything documented in one Markdown file (add --kind <kind>, --all, -o <file>)");
     console.log("  --emit-staticlib         Emit a static library");
     console.log("  --emit-sharedlib         Emit a shared library");
     console.log("  --emit-assembly          Emit assembly source");
@@ -212,8 +212,8 @@ void Engine::printUsage() noexcept {
     console.log("  --target <os>            Build for windows, linux, android, macos, ios or wasm");
     console.log("  --target uefi            Build a UEFI application (esp/EFI/BOOT/BOOTX64.EFI, entry efi_main; needs lld-link)");
     console.log("  --target android         Build a signed debug APK (build/android/<name>.apk); needs the Android tools, see --setup android");
-    console.log("  --run                    With --target uefi: boot in QEMU. With --target android: install on the phone and start it (options go BEFORE the .os file)");
-    console.log("  --package <id>           Android: application id (default com.omniscript.<file name>)");
+    console.log("  --run                    With --target uefi: boot in QEMU. With --target android: install on the phone and start it (options go BEFORE the .oms file)");
+    console.log("  --package <id>           Android: application id (default com.omogiscript.<file name>)");
     console.log("  --app-name <label>       Android: name shown under the app icon (default: the file name)");
     console.log("  --qemu <exe>             With --run: path of qemu-system-x86_64 (default: auto-detect)");
     console.log("  --ovmf <file.fd>         With --run: UEFI firmware file (default: auto-detect)");
@@ -251,8 +251,8 @@ void Engine::printUsage() noexcept {
     console.log("  --stack-size <size>      Set stack size (e.g., 8MB)");
     console.log("  --enable-parallel-gc     Enable parallel GC");
     console.log("  --enable-concurrent-gc   Enable concurrent GC");
-    console.log("  --format <files|dirs...> Format .os files (prints to stdout; add --write or --check)");
-    console.log("  --format-all <root.os>   Format every project file reachable via include/import");
+    console.log("  --format <files|dirs...> Format .oms files (prints to stdout; add --write or --check)");
+    console.log("  --format-all <root.oms>   Format every project file reachable via include/import");
     console.log("  --check / --write        Exit 1 if a file would change / apply the changes");
     console.log("  --generics <keep|leading|trailing>  Move generic params of top-level functions");
 }
@@ -280,11 +280,11 @@ void Engine::listTargets() noexcept {
 }
 
 void Engine::printVersion() noexcept {
-    console.log(std::string("Omniscript version ") + std::string(VERSION));
+    console.log(std::string("Omogiscript version ") + std::string(VERSION));
 }
 
 void Engine::resolveTargetConfiguration(Config& config) noexcept {
-    OMNISCRIPT_PROFILE_FUNCTION();
+    OMOGISCRIPT_PROFILE_FUNCTION();
     if (config.targetArch == TargetArch::Auto) {
         config.targetArch = TargetInfo::detectHostArchitecture();
         DEBUG_LOG("Auto-detected target architecture: " + TargetInfo::getArchitectureName(config.targetArch));
@@ -296,7 +296,7 @@ void Engine::resolveTargetConfiguration(Config& config) noexcept {
 }
 
 void Engine::setDefaultOutputPath(Config& config) noexcept {
-    OMNISCRIPT_PROFILE_FUNCTION();
+    OMOGISCRIPT_PROFILE_FUNCTION();
     if (config.outputPath.empty() || config.outputPath == "a.out") {
         fs::path inputPath(config.mainSourceFile.empty() ? config.filePath : config.mainSourceFile);
         std::string baseName = inputPath.stem().string();
@@ -349,7 +349,7 @@ void Engine::printConfigDebugInfo(const Config& config) noexcept {
 }
 
 size_t Engine::getCurrentMemoryUsage() noexcept {
-    OMNISCRIPT_PROFILE_FUNCTION();
+    OMOGISCRIPT_PROFILE_FUNCTION();
 #ifdef __linux__
     struct mallinfo mi = mallinfo();
     return mi.uordblks;
@@ -370,7 +370,7 @@ size_t Engine::getCurrentMemoryUsage() noexcept {
 }
 
 void Engine::trackResourceUsage(ExecutionStats& stats) noexcept {
-    OMNISCRIPT_PROFILE_FUNCTION();
+    OMOGISCRIPT_PROFILE_FUNCTION();
     stats.memoryUsage = getCurrentMemoryUsage();
 }
 

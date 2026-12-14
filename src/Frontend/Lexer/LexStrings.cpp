@@ -1,9 +1,9 @@
-#include <omniscript/Frontend/Lexer.h>
-#include <omniscript/Frontend/Tokens.h>
-#include <omniscript/Core/Console.h>
+#include <omogiscript/Frontend/Lexer.h>
+#include <omogiscript/Frontend/Tokens.h>
+#include <omogiscript/Core/Console.h>
 #include <cctype>
 
-namespace Omniscript {
+namespace Omogiscript {
 
 Token Lexer::getStringToken(char currentChar) {
     size_t startLine = line_;
@@ -490,4 +490,4 @@ std::string Lexer::utf32ToUtf8(uint32_t codepoint) {
     return result;
 }
 
-} // namespace Omniscript   
+} // namespace Omogiscript   

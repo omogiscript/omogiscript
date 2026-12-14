@@ -1,15 +1,15 @@
 #include <stdexcept>
-#include <omniscript/omniscript_pch.h>
-#include <omniscript/Semantic/Symboltable.h>
-#include <omniscript/Core/utils.h>
-#include <omniscript/Core/Console.h>
+#include <omogiscript/omogiscript_pch.h>
+#include <omogiscript/Semantic/Symboltable.h>
+#include <omogiscript/Core/utils.h>
+#include <omogiscript/Core/Console.h>
 #include <algorithm>
 #include <sstream>
 #include <queue>
 #include <regex>
 #include <iomanip>
 
-namespace Omniscript {
+namespace Omogiscript {
 
 
-} // namespace Omniscript
+} // namespace Omogiscript

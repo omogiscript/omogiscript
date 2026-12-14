@@ -1,6 +1,6 @@
 param([string]$Os = ".\bin\Release-windows-x86_64\Osengine.exe")
 # --emit-ir writes the IR to the -o file (nothing is printed), so ask for a file and read it back.
-$f  = Join-Path $PSScriptRoot "v1_volatile_ir.os"
+$f  = Join-Path $PSScriptRoot "v1_volatile_ir.oms"
 $outDir = Join-Path $PSScriptRoot "out"        # generated files stay inside the test folder
 New-Item -ItemType Directory -Force $outDir | Out-Null
 $ll = Join-Path $outDir "v1_volatile_ir.ll"

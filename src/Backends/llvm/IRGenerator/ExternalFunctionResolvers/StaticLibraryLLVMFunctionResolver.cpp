@@ -1,7 +1,7 @@
-#include <omniscript/Backends/LLVM/IRGenerator.h>
-#include <omniscript/Backends/LLVM/ExternalFunctionResolvers/StaticLibraryLLVMResolver.h>
+#include <omogiscript/Backends/LLVM/IRGenerator.h>
+#include <omogiscript/Backends/LLVM/ExternalFunctionResolvers/StaticLibraryLLVMResolver.h>
 
-namespace Omniscript {
+namespace Omogiscript {
 StaticLibraryResolver::StaticLibraryResolver() = default;
 
 StaticLibraryResolver::StaticLibraryResolver(const std::string& libPath) 
@@ -77,4 +77,4 @@ std::string StaticLibraryResolver::generateLinkerCommand(const LinkDependencies&
     return command;
 }
 
-} //namespace Omniscript
+} //namespace Omogiscript

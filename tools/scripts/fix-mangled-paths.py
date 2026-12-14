@@ -12,8 +12,8 @@ plain word.
 import subprocess, sys
 
 RULES = [  # (old, new), applied in this order
-    (b"tools/tools\\installer\\omniscript.iss", b"tools/installer/omniscript.iss"),
-    (b"tools/tools\\installer/omniscript.iss",  b"tools/installer/omniscript.iss"),
+    (b"tools/tools\\installer\\omogiscript.iss", b"tools/installer/omogiscript.iss"),
+    (b"tools/tools\\installer/omogiscript.iss",  b"tools/installer/omogiscript.iss"),
     (b"Building tools/tools\\installer",        b"Building the installer"),
     (b"tools/tools\\scripts/",                  b"tools/scripts/"),
     (b"tools/tools\\installer",                 b"installer"),

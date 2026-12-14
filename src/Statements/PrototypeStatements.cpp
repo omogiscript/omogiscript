@@ -3,35 +3,35 @@
 #include <unordered_set>
 #include <algorithm>
 #include <typeinfo>
-#include <omniscript/Types/Types.h>
-#include <omniscript/Statements/Statement.h>
-#include <omniscript/Statements/FunctionStatement.h>
-#include <omniscript/Statements/CallableStatement.h>
-#include <omniscript/Statements/ControlFlowStatements.h>
-#include <omniscript/Statements/ModuleAndImportStatements.h>
-#include <omniscript/Statements/ClassConstructorStatement.h>
-#include <omniscript/Statements/StructConstructorStatement.h>
-#include <omniscript/Statements/AssignmentAndGetterStatements.h>
+#include <omogiscript/Types/Types.h>
+#include <omogiscript/Statements/Statement.h>
+#include <omogiscript/Statements/FunctionStatement.h>
+#include <omogiscript/Statements/CallableStatement.h>
+#include <omogiscript/Statements/ControlFlowStatements.h>
+#include <omogiscript/Statements/ModuleAndImportStatements.h>
+#include <omogiscript/Statements/ClassConstructorStatement.h>
+#include <omogiscript/Statements/StructConstructorStatement.h>
+#include <omogiscript/Statements/AssignmentAndGetterStatements.h>
 
-#include <omniscript/Core/Core.h>
-#include <omniscript/Frontend/Parser.h>   // interfaceRegistry(), typeInterfaces()
-#include <omniscript/Semantic/Genericinstantiator.h>
-#include <omniscript/Core/utils.h>
-#include <omniscript/omniscript_pch.h>
-#include <omniscript/Statements/Statement.h>
-#include <omniscript/Semantic/Symboltable.h>
-#include <omniscript/Expressions/ClassExpression.h>
-#include <omniscript/Expressions/EntityExpressions.h>   // EnumExpression
-#include <omniscript/Expressions/BlockExpression.h>
-#include <omniscript/Expressions/AssignmentExpression.h>   // VariableAssignment (step 7b static fields)
-#include <omniscript/Expressions/StructExpression.h>
-#include <omniscript/Expressions/LiteralExpressions.h>
-#include <omniscript/Expressions/CallableExpression.h>
-#include <omniscript/Expressions/FunctionExpression.h>
-#include <omniscript/Expressions/FunctionInputExpression.h>
-#include <omniscript/Expressions/VariableAccessExpression.h>
+#include <omogiscript/Core/Core.h>
+#include <omogiscript/Frontend/Parser.h>   // interfaceRegistry(), typeInterfaces()
+#include <omogiscript/Semantic/Genericinstantiator.h>
+#include <omogiscript/Core/utils.h>
+#include <omogiscript/omogiscript_pch.h>
+#include <omogiscript/Statements/Statement.h>
+#include <omogiscript/Semantic/Symboltable.h>
+#include <omogiscript/Expressions/ClassExpression.h>
+#include <omogiscript/Expressions/EntityExpressions.h>   // EnumExpression
+#include <omogiscript/Expressions/BlockExpression.h>
+#include <omogiscript/Expressions/AssignmentExpression.h>   // VariableAssignment (step 7b static fields)
+#include <omogiscript/Expressions/StructExpression.h>
+#include <omogiscript/Expressions/LiteralExpressions.h>
+#include <omogiscript/Expressions/CallableExpression.h>
+#include <omogiscript/Expressions/FunctionExpression.h>
+#include <omogiscript/Expressions/FunctionInputExpression.h>
+#include <omogiscript/Expressions/VariableAccessExpression.h>
 
-namespace Omniscript {
+namespace Omogiscript {
 
 // A `closure(T) => R` value is a { code, env } pair whose env points into the creator's stack frame, so it
 // cannot be stored in a field that outlives that frame. `fn(T) => R` fields (plain function pointers) are fine.
@@ -1552,4 +1552,4 @@ void checkInterfaceConformance(SymbolTableType scope) {
 }
 
 
-} // namespace Omniscript
+} // namespace Omogiscript

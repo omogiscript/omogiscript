@@ -1,6 +1,6 @@
 #include "IRGenFunctionsInternal.h"
 
-namespace Omniscript {
+namespace Omogiscript {
 
 namespace {
 // Same lookup as IRGenControlFlow.cpp: `Arena.alloc` may carry an import alias and a mangled suffix.
@@ -82,7 +82,7 @@ void IRGenerator::finishClosure(llvm::Function* lambda, const std::string& name,
         llvm::Module* amod = currentModule ? &*currentModule : &*Module;
         if (!findArenaAlloc(amod)) {
             console.reportError(Console::SEMANTIC_ERROR,
-                "move(" + moveArena + "): Arena.alloc was not found", "To resolve this:\n1. Import standard/1/Arena.os", FileSpan{});
+                "move(" + moveArena + "): Arena.alloc was not found", "To resolve this:\n1. Import standard/1/Arena.oms", FileSpan{});
             return;
         }
     }
@@ -218,10 +218,10 @@ void IRGenerator::finishClosure(llvm::Function* lambda, const std::string& name,
 }
 
 llvm::StructType* IRGenerator::closureStructType() {
-    llvm::StructType* t = llvm::StructType::getTypeByName(*Context, "omni.closure");
+    llvm::StructType* t = llvm::StructType::getTypeByName(*Context, "omogi.closure");
     if (!t) {
         llvm::Type* p = llvm::PointerType::get(*Context, 0);
-        t = llvm::StructType::create(*Context, {p, p}, "omni.closure");
+        t = llvm::StructType::create(*Context, {p, p}, "omogi.closure");
     }
     return t;
 }

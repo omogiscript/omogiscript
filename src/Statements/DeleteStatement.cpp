@@ -1,10 +1,10 @@
 // DeleteStatement.cpp
-#include <omniscript/Statements/DeleteStatement.h>
-#include <omniscript/Expressions/DeleteExpression.h>
-#include <omniscript/Core/Core.h>
-#include <omniscript/Core/utils.h>
+#include <omogiscript/Statements/DeleteStatement.h>
+#include <omogiscript/Expressions/DeleteExpression.h>
+#include <omogiscript/Core/Core.h>
+#include <omogiscript/Core/utils.h>
 
-namespace Omniscript {
+namespace Omogiscript {
 
 std::shared_ptr<Expression> DeleteStatement::express(SymbolTableType scope) {
     if (!operand) {
@@ -25,4 +25,4 @@ std::shared_ptr<Expression> DeleteStatement::express(SymbolTableType scope) {
     return deleteExpr;
 }
 
-} // namespace Omniscript
+} // namespace Omogiscript

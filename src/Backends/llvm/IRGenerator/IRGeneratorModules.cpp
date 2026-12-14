@@ -1,6 +1,6 @@
-#include <omniscript/Backends/LLVM/IRGenerator.h>
+#include <omogiscript/Backends/LLVM/IRGenerator.h>
 
-namespace Omniscript {
+namespace Omogiscript {
 void IRGenerator::generateModule(
     const std::string& modulePath,
     const std::string& alias,

@@ -1,18 +1,18 @@
-OMNISCRIPT VS CODE EXTENSION - CONTEXT DUMP (v11)
+OMOGISCRIPT VS CODE EXTENSION - CONTEXT DUMP (v11)
 Paste this at the start of a new chat. Ask the user to re-upload any file you need to edit.
 
 == PROJECT ==
-User (@0m0g1) is building OmniScript (own compiled language, C++/LLVM engine) and a VS Code extension with
-a language server. Engine repo: C:\dev\omniscript\omniscript. Engine: bin\Release-windows-x86_64\Osengine.exe,
+User (@0m0g1) is building OmogiScript (own compiled language, C++/LLVM engine) and a VS Code extension with
+a language server. Engine repo: C:\dev\omogiscript\omogiscript. Engine: bin\Release-windows-x86_64\Osengine.exe,
 run from repo root, not on PATH. Uses Windows/PowerShell. Extension = plain JavaScript (no TS build).
-Language files: .os, language id "omniscript", scope source.omniscript.
+Language files: .oms, language id "omogiscript", scope source.omogiscript.
 
 == EXTENSION LAYOUT (paths from extension root; each JS file starts with a "// path" comment) ==
 package.json                       merged: user's old snippets/iconThemes/themes + my config + deps. engines ^1.82
 language-configuration.json        lives in client/ (package.json points ./client/language-configuration.json)
-.vscode/launch.json                F5 config (extensionHost; opens C:\dev\omniscript\omniscript)
-syntaxes/omniscript.tmLanguage.json  PATCHED grammar (see GRAMMAR)
-client/extension.js                starts LanguageClient -> ../server/server.js (ipc), syncs "omniscript" config
+.vscode/launch.json                F5 config (extensionHost; opens C:\dev\omogiscript\omogiscript)
+syntaxes/omogiscript.tmLanguage.json  PATCHED grammar (see GRAMMAR)
+client/extension.js                starts LanguageClient -> ../server/server.js (ipc), syncs "omogiscript" config
 server/server.js                   LSP: diagnostics, hover, completion, symbols, definition, document links
 server/analysis.js                 pure: lexer, local diagnostics, symbols, include/directive parsing, engine-output parser
 server/stdlib.js                   pure: parses `--doc-list` markdown into an index; completion/hover lookups
@@ -25,19 +25,19 @@ User still has snippets/, icons/, themes/ folders (unchanged, referenced by pack
 == FEATURES DONE (all tested against a fake-engine LSP harness, NOT yet against the real engine in VS Code) ==
 1 Local diagnostics on every change (lexer): unterminated nestable /* */, strings, chars; bracket matching;
   for-in (unsupported) and closure( warning. `->` (same as `.`), try/catch/async are SUPPORTED: no diagnostics. Dropped when engine reports same line.
-2 Engine diagnostics on save: runs `Osengine --dry -o <tmp>/omniscript-lint/<name>.out [args]`; parses
+2 Engine diagnostics on save: runs `Osengine --dry -o <tmp>/omogiscript-lint/<name>.out [args]`; parses
   "<kind>: msg" + "--> file:line:col[-endcol]" (1-based, end exclusive) + "help:" lines. Keeps first error per line
   (engine emits cascades). Stale runs cancelled; engine squiggles cleared on edit.
-3 Engine auto-detect: setting omniscript.enginePath, else walk up from workspace for bin/Release-*/Osengine(.exe), else PATH.
-4 Stdlib index: runs `--doc-list standard/1/std.os -o -` at startup -> completion after `Alias.` and `var.`
+3 Engine auto-detect: setting omogiscript.enginePath, else walk up from workspace for bin/Release-*/Osengine(.exe), else PATH.
+4 Stdlib index: runs `--doc-list standard/1/std.oms -o -` at startup -> completion after `Alias.` and `var.`
   (type from annotation or `let x = Type(` inference), import-path completion, hover with signature + summary.
 5 Document links: ctrl+click on strings after import/include/from.
 6 Outline, go-to-definition, hover (in-file symbols + /// docs + keyword help), keyword/type/snippet completion.
-7 ENTRY-FILE LINTING (include fragments): a file like uefi.os is only valid inside main.os. Server finds the single
-  sibling .os that `include`s it (chains up to 4 levels), compiles THAT, shows only errors whose file == open file.
+7 ENTRY-FILE LINTING (include fragments): a file like uefi.oms is only valid inside main.oms. Server finds the single
+  sibling .oms that `include`s it (chains up to 4 levels), compiles THAT, shows only errors whose file == open file.
   Explicit override: `// @entry <path>` in the fragment. Flags: `// @lint-args --target uefi` in the ENTRY file
   (first 40 lines). Settings: autoEntry (true), engineArgs ([]). Saving an entry file re-lints open fragments.
-Settings: enginePath, engineRoot, stdlibRoot (standard/1/std.os), lint (onSave|off), autoEntry, engineArgs.
+Settings: enginePath, engineRoot, stdlibRoot (standard/1/std.oms), lint (onSave|off), autoEntry, engineArgs.
 
 == ENGINE FACTS (from Engine.cpp, ModuleResolver.cpp, ModuleAndImportStatements.cpp, DocGen.cpp) ==
 - Console.h (header only; Console.cpp NOT seen): error kinds SYNTAX/TYPE/RUNTIME/SEMANTIC/PARSE/LINK/IO/INTERNAL/FATAL + warning,
@@ -51,41 +51,41 @@ Settings: enginePath, engineRoot, stdlibRoot (standard/1/std.os), lint (onSave|o
   from the compile step (slower). It prints "Dry compilation complete. Output written to: <outputPath>". UNVERIFIED whether it
   writes a file. With --target uefi default output = <src folder>/esp/EFI/BOOT/BOOTX64.EFI and -O defaults to 0.
   => server always passes -o <temp>. (-o/--output confirmed in Engine.cpp.)
-- Included files are lexed with their OWN path (Lexer(src, resolvedPath)), so errors inside uefi.os are reported as
-  uefi.os:line:col even when compiling main.os. (Basis for the file filter; confirm once with a deliberate typo.)
+- Included files are lexed with their OWN path (Lexer(src, resolvedPath)), so errors inside uefi.oms are reported as
+  uefi.oms:line:col even when compiling main.oms. (Basis for the file filter; confirm once with a deliberate typo.)
 - Path resolution: `include`: path as given (cwd) -> importer dir -> std/ / standard/ under toolchain root
   (standard/<ed>/..., or std/X -> standard/<latest>/X, platform overlays first). `import` (PathSource) also walks ALL
-  ancestors of the importer dir, and tries "<x>.os" for extension-less. std.* / std/* / standard/* are checked first.
+  ancestors of the importer dir, and tries "<x>.oms" for extension-less. std.* / std/* / standard/* are checked first.
   server.js resolveFile() mirrors this. (The syntax guide's "resolves from launch dir" is only partly right.)
 - include = textual splice, no dedup, order matters (a file only sees what was included before it), nested includes ok,
-  depth-limited. mini_os/main.os is "the ONLY file with include lines": Serial.os, config, gfx, font, mem, uefi, input,
-  ps2, app_*, emu_host, apps, wm. Build: `Osengine.exe --target uefi -O 2 --run docs\examples\mini_os\main.os`.
-- omni.json package manifest is found by walking up from the entry file (fields unknown: PackageManifest.h not seen).
+  depth-limited. mini_os/main.oms is "the ONLY file with include lines": Serial.oms, config, gfx, font, mem, uefi, input,
+  ps2, app_*, emu_host, apps, wm. Build: `Osengine.exe --target uefi -O 2 --run docs\examples\mini_os\main.oms`.
+- omogi.json package manifest is found by walking up from the entry file (fields unknown: PackageManifest.h not seen).
 - Other flags seen: --main-source, --source (multiple sources), --enable-modules, --incremental, --cache-dir, --watch,
   --entry <fn>, --doc, --doc-all, --doc-search, --kind, --limit, --target (linux|windows|macos|freebsd|android|ios|wasm|uefi).
 - --doc-list markdown: "## std/Audio", then "- `sig` - summary | _(no doc comment)_". Forms: `function f() => T`,
-  `struct X`, `X.method(...) => T`, `X.field: T = v`, `public module A = import "standard/1/A.os"`.
+  `struct X`, `X.method(...) => T`, `X.field: T = v`, `public module A = import "standard/1/A.oms"`.
 
-== GRAMMAR FIXES (omniscript.tmLanguage.json) ==
+== GRAMMAR FIXES (omogiscript.tmLanguage.json) ==
 Bug: `R(` (single-letter, capital) got variable.other.enum-name (call rule needed 2+ chars). Fixed: call rule `+`->`*`,
 new `function-declaration` rule (inserted before #keywords in statements) scoping `function NAME` as entity.name.function.
 Verified with vscode-textmate. Not touched: `(?<=:)s*` in types looks like a typo for `\s*`; module names tokenise as variable.other.
 
 == CASES SEEN ==
-- uefi.os showed `COM1 could not be resolved` / `serialWrite not found`: real engine output when uefi.os compiled alone
-  (it does not include Serial.os; main.os does). Fixed by entry-file linting, needs `// @lint-args --target uefi` in main.os.
+- uefi.oms showed `COM1 could not be resolved` / `serialWrite not found`: real engine output when uefi.oms compiled alone
+  (it does not include Serial.oms; main.oms does). Fixed by entry-file linting, needs `// @lint-args --target uefi` in main.oms.
 - `Type 'D04' has no member 'n'` on probe I04_class_inherit_plain: genuine engine result (inheritance not supported yet).
 
 == OPEN / NEXT ==
-- User must: replace server files + package.json, add `// @lint-args --target uefi` to main.os, reload, check Output panel
-  line "lint uefi.os via ...main.os (auto) --target uefi". Verify filtering with a deliberate typo in uefi.os.
+- User must: replace server files + package.json, add `// @lint-args --target uefi` to main.oms, reload, check Output panel
+  line "lint uefi.oms via ...main.oms (auto) --target uefi". Verify filtering with a deliberate typo in uefi.oms.
 - Verify whether --dry writes output (only matters if -o temp were ignored).
-- Hidden by design: errors in the entry file while viewing a fragment (visible when main.os is open).
+- Hidden by design: errors in the entry file while viewing a fragment (visible when main.oms is open).
 - Engine --diag-json patch (optional, moderate value; text parser already works): needs Console.cpp + FileSpan.h (+ Engine.cpp
   already seen). Plan: Console gets setJsonDiagnostics(bool); reportError/Warning/Note emit one JSON object per line
   {severity,type,message,help,file,line,col,endLine,endCol}; Engine.cpp parseArguments handles `--diag-json`; server prefers it.
 - Ideas: signature help from index; index in-file struct fields for `this.`; chained `a.b.` completion; JSON diagnostics or
-  include-graph flag in engine (needs Console::reportError source); read omni.json for entry/target (needs manifest source).
+  include-graph flag in engine (needs Console::reportError source); read omogi.json for entry/target (needs manifest source).
 - Engine patching is allowed by user, but I cannot compile it here; only patch with the full file in hand.
 
 == CONVENTIONS WITH USER ==
@@ -110,66 +110,66 @@ GO TO DEFINITION (server/analysis.js, pure, tested with node):
  - Not done: hover still uses name-only findSymbols (could use definitionAt); member lookup across files ignores the receiver's type.
 
 == UPDATE v7: AUTO-IMPORT ==
- - Typing `Console.` (alias not imported) offers that library module's members; accepting adds `module Console = import "standard/1/Console.os";`
+ - Typing `Console.` (alias not imported) offers that library module's members; accepting adds `module Console = import "standard/1/Console.oms";`
    (additionalTextEdits). Bare `Console` completion also offered as "auto-import". Candidates = root `public module X = import ".."` lines of --doc-list.
- - Skipped when: alias/path already imported or declared in the file, its includes, or its entry file; file is an include fragment (edits would belong in the entry file); omniscript.autoImport=false.
+ - Skipped when: alias/path already imported or declared in the file, its includes, or its entry file; file is an include fragment (edits would belong in the entry file); omogiscript.autoImport=false.
  - Insert line: after the last top-level import/include, else after leading comments. Setting autoImport (default true) must be added to package.json contributes.configuration.
  - stdlib.js: index.modules (alias->{alias,path,summary}), importCandidates(index, {aliases,paths}). server.js: knownImports, importInsertLine, importEdit.
  - Untested in VS Code. Idea: quick-fix for fragments/unresolved `X could not be resolved` errors.
  - v7b: onCodeAction quick-fix "Import X (path)" on an unresolved library module name (diagnostic range or cursor word). For a fragment the edit
-   goes into the ENTRY file, before its first include/import ('first' mode); otherwise after the last import. package.json now has omniscript.autoImport.
+   goes into the ENTRY file, before its first include/import ('first' mode); otherwise after the last import. package.json now has omogiscript.autoImport.
  - v7c: autoImportOnType (setting, default true): typing `(` after `Alias.member` with Alias an unimported library module applies the import via workspace/applyEdit (versioned). Not for fragments/locals;
 
 == UPDATE v8: RUN/BUILD COMMANDS + LINT FIX ==
- - ENGINE RULE (Engine.cpp parseArguments): options must come BEFORE the .os file; everything after the file goes to the script.
+ - ENGINE RULE (Engine.cpp parseArguments): options must come BEFORE the .oms file; everything after the file goes to the script.
    BUG FIXED in server.js runEngine: it used [file, '--dry', '-o', ..] (so --dry never reached the engine and lint would have RUN the program via JIT).
    Now ['-o', tmp, ...extraArgs, '--dry', file]. --dry is last because `--target X` sets mode AOT and later --execute/--make/--dry override it.
  - Modes: --execute = JIT (default), --make = AOT, --dry, --debug/-d (debug logging), --run (uefi only, boots QEMU), --qemu/--ovmf/--toolchain <v>, --watch.
    --target uefi => AOT + efi_main + -O 0 + default output <src>/esp/EFI/BOOT/BOOTX64.EFI.
- - client/run.js + client/main.js (package.json main = ./client/main.js; main.js calls extension.js then run.js). Commands omniscript.run/runDebug/build/buildDebug/dry/uefi/uefiBuild/watch/stop/pick
-   run as VS Code tasks (type 'omniscript'); editor-title buttons, status bar "OmniScript" quick pick, keys ctrl+alt+r/d/b/x.
+ - client/run.js + client/main.js (package.json main = ./client/main.js; main.js calls extension.js then run.js). Commands omogiscript.run/runDebug/build/buildDebug/dry/uefi/uefiBuild/watch/stop/pick
+   run as VS Code tasks (type 'omogiscript'); editor-title buttons, status bar "OmogiScript" quick pick, keys ctrl+alt+r/d/b/x.
    Fragments run through their entry file (same detection as lint). `Run` on a file whose entry has `// @lint-args --target uefi` becomes UEFI build+boot.
    Settings: runArgs, toolchain, qemuPath, ovmfPath (+ existing enginePath, engineRoot, autoEntry). package.json version 0.3.0.
  - Import edit now adds a blank line between the new import and a following non-import statement.
  - No --debug-info/-g flag exists in Engine.cpp (aot.generateDebugInfo is never set by a CLI option): "debug build" = --debug (engine debug logging) for now.
 
 == UPDATE v9: DEBUG RUNS ==
- - --debug commands (runDebug/buildDebug) need the DEBUG engine build (only it writes debug logs): omniscript.debugEnginePath, else the Debug-* sibling of enginePath
-   (user: C:\dev\omniscript\omniscript\bin\Release-windows-x86_64\Osengine.exe), else bin/Debug-*/ above the workspace. Not found -> prompt: select exe / run with release (terminal, no --debug) / cancel.
- - Debug runs are spawned by the extension, stdout+stderr go to <debugLogDir or tmp/omniscript-debug>/<entry>.debug.log (overwritten each run); Output channel shows only line/size counts and the last 25 lines;
+ - --debug commands (runDebug/buildDebug) need the DEBUG engine build (only it writes debug logs): omogiscript.debugEnginePath, else the Debug-* sibling of enginePath
+   (user: C:\dev\omogiscript\omogiscript\bin\Release-windows-x86_64\Osengine.exe), else bin/Debug-*/ above the workspace. Not found -> prompt: select exe / run with release (terminal, no --debug) / cancel.
+ - Debug runs are spawned by the extension, stdout+stderr go to <debugLogDir or tmp/omogiscript-debug>/<entry>.debug.log (overwritten each run); Output channel shows only line/size counts and the last 25 lines;
    notification offers Open debug log / Open errors. Progress notification is cancellable. stdin is NOT connected in this mode.
  - Errors log: debug runs pass --error-log <dir>/<entry>.errors.log and DELETE it before each run, so a clean run leaves none (policy: clear at start, not after, so a failed run's log survives).
    Unverified: whether the engine appends or truncates --error-log, and where plain (non-debug) runs should log errors.
- - settings added: debugEnginePath, debugLogDir. User settings seen: enginePath, engineRoot (C:\dev\omniscript\omniscript).
+ - settings added: debugEnginePath, debugLogDir. User settings seen: enginePath, engineRoot (C:\dev\omogiscript\omogiscript).
 
 == UPDATE v10: LOGS (supersedes the v9 log notes) ==
- - Console.cpp facts: errors are appended to ./omniscript_errors.log (cwd) by writeToLogFile (errors only, not warnings). OMNISCRIPT_NO_ERROR_LOG=1 disables it.
+ - Console.cpp facts: errors are appended to ./omogiscript_errors.log (cwd) by writeToLogFile (errors only, not warnings). OMOGISCRIPT_NO_ERROR_LOG=1 disables it.
    `--error-log <file>` is parsed in Engine.cpp but NEVER USED (Console hardcodes the name): the v9 code passing it was useless and is removed.
- - Engine patch (optional, needs rebuild): engine/Console.cpp honours OMNISCRIPT_ERROR_LOG=<path>. Extension already sets it for every run (ignored by an unpatched engine).
- - server.js lint now sets OMNISCRIPT_NO_ERROR_LOG=1 (before: every save with errors appended to omniscript_errors.log in engineRoot).
- - Logs: <engineRoot>/.omniscript/logs (or omniscript.debugLogDir). Never deleted/overwritten: <entry>.<yyyymmdd-hhmmss>.debug.log and .errors.log per run
-   (error file only exists if the run reported errors). Folder holds a .gitignore with `*`. Command omniscript.openLogs reveals it.
- - Before each run the extension deletes the stale ./omniscript_errors.log in the engine root, so a file there belongs to the latest run (stops mattering once the patched engine is used).
+ - Engine patch (optional, needs rebuild): engine/Console.cpp honours OMOGISCRIPT_ERROR_LOG=<path>. Extension already sets it for every run (ignored by an unpatched engine).
+ - server.js lint now sets OMOGISCRIPT_NO_ERROR_LOG=1 (before: every save with errors appended to omogiscript_errors.log in engineRoot).
+ - Logs: <engineRoot>/.omogiscript/logs (or omogiscript.debugLogDir). Never deleted/overwritten: <entry>.<yyyymmdd-hhmmss>.debug.log and .errors.log per run
+   (error file only exists if the run reported errors). Folder holds a .gitignore with `*`. Command omogiscript.openLogs reveals it.
+ - Before each run the extension deletes the stale ./omogiscript_errors.log in the engine root, so a file there belongs to the latest run (stops mattering once the patched engine is used).
  - Debug engine requirement unchanged (v9).
 
 == UPDATE v11: ROADMAP / DESIGN DECISIONS (discussed, NOT implemented) ==
-Output files this session (all under extension root unless noted): syntaxes/omniscript.tmLanguage.json, server/{server,analysis,stdlib}.js, client/{run,main}.js,
+Output files this session (all under extension root unless noted): syntaxes/omogiscript.tmLanguage.json, server/{server,analysis,stdlib}.js, client/{run,main}.js,
  package.json (main=./client/main.js, v0.3.0), engine/Console.cpp (optional patch), CONTEXT.txt. client/extension.js is unchanged and not seen this session.
 
-1 ENGINE AUTO-DETECT (planned): order = setting omniscript.enginePath -> env OMNISCRIPT_HOME / OMNISCRIPT_TOOLCHAIN (engine already reads OMNISCRIPT_TOOLCHAIN)
+1 ENGINE AUTO-DETECT (planned): order = setting omogiscript.enginePath -> env OMOGISCRIPT_HOME / OMOGISCRIPT_TOOLCHAIN (engine already reads OMOGISCRIPT_TOOLCHAIN)
    -> repo walk-up bin/Release-*/ -> standard install dirs and an engine/ folder inside the extension -> PATH. Validate each candidate with `--version`,
    show "Osengine <ver> Release|Debug" in the status bar, and if none found show ONE notification with "Select Osengine.exe...". Same search for the Debug engine.
    Currently: server.js resolveEngine + client/run.js resolveEngine/resolveDebugEngine duplicate this logic (merge into one shared module when doing it).
 
 2 DEBUGGER (planned, decision): keep it in the same install, write as little debugger as possible.
    Phase 1 (recommended): engine emits real debug info for AOT (new -g flag; Config has aot.generateDebugInfo but NO CLI option sets it; DWARF / PDB + lld-link /DEBUG,
-   LLVM DI from FileSpan source spans) and the extension registers debug type `omniscript` that builds with -g and launches under lldb-dap (ships with LLVM) or the C++ Windows debugger.
+   LLVM DI from FileSpan source spans) and the extension registers debug type `omogiscript` that builds with -g and launches under lldb-dap (ships with LLVM) or the C++ Windows debugger.
    Phase 2 (optional, big): Osengine --dap for stepping JIT code.
    NAMING: today `--debug` = engine LOGGING and only the Debug build writes it (DEBUG_* macros compile out of Release). Plan: `-g` = symbols, rename logging to `--trace`
    with a runtime switch so Release can log too (then the Debug-engine requirement in run.js goes away). Needs FileSpan.h + codegen sources to implement -g.
 
-3 TARGETS (planned): fill a "Build for target..." quick pick from `Osengine --list-targets`, remember last choice per workspace; setting omniscript.targets presets
-   [{name, args}] exposed as tasks (type 'omniscript'); only `--target uefi` supports --run (QEMU), the host target runs, others build only; hide targets the host cannot build
+3 TARGETS (planned): fill a "Build for target..." quick pick from `Osengine --list-targets`, remember last choice per workspace; setting omogiscript.targets presets
+   [{name, args}] exposed as tasks (type 'omogiscript'); only `--target uefi` supports --run (QEMU), the host target runs, others build only; hide targets the host cannot build
    (e.g. iOS on Windows); prompt for --toolchain where needed (Android NDK, lld-link).
 
 4 LANGUAGE SERVER BACKLOG (value/effort): hover + signature help via scope-aware definitionAt (hover still name-only) H/S; find references + rename H/M;
@@ -177,8 +177,8 @@ Output files this session (all under extension root unless noted): syntaxes/omni
    colouring misfires (cond ? a : B) M/M; run code lens above main/efi_main M/S; workspace symbols across included files M/S; formatter (best as `Osengine --format`) H/L.
    Suggested order: auto-detect + --version check -> -g + lldb-dap launch -> targets picker -> --diag-json + hover.
 
-5 OTHER OPEN ITEMS: nothing here has been run in VS Code (all tests were node/fake-LSP); verify: grammar on Algo.os, ctrl+click, auto-import on `(`, quick-fix in fragments, run commands,
-   debug log folder. omniscript.autoImport / autoImportOnType settings exist. Themes in themes/ may reference old scope names (string.regexp.* -> string.quoted.*.raw, meta.brace.*).
+5 OTHER OPEN ITEMS: nothing here has been run in VS Code (all tests were node/fake-LSP); verify: grammar on Algo.oms, ctrl+click, auto-import on `(`, quick-fix in fragments, run commands,
+   debug log folder. omogiscript.autoImport / autoImportOnType settings exist. Themes in themes/ may reference old scope names (string.regexp.* -> string.quoted.*.raw, meta.brace.*).
    Not yet done: language-configuration `surroundingPairs` still has <>; `(?<=:)s*` typo possibility from the original grammar was removed by the rewrite.
 
 == UPDATE v12: LANGUAGE SERVER (hover / signature help / references / rename / highlight) ==
@@ -207,36 +207,36 @@ Changed: server/analysis.js, server/server.js, client/run.js, package.json (v0.5
    if nothing matches falls back to any member of that name. crossMatch (references/rename) rejects members whose container is not in res.types.
  - Member completion from source: analysis.memberContextAt(text, offset) + membersOfTypes; server walks this file, included files and `extends` bases across files
    (`v.` -> fields + methods, `this.` too). Works without the engine (not behind the stdIndex guard). Constructors are not listed. Stdlib `Alias.` completion unchanged.
- - Workspace symbols (Ctrl+T): walks workspaceRoot for *.os (skips node_modules .git .vscode .omniscript bin obj out dist build; depth 10, 3000 files, cached 20 s),
+ - Workspace symbols (Ctrl+T): walks workspaceRoot for *.oms (skips node_modules .git .vscode .omogiscript bin obj out dist build; depth 10, 3000 files, cached 20 s),
    lists global + member decls (functions, structs, methods, fields, enum members...), capped at 300.
- - Semantic tokens (setting omniscript.semanticTokens, default true): identifiers coloured by what they resolve to (namespace/type/class/enum/interface/struct/typeParameter/
+ - Semantic tokens (setting omogiscript.semanticTokens, default true): identifiers coloured by what they resolve to (namespace/type/class/enum/interface/struct/typeParameter/
    parameter/variable/property/enumMember/function/method; modifiers declaration, readonly). Globals from visible files are looked up too. Unresolved idents and members
-   of types declared in other files get no semantic token (the TextMate grammar colours them). package.json sets "[omniscript]": editor.semanticHighlighting.enabled=true,
-   because the custom OmniScript themes would otherwise leave semantic highlighting off. Fixes `cond ? a : B` only when B resolves to a variable.
+   of types declared in other files get no semantic token (the TextMate grammar colours them). package.json sets "[omogiscript]": editor.semanticHighlighting.enabled=true,
+   because the custom OmogiScript themes would otherwise leave semantic highlighting off. Fixes `cond ? a : B` only when B resolves to a variable.
  - Rename conflicts: renameClashes refuses a new name that already exists in the same scope class (global/global, member/member of same container, overlapping locals).
- - Run code lens (setting omniscript.codeLens, default true): above `function main(` = Run / Run with --debug / Check (--dry); above `efi_main` = Build UEFI and boot / Build UEFI only.
-   Internal command omniscript.lensRun(uri, modeKey) opens the file and calls runMode.
+ - Run code lens (setting omogiscript.codeLens, default true): above `function main(` = Run / Run with --debug / Check (--dry); above `efi_main` = Build UEFI and boot / Build UEFI only.
+   Internal command omogiscript.lensRun(uri, modeKey) opens the file and calls runMode.
  - Still open: engine --diag-json, formatter (`Osengine --format`, needs Lexer/Parser/AST sources, deferred by user), semantic tokens for cross-file members, in-file
    rename of shadowing/capture cases, references from files that only include the current file.
 
 == UPDATE v13: FORMATTER ==
 Changed: server/server.js, package.json. Engine side (C++): Formatter.cpp/.h, Parser.cpp/.h, ParseStatements.cpp, ParseBlock.cpp.
- - server.js: documentFormattingProvider. runFormatter(text) spawns `Osengine --format - --generics <omniscript.formatGenerics> [--no-parser]` (stdin -> stdout, cwd engineRoot),
+ - server.js: documentFormattingProvider. runFormatter(text) spawns `Osengine --format - --generics <omogiscript.formatGenerics> [--no-parser]` (stdin -> stdout, cwd engineRoot),
    returns one full-document TextEdit; keeps the document's EOL; no edit on failure/empty output (warning shown). No range formatting.
- - Settings: omniscript.formatGenerics (keep|leading|trailing), omniscript.formatUseParser (default true).
+ - Settings: omogiscript.formatGenerics (keep|leading|trailing), omogiscript.formatUseParser (default true).
  - Engine: Formatter is still token-based (comments kept verbatim, never moves a line break by itself). With useParser it also runs the real parser silently
-   (Parser.cpp parseStatementRanges: cout/cerr nulled, OMNISCRIPT_NO_ERROR_LOG, throw-on-fatal, setFormatMode so block-level `include` is not read) and joins line breaks
+   (Parser.cpp parseStatementRanges: cout/cerr nulled, OMOGISCRIPT_NO_ERROR_LOG, throw-on-fatal, setFormatMode so block-level `include` is not read) and joins line breaks
    that sit inside ONE statement (ParseStatements.cpp records first/last token of every statement). Never joins: after , ( [ { } ;, before ) ] }, across blank lines, inside
    `{ }` bodies (struct/enum/class members), a wrap after an operator or before `&&`/`.` unless the statement is already garbled, a `{` on its own line likewise.
-   Any parse error => nothing is joined (layout-only). CLI: --format <files|dirs|-> [--check] [--write] [--no-parser] [--generics ..]; --format-all <root.os>.
+   Any parse error => nothing is joined (layout-only). CLI: --format <files|dirs|-> [--check] [--write] [--no-parser] [--generics ..]; --format-all <root.oms>.
  - Needs an Osengine rebuilt with these files. NOT yet built or run against the real engine (tested only with a stubbed parser).
- - Semicolons: `--semicolons keep|add` / omniscript.formatSemicolons (default keep). `add` appends a missing `;` only to "simple" statements (parseStatement flags them by start token:
+ - Semicolons: `--semicolons keep|add` / omogiscript.formatSemicolons (default keep). `add` appends a missing `;` only to "simple" statements (parseStatement flags them by start token:
    let/const/assign/volatile/delete/return/break/continue/import/include/module + expression statements, minus do/switch/defer/arena/naked/interrupt/packed), only if the statement's last token is
    not `}` `;` `{` `,` `(` `[` `:`, it ends its line, and the next token is not else/catch/finally/while. `remove` is deliberately NOT implemented (a line starting with ( [ + - * & can continue
    the previous statement); the enum value is left commented in Formatter.h. Needs a clean parse.
 
 == UPDATE v14: TRY/CATCH, MATCH, CLOSURES IN THE LANGUAGE SERVER ==
-Changed: server/analysis.js, server/server.js, syntaxes/omniscript.tmLanguage.json. Tested with a node script on analysis.js only; NOT in VS Code.
+Changed: server/analysis.js, server/server.js, syntaxes/omogiscript.tmLanguage.json. Tested with a node script on analysis.js only; NOT in VS Code.
  - Lexer: `...` and `..<` are single tokens (before: three `.` tokens, so `0...N` resolved N as a member).
  - Local diagnostics: closure warning REMOVED. New: `catch (e)` without a type, `catch` not after `}`, clause after `catch { }`, `try` without catch/finally (warning),
    `match` as an expression (after = ( , [ ? return), no arms, arm after `_`, `_` mixed with other patterns.
@@ -245,13 +245,13 @@ Changed: server/analysis.js, server/server.js, syntaxes/omniscript.tmLanguage.js
    kind = 'closure' if the body uses locals/params declared outside it (or `this`), else 'fn'. `let f = <lambda>` gets d.lambda, typeName fn|closure (inferredCallable), d.annotText for `let f: T =`.
  - New exports: callableSignature(text, d) (lambda / `fn(..)` / `closure(..)` values -> label for signature help), capturedBy, lambdaTypeText. definitionAt result has .capturedBy.
  - server.js: hover notes (captures / inferred / captured by value), signature help through callable values, keyword help for try/catch/finally/throw/match/closure; keywords match, closure. callAt ignores match/try/throw/closure.
-   The built-in SNIPPETS array and its completion push were REMOVED from server.js (snippets now come only from snippets/omniscript.code-snippets).
+   The built-in SNIPPETS array and its completion push were REMOVED from server.js (snippets now come only from snippets/omogiscript.code-snippets).
  - Grammar: `match` is keyword.control.match only when `match (...)` is followed by `{` or end of line.
  - Creation rule (user): a lambda becomes a closure by inference when it captures; `closure(T) => R` is type-only (V2, not implemented). Short lambda forms `(x: int) => ...` come later; not supported by the server.
  - Not done: match identifier/enum patterns are not checked; closure escape / fn-vs-closure assignment errors (engine's job); semantic tokens unchanged.
 
 == UPDATE v15: SNIPPETS REWRITE ==
-Changed: snippets/omniscript.code-snippets (full rewrite, 113 snippets, unique prefixes, generated and validated as JSON; not yet tried in VS Code), server/server.js (built-in snippets removed, see v14).
+Changed: snippets/omogiscript.code-snippets (full rewrite, 113 snippets, unique prefixes, generated and validated as JSON; not yet tried in VS Code), server/server.js (built-in snippets removed, see v14).
  - Removed JS carry-overs: console.*, setTimeout/setInterval, forEach =>, .length loops, for-in over objects, `catch (e)`, namespace, `null` pointers (now nullptr),
    string/utf8/utf16/utf32 vars (guide: avoid; use char* and Str.String), per-type int/float snippets (now `lett` with a type dropdown), the `(` and `) =>` method prefixes,
    and guessed interface/mixin/get/set/prop/new heap snippets (guide does not confirm them; re-add only on request).
@@ -262,7 +262,7 @@ Changed: snippets/omniscript.code-snippets (full rewrite, 113 snippets, unique p
  - Replace the old snippets file in place (same name and folder package.json already references); package.json itself is unchanged.
 
 == UPDATE v16: GRAMMAR FIX (match arms) ==
-Changed: syntaxes/omniscript.tmLanguage.json (return-type rule only). The rule began a type region after EVERY `=>`, so in a match arm `1 => Console.println("x")` the call was scoped as a type (green).
+Changed: syntaxes/omogiscript.tmLanguage.json (return-type rule only). The rule began a type region after EVERY `=>`, so in a match arm `1 => Console.println("x")` the call was scoped as a type (green).
  It now begins only when `=>` follows `)` (function/method/lambda/fn-type/closure-type return arrows): begin `(?<=\))\s*=>\s*`. Arms like `_ =>`, `4...9 =>`, `2, 3 =>` are plain arrows.
  Known limit: a match pattern that itself ends in `)` would still start a type region. Not tested in VS Code.
 
@@ -270,17 +270,17 @@ Changed: syntaxes/omniscript.tmLanguage.json (return-type rule only). The rule b
 Changed: engine/Engine.cpp, engine/Console.cpp, engine/Console.h (C++, CRLF) and run.js (extension). Console.cpp compiled and tested with a stub FileSpan.h (200 debug lines -> file, none on the terminal,
  no colour codes, errors log beside it, flushed before the exit an error causes). Engine.cpp and run.js were NOT compiled/run against the real project: build the Debug engine and try.
  - Engine: --debug opens <folder>/<entry>.<yyyymmdd-hhmmss>.debug.log right after argument parsing (before target detection logs), prints `[debug] log: <absolute path>` (stderr with --diag-json),
-   and `[debug] log: <path> (N lines)` again at exit (std::atexit). Folder: --log-dir > env OMNISCRIPT_LOG_DIR > <cwd>/.omniscript/logs; a .gitignore with `*` is written in .omniscript (default) or the chosen folder.
+   and `[debug] log: <path> (N lines)` again at exit (std::atexit). Folder: --log-dir > env OMOGISCRIPT_LOG_DIR > <cwd>/.omogiscript/logs; a .gitignore with `*` is written in .omogiscript (default) or the chosen folder.
    New options: --log-dir <dir>, --log-file <path> (exact file, no .gitignore), --debug-console (old behaviour, debug lines on the terminal). Listed in --help.
-   Errors (Console::writeToLogFile) go to the sibling <entry>.<stamp>.errors.log; env OMNISCRIPT_ERROR_LOG still wins. Release build (no DEBUG): prints "[debug] this engine build has no debug logging" and writes no file.
+   Errors (Console::writeToLogFile) go to the sibling <entry>.<stamp>.errors.log; env OMOGISCRIPT_ERROR_LOG still wins. Release build (no DEBUG): prints "[debug] this engine build has no debug logging" and writes no file.
    Console: openDebugLog/closeDebugLog/debugLogPath/setErrorLogPath; file is binary '\n' lines, 1 MB buffer, flush every 64 lines and on every error (a hard crash can lose up to 63 lines). --watch: one log per engine process.
- - run.js: prepareLogs/runToFile/debugProc removed. Debug modes run as a normal terminal task (script output and stdin work again); a custom omniscript.debugLogDir is passed as --log-dir.
-   Non-debug runs still get OMNISCRIPT_ERROR_LOG pointing at a per-run errors file via errorLogFor(). openLogs uses logDirFor(). `channel` kept (debug.js uses it).
+ - run.js: prepareLogs/runToFile/debugProc removed. Debug modes run as a normal terminal task (script output and stdin work again); a custom omogiscript.debugLogDir is passed as --log-dir.
+   Non-debug runs still get OMOGISCRIPT_ERROR_LOG pointing at a per-run errors file via errorLogFor(). openLogs uses logDirFor(). `channel` kept (debug.js uses it).
    The "Open debug log / Open errors" notification and the "last lines" tail are gone (the terminal shows the log path instead).
  - Not changed: --log-asm / --log-final-code outputs.
 
 == UPDATE v18: MATCH AS AN EXPRESSION ==
-The engine accepts `let m = match (v) { 1 => 10, 2 => 20, _ => 0 };` (probe closures/v3a04.os). The v14 diagnostic "`match` is a statement here, not an expression" was WRONG and is removed (analysis.js).
+The engine accepts `let m = match (v) { 1 => 10, 2 => 20, _ => 0 };` (probe closures/v3a04.oms). The v14 diagnostic "`match` is a statement here, not an expression" was WRONG and is removed (analysis.js).
  Still checked: no arms, arm after `_`, `_` mixed with other patterns. server.js keyword help now says statement or expression. Snippets: new `matchexpr`. Grammar unchanged (it already colours `match (...) {`).
 
 == UPDATE v19: GUIDE SYNTAX CATCH-UP (classes, for-in, short lambdas, match expression) ==
@@ -301,10 +301,10 @@ Changed: server/analysis.js, server/server.js, server/stdlib.js. Tested with a n
  - Open: tmLanguage grammar not updated (abstract virtual override final static in as keywords); `->` is still accepted although guide section 5 says there is no `->` (conflicts with the earlier decision, left as is);
    no check for closure-typed struct field / global / return, abstract instantiation, override matching (engine reports those); duplicate `let` in one scope not checked locally.
 
-== UPDATE v20: SAFETY (PROVISIONAL, design NOT committed; see OMNISCRIPT_SAFETY_CONTEXT_DUMP v5.3/5.4) ==
-Changed: server/analysis.js, server/server.js, syntaxes/omniscript.tmLanguage.json. Same test level as v19 (node script + stdio smoke test, not VS Code).
+== UPDATE v20: SAFETY (PROVISIONAL, design NOT committed; see OMOGISCRIPT_SAFETY_CONTEXT_DUMP v5.3/5.4) ==
+Changed: server/analysis.js, server/server.js, syntaxes/omogiscript.tmLanguage.json. Same test level as v19 (node script + stdio smoke test, not VS Code).
  - `safe` soft keyword (syntax is the dump's hypothetical one): `safe;` (rest of enclosing block/file), `safe { }`, `safe function|fn|class|struct ... { }`. analysis.safeRegions(text) -> [{start,end}].
-   `safe` as an ordinary name (`let safe = 1;`) is ignored. Grammar: storage.modifier.safe.omniscript. Keyword completion + hover help for `safe`.
+   `safe` as an ordinary name (`let safe = 1;`) is ignored. Grammar: storage.modifier.safe.omogiscript. Keyword completion + hover help for `safe`.
  - analysis.safetyDiagnostics(text), called from localDiagnostics. Inside safe regions (errors): asm, volatile, packed, interrupt, naked; raw malloc/calloc/realloc/free calls;
    cast to a pointer type (`as T*`, a `*` followed by ident/number/`(` counts as multiplication); pointer arithmetic on names declared `: T*` or `= &x` (token based, ignores shadowing, so it can over-flag).
    Everywhere (warning, error inside safe): division/modulo by a literal 0; constant index outside a fixed array declared `let a: T[N]` / `[N]T` (negative included). Parameters and fields are not checked.
@@ -312,12 +312,12 @@ Changed: server/analysis.js, server/server.js, syntaxes/omniscript.tmLanguage.js
  - Not done (needs decisions): exhaustive enum match, bounds/null/overflow runtime checks (engine side), slice type, arena-scoped pointer typing, Sendable/traits, escape checks (return &local),
    backtick-buffer warning, shift-count / INT_MIN/-1 constant checks (type-dependent), snippets for safe (snippets file not seen), a `safe` keyword in the engine itself (until the engine parses `safe`, engine lint on save will report it).
 
- - v20b: safe regions now follow OMNISCRIPT_SAFETY_GUIDE 3.1 exactly (`safe;`, `safe { }`, `safe function|fn`; the class/struct forms were dropped). New safe-only check: a `match` over an enum with only
+ - v20b: safe regions now follow OMOGISCRIPT_SAFETY_GUIDE 3.1 exactly (`safe;`, `safe { }`, `safe function|fn`; the class/struct forms were dropped). New safe-only check: a `match` over an enum with only
    qualified arms (`Color.Red =>`) must name every member or have `_` (members come from enums declared in the same file). `arena a { }` declares `a` as `Arena*` (hover: `arena a: Arena*`).
    Syntax guide updated: exit codes (S01), array/Str.String/optional facts, destructor scopes (S05e), section 17 (editor tooling). No engine/grammar change.
 
 == UPDATE v21: `can as`, `can implicit as` AND INTERFACES IN THE EDITOR (navigation only) ==
-Changed: server/analysis.js, server/server.js, syntaxes/omniscript.tmLanguage.json, snippets/omniscript.code-snippets. stdlib.js unchanged. Tested with a node script on analysis.js, a stdio LSP harness
+Changed: server/analysis.js, server/server.js, syntaxes/omogiscript.tmLanguage.json, snippets/omogiscript.code-snippets. stdlib.js unchanged. Tested with a node script on analysis.js, a stdio LSP harness
  (hover, definition, implementation, references, prepareRename, completion, semantic tokens, workspace symbols) and vscode-textmate; NOT in VS Code.
 RULE (user, 2026-12-09): anything that needs the compiler is left to the compiler. The editor adds NO diagnostics for these features (no conformance check, no duplicate-hook check,
  no conversion type check, no "needs implicit" hint). It only parses, indexes, navigates, completes, colours and documents.

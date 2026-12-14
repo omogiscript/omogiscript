@@ -1,4 +1,4 @@
-#include <omniscript/Backends/LLVM/IRGenerator.h>
+#include <omogiscript/Backends/LLVM/IRGenerator.h>
 
 #include <llvm/Passes/PassBuilder.h>
 #include <llvm/Passes/StandardInstrumentations.h>
@@ -7,7 +7,7 @@
 #include <llvm/Target/TargetOptions.h>
 #include <llvm/TargetParser/Host.h>
 
-namespace Omniscript {
+namespace Omogiscript {
 void IRGenerator::setupOptimizationPipeline() {
     DEBUG_LOG("setting up optimization pipeline, (does nothing for now)");
     // This would set up the optimization pipeline based on config

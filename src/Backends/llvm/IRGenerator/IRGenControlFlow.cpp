@@ -1,11 +1,11 @@
 // src/Backends/llvm/IRGenerator/IRGenControlFlow.cpp
-#include <omniscript/Backends/LLVM/IRGenerator.h>
-#include <omniscript/Expressions/BlockExpression.h>
+#include <omogiscript/Backends/LLVM/IRGenerator.h>
+#include <omogiscript/Expressions/BlockExpression.h>
 #include <algorithm>
 
-namespace Omniscript { std::string canonicalTypeName(const std::string& name); }
+namespace Omogiscript { std::string canonicalTypeName(const std::string& name); }
 
-namespace Omniscript {
+namespace Omogiscript {
 llvm::Value* IRGenerator::createReturn(llvm::Value* returnValue, llvm::Type* expectedReturnType) {
     (void)expectedReturnType; // the function's own return type is authoritative
     llvm::Function* currentFunction = Builder->GetInsertBlock()->getParent();
@@ -625,7 +625,7 @@ llvm::Value* IRGenerator::createNew(const std::shared_ptr<NewExpression>& nw, Sy
             for (llvm::Function& f : mod->functions())
                 if (f.getName().contains("Arena") && shown++ < 12) seen += "\n  " + f.getName().str() + " (" + std::to_string(f.arg_size()) + " params)";
             console.reportError(Console::SEMANTIC_ERROR, "new(...): Arena.alloc / Arena.record were not found",
-                "To resolve this:\n1. Import standard/1/Arena.os (String.os imports it already)\n"
+                "To resolve this:\n1. Import standard/1/Arena.oms (String.oms imports it already)\n"
                 "Functions with 'Arena' in their name:" + (seen.empty() ? std::string("\n  (none)") : seen), nw->getSpan());
             return nullptr;
         }
@@ -771,12 +771,12 @@ llvm::Value* IRGenerator::createDelete(const std::shared_ptr<DeleteExpression>& 
     llvm::Module* mod = currentModule ? &*currentModule : &*Module;
     llvm::LLVMContext& ctx = *Context;
 
-    auto omniType = del->operand->getType();
-    if (!omniType || !omniType->isPointer()) {
+    auto omogiType = del->operand->getType();
+    if (!omogiType || !omogiType->isPointer()) {
         console.reportError(
             Console::TYPE_ERROR,
             Console::formatString("delete needs a pointer operand, got '%s'",
-                                  omniType ? omniType->toString().c_str() : "unknown"),
+                                  omogiType ? omogiType->toString().c_str() : "unknown"),
             "To resolve this:\n"
             "1. Pass a pointer, for example the result of an allocation\n"
             "2. Do not delete values or locals; they are destroyed automatically at scope exit",
@@ -811,11 +811,11 @@ llvm::Value* IRGenerator::createDelete(const std::shared_ptr<DeleteExpression>& 
         }
     }
 
-    // Pointers are opaque `ptr`, so the destructor is found through the Omniscript pointee type,
+    // Pointers are opaque `ptr`, so the destructor is found through the Omogiscript pointee type,
     // using the same `<Struct>.destructor` name that scope-exit cleanup uses.
     llvm::Function* dtor = nullptr;
     llvm::StructType* elemStruct = nullptr;
-    if (auto pointee = omniType->getPointeeType()) {
+    if (auto pointee = omogiType->getPointeeType()) {
         llvm::Type* pointeeLL = resolveLLVMType(pointee);
         auto* st = llvm::dyn_cast_or_null<llvm::StructType>(pointeeLL);
         if (st && st->hasName()) {

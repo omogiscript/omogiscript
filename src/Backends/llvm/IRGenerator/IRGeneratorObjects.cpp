@@ -1,12 +1,12 @@
 // IRGeneratorObjects.cpp
-#include <omniscript/Backends/LLVM/IRGenerator.h>
-#include <omniscript/Semantic/FunctionAttributes.h>
+#include <omogiscript/Backends/LLVM/IRGenerator.h>
+#include <omogiscript/Semantic/FunctionAttributes.h>
 
 #include <string>
 #include <vector>
 #include <unordered_map>
 
-namespace Omniscript {
+namespace Omogiscript {
 
 // C2b (IRGeneratorTypes.cpp)
 llvm::StructType* interfaceFatType(llvm::LLVMContext& context);
@@ -495,13 +495,13 @@ llvm::Value* IRGenerator::createModuleObject(
     return moduleInstance;
 }
 
-// Integer widening is signed by default (Omniscript's Int8..Int64). LLVM integer types carry no
+// Integer widening is signed by default (Omogiscript's Int8..Int64). LLVM integer types carry no
 // signedness, so unsigned sources need the caller to say so: to support that, declare
 // `generateCast(llvm::Value*, llvm::Type*, bool srcIsSigned)` in IRGenerator.h and turn this
 // local into that parameter.
 llvm::Value* IRGenerator::generateCast(llvm::Value* src, llvm::Type* destType, bool srcUnsigned) {
     const bool srcIsSigned = !(srcUnsigned || unsignedValues.count(src) > 0);
-    // Todo:: add a bitcast omniscript expression
+    // Todo:: add a bitcast omogiscript expression
     llvm::Type* srcType = src->getType();
 
     if (srcType == destType) {
@@ -634,7 +634,7 @@ llvm::Value* IRGenerator::generateCast(llvm::Value* src, llvm::Type* destType, b
     // names the cause; the call that passed the closure is reported right after it with its span.
     if (srcType->isStructTy() && destType->isPointerTy()) {
         auto* srcStruct = llvm::cast<llvm::StructType>(srcType);
-        if (srcStruct->hasName() && srcStruct->getName().str().rfind("omni.closure", 0) == 0) {
+        if (srcStruct->hasName() && srcStruct->getName().str().rfind("omogi.closure", 0) == 0) {
             console.reportError(Console::TYPE_ERROR,
                 "A closure cannot be converted to a plain function type (fn): it carries captured variables a plain fn "
                 "pointer cannot hold. Declare the parameter as 'closure(...) => ...', or pass a plain function.",
@@ -647,4 +647,4 @@ llvm::Value* IRGenerator::generateCast(llvm::Value* src, llvm::Type* destType, b
     return nullptr;
 }
 
-} // namespace Omniscript
+} // namespace Omogiscript

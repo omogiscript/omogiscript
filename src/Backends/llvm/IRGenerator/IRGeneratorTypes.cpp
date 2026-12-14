@@ -1,16 +1,16 @@
-#include <omniscript/Backends/LLVM/IRGenerator.h>
-#include <omniscript/Semantic/Genericinstantiator.h>
+#include <omogiscript/Backends/LLVM/IRGenerator.h>
+#include <omogiscript/Semantic/Genericinstantiator.h>
 
-namespace Omniscript { std::string instanceAliasTarget(const std::string& name); std::string canonicalTypeName(const std::string& name); }
+namespace Omogiscript { std::string instanceAliasTarget(const std::string& name); std::string canonicalTypeName(const std::string& name); }
 
-namespace Omniscript {
+namespace Omogiscript {
 bool isInterfaceName(const std::string& n);   // ParseObjects.cpp
 
 // C2a: `I*` for an interface I is a fat pointer { object, method table }.
 llvm::StructType* interfaceFatType(llvm::LLVMContext& context) {
-    llvm::StructType* t = llvm::StructType::getTypeByName(context, "omni.iface");
+    llvm::StructType* t = llvm::StructType::getTypeByName(context, "omogi.iface");
     if (!t) {
-        t = llvm::StructType::create(context, { llvm::PointerType::get(context, 0), llvm::PointerType::get(context, 0) }, "omni.iface");
+        t = llvm::StructType::create(context, { llvm::PointerType::get(context, 0), llvm::PointerType::get(context, 0) }, "omogi.iface");
     }
     return t;
 }
@@ -111,13 +111,13 @@ llvm::Type* IRGenerator::resolveLLVMType(std::shared_ptr<Type> type) {
     if (auto funcType = std::dynamic_pointer_cast<FunctionType>(type)) {
         DEBUG_LOG("Resolving function type: " + funcType->toString());
 
-        // closure(T) => R is a two-pointer value { code, env }; the signature lives in the Omni type
+        // closure(T) => R is a two-pointer value { code, env }; the signature lives in the Omogi type
         // (callers look it up through "*<name>" and pass env as the first argument).
         if (funcType->isClosure) {
-            llvm::StructType* closureTy = llvm::StructType::getTypeByName(context, "omni.closure");
+            llvm::StructType* closureTy = llvm::StructType::getTypeByName(context, "omogi.closure");
             if (!closureTy) {
                 closureTy = llvm::StructType::create(context, {llvm::PointerType::get(context, 0),
-                                                               llvm::PointerType::get(context, 0)}, "omni.closure");
+                                                               llvm::PointerType::get(context, 0)}, "omogi.closure");
             }
             return closureTy;
         }
@@ -355,4 +355,4 @@ llvm::Type* IRGenerator::resolveLLVMType(std::shared_ptr<Type> type) {
     return llvmType;
 }
 
-} // namespace Omniscript
+} // namespace Omogiscript

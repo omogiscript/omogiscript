@@ -1,10 +1,10 @@
 {
-  "name": "omniscript-langserver",
-  "displayName": "OmniScript Language Server",
-  "description": "OmniScript language support: highlighting, diagnostics, completion, hover, signature help, references, rename, workspace symbols, semantic tokens, run lenses, outline and path links",
+  "name": "omogiscript-langserver",
+  "displayName": "OmogiScript Language Server",
+  "description": "OmogiScript language support: highlighting, diagnostics, completion, hover, signature help, references, rename, workspace symbols, semantic tokens, run lenses, outline and path links",
   "version": "0.6.0",
   "publisher": "0m0g1",
-  "icon": "icons/omniscript-icon.png",
+  "icon": "icons/omogiscript-icon.png",
   "engines": {
     "vscode": "^1.82.0"
   },
@@ -15,74 +15,74 @@
   "contributes": {
     "languages": [
       {
-        "id": "omniscript",
+        "id": "omogiscript",
         "aliases": [
-          "OmniScript",
-          "OS",
-          "Os",
-          "os"
+          "OmogiScript",
+          "OMS",
+          "Oms",
+          "oms"
         ],
         "extensions": [
-          ".os"
+          ".oms"
         ],
         "configuration": "./client/language-configuration.json",
         "icon": {
-          "light": "./icons/omniscript-file.svg",
-          "dark": "./icons/omniscript-file-dark.svg"
+          "light": "./icons/omogiscript-file.svg",
+          "dark": "./icons/omogiscript-file-dark.svg"
         }
       }
     ],
     "grammars": [
       {
-        "language": "omniscript",
-        "scopeName": "source.omniscript",
-        "path": "./syntaxes/omniscript.tmLanguage.json"
+        "language": "omogiscript",
+        "scopeName": "source.omogiscript",
+        "path": "./syntaxes/omogiscript.tmLanguage.json"
       }
     ],
     "snippets": [
       {
-        "language": "omniscript",
-        "path": "./snippets/omniscript.code-snippets"
+        "language": "omogiscript",
+        "path": "./snippets/omogiscript.code-snippets"
       }
     ],
     "iconThemes": [
       {
-        "id": "omniscript-icon-theme",
-        "label": "OmniScript Icon Theme",
+        "id": "omogiscript-icon-theme",
+        "label": "OmogiScript Icon Theme",
         "path": "./icons/file-icon-theme.json"
       }
     ],
     "themes": [
       {
-        "label": "OmniScript",
+        "label": "OmogiScript",
         "uiTheme": "vs",
         "path": "./themes/light-theme.json"
       },
       {
-        "label": "OmniScript-Dark",
+        "label": "OmogiScript-Dark",
         "uiTheme": "vs-dark",
         "path": "./themes/dark-theme.json"
       }
     ],
     "configuration": {
-      "title": "OmniScript",
+      "title": "OmogiScript",
       "properties": {
-        "omniscript.enginePath": {
+        "omogiscript.enginePath": {
           "type": "string",
           "default": "",
           "description": "Full path to Osengine.exe. Leave empty to auto-detect bin/Release-*/Osengine.exe above the workspace folder, then PATH."
         },
-        "omniscript.engineRoot": {
+        "omogiscript.engineRoot": {
           "type": "string",
           "default": "",
           "description": "Folder to run the engine from (where standard/ lives). Empty = workspace folder."
         },
-        "omniscript.stdlibRoot": {
+        "omogiscript.stdlibRoot": {
           "type": "string",
-          "default": "standard/1/std.os",
+          "default": "standard/1/std.oms",
           "description": "Entry file passed to --doc-list to build the standard library index."
         },
-        "omniscript.lint": {
+        "omogiscript.lint": {
           "type": "string",
           "enum": [
             "onSave",
@@ -91,12 +91,12 @@
           "default": "onSave",
           "description": "When to run the compiler (--dry) for diagnostics."
         },
-        "omniscript.autoEntry": {
+        "omogiscript.autoEntry": {
           "type": "boolean",
           "default": true,
-          "description": "Lint an include fragment through the single sibling file that includes it (e.g. uefi.os via main.os)."
+          "description": "Lint an include fragment through the single sibling file that includes it (e.g. uefi.oms via main.oms)."
         },
-        "omniscript.engineArgs": {
+        "omogiscript.engineArgs": {
           "type": "array",
           "items": {
             "type": "string"
@@ -104,17 +104,17 @@
           "default": [],
           "description": "Extra arguments for every --dry run. Per-entry flags are better set with a '// @lint-args --target uefi' comment in the entry file."
         },
-        "omniscript.autoImport": {
+        "omogiscript.autoImport": {
           "type": "boolean",
           "default": true,
           "description": "Add `module X = import \"...\";` when completing a standard-library module that is not imported yet, and offer an Import quick-fix on unresolved module names."
         },
-        "omniscript.autoImportOnType": {
+        "omogiscript.autoImportOnType": {
           "type": "boolean",
           "default": true,
-          "description": "Add the import automatically when you type `(` after `Module.member` for a standard-library module that is not imported yet (needs omniscript.autoImport)."
+          "description": "Add the import automatically when you type `(` after `Module.member` for a standard-library module that is not imported yet (needs omogiscript.autoImport)."
         },
-        "omniscript.runArgs": {
+        "omogiscript.runArgs": {
           "type": "array",
           "items": {
             "type": "string"
@@ -122,52 +122,52 @@
           "default": [],
           "description": "Extra engine options for every Run/Build command, e.g. [\"-O\", \"2\"]. They are placed before the source file."
         },
-        "omniscript.toolchain": {
+        "omogiscript.toolchain": {
           "type": "string",
           "default": "",
           "description": "Passed as --toolchain <folder> (UEFI: the folder with lld-link; Android: the NDK root). Leave empty to use the engine's own search (--setup android installs a bundled NDK; ANDROID_NDK_HOME also works)."
         },
-        "omniscript.androidPackage": {
+        "omogiscript.androidPackage": {
           "type": "string",
           "default": "",
-          "description": "Application id for Android builds (--package), e.g. com.example.game. Empty = the engine's default (com.omniscript.<file name>)."
+          "description": "Application id for Android builds (--package), e.g. com.example.game. Empty = the engine's default (com.omogiscript.<file name>)."
         },
-        "omniscript.androidAppName": {
+        "omogiscript.androidAppName": {
           "type": "string",
           "default": "",
           "description": "Name shown under the app icon on the phone (--app-name). Empty = the file name."
         },
-        "omniscript.qemuPath": {
+        "omogiscript.qemuPath": {
           "type": "string",
           "default": "",
           "description": "Path of qemu-system-x86_64 for 'Build UEFI and boot in QEMU' (empty = engine auto-detect)."
         },
-        "omniscript.ovmfPath": {
+        "omogiscript.ovmfPath": {
           "type": "string",
           "default": "",
           "description": "Path of the OVMF/edk2 .fd firmware for UEFI boot (empty = engine auto-detect)."
         },
-        "omniscript.debugEnginePath": {
+        "omogiscript.debugEnginePath": {
           "type": "string",
           "default": "",
           "description": "Debug build of Osengine.exe used by 'Run with --debug' (only the Debug build writes debug logs). Empty = the Debug-* sibling of enginePath, then bin/Debug-*/ above the workspace."
         },
-        "omniscript.debugLogDir": {
+        "omogiscript.debugLogDir": {
           "type": "string",
           "default": "",
-          "description": "Folder for debug and error logs (relative paths are relative to the engine root). Empty = <engine root>/.omniscript/logs. Every run writes new timestamped files; nothing is deleted or overwritten."
+          "description": "Folder for debug and error logs (relative paths are relative to the engine root). Empty = <engine root>/.omogiscript/logs. Every run writes new timestamped files; nothing is deleted or overwritten."
         },
-        "omniscript.codeLens": {
+        "omogiscript.codeLens": {
           "type": "boolean",
           "default": true,
           "description": "Show Run / Debug / Check lenses above `function main` (and UEFI build lenses above `efi_main`)."
         },
-        "omniscript.semanticTokens": {
+        "omogiscript.semanticTokens": {
           "type": "boolean",
           "default": true,
           "description": "Colour identifiers by what they resolve to (functions, structs, fields, ...) on top of the TextMate grammar."
         },
-        "omniscript.formatGenerics": {
+        "omogiscript.formatGenerics": {
           "type": "string",
           "enum": [
             "keep",
@@ -177,7 +177,7 @@
           "default": "keep",
           "description": "Placement of generic parameters on top-level functions when formatting: keep as written, leading (<T> on the line above) or trailing (function f<T>(...))."
         },
-        "omniscript.formatSemicolons": {
+        "omogiscript.formatSemicolons": {
           "type": "string",
           "enum": [
             "keep",
@@ -186,20 +186,20 @@
           "default": "keep",
           "description": "Keep statements as written, or add a missing ';' to simple statements (let/const, assignments, calls, return, break, continue, delete, import, include) that end their line. Needs the parser; does nothing if the file has syntax errors."
         },
-        "omniscript.formatUseParser": {
+        "omogiscript.formatUseParser": {
           "type": "boolean",
           "default": true,
           "description": "Let the formatter use the engine's parser to join line breaks that fall inside a single statement. Off = layout-only formatting."
         },
-        "omniscript.diagJson": {
+        "omogiscript.diagJson": {
           "type": "boolean",
           "default": true,
           "description": "Read compiler diagnostics from the engine's --diag-json output (needs an engine built with that flag; older engines fall back to parsing the text output automatically)."
         },
-        "omniscript.targets": {
+        "omogiscript.targets": {
           "type": "array",
           "default": [],
-          "description": "Build presets for 'OmniScript: Build for target...'. Each entry is { \"name\": \"Android arm64\", \"args\": [\"--target\", \"android\", \"--target-arch\", \"arm64\"] }. args are engine options placed before the source file; --make is added when args holds no --make/--dry/--execute. Presets are also offered as tasks of type 'omniscript'.",
+          "description": "Build presets for 'OmogiScript: Build for target...'. Each entry is { \"name\": \"Android arm64\", \"args\": [\"--target\", \"android\", \"--target-arch\", \"arm64\"] }. args are engine options placed before the source file; --make is added when args holds no --make/--dry/--execute. Presets are also offered as tasks of type 'omogiscript'.",
           "items": {
             "type": "object",
             "required": [
@@ -221,17 +221,17 @@
             }
           }
         },
-        "omniscript.debuggerPath": {
+        "omogiscript.debuggerPath": {
           "type": "string",
           "default": "",
-          "description": "Full path to lldb-dap(.exe) used by the OmniScript debugger. Empty = <engine folder>/toolchain/bin, then omniscript.toolchain, then PATH."
+          "description": "Full path to lldb-dap(.exe) used by the OmogiScript debugger. Empty = <engine folder>/toolchain/bin, then omogiscript.toolchain, then PATH."
         },
-        "omniscript.safetyHints": {
+        "omogiscript.safetyHints": {
           "type": "boolean",
           "default": true,
           "description": "Show safety warnings and suggestions outside `safe` blocks. Compiler hints need an engine with --safety-warnings."
         },
-        "omniscript.codeLensActions": {
+        "omogiscript.codeLensActions": {
           "type": "array",
           "items": {
             "type": "string",
@@ -260,7 +260,7 @@
           ],
           "description": "Actions shown above `function main`, in this order. runDebug is only shown when a Debug engine exists; androidRun and androidBuild only for programs that import Canvas, Ui, App or OpenGL (or carry `// @lint-args --target android`)."
         },
-        "omniscript.codeLensInfo": {
+        "omogiscript.codeLensInfo": {
           "type": "array",
           "items": {
             "type": "string",
@@ -283,336 +283,336 @@
     },
     "commands": [
       {
-        "command": "omniscript.run",
-        "title": "OmniScript: Run (JIT)",
+        "command": "omogiscript.run",
+        "title": "OmogiScript: Run (JIT)",
         "icon": "$(play)"
       },
       {
-        "command": "omniscript.safety",
-        "title": "OmniScript: Safety check",
+        "command": "omogiscript.safety",
+        "title": "OmogiScript: Safety check",
         "icon": "$(shield)"
       },
       {
-        "command": "omniscript.runDebug",
-        "title": "OmniScript: Run with --debug",
+        "command": "omogiscript.runDebug",
+        "title": "OmogiScript: Run with --debug",
         "icon": "$(debug-alt)"
       },
       {
-        "command": "omniscript.build",
-        "title": "OmniScript: Build executable (AOT)",
+        "command": "omogiscript.build",
+        "title": "OmogiScript: Build executable (AOT)",
         "icon": "$(package)"
       },
       {
-        "command": "omniscript.buildRun",
-        "title": "OmniScript: Build and run (AOT)",
+        "command": "omogiscript.buildRun",
+        "title": "OmogiScript: Build and run (AOT)",
         "icon": "$(run-all)"
       },
       {
-        "command": "omniscript.buildDebug",
-        "title": "OmniScript: Build executable with --debug",
+        "command": "omogiscript.buildDebug",
+        "title": "OmogiScript: Build executable with --debug",
         "icon": "$(bug)"
       },
       {
-        "command": "omniscript.dry",
-        "title": "OmniScript: Compile only (--dry)",
+        "command": "omogiscript.dry",
+        "title": "OmogiScript: Compile only (--dry)",
         "icon": "$(check)"
       },
       {
-        "command": "omniscript.buildTarget",
-        "title": "OmniScript: Build for target...",
+        "command": "omogiscript.buildTarget",
+        "title": "OmogiScript: Build for target...",
         "icon": "$(globe)"
       },
       {
-        "command": "omniscript.buildLastTarget",
-        "title": "OmniScript: Build for last target",
+        "command": "omogiscript.buildLastTarget",
+        "title": "OmogiScript: Build for last target",
         "icon": "$(history)"
       },
       {
-        "command": "omniscript.setup",
-        "title": "OmniScript: Set up target tools (Android, Linux)...",
+        "command": "omogiscript.setup",
+        "title": "OmogiScript: Set up target tools (Android, Linux)...",
         "icon": "$(tools)"
       },
       {
-        "command": "omniscript.newProject",
-        "title": "OmniScript: Create project..."
+        "command": "omogiscript.newProject",
+        "title": "OmogiScript: Create project..."
       },
       {
-        "command": "omniscript.newLibrary",
-        "title": "OmniScript: Create library..."
+        "command": "omogiscript.newLibrary",
+        "title": "OmogiScript: Create library..."
       },
       {
-        "command": "omniscript.androidRun",
-        "title": "OmniScript: Run on Android phone (build APK, install, start)",
+        "command": "omogiscript.androidRun",
+        "title": "OmogiScript: Run on Android phone (build APK, install, start)",
         "icon": "$(device-mobile)"
       },
       {
-        "command": "omniscript.androidBuild",
-        "title": "OmniScript: Build Android APK",
+        "command": "omogiscript.androidBuild",
+        "title": "OmogiScript: Build Android APK",
         "icon": "$(device-mobile)"
       },
       {
-        "command": "omniscript.uefi",
-        "title": "OmniScript: Build UEFI and boot in QEMU",
+        "command": "omogiscript.uefi",
+        "title": "OmogiScript: Build UEFI and boot in QEMU",
         "icon": "$(vm)"
       },
       {
-        "command": "omniscript.uefiBuild",
-        "title": "OmniScript: Build UEFI only",
+        "command": "omogiscript.uefiBuild",
+        "title": "OmogiScript: Build UEFI only",
         "icon": "$(vm)"
       },
       {
-        "command": "omniscript.watch",
-        "title": "OmniScript: Run and restart on change",
+        "command": "omogiscript.watch",
+        "title": "OmogiScript: Run and restart on change",
         "icon": "$(sync)"
       },
       {
-        "command": "omniscript.stop",
-        "title": "OmniScript: Stop",
+        "command": "omogiscript.stop",
+        "title": "OmogiScript: Stop",
         "icon": "$(debug-stop)"
       },
       {
-        "command": "omniscript.pick",
-        "title": "OmniScript: Run or build...",
+        "command": "omogiscript.pick",
+        "title": "OmogiScript: Run or build...",
         "icon": "$(play)"
       },
       {
-        "command": "omniscript.openLogs",
-        "title": "OmniScript: Open log folder",
+        "command": "omogiscript.openLogs",
+        "title": "OmogiScript: Open log folder",
         "icon": "$(folder-opened)"
       },
       {
-        "command": "omniscript.selectEngine",
-        "title": "OmniScript: Select Osengine.exe"
+        "command": "omogiscript.selectEngine",
+        "title": "OmogiScript: Select Osengine.exe"
       },
       {
-        "command": "omniscript.debugAot",
-        "title": "OmniScript: Debug (AOT, native build)",
+        "command": "omogiscript.debugAot",
+        "title": "OmogiScript: Debug (AOT, native build)",
         "icon": "$(debug)"
       },
       {
-        "command": "omniscript.debugJit",
-        "title": "OmniScript: Debug (JIT = same native build)",
+        "command": "omogiscript.debugJit",
+        "title": "OmogiScript: Debug (JIT = same native build)",
         "icon": "$(debug)"
       },
       {
-        "command": "omniscript.pkg.add",
-        "title": "OmniScript: Add dependency",
+        "command": "omogiscript.pkg.add",
+        "title": "OmogiScript: Add dependency",
         "icon": "$(add)"
       },
       {
-        "command": "omniscript.pkg.install",
-        "title": "OmniScript: Install dependencies",
+        "command": "omogiscript.pkg.install",
+        "title": "OmogiScript: Install dependencies",
         "icon": "$(cloud-download)"
       },
       {
-        "command": "omniscript.pkg.update",
-        "title": "OmniScript: Update",
+        "command": "omogiscript.pkg.update",
+        "title": "OmogiScript: Update",
         "icon": "$(arrow-up)"
       },
       {
-        "command": "omniscript.pkg.refresh",
-        "title": "OmniScript: Refresh packages",
+        "command": "omogiscript.pkg.refresh",
+        "title": "OmogiScript: Refresh packages",
         "icon": "$(refresh)"
       },
       {
-        "command": "omniscript.pkg.tree",
-        "title": "OmniScript: Show dependency tree",
+        "command": "omogiscript.pkg.tree",
+        "title": "OmogiScript: Show dependency tree",
         "icon": "$(list-tree)"
       },
       {
-        "command": "omniscript.pkg.publish",
-        "title": "OmniScript: Publish...",
+        "command": "omogiscript.pkg.publish",
+        "title": "OmogiScript: Publish...",
         "icon": "$(rocket)"
       },
       {
-        "command": "omniscript.pkg.remove",
-        "title": "OmniScript: Remove dependency",
+        "command": "omogiscript.pkg.remove",
+        "title": "OmogiScript: Remove dependency",
         "icon": "$(trash)"
       },
       {
-        "command": "omniscript.newGuiApp",
-        "title": "OmniScript: New GUI app",
+        "command": "omogiscript.newGuiApp",
+        "title": "OmogiScript: New GUI app",
         "icon": "$(window)"
       },
       {
-        "command": "omniscript.pkg.init",
-        "title": "OmniScript: New project",
+        "command": "omogiscript.pkg.init",
+        "title": "OmogiScript: New project",
         "icon": "$(new-folder)"
       },
       {
-        "command": "omniscript.toggleSafetyHints",
-        "title": "OmniScript: Toggle safety hints",
+        "command": "omogiscript.toggleSafetyHints",
+        "title": "OmogiScript: Toggle safety hints",
         "icon": "$(lightbulb)"
       },
       {
-        "command": "omniscript.feedback.bug",
-        "title": "OmniScript: Report a bug",
+        "command": "omogiscript.feedback.bug",
+        "title": "OmogiScript: Report a bug",
         "icon": "$(bug)"
       },
       {
-        "command": "omniscript.feedback.suggestion",
-        "title": "OmniScript: Suggest a feature",
+        "command": "omogiscript.feedback.suggestion",
+        "title": "OmogiScript: Suggest a feature",
         "icon": "$(lightbulb)"
       },
       {
-        "command": "omniscript.feedback.feedback",
-        "title": "OmniScript: Send feedback",
+        "command": "omogiscript.feedback.feedback",
+        "title": "OmogiScript: Send feedback",
         "icon": "$(comment)"
       },
       {
-        "command": "omniscript.feedback.copy",
-        "title": "OmniScript: Copy diagnostic info",
+        "command": "omogiscript.feedback.copy",
+        "title": "OmogiScript: Copy diagnostic info",
         "icon": "$(copy)"
       },
       {
-        "command": "omniscript.feedback.docs",
-        "title": "OmniScript: Open documentation",
+        "command": "omogiscript.feedback.docs",
+        "title": "OmogiScript: Open documentation",
         "icon": "$(book)"
       },
       {
-        "command": "omniscript.feedback.issues",
-        "title": "OmniScript: Browse open issues",
+        "command": "omogiscript.feedback.issues",
+        "title": "OmogiScript: Browse open issues",
         "icon": "$(issues)"
       }
     ],
     "menus": {
       "commandPalette": [
         {
-          "command": "omniscript.runDebug",
-          "when": "omniscript.hasDebugEngine"
+          "command": "omogiscript.runDebug",
+          "when": "omogiscript.hasDebugEngine"
         },
         {
-          "command": "omniscript.buildDebug",
-          "when": "omniscript.hasDebugEngine"
+          "command": "omogiscript.buildDebug",
+          "when": "omogiscript.hasDebugEngine"
         },
         {
-          "command": "omniscript.pkg.remove",
+          "command": "omogiscript.pkg.remove",
           "when": "false"
         }
       ],
       "editor/title": [
         {
-          "command": "omniscript.run",
-          "when": "resourceLangId == omniscript",
+          "command": "omogiscript.run",
+          "when": "resourceLangId == omogiscript",
           "group": "navigation@1"
         },
         {
-          "command": "omniscript.runDebug",
-          "when": "resourceLangId == omniscript && omniscript.hasDebugEngine",
+          "command": "omogiscript.runDebug",
+          "when": "resourceLangId == omogiscript && omogiscript.hasDebugEngine",
           "group": "navigation@2"
         },
         {
-          "command": "omniscript.pick",
-          "when": "resourceLangId == omniscript",
+          "command": "omogiscript.pick",
+          "when": "resourceLangId == omogiscript",
           "group": "navigation@3"
         },
         {
-          "command": "omniscript.debugAot",
-          "when": "resourceLangId == omniscript",
+          "command": "omogiscript.debugAot",
+          "when": "resourceLangId == omogiscript",
           "group": "navigation@4"
         }
       ],
       "editor/context": [
         {
-          "command": "omniscript.pick",
-          "when": "resourceLangId == omniscript",
+          "command": "omogiscript.pick",
+          "when": "resourceLangId == omogiscript",
           "group": "navigation@9"
         },
         {
-          "command": "omniscript.buildTarget",
-          "when": "resourceLangId == omniscript",
+          "command": "omogiscript.buildTarget",
+          "when": "resourceLangId == omogiscript",
           "group": "navigation@10"
         }
       ],
       "view/title": [
         {
-          "command": "omniscript.newGuiApp",
-          "when": "view == omniscript.environment",
+          "command": "omogiscript.newGuiApp",
+          "when": "view == omogiscript.environment",
           "group": "navigation@1"
         },
         {
-          "command": "omniscript.newGuiApp",
-          "when": "view == omniscript.packages",
+          "command": "omogiscript.newGuiApp",
+          "when": "view == omogiscript.packages",
           "group": "more@0"
         },
         {
-          "command": "omniscript.pkg.add",
-          "when": "view == omniscript.packages",
+          "command": "omogiscript.pkg.add",
+          "when": "view == omogiscript.packages",
           "group": "navigation@1"
         },
         {
-          "command": "omniscript.pkg.install",
-          "when": "view == omniscript.packages",
+          "command": "omogiscript.pkg.install",
+          "when": "view == omogiscript.packages",
           "group": "navigation@2"
         },
         {
-          "command": "omniscript.pkg.refresh",
-          "when": "view == omniscript.packages",
+          "command": "omogiscript.pkg.refresh",
+          "when": "view == omogiscript.packages",
           "group": "navigation@3"
         },
         {
-          "command": "omniscript.pkg.update",
-          "when": "view == omniscript.packages",
+          "command": "omogiscript.pkg.update",
+          "when": "view == omogiscript.packages",
           "group": "more@1"
         },
         {
-          "command": "omniscript.pkg.tree",
-          "when": "view == omniscript.packages",
+          "command": "omogiscript.pkg.tree",
+          "when": "view == omogiscript.packages",
           "group": "more@2"
         },
         {
-          "command": "omniscript.pkg.publish",
-          "when": "view == omniscript.packages",
+          "command": "omogiscript.pkg.publish",
+          "when": "view == omogiscript.packages",
           "group": "more@3"
         },
         {
-          "command": "omniscript.pkg.init",
-          "when": "view == omniscript.packages",
+          "command": "omogiscript.pkg.init",
+          "when": "view == omogiscript.packages",
           "group": "more@4"
         }
       ],
       "view/item/context": [
         {
-          "command": "omniscript.pkg.update",
-          "when": "view == omniscript.packages && viewItem == omniDependency",
+          "command": "omogiscript.pkg.update",
+          "when": "view == omogiscript.packages && viewItem == omogiDependency",
           "group": "inline@1"
         },
         {
-          "command": "omniscript.pkg.remove",
-          "when": "view == omniscript.packages && viewItem == omniDependency",
+          "command": "omogiscript.pkg.remove",
+          "when": "view == omogiscript.packages && viewItem == omogiDependency",
           "group": "inline@2"
         }
       ]
     },
     "keybindings": [
       {
-        "command": "omniscript.run",
+        "command": "omogiscript.run",
         "key": "ctrl+alt+r",
-        "when": "editorLangId == omniscript"
+        "when": "editorLangId == omogiscript"
       },
       {
-        "command": "omniscript.runDebug",
+        "command": "omogiscript.runDebug",
         "key": "ctrl+alt+d",
-        "when": "editorLangId == omniscript && omniscript.hasDebugEngine"
+        "when": "editorLangId == omogiscript && omogiscript.hasDebugEngine"
       },
       {
-        "command": "omniscript.build",
+        "command": "omogiscript.build",
         "key": "ctrl+alt+b",
-        "when": "editorLangId == omniscript"
+        "when": "editorLangId == omogiscript"
       },
       {
-        "command": "omniscript.stop",
+        "command": "omogiscript.stop",
         "key": "ctrl+alt+x",
-        "when": "editorLangId == omniscript"
+        "when": "editorLangId == omogiscript"
       }
     ],
     "taskDefinitions": [
       {
-        "type": "omniscript",
+        "type": "omogiscript",
         "properties": {
           "preset": {
             "type": "string",
-            "description": "Name of an entry in omniscript.targets."
+            "description": "Name of an entry in omogiscript.targets."
           },
           "target": {
             "type": "string",
@@ -656,21 +656,21 @@
       }
     ],
     "configurationDefaults": {
-      "[omniscript]": {
+      "[omogiscript]": {
         "editor.semanticHighlighting.enabled": true
       }
     },
     "breakpoints": [
       {
-        "language": "omniscript"
+        "language": "omogiscript"
       }
     ],
     "debuggers": [
       {
-        "type": "omniscript",
-        "label": "OmniScript",
+        "type": "omogiscript",
+        "label": "OmogiScript",
         "languages": [
-          "omniscript"
+          "omogiscript"
         ],
         "configurationAttributes": {
           "launch": {
@@ -678,7 +678,7 @@
               "program": {
                 "type": "string",
                 "default": "${file}",
-                "description": "The .os file to build and debug (include fragments are mapped to their entry file). A path to an existing .exe is debugged as is, without building."
+                "description": "The .oms file to build and debug (include fragments are mapped to their entry file). A path to an existing .exe is debugged as is, without building."
               },
               "mode": {
                 "type": "string",
@@ -699,7 +699,7 @@
               },
               "cwd": {
                 "type": "string",
-                "description": "Working directory of the program. Default: omniscript.engineRoot or the workspace folder."
+                "description": "Working directory of the program. Default: omogiscript.engineRoot or the workspace folder."
               },
               "env": {
                 "type": "object",
@@ -755,9 +755,9 @@
         },
         "initialConfigurations": [
           {
-            "type": "omniscript",
+            "type": "omogiscript",
             "request": "launch",
-            "name": "OmniScript: Debug current file",
+            "name": "OmogiScript: Debug current file",
             "program": "${file}",
             "mode": "aot",
             "args": [],
@@ -766,12 +766,12 @@
         ],
         "configurationSnippets": [
           {
-            "label": "OmniScript: Debug",
+            "label": "OmogiScript: Debug",
             "description": "Build with debug info and debug the current file",
             "body": {
-              "type": "omniscript",
+              "type": "omogiscript",
               "request": "launch",
-              "name": "OmniScript: Debug current file",
+              "name": "OmogiScript: Debug current file",
               "program": "^\"\\${file}\"",
               "mode": "aot",
               "stopOnEntry": false
@@ -783,89 +783,89 @@
     "viewsContainers": {
       "activitybar": [
         {
-          "id": "omniscript",
-          "title": "OmniScript",
-          "icon": "icons/omniscript-activity.svg"
+          "id": "omogiscript",
+          "title": "OmogiScript",
+          "icon": "icons/omogiscript-activity.svg"
         }
       ]
     },
     "views": {
-      "omniscript": [
+      "omogiscript": [
         {
-          "id": "omniscript.packages",
+          "id": "omogiscript.packages",
           "name": "Packages"
         },
         {
-          "id": "omniscript.environment",
+          "id": "omogiscript.environment",
           "name": "Environment"
         },
         {
-          "id": "omniscript.help",
+          "id": "omogiscript.help",
           "name": "Help and feedback"
         }
       ]
     },
     "walkthroughs": [
       {
-        "id": "omniscript.gettingStarted",
-        "title": "Get started with OmniScript",
+        "id": "omogiscript.gettingStarted",
+        "title": "Get started with OmogiScript",
         "description": "Find the engine, make a project, run it, add packages and try a GUI app or your phone.",
         "steps": [
           {
             "id": "engine",
             "title": "Point the extension at the engine",
-            "description": "OmniScript runs through the Osengine compiler. If it is not found automatically, choose it here.\n[Select engine](command:omniscript.selectEngine)",
+            "description": "OmogiScript runs through the Osengine compiler. If it is not found automatically, choose it here.\n[Select engine](command:omogiscript.selectEngine)",
             "media": { "markdown": "media/walkthrough/1-engine.md" },
-            "completionEvents": [ "onCommand:omniscript.selectEngine", "onSettingChanged:omniscript.enginePath" ]
+            "completionEvents": [ "onCommand:omogiscript.selectEngine", "onSettingChanged:omogiscript.enginePath" ]
           },
           {
             "id": "project",
             "title": "Create a project or a library",
-            "description": "A project has an omni.json and src/main.os. A library can be published for others.\n[Create project](command:omniscript.newProject)\n[Create library](command:omniscript.newLibrary)",
+            "description": "A project has an omogi.json and src/main.oms. A library can be published for others.\n[Create project](command:omogiscript.newProject)\n[Create library](command:omogiscript.newLibrary)",
             "media": { "markdown": "media/walkthrough/2-project.md" },
-            "completionEvents": [ "onCommand:omniscript.newProject", "onCommand:omniscript.newLibrary" ]
+            "completionEvents": [ "onCommand:omogiscript.newProject", "onCommand:omogiscript.newLibrary" ]
           },
           {
             "id": "run",
             "title": "Run, build and build-and-run",
-            "description": "Use the actions above function main, or run the open file now.\n[Run the open file](command:omniscript.run)",
+            "description": "Use the actions above function main, or run the open file now.\n[Run the open file](command:omogiscript.run)",
             "media": { "markdown": "media/walkthrough/3-run.md" },
-            "completionEvents": [ "onCommand:omniscript.run", "onCommand:omniscript.buildRun" ]
+            "completionEvents": [ "onCommand:omogiscript.run", "onCommand:omogiscript.buildRun" ]
           },
           {
             "id": "safety",
             "title": "Safety checks and hints",
-            "description": "See problems while you type, and run the full safety check.\n[Safety check](command:omniscript.safety)\n[Turn hints on or off](command:omniscript.toggleSafetyHints)",
+            "description": "See problems while you type, and run the full safety check.\n[Safety check](command:omogiscript.safety)\n[Turn hints on or off](command:omogiscript.toggleSafetyHints)",
             "media": { "markdown": "media/walkthrough/4-safety.md" },
-            "completionEvents": [ "onCommand:omniscript.safety", "onCommand:omniscript.toggleSafetyHints" ]
+            "completionEvents": [ "onCommand:omogiscript.safety", "onCommand:omogiscript.toggleSafetyHints" ]
           },
           {
             "id": "packages",
             "title": "Add a package",
-            "description": "The Packages view reads omni.json and runs Osengine pkg for you.\n[Add a dependency](command:omniscript.pkg.add)",
+            "description": "The Packages view reads omogi.json and runs Osengine pkg for you.\n[Add a dependency](command:omogiscript.pkg.add)",
             "media": { "markdown": "media/walkthrough/5-packages.md" },
-            "completionEvents": [ "onCommand:omniscript.pkg.add" ]
+            "completionEvents": [ "onCommand:omogiscript.pkg.add" ]
           },
           {
             "id": "gui",
             "title": "Make a window",
-            "description": "Start from a Canvas or Ui template.\n[New GUI app](command:omniscript.newGuiApp)",
+            "description": "Start from a Canvas or Ui template.\n[New GUI app](command:omogiscript.newGuiApp)",
             "media": { "markdown": "media/walkthrough/6-gui.md" },
-            "completionEvents": [ "onCommand:omniscript.newGuiApp" ]
+            "completionEvents": [ "onCommand:omogiscript.newGuiApp" ]
           },
           {
             "id": "android",
             "title": "Run on your phone",
-            "description": "Build an APK, install it over USB and start it.\n[Set up Android tools](command:omniscript.setup)\n[Run on Android](command:omniscript.androidRun)",
+            "description": "Build an APK, install it over USB and start it.\n[Set up Android tools](command:omogiscript.setup)\n[Run on Android](command:omogiscript.androidRun)",
             "media": { "markdown": "media/walkthrough/7-android.md" },
-            "completionEvents": [ "onCommand:omniscript.androidRun" ]
+            "completionEvents": [ "onCommand:omogiscript.androidRun" ]
           },
           {
             "id": "help",
             "title": "Report a bug or ask for a feature",
-            "description": "A pre-filled GitHub issue, with no source code sent.\n[Report a bug](command:omniscript.feedback.bug)\n[Open the documentation](command:omniscript.feedback.docs)",
+            "description": "A pre-filled GitHub issue, with no source code sent.\n[Report a bug](command:omogiscript.feedback.bug)\n[Open the documentation](command:omogiscript.feedback.docs)",
             "media": { "markdown": "media/walkthrough/8-help.md" },
-            "completionEvents": [ "onCommand:omniscript.feedback.bug", "onCommand:omniscript.feedback.suggestion", "onCommand:omniscript.feedback.feedback" ]
+            "completionEvents": [ "onCommand:omogiscript.feedback.bug", "onCommand:omogiscript.feedback.suggestion", "onCommand:omogiscript.feedback.feedback" ]
           }
         ]
       }
@@ -873,12 +873,12 @@
     "viewsWelcome": [
       {
         "view": "explorer",
-        "contents": "Start an OmniScript program or a publishable library.\n[Create OmniScript Project](command:omniscript.newProject)\n[Create OmniScript Library](command:omniscript.newLibrary)",
+        "contents": "Start an OmogiScript program or a publishable library.\n[Create OmogiScript Project](command:omogiscript.newProject)\n[Create OmogiScript Library](command:omogiscript.newLibrary)",
         "when": "workbenchState == empty"
       },
       {
-        "view": "omniscript.packages",
-        "contents": "No omni.json in this project.\n[Create a project](command:omniscript.pkg.init)"
+        "view": "omogiscript.packages",
+        "contents": "No omogi.json in this project.\n[Create a project](command:omogiscript.pkg.init)"
       }
     ]
   },
@@ -891,8 +891,8 @@
     "Programming Languages"
   ],
   "activationEvents": [
-    "onLanguage:omniscript",
-    "workspaceContains:omni.json"
+    "onLanguage:omogiscript",
+    "workspaceContains:omogi.json"
   ],
   "devDependencies": {
     "@vscode/vsce": "^3.0.0"
@@ -901,6 +901,6 @@
   "author": "",
   "license": "ISC",
   "bugs": {
-    "url": "https://github.com/0m0g1/omniscript/issues"
+    "url": "https://github.com/omogiscript/omogiscript/issues"
   }
 }

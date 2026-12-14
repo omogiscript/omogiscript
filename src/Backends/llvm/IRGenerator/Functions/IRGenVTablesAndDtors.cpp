@@ -1,6 +1,6 @@
 #include "IRGenFunctionsInternal.h"
 
-namespace Omniscript {
+namespace Omogiscript {
 
 // The vtable global of `cls` in `mod` (declaration only until fillVTables defines its initializer); nullptr when `cls`
 // has no vtable. Used by constructors (vptr store) and by global instances (constant initializer).
@@ -36,7 +36,7 @@ void fillGlobalDtors(llvm::Module* mod, llvm::LLVMContext& ctx) {
     if (!fn || !fn->empty()) return;   // nobody calls it, or already filled
     llvm::IRBuilder<> b(llvm::BasicBlock::Create(ctx, "entry", fn));
     // After an uncaught throw the error flag is still set and a destructor would return early: run none.
-    if (llvm::GlobalVariable* flag = mod->getNamedGlobal("__omni_err_flag")) {
+    if (llvm::GlobalVariable* flag = mod->getNamedGlobal("__omogi_err_flag")) {
         llvm::BasicBlock* skip = llvm::BasicBlock::Create(ctx, "uncaught", fn);
         llvm::BasicBlock* run = llvm::BasicBlock::Create(ctx, "run", fn);
         b.CreateCondBr(b.CreateICmpNE(b.CreateLoad(b.getInt8Ty(), flag), b.getInt8(0)), skip, run);

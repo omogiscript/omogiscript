@@ -1,10 +1,10 @@
 #include "CallInternal.h"
 
-namespace Omniscript {
+namespace Omogiscript {
 SymbolTableType g_coerceScope;                       // shared by all Call/*.cpp (was file-static)
 }
 
-namespace Omniscript {
+namespace Omogiscript {
 
 std::string Call::resolveImpliedTargetName(const std::string& targetName) {
     if (targetName == "this" && instanceName.empty()) {
@@ -180,7 +180,7 @@ std::shared_ptr<Expression> Call::findCallable(const std::string& contextualName
                   (result->getType() ? result->getType()->toString() : std::string("null")) + "'");
     }
     if (!result || !std::dynamic_pointer_cast<Callable>(result)) {
-        // `Str.String{}` after `module Str = import "String.os"` of an already loaded module: the
+        // `Str.String{}` after `module Str = import "String.oms"` of an already loaded module: the
         // constructor is registered under the type's own name (`String`), and the alias-qualified
         // name either does not exist or resolves to something that is not callable.
         std::vector<std::string> candidates;
@@ -196,7 +196,7 @@ std::shared_ptr<Expression> Call::findCallable(const std::string& contextualName
         if (canon != callee) candidates.push_back(canon);
         const size_t dot = callee.rfind('.');
         if (dot != std::string::npos) candidates.push_back(callee.substr(dot + 1));
-        // The name itself: a same-named module alias (`module Thread = import "Thread.os"`) shadows the struct
+        // The name itself: a same-named module alias (`module Thread = import "Thread.oms"`) shadows the struct
         // `Thread`, which CreateModule keeps under "__struct__Thread"; the loop below looks there.
         candidates.push_back(callee);
         {
@@ -304,8 +304,8 @@ std::shared_ptr<Expression> Call::resolveOverload(
                 };
                 // Next, prefer overloads whose parameter types the arguments can actually bind to. Without
                 // this the first registered candidate is tried first, and its failed bind is reported as a
-                // hard error even though a later overload (`readFile(char*, u64*)` in Vulkan.os vs
-                // `readFile(char*, Str.String*)` in IO.os) would have matched. Candidates that fail this
+                // hard error even though a later overload (`readFile(char*, u64*)` in Vulkan.oms vs
+                // `readFile(char*, Str.String*)` in IO.oms) would have matched. Candidates that fail this
                 // check are not dropped, only tried last, so a call that only matches through argument
                 // coercion behaves as before.
                 auto isCompatible = [&](const std::shared_ptr<Expression>& o) {
@@ -327,8 +327,8 @@ std::shared_ptr<Expression> Call::resolveOverload(
                 // Rank candidates: tier (exact < compatible < other) decides first. Among equally good
                 // candidates, prefer one declared in the caller's own module (enclosing scope 'Json.newNull' ->
                 // module 'Json', candidate 'Json.alloc' -> module 'Json'). Without this, two modules that
-                // both declare `alloc(int)` tie and registration order wins (util.os's `U.alloc` was picked
-                // for calls made inside Json.os).
+                // both declare `alloc(int)` tie and registration order wins (util.oms's `U.alloc` was picked
+                // for calls made inside Json.oms).
                 auto modulePrefix = [](const std::string& n) -> std::string {
                     const size_t d = n.rfind('.');
                     return d == std::string::npos ? std::string() : n.substr(0, d);

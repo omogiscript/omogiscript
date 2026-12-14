@@ -5,27 +5,27 @@
 #include <map>
 #include <set>
 #include <llvm/IR/InlineAsm.h>
-#include <omniscript/Expressions/Expressions.h>
-#include <omniscript/Backends/LLVM/IRGenerator.h>
-#include <omniscript/Semantic/Genericinstantiator.h>
-#include <omniscript/Expressions/CastExpression.h>
-#include <omniscript/Expressions/BlockExpression.h>
-#include <omniscript/Expressions/TypeExpressions.h>
-#include <omniscript/Expressions/GetterExpressions.h>
-#include <omniscript/Expressions/EntityExpressions.h>
-#include <omniscript/Expressions/AccessExpressions.h>
-#include <omniscript/Expressions/CallableExpression.h>
-#include <omniscript/Expressions/LiteralExpressions.h>
-#include <omniscript/Backends/AsmEmit.h>   // after LiteralExpressions.h
-#include <omniscript/Safety/SafeRegions.h>
-#include <omniscript/Expressions/AssignmentExpression.h>
-#include <omniscript/Expressions/ControlFlowExpressions.h>
-#include <omniscript/Expressions/TryExpression.h>
-#include <omniscript/Expressions/NullableExpressions.h>
+#include <omogiscript/Expressions/Expressions.h>
+#include <omogiscript/Backends/LLVM/IRGenerator.h>
+#include <omogiscript/Semantic/Genericinstantiator.h>
+#include <omogiscript/Expressions/CastExpression.h>
+#include <omogiscript/Expressions/BlockExpression.h>
+#include <omogiscript/Expressions/TypeExpressions.h>
+#include <omogiscript/Expressions/GetterExpressions.h>
+#include <omogiscript/Expressions/EntityExpressions.h>
+#include <omogiscript/Expressions/AccessExpressions.h>
+#include <omogiscript/Expressions/CallableExpression.h>
+#include <omogiscript/Expressions/LiteralExpressions.h>
+#include <omogiscript/Backends/AsmEmit.h>   // after LiteralExpressions.h
+#include <omogiscript/Safety/SafeRegions.h>
+#include <omogiscript/Expressions/AssignmentExpression.h>
+#include <omogiscript/Expressions/ControlFlowExpressions.h>
+#include <omogiscript/Expressions/TryExpression.h>
+#include <omogiscript/Expressions/NullableExpressions.h>
 
-namespace Omniscript { std::string canonicalTypeName(const std::string& name); }
+namespace Omogiscript { std::string canonicalTypeName(const std::string& name); }
 
-namespace Omniscript {
+namespace Omogiscript {
 
 // ---- Stage C2a (ParseObjects.cpp / IRGeneratorTypes.cpp / IRGenFunctions.cpp)
 bool isInterfaceName(const std::string& n);
@@ -56,7 +56,7 @@ static llvm::Function* defineAtomicIntrinsic(
     const std::string intrinsicPrefix = "intrinsic_";
     if (intrinsicName.rfind(intrinsicPrefix, 0) == 0) intrinsicName = intrinsicName.substr(intrinsicPrefix.size());
     // `intrinsic fn call_ptr1(f: void*, obj: void*) => void;` calls the function pointer `f` with one pointer
-    // argument (used by Arena.destroy to run recorded destructors; OmniScript has no indirect calls).
+    // argument (used by Arena.destroy to run recorded destructors; OmogiScript has no indirect calls).
     if (mod && intrinsicName == "call_ptr1") {
         if (paramTys.size() != 2 || !retTy->isVoidTy()) {
             console.reportError(Console::SEMANTIC_ERROR,
@@ -216,7 +216,7 @@ static llvm::Function* defineAtomicIntrinsic(
     return fn;
 }
 
-static bool isUnsignedOmniType(const std::shared_ptr<Type>& t) {
+static bool isUnsignedOmogiType(const std::shared_ptr<Type>& t) {
     if (!t) return false;
     // Decide from the type's Kind first (names in Types.cpp's baseTypeMap): independent of how toString() spells it.
     switch (t->getKind()) {
@@ -238,7 +238,7 @@ static bool isUnsignedOmniType(const std::shared_ptr<Type>& t) {
     const bool uns =
         s.rfind("uint", 0) == 0 || s.rfind("usize", 0) == 0 || s.rfind("unsigned", 0) == 0 ||
         s == "u8" || s == "u16" || s == "u32" || s == "u64" || s == "u128";
-    DEBUG_LOG("[isUnsignedOmniType] '" + t->toString() + "' -> " + std::string(uns ? "unsigned" : "signed"));
+    DEBUG_LOG("[isUnsignedOmogiType] '" + t->toString() + "' -> " + std::string(uns ? "unsigned" : "signed"));
     return uns;
 }
 
@@ -314,7 +314,7 @@ llvm::Value* IRGenerator::codegenImpl(std::shared_ptr<Expression> value, SymbolT
         if (depth > 0) return nullptr;
         // `Str.String` (alias-qualified name of an already loaded module's type): the decl is
         // registered under its canonical name (`String`), or only its last segment matches.
-        const std::string canon = Omniscript::canonicalTypeName(n);
+        const std::string canon = Omogiscript::canonicalTypeName(n);
         if (canon != n) {
             if (auto d = findStructDeclImpl(canon, depth + 1)) return d;
         }
@@ -677,10 +677,10 @@ llvm::Value* IRGenerator::codegenImpl(std::shared_ptr<Expression> value, SymbolT
         }
         // A closure is a { code, env } pair; a plain fn is one pointer. The call binder converts argument types with
         // a cast, so a closure passed to an `fn(...)` parameter ends up here. Say so, with the span, instead of the
-        // generic "Unsupported cast from '%omni.closure ...' to 'ptr'".
+        // generic "Unsupported cast from '%omogi.closure ...' to 'ptr'".
         if (src->getType()->isStructTy() && destType && destType->isPointerTy()) {
             auto* srcStruct = llvm::cast<llvm::StructType>(src->getType());
-            if (srcStruct->hasName() && srcStruct->getName().str().rfind("omni.closure", 0) == 0) {
+            if (srcStruct->hasName() && srcStruct->getName().str().rfind("omogi.closure", 0) == 0) {
                 console.reportError(Console::TYPE_ERROR,
                     "A closure cannot be converted to a plain function type: '" + castExpr->targetExpr->getType()->toString() +
                     "' to '" + castExpr->type->toString() + "'",
@@ -692,12 +692,12 @@ llvm::Value* IRGenerator::codegenImpl(std::shared_ptr<Expression> value, SymbolT
                 return nullptr;
             }
         }
-        // LLVM integers are signless: choose zext vs sext from the Omniscript source type,
+        // LLVM integers are signless: choose zext vs sext from the Omogiscript source type,
         // otherwise a u32 widened to i64/u64 is sign-extended.
         if (src->getType()->isIntegerTy() && destType && destType->isIntegerTy()) {
             if (src->getType()->getIntegerBitWidth() == 1)
                 return Builder->CreateZExtOrTrunc(src, destType, "bool.cast");
-            const bool srcUns = isUnsignedOmniType(castExpr->targetExpr->getType());
+            const bool srcUns = isUnsignedOmogiType(castExpr->targetExpr->getType());
             return Builder->CreateIntCast(src, destType, /*isSigned=*/!srcUns, "int.cast");
         }
         return generateCast(src, destType);
@@ -785,8 +785,8 @@ llvm::Value* IRGenerator::codegenImpl(std::shared_ptr<Expression> value, SymbolT
                         return nullptr;
                     }
 
-                    auto baseOmniType = member->expr->getType();
-                    if (!baseOmniType) {
+                    auto baseOmogiType = member->expr->getType();
+                    if (!baseOmogiType) {
                         console.reportError(Console::TYPE_ERROR, "Cannot take the address of member '" + member->member + "': base has no type", FileSpan{});
                         return nullptr;
                     }
@@ -794,9 +794,9 @@ llvm::Value* IRGenerator::codegenImpl(std::shared_ptr<Expression> value, SymbolT
                     llvm::Value* baseAddr = addressOf(member->expr);
                     if (!baseAddr) return nullptr;
 
-                    std::shared_ptr<Type> structOmniType = baseOmniType;
-                    if (baseOmniType->isPointer()) {
-                        structOmniType = baseOmniType->getPointeeType();
+                    std::shared_ptr<Type> structOmogiType = baseOmogiType;
+                    if (baseOmogiType->isPointer()) {
+                        structOmogiType = baseOmogiType->getPointeeType();
                         // A pointer-typed base: 'baseAddr' is either the pointer itself (a direct
                         // function argument such as 'this') or the storage holding the pointer.
                         if (!llvm::isa<llvm::Argument>(baseAddr)) {
@@ -805,7 +805,7 @@ llvm::Value* IRGenerator::codegenImpl(std::shared_ptr<Expression> value, SymbolT
                         }
                     }
 
-                    auto* structType = llvm::dyn_cast_or_null<llvm::StructType>(resolveLLVMType(structOmniType));
+                    auto* structType = llvm::dyn_cast_or_null<llvm::StructType>(resolveLLVMType(structOmogiType));
                     if (!structType) {
                         console.reportError(Console::TYPE_ERROR, "Cannot take the address of member '" + member->member + "': base is not a struct", FileSpan{});
                         return nullptr;
@@ -863,8 +863,8 @@ llvm::Value* IRGenerator::codegenImpl(std::shared_ptr<Expression> value, SymbolT
                 }
                 // Aggregates (struct/array values that are not pointers in the language) can already evaluate
                 // to their address, e.g. `*p` or an object literal materialised in a local: use it as is.
-                auto rvalueOmniType = e->getType();
-                if (rvalueOmniType && !rvalueOmniType->isPointer() && rvalue->getType()->isPointerTy()) {
+                auto rvalueOmogiType = e->getType();
+                if (rvalueOmogiType && !rvalueOmogiType->isPointer() && rvalue->getType()->isPointerTy()) {
                     return rvalue;
                 }
                 // Entry-block alloca, like the by-value parameter spill below: one slot per call site no matter
@@ -1123,7 +1123,7 @@ llvm::Value* IRGenerator::codegenImpl(std::shared_ptr<Expression> value, SymbolT
             !fnReturnedAsClosure) {
             val = Builder->CreateLoad(type, val, "ret.load");
         }
-        if (val && isUnsignedOmniType(ret->value->getType())) unsignedValues.insert(val);
+        if (val && isUnsignedOmogiType(ret->value->getType())) unsignedValues.insert(val);
         llvm::Value* retInst = createReturn(val, type);
         if (val) unsignedValues.erase(val);
         return retInst;
@@ -1263,7 +1263,7 @@ llvm::Value* IRGenerator::codegenImpl(std::shared_ptr<Expression> value, SymbolT
             };
             llvm::StructType* fat = interfaceFatType(*Context);
             // Decide from the LLVM values too: the front end may have retyped one operand to the pointee type
-            // (`s == t` gives `t` the type `Shape`), so the Omniscript type alone misses it.
+            // (`s == t` gives `t` the type `Shape`), so the Omogiscript type alone misses it.
             if (lhs && rhs && (lhs->getType() == fat || rhs->getType() == fat ||
                                isIfacePtr(binary->left->getType()) || isIfacePtr(binary->right->getType()))) {
                 auto objOf = [&](llvm::Value* v, const std::shared_ptr<Type>& t) -> llvm::Value* {
@@ -1288,7 +1288,7 @@ llvm::Value* IRGenerator::codegenImpl(std::shared_ptr<Expression> value, SymbolT
             }
         }
 
-        // Pointer arithmetic is decided here, from the Omniscript types: the LLVM values are opaque
+        // Pointer arithmetic is decided here, from the Omogiscript types: the LLVM values are opaque
         // `ptr`s and cannot tell `char* + int` (valid) from `char* + char*` (a type error).
         {
             const TokenTypes bop = binary->op.getType();
@@ -1443,7 +1443,7 @@ llvm::Value* IRGenerator::codegenImpl(std::shared_ptr<Expression> value, SymbolT
             }
         }
 
-        bool uns = isUnsignedOmniType(binary->left->getType()) || isUnsignedOmniType(binary->right->getType());
+        bool uns = isUnsignedOmogiType(binary->left->getType()) || isUnsignedOmogiType(binary->right->getType());
         return createBinaryExpression(lhs, binary->op.getType(), rhs, uns);
     }
 
@@ -1621,7 +1621,7 @@ llvm::Value* IRGenerator::codegenImpl(std::shared_ptr<Expression> value, SymbolT
             } else {
                 const int errorsBefore = console.getErrorCount();
                 if (auto value = codegen(arg, scope)) {
-                    if (isUnsignedOmniType(arg->getType())) unsignedValues.insert(value);
+                    if (isUnsignedOmogiType(arg->getType())) unsignedValues.insert(value);
                     args.push_back(value);
                 } else {
                     argFailed = true;
@@ -1781,7 +1781,7 @@ llvm::Value* IRGenerator::codegenImpl(std::shared_ptr<Expression> value, SymbolT
         // Create the LLVM struct type (opaque or packed depending on your system)
         createStructType(structExpr->name, fieldTypes);
 
-        // Debug info (-g): member names and Omniscript type spellings, aligned with fieldTypes.
+        // Debug info (-g): member names and Omogiscript type spellings, aligned with fieldTypes.
         if (debugInfo_) {
             std::vector<std::string> memberNames, memberTypes;
             for (const auto& field : structExpr->parameters) {
@@ -2036,7 +2036,7 @@ llvm::Value* IRGenerator::createStringTemplate(const std::shared_ptr<Expression>
                 Builder->CreateGlobalString("false", ".interp.false", 0, mod)));
         } else if (t->isIntegerTy()) {
             // Unsigned values (u8 200, u32 4000000000) must zero-extend and print unsigned (Z03).
-            if (isUnsignedOmniType(part.expr->getType()) || unsignedValues.count(v) > 0) {
+            if (isUnsignedOmogiType(part.expr->getType()) || unsignedValues.count(v) > 0) {
                 fmt += "%llu";
                 fmtArgs.push_back(Builder->CreateZExtOrTrunc(v, i64Ty));
             } else {

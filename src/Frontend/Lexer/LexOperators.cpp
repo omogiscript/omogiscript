@@ -1,8 +1,8 @@
-#include <omniscript/Frontend/Lexer.h>
-#include <omniscript/Frontend/Tokens.h>
-#include <omniscript/Core/Console.h>
+#include <omogiscript/Frontend/Lexer.h>
+#include <omogiscript/Frontend/Tokens.h>
+#include <omogiscript/Core/Console.h>
 
-namespace Omniscript {
+namespace Omogiscript {
 
 Token Lexer::getOperator(char currentChar) {
     size_t startLine = line_;
@@ -296,4 +296,4 @@ Token Lexer::parseMultiCharOperator(char first, char second, char third) {
     return TokenFactory::createInvalid(std::string(1, first), line_, column_, sourceFilePath_);
 }
 
-} // namespace Omniscript
+} // namespace Omogiscript

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Makes dist/omniscript-<version>-linux-x86_64.tar.gz from a finished tools/linux/build.sh.
+# Makes dist/omogiscript-<version>-linux-x86_64.tar.gz from a finished tools/linux/build.sh.
 #   tools/linux/package.sh 0.0.1
 set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
@@ -7,7 +7,7 @@ VERSION=${1:?usage: tools/linux/package.sh <version>}
 ENGINE=$ROOT/bin/linux/os
 [ -x "$ENGINE" ] || { echo "build first: tools/linux/build.sh"; exit 1; }
 
-NAME=omniscript-$VERSION-linux-x86_64
+NAME=omogiscript-$VERSION-linux-x86_64
 OUT=$(mktemp -d)/$NAME          # a new staging folder each time
 mkdir -p "$OUT/lib" "$ROOT/dist"
 

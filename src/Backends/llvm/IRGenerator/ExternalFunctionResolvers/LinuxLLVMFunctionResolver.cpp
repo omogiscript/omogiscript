@@ -1,7 +1,7 @@
-#include <omniscript/Backends/LLVM/IRGenerator.h>
-#include <omniscript/Backends/LLVM/ExternalFunctionResolvers/LinuxLLVMResolver.h>
+#include <omogiscript/Backends/LLVM/IRGenerator.h>
+#include <omogiscript/Backends/LLVM/ExternalFunctionResolvers/LinuxLLVMResolver.h>
 
-namespace Omniscript {
+namespace Omogiscript {
 LinuxResolver::LinuxResolver() {
 }
 
@@ -47,4 +47,4 @@ bool LinuxResolver::isSystemCallWrapper(const std::string& name) {
     return syscallWrappers.find(name) != syscallWrappers.end();
 }
 
-} // namespace Omniscript
+} // namespace Omogiscript

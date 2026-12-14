@@ -1,0 +1,1054 @@
+{
+    "Include": {
+        "prefix": "include",
+        "body": [
+            "include \"${1:standard/1/Serial.os}\";"
+        ],
+        "description": "Textual paste of another file (no dedup, order matters)"
+    },
+    "Import as": {
+        "prefix": "importas",
+        "body": [
+            "import \"${1:standard/1/Console.os}\" as ${2:Console};"
+        ],
+        "description": "Namespaced import (';' required)"
+    },
+    "Import names": {
+        "prefix": "importfrom",
+        "body": [
+            "import { ${2:name} } from \"${1:standard/1/Console.os}\";"
+        ],
+        "description": "Import named symbols"
+    },
+    "Import all": {
+        "prefix": "importall",
+        "body": [
+            "import * from \"${1:path.os}\";"
+        ],
+        "description": "Flatten a file's names into this scope"
+    },
+    "Module alias": {
+        "prefix": [
+            "modimport",
+            "module alias"
+        ],
+        "body": [
+            "module ${1:Console} = import \"standard/1/${2:Console}.os\";"
+        ],
+        "description": "Module alias for an import"
+    },
+    "Public module alias": {
+        "prefix": "public module",
+        "body": [
+            "public module ${1:Name} = import \"${2:path.os}\";"
+        ],
+        "description": "Import a module and re-export it"
+    },
+    "Private module alias": {
+        "prefix": "private module",
+        "body": [
+            "private module ${1:Name} = import \"${2:path.os}\";"
+        ],
+        "description": "Import a module, hidden from importers"
+    },
+    "Module block": {
+        "prefix": "moduleblock",
+        "body": [
+            "module ${1:Name} {",
+            "\t$0",
+            "}"
+        ],
+        "description": "Module block (must be last in the file)"
+    },
+    "Doc comment": {
+        "prefix": "///",
+        "body": [
+            "/// ${0:Summary}"
+        ],
+        "description": "Doc comment shown by hover and --doc tools"
+    },
+    "Entry directive": {
+        "prefix": "@entry",
+        "body": [
+            "// @entry ${1:main.os}"
+        ],
+        "description": "Lint this include fragment through its entry file"
+    },
+    "Lint args directive": {
+        "prefix": "@lint-args",
+        "body": [
+            "// @lint-args ${1:--target uefi}"
+        ],
+        "description": "Extra engine args when this file is the lint target (first 40 lines)"
+    },
+    "Region Start": {
+        "prefix": "#region",
+        "body": [
+            "//#region $0"
+        ],
+        "description": "Folding region start"
+    },
+    "Region End": {
+        "prefix": "#endregion",
+        "body": [
+            "//#endregion"
+        ],
+        "description": "Folding region end"
+    },
+    "Deprecated attribute": {
+        "prefix": "deprecated",
+        "body": [
+            "[[deprecated(\"${1:message}\")]]"
+        ],
+        "description": "Mark a declaration as deprecated"
+    },
+    "Let (inferred)": {
+        "prefix": "let",
+        "body": [
+            "let ${1:name} = ${2:value};"
+        ],
+        "description": "Variable with an inferred type"
+    },
+    "Let (typed)": {
+        "prefix": "lett",
+        "body": [
+            "let ${1:name}: ${2|int,uint,i8,i16,i32,i64,u8,u16,u32,u64,usize,f32,f64,bool,char,char*|} = ${3:0};"
+        ],
+        "description": "Variable with an explicit type"
+    },
+    "Const": {
+        "prefix": "const",
+        "body": [
+            "const ${1:NAME}: ${2:int} = ${3:0};"
+        ],
+        "description": "Constant"
+    },
+    "Let uninitialised": {
+        "prefix": "letu",
+        "body": [
+            "let ${1:name}: ${2:int};"
+        ],
+        "description": "Zero-initialised variable (struct defaults apply)"
+    },
+    "Type alias": {
+        "prefix": "type",
+        "body": [
+            "type ${1:Alias} = ${2:int};"
+        ],
+        "description": "Type alias"
+    },
+    "Pointer": {
+        "prefix": "ptr",
+        "body": [
+            "let ${1:p}: ${2:int}* = ${3:nullptr};"
+        ],
+        "description": "Pointer (use nullptr, not null)"
+    },
+    "Pointer to pointer": {
+        "prefix": "pptr",
+        "body": [
+            "let ${1:pp}: ${2:char}** = ${3:nullptr};"
+        ],
+        "description": "Pointer to pointer"
+    },
+    "Reference": {
+        "prefix": "ref",
+        "body": [
+            "let ${1:r}: ${2:int}& = ${3:target};"
+        ],
+        "description": "Reference"
+    },
+    "Optional": {
+        "prefix": "opt",
+        "body": [
+            "let ${1:v}: ${2:int}? = ${3:null};"
+        ],
+        "description": "Optional (null only for T?; has .value, .valueOr(d))"
+    },
+    "Fixed array": {
+        "prefix": "arr",
+        "body": [
+            "let ${1:a}: ${2:int}[${3:4}];"
+        ],
+        "description": "Fixed-size array (zero-initialised, N > 0)"
+    },
+    "Fixed array (prefix form)": {
+        "prefix": "arrp",
+        "body": [
+            "let ${1:a}: [${2:4}]${3:int};"
+        ],
+        "description": "Fixed-size array, prefix form"
+    },
+    "Array of pointers": {
+        "prefix": "arrptr",
+        "body": [
+            "let ${1:a}: ${2:char}*[${3:4}];"
+        ],
+        "description": "Array of N pointers"
+    },
+    "Cast": {
+        "prefix": "as",
+        "body": [
+            "${1:x} as ${2:i64}"
+        ],
+        "description": "Cast"
+    },
+    "Sizeof": {
+        "prefix": "sizeof",
+        "body": [
+            "sizeof(${1:T})"
+        ],
+        "description": "Size of a type"
+    },
+    "Aligned local": {
+        "prefix": "align",
+        "body": [
+            "let ${1:buf}: u8[${2:64}] align(${3:64});"
+        ],
+        "description": "Aligned array"
+    },
+    "Volatile pointer": {
+        "prefix": "volatile",
+        "body": [
+            "let ${1:p}: volatile ${2:u32}* = ${3:nullptr};"
+        ],
+        "description": "Volatile pointer"
+    },
+    "String (char*)": {
+        "prefix": "cstr",
+        "body": [
+            "let ${1:text}: char* = \"${2:Hello}\";"
+        ],
+        "description": "C string. Use char*, not string"
+    },
+    "Raw string": {
+        "prefix": "rawstr",
+        "body": [
+            "r\"${1:C:\\path}\""
+        ],
+        "description": "Raw string literal"
+    },
+    "Template string": {
+        "prefix": "tmpl",
+        "body": [
+            "`${1:n} = \\${${2:n}}`"
+        ],
+        "description": "Backtick interpolation: `n = ${n}`"
+    },
+    "Str.String": {
+        "prefix": "strvar",
+        "body": [
+            "let ${1:s}: Str.String;",
+            "${1:s}.append(\"${2:text}\");",
+            "$0",
+            "${1:s}.free();"
+        ],
+        "description": "Dynamic string (needs module Str = import \"standard/1/String.os\")"
+    },
+    "Function": {
+        "prefix": "function",
+        "body": [
+            "function ${1:name}(${2:params}) => ${3:int} {",
+            "\t$TM_SELECTED_TEXT$0",
+            "}"
+        ],
+        "description": "Function"
+    },
+    "Function (void)": {
+        "prefix": "functionv",
+        "body": [
+            "function ${1:name}(${2:params}) {",
+            "\t$TM_SELECTED_TEXT$0",
+            "}"
+        ],
+        "description": "Function with no return value"
+    },
+    "Function prototype": {
+        "prefix": "proto",
+        "body": [
+            "function ${1:name}(${2:params}) => ${3:int};"
+        ],
+        "description": "Bodiless prototype (allows a forward call)"
+    },
+    "Main": {
+        "prefix": "main",
+        "body": [
+            "function main() => int {",
+            "\t$TM_SELECTED_TEXT$0",
+            "\treturn 0;",
+            "}"
+        ],
+        "description": "Entry point (int or void)"
+    },
+    "Main with args": {
+        "prefix": "mainargs",
+        "body": [
+            "function main(argc: int, argv: char**) => int {",
+            "\t$TM_SELECTED_TEXT$0",
+            "\treturn 0;",
+            "}"
+        ],
+        "description": "Entry point with argc/argv"
+    },
+    "Default argument": {
+        "prefix": "defarg",
+        "body": [
+            "${1:n}: ${2:int} = ${3:0}"
+        ],
+        "description": "Parameter with a default value"
+    },
+    "Generic function": {
+        "prefix": "generic",
+        "body": [
+            "function ${1:name}<${2:T}>(${3:v}: ${2:T}) => ${2:T} {",
+            "\treturn ${3:v};",
+            "}"
+        ],
+        "description": "Generic function (name<T>(...))"
+    },
+    "Constrained generic": {
+        "prefix": "constrained",
+        "body": [
+            "function ${1:add}<${2:T} extends ${3:i32} | ${4:i64} | ${5:f32}>(${6:a}: ${2:T}, ${7:b}: ${2:T}) => ${2:T} {",
+            "\treturn ${6:a} + ${7:b};",
+            "}"
+        ],
+        "description": "Generic with type constraints (one instance per type)"
+    },
+    "Lambda": {
+        "prefix": [
+            "lambda",
+            "fnlambda"
+        ],
+        "body": [
+            "let ${1:f} = function(${2:x}: ${3:int}) => ${4:int} {",
+            "\t$0",
+            "};"
+        ],
+        "description": "Lambda. Captures enclosing locals automatically (closure) or stays a plain fn"
+    },
+    "Closure parameter": {
+        "prefix": "closureparam",
+        "body": [
+            "${1:cb}: closure(${2:int}) => ${3:int}"
+        ],
+        "description": "Parameter of closure type (closure(T) => R)"
+    },
+    "Closure variable": {
+        "prefix": "closurevar",
+        "body": [
+            "let ${1:c}: closure(${2:int}) => ${3:int} = function(${4:x}: ${2:int}) => ${3:int} {",
+            "\t$0",
+            "};"
+        ],
+        "description": "Closure-typed variable"
+    },
+    "Function pointer type": {
+        "prefix": "fnptr",
+        "body": [
+            "${1:cb}: fn(${2:int}) => ${3:int}"
+        ],
+        "description": "Function pointer (single code address)"
+    },
+    "Function pointer variable": {
+        "prefix": "fnptrvar",
+        "body": [
+            "let ${1:f}: fn(${2:int}) => ${3:int} = ${4:target};"
+        ],
+        "description": "Function pointer variable"
+    },
+    "Extern C function": {
+        "prefix": "externc",
+        "body": [
+            "extern \"C\" fn ${1:printf}(${2:fmt}: char*, ...) => int;"
+        ],
+        "description": "C function (varargs only in extern \"C\")"
+    },
+    "Extern library function": {
+        "prefix": "externlib",
+        "body": [
+            "extern \"${1:libc.so}\" fn ${2:strlen}(${3:s}: char*) => ${4:u64};"
+        ],
+        "description": "Function from a shared library"
+    },
+    "Extern block": {
+        "prefix": "externblock",
+        "body": [
+            "extern \"${1:kernel32.dll}\" {",
+            "\tfn ${2:Sleep}(${3:ms}: u32) => void;",
+            "}"
+        ],
+        "description": "Several declarations from one library"
+    },
+    "Extern header import": {
+        "prefix": "externheader",
+        "body": [
+            "extern \"${1:windows.h}\", \"${2:user32.dll}\" { }"
+        ],
+        "description": "Read prototypes from a C header and link the library"
+    },
+    "Intrinsic": {
+        "prefix": "intrinsic",
+        "body": [
+            "intrinsic fn ${1:volatile_load_u32}(${2:p}: ${3:u32}*) => ${4:u32};"
+        ],
+        "description": "Declare a compiler intrinsic"
+    },
+    "Naked function": {
+        "prefix": "naked",
+        "body": [
+            "naked function ${1:entry}() {",
+            "\tasm(\"${2:hlt}\");",
+            "}"
+        ],
+        "description": "Function with no prologue/epilogue"
+    },
+    "Interrupt function": {
+        "prefix": "interrupt",
+        "body": [
+            "interrupt function ${1:isr}() {",
+            "\t$0",
+            "}"
+        ],
+        "description": "Interrupt handler"
+    },
+    "Inline asm": {
+        "prefix": "asm",
+        "body": [
+            "asm(\"${1:hlt}\");"
+        ],
+        "description": "Inline assembly"
+    },
+    "Return": {
+        "prefix": "return",
+        "body": [
+            "return ${1:0};"
+        ],
+        "description": "Return"
+    },
+    "Struct": {
+        "prefix": [
+            "struct",
+            "strct"
+        ],
+        "body": [
+            "struct ${1:Name} {",
+            "\t${2:field}: ${3:int} = ${4:0};",
+            "}"
+        ],
+        "description": "Struct (all members public)"
+    },
+    "Struct with constructor": {
+        "prefix": "structctor",
+        "body": [
+            "struct ${1:Name} {",
+            "\t${2:field}: ${3:int};",
+            "\tconstructor(${4:v}: ${3:int}) { this.${2:field} = ${4:v}; }",
+            "\t~destructor() { }",
+            "\t${5:show}() => void {",
+            "\t\t$0",
+            "\t}",
+            "}"
+        ],
+        "description": "Struct with constructor, destructor and a method"
+    },
+    "Packed struct": {
+        "prefix": "packed",
+        "body": [
+            "packed struct ${1:Name} {",
+            "\t${2:field}: ${3:u8};",
+            "}"
+        ],
+        "description": "Packed struct (no padding)"
+    },
+    "Union": {
+        "prefix": "union",
+        "body": [
+            "union ${1:Name} {",
+            "\t${2:a}: ${3:u32};",
+            "\t${4:b}: ${5:f32};",
+            "}"
+        ],
+        "description": "Union"
+    },
+    "Generic struct": {
+        "prefix": "structgeneric",
+        "body": [
+            "struct ${1:Box}<${2:T}> {",
+            "\t${3:value}: ${2:T};",
+            "\t${4:get}() => ${2:T} {",
+            "\t\treturn this.${3:value};",
+            "\t}",
+            "}"
+        ],
+        "description": "Generic struct"
+    },
+    "Class": {
+        "prefix": "class",
+        "body": [
+            "class ${1:Name} {",
+            "\tpublic ${2:field}: ${3:int};",
+            "\tconstructor(${4:v}: ${3:int}) { this.${2:field} = ${4:v}; }",
+            "\t~destructor() { }",
+            "\tpublic ${5:method}() => void {",
+            "\t\t$0",
+            "\t}",
+            "}"
+        ],
+        "description": "Class (members private by default; single inheritance: class D : Base)"
+    },
+    "Generic class": {
+        "prefix": "classgeneric",
+        "body": [
+            "class ${1:Box}<${2:T}> {",
+            "\t$0",
+            "}"
+        ],
+        "description": "Generic class"
+    },
+    "Constructor": {
+        "prefix": "constructor",
+        "body": [
+            "constructor(${1:params}) {",
+            "\t$0",
+            "}"
+        ],
+        "description": "Constructor (write this.field inside classes)"
+    },
+    "Default constructor": {
+        "prefix": "constructordefault",
+        "body": [
+            "constructor() = default;"
+        ],
+        "description": "Defaulted constructor"
+    },
+    "Destructor": {
+        "prefix": [
+            "destructor",
+            "~destructor"
+        ],
+        "body": [
+            "~destructor() {",
+            "\t$0",
+            "}"
+        ],
+        "description": "Destructor (spelled literally ~destructor)"
+    },
+    "Method": {
+        "prefix": "method",
+        "body": [
+            "${1:name}(${2:params}) => ${3:void} {",
+            "\t$0",
+            "}"
+        ],
+        "description": "Method"
+    },
+    "Public method": {
+        "prefix": "public method",
+        "body": [
+            "public ${1:name}(${2:params}) => ${3:void} {",
+            "\t$0",
+            "}"
+        ],
+        "description": "Public method (class)"
+    },
+    "Private method": {
+        "prefix": "private method",
+        "body": [
+            "private ${1:name}(${2:params}) => ${3:void} {",
+            "\t$0",
+            "}"
+        ],
+        "description": "Private method (class)"
+    },
+    "Operator overload": {
+        "prefix": "can",
+        "body": [
+            "${1:Type} can ${2:+} (${3:o}: ${1:Type}*) => ${4:${1:Type}} {",
+            "\t$0",
+            "}"
+        ],
+        "description": "Operator overload (pass operands as pointers: a + &b)"
+    },
+    "Operator inside type": {
+        "prefix": "canin",
+        "body": [
+            "can ${1:+} (${2:o}: ${3:Type}*) => ${4:${3:Type}} {",
+            "\t$0",
+            "}"
+        ],
+        "description": "Operator overload inside a struct"
+    },
+    "Enum": {
+        "prefix": "enum",
+        "body": [
+            "enum ${1:Name} {",
+            "\t${2:First},",
+            "\t${3:Second}",
+            "}"
+        ],
+        "description": "Enum (int32 values; members resolve bare)"
+    },
+    "Enum class": {
+        "prefix": "enum class",
+        "body": [
+            "enum class ${1:Name} {",
+            "\t${2:First},",
+            "\t${3:Second}",
+            "}"
+        ],
+        "description": "Enum class (members need qualification)"
+    },
+    "Enum with values": {
+        "prefix": "enumv",
+        "body": [
+            "enum ${1:Name} {",
+            "\t${2:A} = ${3:1},",
+            "\t${4:B} = ${5:2}",
+            "}"
+        ],
+        "description": "Enum with explicit integer values"
+    },
+    "If": {
+        "prefix": "if",
+        "body": [
+            "if (${1:condition}) {",
+            "\t$TM_SELECTED_TEXT$0",
+            "}"
+        ],
+        "description": "If"
+    },
+    "If else": {
+        "prefix": "ifelse",
+        "body": [
+            "if (${1:condition}) {",
+            "\t$TM_SELECTED_TEXT$0",
+            "} else {",
+            "\t",
+            "}"
+        ],
+        "description": "If / else"
+    },
+    "Else if": {
+        "prefix": "elseif",
+        "body": [
+            "else if (${1:condition}) {",
+            "\t$0",
+            "}"
+        ],
+        "description": "Else-if branch"
+    },
+    "While": {
+        "prefix": "while",
+        "body": [
+            "while (${1:condition}) {",
+            "\t$TM_SELECTED_TEXT$0",
+            "}"
+        ],
+        "description": "While"
+    },
+    "Do while": {
+        "prefix": "dowhile",
+        "body": [
+            "do {",
+            "\t$TM_SELECTED_TEXT$0",
+            "} while (${1:condition});"
+        ],
+        "description": "Do-while"
+    },
+    "For": {
+        "prefix": "for",
+        "body": [
+            "for (let ${1:i}: int = 0; ${1:i} < ${2:n}; ${1:i} = ${1:i} + 1) {",
+            "\t$TM_SELECTED_TEXT$0",
+            "}"
+        ],
+        "description": "Counted for loop"
+    },
+    "For range (inclusive)": {
+        "prefix": [
+            "forin",
+            "forrange"
+        ],
+        "body": [
+            "for (${1:i} in ${2:0}...${3:n}) {",
+            "\t$TM_SELECTED_TEXT$0",
+            "}"
+        ],
+        "description": "Range loop, inclusive: a...b"
+    },
+    "For range (exclusive)": {
+        "prefix": "forex",
+        "body": [
+            "for (${1:i} in ${2:0}..<${3:n}) {",
+            "\t$TM_SELECTED_TEXT$0",
+            "}"
+        ],
+        "description": "Range loop, exclusive: a..<b"
+    },
+    "Switch": {
+        "prefix": "switch",
+        "body": [
+            "switch (${1:value}) {",
+            "\tcase ${2:0}:",
+            "\t\t$0",
+            "\t\tbreak;",
+            "",
+            "\tdefault:",
+            "\t\tbreak;",
+            "}"
+        ],
+        "description": "Switch"
+    },
+    "Match": {
+        "prefix": "match",
+        "body": [
+            "match (${1:value}) {",
+            "\t${2:1} => ${3:Console.println(\"one\")},",
+            "\t${4:2}, ${5:3} => ${6:Console.println(\"two or three\")},",
+            "\t_ => ${0:Console.println(\"other\")}",
+            "}"
+        ],
+        "description": "match statement. `_` is the default and must be last"
+    },
+    "Match with ranges": {
+        "prefix": "matchrange",
+        "body": [
+            "match (${1:n}) {",
+            "\t${2:0}...${3:9} => ${4:Console.println(\"0-9\")},",
+            "\t${5:10}..<${6:20} => ${7:Console.println(\"10-19\")},",
+            "\t_ => ${0:Console.println(\"other\")}",
+            "}"
+        ],
+        "description": "match with inclusive (...) and exclusive (..<) ranges"
+    },
+    "Match expression": {
+        "prefix": "matchexpr",
+        "body": [
+            "let ${1:r} = match (${2:value}) { ${3:1} => ${4:10}, ${5:2} => ${6:20}, _ => ${0:0} };"
+        ],
+        "description": "match used as an expression"
+    },
+    "Match arm": {
+        "prefix": "arm",
+        "body": [
+            "${1:pattern} => ${0:stmt},"
+        ],
+        "description": "match arm"
+    },
+    "Try catch": {
+        "prefix": [
+            "try",
+            "trycatch"
+        ],
+        "body": [
+            "try {",
+            "\t$TM_SELECTED_TEXT$0",
+            "} catch (${1:e}: ${2:char*}) {",
+            "\t",
+            "}"
+        ],
+        "description": "Try / catch (exact-type matching; use char* for string literals)"
+    },
+    "Try catch catch-all": {
+        "prefix": "trycatchall",
+        "body": [
+            "try {",
+            "\t$TM_SELECTED_TEXT$0",
+            "} catch (${1:e}: ${2:char*}) {",
+            "\t$3",
+            "} catch {",
+            "\t",
+            "}"
+        ],
+        "description": "Typed catch plus catch-all (catch { } must be last)"
+    },
+    "Try catch finally": {
+        "prefix": "tryfinally",
+        "body": [
+            "try {",
+            "\t$TM_SELECTED_TEXT$0",
+            "} catch (${1:e}: ${2:char*}) {",
+            "\t$3",
+            "} finally {",
+            "\t",
+            "}"
+        ],
+        "description": "Try / catch / finally"
+    },
+    "Catch clause": {
+        "prefix": "catch",
+        "body": [
+            "catch (${1:e}: ${2:char*}) {",
+            "\t$0",
+            "}"
+        ],
+        "description": "Additional catch clause"
+    },
+    "Catch all": {
+        "prefix": "catchall",
+        "body": [
+            "catch {",
+            "\t$0",
+            "}"
+        ],
+        "description": "Catch anything (must be the last clause)"
+    },
+    "Throw": {
+        "prefix": "throw",
+        "body": [
+            "throw ${1:\"error\"};"
+        ],
+        "description": "Throw a value (must fit in 64 bytes)"
+    },
+    "Defer": {
+        "prefix": "defer",
+        "body": [
+            "defer ${1:cleanup()};"
+        ],
+        "description": "Run at scope exit, LIFO"
+    },
+    "Arena": {
+        "prefix": "arena",
+        "body": [
+            "arena ${1:a} {",
+            "\t$0",
+            "}"
+        ],
+        "description": "Everything allocated in the arena is freed at block end"
+    },
+    "Arena allocation": {
+        "prefix": "arenanew",
+        "body": [
+            "let ${1:p}: ${2:Type}* = new(${3:a}) ${2:Type}(${4:args});"
+        ],
+        "description": "Allocate in an arena"
+    },
+    "Static assert": {
+        "prefix": "static_assert",
+        "body": [
+            "static_assert(${1:condition}, \"${2:message}\");"
+        ],
+        "description": "Compile-time assertion"
+    },
+    "Stack object": {
+        "prefix": "stack",
+        "body": [
+            "let ${1:obj} = ${2:Type}(${3:args});"
+        ],
+        "description": "Struct on the stack (destructor runs at scope exit)"
+    },
+    "New": {
+        "prefix": "new",
+        "body": [
+            "let ${1:p}: ${2:Type}* = new ${2:Type}(${3:args});",
+            "$0",
+            "delete ${1:p};"
+        ],
+        "description": "Heap object with delete"
+    },
+    "New array": {
+        "prefix": "newarr",
+        "body": [
+            "let ${1:arr}: ${2:Type}* = new ${2:Type}[${3:2}](${4:args});",
+            "$0",
+            "delete[] ${1:arr};"
+        ],
+        "description": "Heap array with delete[]"
+    },
+    "Malloc": {
+        "prefix": "malloc",
+        "body": [
+            "let ${1:p} = CMem.malloc(sizeof(${2:T})) as ${2:T}*;",
+            "$0",
+            "CMem.free(${1:p} as void*);"
+        ],
+        "description": "Raw allocation (defaults do not run)"
+    },
+    "Console module": {
+        "prefix": "console",
+        "body": [
+            "module Console = import \"standard/1/Console.os\";"
+        ],
+        "description": "Import the Console module"
+    },
+    "Print line": {
+        "prefix": [
+            "println",
+            "log"
+        ],
+        "body": [
+            "Console.println(${1:value});"
+        ],
+        "description": "Console.println (char*, i64, f64, bool, Str.String*)"
+    },
+    "Print": {
+        "prefix": "print",
+        "body": [
+            "Console.print(${1:\"text\"});"
+        ],
+        "description": "Console.print (char*)"
+    },
+    "Print template": {
+        "prefix": "printt",
+        "body": [
+            "Console.println(`${1:n} = \\${${2:n}}`);"
+        ],
+        "description": "println with backtick interpolation"
+    },
+    "Warn": {
+        "prefix": "warn",
+        "body": [
+            "Console.warn(${1:\"message\"});"
+        ],
+        "description": "Write to stderr"
+    },
+    "Error": {
+        "prefix": "error",
+        "body": [
+            "Console.error(${1:\"message\"});"
+        ],
+        "description": "Write to stderr"
+    },
+    "Info": {
+        "prefix": "info",
+        "body": [
+            "Console.info(${1:\"message\"});"
+        ],
+        "description": "Console.info"
+    },
+    "Read line": {
+        "prefix": "readline",
+        "body": [
+            "let ${1:line}: Str.String;",
+            "while (Console.readLine(&${1:line})) {",
+            "\t$0",
+            "}",
+            "${1:line}.free();"
+        ],
+        "description": "Read stdin lines until EOF"
+    },
+    "Serial include": {
+        "prefix": "serial",
+        "body": [
+            "include \"standard/1/Serial.os\";"
+        ],
+        "description": "Serial and port I/O (x86, privileged)"
+    },
+    "Volatile load intrinsic": {
+        "prefix": "volatileload",
+        "body": [
+            "intrinsic fn volatile_load_${1:u32}(p: ${1:u32}*) => ${1:u32};",
+            "intrinsic fn volatile_store_${1:u32}(p: ${1:u32}*, v: ${1:u32}) => void;"
+        ],
+        "description": "Volatile load/store intrinsics (declare before use)"
+    },
+    "UEFI entry": {
+        "prefix": "efi_main",
+        "body": [
+            "function efi_main(${1:image}: void*, ${2:table}: void*) => u64 {",
+            "\t$0",
+            "\treturn 0;",
+            "}"
+        ],
+        "description": "UEFI entry point (build with --target uefi)"
+    },
+    "HTTP handler": {
+        "prefix": "httphandler",
+        "body": [
+            "function ${1:handle}(req: HS.Request*, res: HS.Response*) => void {",
+            "\t$0",
+            "}"
+        ],
+        "description": "HttpServer handler (a local function, fn type)"
+    },
+    "Thread entry": {
+        "prefix": "threadentry",
+        "body": [
+            "function ${1:worker}(arg: void*) => u32 {",
+            "\t$0",
+            "\treturn 0;",
+            "}"
+        ],
+        "description": "Thread entry: fn(void*) => u32"
+    },
+    "Class with base": {
+        "prefix": "classbase",
+        "body": [
+            "class ${1:Name} : ${2:Base} {",
+            "\t$0",
+            "}"
+        ],
+        "description": "Class with a base class"
+    },
+    "Interface": {
+        "prefix": "interface",
+        "body": [
+            "interface ${1:Name} {",
+            "\t${2:method}(${3:params}) => ${4:void};",
+            "}"
+        ],
+        "description": "Interface: method signatures only. Use it through Name*"
+    },
+    "Struct promising interfaces": {
+        "prefix": "structcan",
+        "body": [
+            "struct ${1:Name} can ${2:Interface} {",
+            "\t$0",
+            "}"
+        ],
+        "description": "Struct that promises an interface"
+    },
+    "Class promising interfaces": {
+        "prefix": "classcan",
+        "body": [
+            "class ${1:Name}${2: : ${3:Base}} can ${4:Interface} {",
+            "\t$0",
+            "}"
+        ],
+        "description": "Class that promises one or more interfaces (can A, B)"
+    },
+    "Interface promise (free form)": {
+        "prefix": "promise",
+        "body": [
+            "${1:Type} can ${2:Interface};"
+        ],
+        "description": "Promise an interface after the type, also for types from other modules"
+    },
+    "Conversion hook": {
+        "prefix": "canas",
+        "body": [
+            "can as ${1:i64} {",
+            "\t$0",
+            "}"
+        ],
+        "description": "Explicit conversion hook inside a type: x as T"
+    },
+    "Conversion hook (full form)": {
+        "prefix": "canasfull",
+        "body": [
+            "can as ${1:i64} () => ${1:i64} {",
+            "\t$0",
+            "}"
+        ],
+        "description": "Explicit conversion hook, full form"
+    },
+    "Implicit conversion hook": {
+        "prefix": "canimplicit",
+        "body": [
+            "can implicit as ${1:i64} {",
+            "\t$0",
+            "}"
+        ],
+        "description": "Implicit conversion hook inside a type"
+    },
+    "Conversion hook (free form)": {
+        "prefix": "canasfree",
+        "body": [
+            "${1:Type} can ${2|as,implicit as|} ${3:i64} {",
+            "\t$0",
+            "}"
+        ],
+        "description": "Conversion hook after the type, also for types from other modules"
+    }
+}

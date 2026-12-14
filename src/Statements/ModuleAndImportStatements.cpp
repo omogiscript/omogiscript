@@ -948,7 +948,7 @@ std::shared_ptr<Expression> ImportModule::express(SymbolTableType scope) {
     const bool pathLooksLikeFile =
         path.find('/') != std::string::npos ||
         path.find('\\') != std::string::npos ||
-        (path.size() > 3 && path.compare(path.size() - 3, 3, ".oms") == 0);
+        (path.size() > 4 && path.compare(path.size() - 4, 4, ".oms") == 0);
 
     ModuleRequest request;
     request.name = path;

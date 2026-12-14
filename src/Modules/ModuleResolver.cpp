@@ -33,7 +33,7 @@ std::string dottedToPath(std::string s) {
 }
 
 std::string stripOsExtension(const std::string& s) {
-    if (s.size() > 3 && s.compare(s.size() - 3, 3, ".oms") == 0) return s.substr(0, s.size() - 3);
+    if (s.size() > 4 && s.compare(s.size() - 4, 4, ".oms") == 0) return s.substr(0, s.size() - 4);
     return s;
 }
 

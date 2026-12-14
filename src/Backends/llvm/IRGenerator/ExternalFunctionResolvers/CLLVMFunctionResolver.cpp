@@ -1,6 +1,6 @@
-#include <omniscript/Backends/LLVM/IRGenerator.h>
-#include <omniscript/Backends/LLVM/LLVMExternalFunctionResolver.h>
-#include <omniscript/Backends/LLVM/ExternalFunctionResolvers/CLLVMResolver.h>
+#include <omogiscript/Backends/LLVM/IRGenerator.h>
+#include <omogiscript/Backends/LLVM/LLVMExternalFunctionResolver.h>
+#include <omogiscript/Backends/LLVM/ExternalFunctionResolvers/CLLVMResolver.h>
 
 #include <cstdarg>
 #include <cstdio>
@@ -11,7 +11,7 @@
     #include <dlfcn.h>
 #endif
 
-namespace Omniscript {
+namespace Omogiscript {
 namespace {
 #ifdef _WIN32
 // UCRT's snprintf is an inline header wrapper, not an export, so no CRT DLL has it
@@ -27,7 +27,7 @@ extern "C" __declspec(dllexport) int os_snprintf(char* buf, size_t size, const c
 // Referenced below so the linker can't drop the shim from a static library.
 [[maybe_unused]] void* const keepOsSnprintf = reinterpret_cast<void*>(&os_snprintf);
 
-// Omniscript-visible name -> symbol actually emitted into the module.
+// Omogiscript-visible name -> symbol actually emitted into the module.
 const char* shimFor(const std::string& name) {
     if (name == "snprintf") return "os_snprintf";
     return nullptr;
@@ -261,4 +261,4 @@ llvm::CallingConv::ID CStdLibResolver::getPlatformCallingConv(const std::string&
     }
 }
 
-} // namespace Omniscript
+} // namespace Omogiscript

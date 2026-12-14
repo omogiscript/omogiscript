@@ -1,5 +1,5 @@
 // docs/examples/bench/langs/bench.go
-// Go reference for the OmniScript benchmark suite. Same algorithms, sizes and checks as bench.c.
+// Go reference for the OmogiScript benchmark suite. Same algorithms, sizes and checks as bench.c.
 // Build: go build -o bench_go.exe bench.go        Run: bench_go fib|sieve|nbody|spectral|fannkuch|trees [n]
 package main
 

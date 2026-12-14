@@ -1,6 +1,6 @@
 // src/BuildCache.cpp
-#include <omniscript/Driver/BuildCache.h>
-#include <omniscript/Modules/Sha256.h>
+#include <omogiscript/Driver/BuildCache.h>
+#include <omogiscript/Modules/Sha256.h>
 
 #ifdef _WIN32
 #ifndef NOMINMAX
@@ -25,7 +25,7 @@
 
 namespace fs = std::filesystem;
 
-namespace Omniscript {
+namespace Omogiscript {
 namespace {
 
 constexpr const char* kFormat = "oscache-4";
@@ -119,13 +119,13 @@ fs::path userCacheDir() {
         return v && *v ? fs::path(v) : fs::path();
     };
 #ifdef _WIN32
-    if (auto p = env("LOCALAPPDATA"); !p.empty()) return p / "omniscript" / "cache";
+    if (auto p = env("LOCALAPPDATA"); !p.empty()) return p / "omogiscript" / "cache";
 #else
-    if (auto p = env("XDG_CACHE_HOME"); !p.empty()) return p / "omniscript";
-    if (auto p = env("HOME"); !p.empty()) return p / ".cache" / "omniscript";
+    if (auto p = env("XDG_CACHE_HOME"); !p.empty()) return p / "omogiscript";
+    if (auto p = env("HOME"); !p.empty()) return p / ".cache" / "omogiscript";
 #endif
     std::error_code ec;
-    return fs::temp_directory_path(ec) / "omniscript-cache";
+    return fs::temp_directory_path(ec) / "omogiscript-cache";
 }
 
 } // namespace
@@ -136,7 +136,7 @@ std::string BuildCache::directoryFor(const std::string& entryFile, const std::st
     fs::path dir = entryFile.empty() ? fs::current_path(ec)
                                      : fs::absolute(entryFile, ec).lexically_normal().parent_path();
     while (!dir.empty()) {
-        if (fs::is_regular_file(dir / "omni.json", ec)) return (dir / ".oscache").string();
+        if (fs::is_regular_file(dir / "omogi.json", ec)) return (dir / ".oscache").string();
         const fs::path parent = dir.parent_path();
         if (parent == dir) break;
         dir = parent;
@@ -278,4 +278,4 @@ void BuildCache::store(const CachedBuild& build) {
         writeAtomic(fs::path(dir_) / "manifest", manifest);
 }
 
-} // namespace Omniscript
+} // namespace Omogiscript

@@ -1,5 +1,5 @@
 // client/debug.js
-// OmniScript debugger. Builds the program natively with `Osengine -g --make -o <temp>.exe <entry>` and debugs that exe with the
+// OmogiScript debugger. Builds the program natively with `Osengine -g --make -o <temp>.exe <entry>` and debugs that exe with the
 // toolchain's lldb-dap (found next to Osengine.exe in toolchain/bin). "JIT" mode is NOT in-process JIT debugging: it debugs the
 // same native build (plan B2), so behaviour that exists only under `--execute` (JIT shims, build cache, --watch) cannot be debugged.
 // Activated from run.js: require('./debug').activate(context, helpers).
@@ -12,9 +12,9 @@ const { spawn } = require('child_process');
 
 const IS_WIN = process.platform === 'win32';
 const DAP_NAMES = IS_WIN ? ['lldb-dap.exe'] : ['lldb-dap'];
-const TYPE = 'omniscript';
-const BUILD_DIR = path.join(os.tmpdir(), 'omniscript-debug');
-const cfg = () => vscode.workspace.getConfiguration('omniscript');
+const TYPE = 'omogiscript';
+const BUILD_DIR = path.join(os.tmpdir(), 'omogiscript-debug');
+const cfg = () => vscode.workspace.getConfiguration('omogiscript');
 
 let H = null;                 // helpers from run.js
 const sessions = new Map();   // built exe -> { dap }
@@ -29,7 +29,7 @@ function dapIn(dir) {
   return null;
 }
 
-// omniscript.debuggerPath -> <engine dir>/toolchain/bin -> omniscript.toolchain / $OMNISCRIPT_TOOLCHAIN -> <root>/dependencies/toolchain/llvm-mingw/bin -> PATH
+// omogiscript.debuggerPath -> <engine dir>/toolchain/bin -> omogiscript.toolchain / $OMOGISCRIPT_TOOLCHAIN -> <root>/dependencies/toolchain/llvm-mingw/bin -> PATH
 function findLldbDap(eng, wsRoot) {
   const tried = [];
   const look = dir => { if (!dir) return null; tried.push(dir); return dapIn(dir); };
@@ -45,7 +45,7 @@ function findLldbDap(eng, wsRoot) {
     const d = path.dirname(eng.exe);
     dirs.push(path.join(d, 'toolchain', 'bin'), path.join(d, 'toolchain'));
   }
-  for (const tc of [cfg().get('toolchain', ''), process.env.OMNISCRIPT_TOOLCHAIN]) {
+  for (const tc of [cfg().get('toolchain', ''), process.env.OMOGISCRIPT_TOOLCHAIN]) {
     if (tc) dirs.push(path.join(path.resolve(wsRoot, tc), 'bin'), path.resolve(wsRoot, tc));
   }
   if (eng.root) dirs.push(path.join(eng.root, 'dependencies', 'toolchain', 'llvm-mingw', 'bin'));
@@ -74,10 +74,10 @@ function cleanOld() {
   } catch (e) { /* no folder yet */ }
 }
 
-// -> { ok, exe }. Output of the engine goes to the OmniScript output channel.
+// -> { ok, exe }. Output of the engine goes to the OmogiScript output channel.
 function buildExe(eng, cwd, entry, extra) {
   fs.mkdirSync(BUILD_DIR, { recursive: true });
-  const base = path.basename(entry).replace(/\.os$/i, '').replace(/[^\w.-]/g, '_');
+  const base = path.basename(entry).replace(/\.oms$/i, '').replace(/[^\w.-]/g, '_');
   const exe = path.join(BUILD_DIR, `${base}.${Date.now()}${IS_WIN ? '.exe' : ''}`);
   const rel = path.relative(cwd, entry);
   const fileArg = rel && !rel.startsWith('..') && !path.isAbsolute(rel) ? rel : entry;
@@ -94,7 +94,7 @@ function buildExe(eng, cwd, entry, extra) {
   ch.show(true);
   return vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: `Building ${path.basename(entry)} with debug info...` }, () =>
     new Promise(resolve => {
-      const p = spawn(eng.exe, args, { cwd, windowsHide: true, env: { ...process.env, OMNISCRIPT_NO_ERROR_LOG: '1' } });
+      const p = spawn(eng.exe, args, { cwd, windowsHide: true, env: { ...process.env, OMOGISCRIPT_NO_ERROR_LOG: '1' } });
       const onData = d => ch.append(d.toString('utf8'));
       p.stdout.on('data', onData);
       p.stderr.on('data', onData);
@@ -115,20 +115,20 @@ const SUMMARIES = [
 
 const provider = {
   provideDebugConfigurations() {
-    return [{ type: TYPE, request: 'launch', name: 'OmniScript: Debug current file', program: '${file}', mode: 'aot', args: [], stopOnEntry: false }];
+    return [{ type: TYPE, request: 'launch', name: 'OmogiScript: Debug current file', program: '${file}', mode: 'aot', args: [], stopOnEntry: false }];
   },
 
   resolveDebugConfiguration(folder, config) {
     if (!config.type && !config.request && !config.name) {   // F5 without a launch.json
       const e = vscode.window.activeTextEditor;
-      if (!e || e.document.languageId !== 'omniscript') {
-        vscode.window.showInformationMessage('Open an OmniScript (.os) file to debug it.');
+      if (!e || e.document.languageId !== 'omogiscript') {
+        vscode.window.showInformationMessage('Open an OmogiScript (.oms) file to debug it.');
         return undefined;
       }
-      config = { type: TYPE, request: 'launch', name: 'OmniScript: Debug', program: '${file}', mode: 'aot' };
+      config = { type: TYPE, request: 'launch', name: 'OmogiScript: Debug', program: '${file}', mode: 'aot' };
     }
     if ((config.request || 'launch') !== 'launch') {
-      vscode.window.showErrorMessage('OmniScript debugging supports only "launch" configurations.');
+      vscode.window.showErrorMessage('OmogiScript debugging supports only "launch" configurations.');
       return undefined;
     }
     config.request = 'launch';
@@ -151,12 +151,12 @@ const provider = {
     const dap = findLldbDap(eng, wsRoot);
     if (!dap.exe) {
       vscode.window.showErrorMessage('lldb-dap was not found. Looked in: ' + dap.tried.join('; ') +
-        '. Set "omniscript.debuggerPath" to lldb-dap(.exe), or use an engine with toolchain/bin next to it.');
+        '. Set "omogiscript.debuggerPath" to lldb-dap(.exe), or use an engine with toolchain/bin next to it.');
       return undefined;
     }
 
     let exe = src;
-    if (/\.os$/i.test(src)) {   // source file: build it (anything else is taken as a ready-made executable)
+    if (/\.oms$/i.test(src)) {   // source file: build it (anything else is taken as a ready-made executable)
       if (!isFile(src)) { vscode.window.showErrorMessage(`File not found: ${src}`); return undefined; }
       await vscode.workspace.saveAll(false);
       let text = '';
@@ -164,7 +164,7 @@ const provider = {
       const entry = H.entryFor(src, text, wsRoot);
       const b = await buildExe(eng, cwd, entry, Array.isArray(config.engineArgs) ? config.engineArgs : []);
       if (!b.ok) {
-        vscode.window.showErrorMessage('Debug build failed. See the OmniScript output panel.');
+        vscode.window.showErrorMessage('Debug build failed. See the OmogiScript output panel.');
         return undefined;
       }
       exe = b.exe;
@@ -183,7 +183,7 @@ const provider = {
     const out = {
       type: TYPE,
       request: 'launch',
-      name: config.name || 'OmniScript: Debug',
+      name: config.name || 'OmogiScript: Debug',
       program: exe,
       args: config.args || [],
       cwd: config.cwd || cwd,
@@ -205,7 +205,7 @@ const factory = {
       const wsRoot = ((vscode.workspace.workspaceFolders || [])[0] || {}).uri ? vscode.workspace.workspaceFolders[0].uri.fsPath : process.cwd();
       dap = findLldbDap(H.resolveEngine(wsRoot), wsRoot).exe;
     }
-    if (!dap) throw new Error('lldb-dap was not found (set omniscript.debuggerPath).');
+    if (!dap) throw new Error('lldb-dap was not found (set omogiscript.debuggerPath).');
     return new vscode.DebugAdapterExecutable(dap, [], { env: withPathPrefix(path.dirname(dap)) });
   }
 };
@@ -217,11 +217,11 @@ async function startDebug(mode, uri) {
     const e = vscode.window.activeTextEditor;
     doc = e && e.document;
   }
-  if (!doc || doc.languageId !== 'omniscript') { vscode.window.showWarningMessage('Open an OmniScript (.os) file first.'); return; }
+  if (!doc || doc.languageId !== 'omogiscript') { vscode.window.showWarningMessage('Open an OmogiScript (.oms) file first.'); return; }
   if (doc.uri.scheme !== 'file') { vscode.window.showWarningMessage('Save the file to disk first.'); return; }
   if (uri) await vscode.window.showTextDocument(doc, { preserveFocus: false });
   await vscode.debug.startDebugging(vscode.workspace.getWorkspaceFolder(doc.uri), {
-    type: TYPE, request: 'launch', name: mode === 'jit' ? 'OmniScript: Debug (JIT, native build)' : 'OmniScript: Debug (AOT)', program: doc.uri.fsPath, mode
+    type: TYPE, request: 'launch', name: mode === 'jit' ? 'OmogiScript: Debug (JIT, native build)' : 'OmogiScript: Debug (AOT)', program: doc.uri.fsPath, mode
   });
 }
 
@@ -231,9 +231,9 @@ function activate(context, helpers) {
   context.subscriptions.push(
     vscode.debug.registerDebugConfigurationProvider(TYPE, provider),
     vscode.debug.registerDebugAdapterDescriptorFactory(TYPE, factory),
-    vscode.commands.registerCommand('omniscript.debugAot', uri => startDebug('aot', uri instanceof vscode.Uri ? uri : undefined)),
-    vscode.commands.registerCommand('omniscript.debugJit', uri => startDebug('jit', uri instanceof vscode.Uri ? uri : undefined)),
-    vscode.commands.registerCommand('omniscript.lensDebug', (uri, mode) => startDebug(mode === 'jit' ? 'jit' : 'aot', uri)),
+    vscode.commands.registerCommand('omogiscript.debugAot', uri => startDebug('aot', uri instanceof vscode.Uri ? uri : undefined)),
+    vscode.commands.registerCommand('omogiscript.debugJit', uri => startDebug('jit', uri instanceof vscode.Uri ? uri : undefined)),
+    vscode.commands.registerCommand('omogiscript.lensDebug', (uri, mode) => startDebug(mode === 'jit' ? 'jit' : 'aot', uri)),
     vscode.debug.onDidTerminateDebugSession(s => {
       const exe = s.configuration && s.configuration.program;
       const info = exe && sessions.get(exe);

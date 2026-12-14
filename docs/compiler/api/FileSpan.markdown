@@ -1,7 +1,7 @@
 # FileSpan
 
 ## Purpose
-The `FileSpan` component is a critical utility in the OmniScript++ (OS) compiler for tracking source code locations. It enables precise diagnostic reporting by associating errors, warnings, and other messages with specific ranges of source code (e.g., lines and columns in a file). By maintaining start and end positions, `FileSpan` supports detailed error messages, such as those used in syntax or semantic errors, and facilitates context display (e.g., showing offending source lines with caret indicators). In professional compiler design, accurate source tracking is essential for user-friendly diagnostics, and `FileSpan` exemplifies this practice in the OS compiler.
+The `FileSpan` component is a critical utility in the OmogiScript++ (OS) compiler for tracking source code locations. It enables precise diagnostic reporting by associating errors, warnings, and other messages with specific ranges of source code (e.g., lines and columns in a file). By maintaining start and end positions, `FileSpan` supports detailed error messages, such as those used in syntax or semantic errors, and facilitates context display (e.g., showing offending source lines with caret indicators). In professional compiler design, accurate source tracking is essential for user-friendly diagnostics, and `FileSpan` exemplifies this practice in the OS compiler.
 
 ## Declarations
 Below is the header file for `FileSpan`, defining the `filePosition` and `FileSpan` structures, along with global functions for managing a current span.
@@ -11,7 +11,7 @@ Below is the header file for `FileSpan`, defining the `filePosition` and `FileSp
 
 #include <string>
 
-namespace Omniscript {
+namespace Omogiscript {
 
 // Position structure
 struct filePosition {
@@ -54,7 +54,7 @@ void setSpanFromPosition(size_t line, size_t column, const std::string& path);
 
 extern bool allThreadsDone;
 
-}  // namespace Omniscript
+}  // namespace Omogiscript
 ```
 
 ### Explanation
@@ -71,9 +71,9 @@ extern bool allThreadsDone;
 Below is the implementation file for `FileSpan`, defining the methods declared in the header.
 
 ```cpp
-#include <omniscript/FileSpan.h>
+#include <omogiscript/FileSpan.h>
 
-namespace Omniscript {
+namespace Omogiscript {
 // filePosition method definitions
 FileSpan currentSpan;
 
@@ -145,25 +145,25 @@ void setSpanFromPosition(size_t line, size_t column, const std::string& path) {
 ```
 
 ### Explanation
-- **`filePosition::toString()`**: Concatenates file path, line, and column into a string (e.g., `main.os:10:5`).
+- **`filePosition::toString()`**: Concatenates file path, line, and column into a string (e.g., `main.oms:10:5`).
 - **`FileSpan::isValid()`**: Ensures both start and end lines are non-negative, indicating a valid span.
 - **`FileSpan::merge()`**: Updates the span to encompass another valid span, using `isBefore()` to compare positions. If the current span is invalid, it adopts the other span.
-- **`FileSpan::toString()`**: Combines start and end position strings (e.g., `main.os:10:5 - main.os:10:15`).
+- **`FileSpan::toString()`**: Combines start and end position strings (e.g., `main.oms:10:5 - main.oms:10:15`).
 - **`FileSpan::isBefore()`**: Compares two positions, returning `false` for different files (a simplification, as noted in the code) or ordering by line and column.
 - **Global Functions**: Implementations of `setSpan()` variants assign values to `currentSpan`, while `getSpan()` retrieves it. `setSpanFromPosition()` creates a single-point span for cases like token start positions.
 
 ## Usage in OS Compiler
-The `FileSpan` component is used throughout the OS compiler to track source locations during parsing, semantic analysis, and code generation. For example, consider an OS script (`examples/types.os`) with a syntax error:
+The `FileSpan` component is used throughout the OS compiler to track source locations during parsing, semantic analysis, and code generation. For example, consider an OS script (`examples/types.oms`) with a syntax error:
 
 ```os
 let x: Vec2 = 42; // Type mismatch
 ```
 
-The parser records the span of the expression `42` using `setSpan(1, 14, 1, 16, "types.os")`. When the type checker detects a mismatch (expecting `Vec2`, got `int`), it calls `Console::reportError()` with `getSpan()`, producing output like:
+The parser records the span of the expression `42` using `setSpan(1, 14, 1, 16, "types.oms")`. When the type checker detects a mismatch (expecting `Vec2`, got `int`), it calls `Console::reportError()` with `getSpan()`, producing output like:
 
 ```
 type error: Expected Vec2, got int
-  --> types.os:1:14-16
+  --> types.oms:1:14-16
     1 | let x: Vec2 = 42;
                   ^^
 ```
@@ -182,12 +182,12 @@ Challenges included defining `isBefore()` for cross-file comparisons, resolved b
 - **No Other OS Components**: `FileSpan` is a foundational utility, independent of other compiler components, though it is heavily used by `Console` for diagnostic reporting.
 
 ## Source Code
-- Header: [https://github.com/0m0g1/omniscript/blob/main/include/omniscript/FileSpan.h](https://github.com/0m0g1/omniscript/blob/main/include/omniscript/FileSpan.h)
-- Implementation: [https://github.com/0m0g1/omniscript/blob/main/src/FileSpan.cpp](https://github.com/0m0g1/omniscript/blob/main/src/FileSpan.cpp)
+- Header: [https://github.com/omogiscript/omogiscript/blob/main/include/omogiscript/FileSpan.h](https://github.com/omogiscript/omogiscript/blob/main/include/omogiscript/FileSpan.h)
+- Implementation: [https://github.com/omogiscript/omogiscript/blob/main/src/FileSpan.cpp](https://github.com/omogiscript/omogiscript/blob/main/src/FileSpan.cpp)
 
 ## Integration with Project
 - **File Placement**:
-  - Header: `include/omniscript/FileSpan.h`
+  - Header: `include/omogiscript/FileSpan.h`
   - Implementation: `src/FileSpan.cpp`
 - **Build System**: The `premake5.lua` script includes `FileSpan.cpp` in the source file list for compilation. The header is placed in the include directory, accessible to other components like `Console`. No special build flags are required, as `FileSpan` uses standard C++ features.
 - **Compatibility**: Works with the OS compiler’s build system, which generates Makefiles via `premake5 gmake2` and supports Debug/Release modes.

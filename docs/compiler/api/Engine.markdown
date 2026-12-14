@@ -1,18 +1,18 @@
 # Engine
 
 ## Purpose
-The `Engine` class in the OmniScript++ (OS) compiler serves as the primary entry point for the compiler’s command-line interface and execution flow. It parses command-line arguments, configures the compilation process, and orchestrates the compilation of OmniScript++ source files (e.g., `starfield.os`, `types.os`) using the `Compiler`, `Lexer`, and `Parser` components. It supports Just-In-Time (JIT), Ahead-Of-Time (AOT), and hybrid compilation modes, handles target configuration, and provides utilities for reading source code, managing resources, and reporting errors. The `Engine` ensures robust argument parsing, target resolution, and execution statistics collection, making it the central hub for initiating compilation.
+The `Engine` class in the OmogiScript++ (OS) compiler serves as the primary entry point for the compiler’s command-line interface and execution flow. It parses command-line arguments, configures the compilation process, and orchestrates the compilation of OmogiScript++ source files (e.g., `starfield.oms`, `types.oms`) using the `Compiler`, `Lexer`, and `Parser` components. It supports Just-In-Time (JIT), Ahead-Of-Time (AOT), and hybrid compilation modes, handles target configuration, and provides utilities for reading source code, managing resources, and reporting errors. The `Engine` ensures robust argument parsing, target resolution, and execution statistics collection, making it the central hub for initiating compilation.
 
 ## Declarations
-Below is the header file for `Engine`, with `<omniscript/omniscript_pch.h>` replaced by the necessary standard library includes.
+Below is the header file for `Engine`, with `<omogiscript/omogiscript_pch.h>` replaced by the necessary standard library includes.
 
 ```cpp
 #pragma once
 
-#include <omniscript/Core.h>
-#include <omniscript/TargetInfo.h>
-#include <omniscript/EngineConfigs.h>
-#include <omniscript/Compiler.h>
+#include <omogiscript/Core.h>
+#include <omogiscript/TargetInfo.h>
+#include <omogiscript/EngineConfigs.h>
+#include <omogiscript/Compiler.h>
 #include <unordered_map>
 #include <string>
 #include <vector>
@@ -22,7 +22,7 @@ Below is the header file for `Engine`, with `<omniscript/omniscript_pch.h>` repl
 #include <functional>
 #include <iostream>
 
-namespace Omniscript {
+namespace Omogiscript {
 
 class Engine final {
 public:
@@ -100,7 +100,7 @@ private:
     thread_local static ExecutionStats currentStats_;
 };
 
-} // namespace Omniscript
+} // namespace Omogiscript
 ```
 
 ### Explanation
@@ -134,9 +134,9 @@ private:
 Below is the implementation file for `Engine`, with necessary includes.
 
 ```cpp
-#include <omniscript/Engine.h>
-#include <omniscript/Lexer.h>
-#include <omniscript/Parser.h>
+#include <omogiscript/Engine.h>
+#include <omogiscript/Lexer.h>
+#include <omogiscript/Parser.h>
 #include <filesystem>
 #include <fstream>
 #include <sstream>
@@ -151,7 +151,7 @@ Below is the implementation file for `Engine`, with necessary includes.
 #include <sys/resource.h>
 #endif
 
-namespace Omniscript {
+namespace Omogiscript {
 
 namespace fs = std::filesystem;
 
@@ -316,8 +316,8 @@ constexpr uint64_t Engine::ArgumentParser::hash(std::string_view str) noexcept {
 
 std::expected<Config, std::string> 
 Engine::parseArguments(int argc, char* argv[]) noexcept {
-    OMNISCRIPT_PROFILE_FUNCTION();
-    if (argc > MAX_ARGS) OMNISCRIPT_UNLIKELY {
+    OMOGISCRIPT_PROFILE_FUNCTION();
+    if (argc > MAX_ARGS) OMOGISCRIPT_UNLIKELY {
         return std::unexpected("Too many arguments (limit: " + std::to_string(MAX_ARGS) + ")");
     }
 
@@ -377,7 +377,7 @@ Engine::parseArguments(int argc, char* argv[]) noexcept {
         } else if (arg == "--enable-concurrent-gc") {
             config.runtime.enableConcurrentGC = true;
         } else if (!arg.starts_with("-")) {
-            if (!fileSpecified) OMNISCRIPT_LIKELY {
+            if (!fileSpecified) OMOGISCRIPT_LIKELY {
                 config.filePath = std::string(arg);
                 config.sourcePaths.push_back(std::string(arg));
                 fileSpecified = true;
@@ -390,7 +390,7 @@ Engine::parseArguments(int argc, char* argv[]) noexcept {
         }
     }
 
-    if (!fileSpecified && config.sourcePaths.empty()) OMNISCRIPT_UNLIKELY {
+    if (!fileSpecified && config.sourcePaths.empty()) OMOGISCRIPT_UNLIKELY {
         return std::unexpected("File path is required. Use '-' to read from stdin.");
     }
 
@@ -408,7 +408,7 @@ Engine::parseArguments(int argc, char* argv[]) noexcept {
     }
     config.autoConfigureForTarget();
     std::string validationError;
-    if (!config.validate(validationError)) OMNISCRIPT_UNLIKELY {
+    if (!config.validate(validationError)) OMOGISCRIPT_UNLIKELY {
         return std::unexpected("Configuration validation failed: " + validationError);
     }
     printConfigDebugInfo(config);
@@ -418,7 +418,7 @@ Engine::parseArguments(int argc, char* argv[]) noexcept {
 
 std::expected<Engine::ExecutionStats, std::string>
 Engine::run(const Config& config) noexcept {
-    OMNISCRIPT_PROFILE_FUNCTION();
+    OMOGISCRIPT_PROFILE_FUNCTION();
     currentStats_ = {};
     perf::ScopedTimer totalTimer(currentStats_.totalTime);
 
@@ -426,7 +426,7 @@ Engine::run(const Config& config) noexcept {
     perf::ScopedTimer parseTimer(currentStats_.parseTime);
     for (const auto& source : config.sourcePaths.empty() ? std::vector<std::string>{config.filePath} : config.sourcePaths) {
         auto sourceResult = readSourceCode({.filePath = source, .mainSourceFile = source});
-        if (!sourceResult) OMNISCRIPT_UNLIKELY {
+        if (!sourceResult) OMOGISCRIPT_UNLIKELY {
             currentStats_.result = ParseResult::FileAccessError;
             error::globalErrorCollector.addError(error::Severity::Error, sourceResult.error(), "Source reading");
             return std::unexpected("Failed to read source: " + sourceResult.error());
@@ -442,11 +442,11 @@ Engine::run(const Config& config) noexcept {
     }
     parseTimer.~ScopedTimer();
 
-    if (config.diagnostics.verbose) OMNISCRIPT_UNLIKELY {
+    if (config.diagnostics.verbose) OMOGISCRIPT_UNLIKELY {
         // parser.printParseTree();
         // parser.printTokenStream();
     }
-    if (config.diagnostics.debugMode) OMNISCRIPT_LIKELY {
+    if (config.diagnostics.debugMode) OMOGISCRIPT_LIKELY {
         printConfigDebugInfo(config);
     }
 
@@ -463,7 +463,7 @@ Engine::run(const Config& config) noexcept {
                                 std::to_string(static_cast<int>(progress)) + "%)");
                     }
                 });
-        if (!compileResult) OMNISCRIPT_UNLIKELY {
+        if (!compileResult) OMOGISCRIPT_UNLIKELY {
             currentStats_.result = ParseResult::ConfigurationError;
             error::globalErrorCollector.addError(error::Severity::Error, compileResult.error(), "Compilation");
             return std::unexpected("Compilation failed: " + compileResult.error());
@@ -492,33 +492,33 @@ Engine::run(const Config& config) noexcept {
 }
 
 std::expected<size_t, std::string> Engine::parseSizeString(std::string_view sizeStr) noexcept {
-    OMNISCRIPT_PROFILE_FUNCTION();
+    OMOGISCRIPT_PROFILE_FUNCTION();
     if (sizeStr.empty()) {
-        OMNISCRIPT_UNLIKELY
+        OMOGISCRIPT_UNLIKELY
         return std::unexpected("Empty size string");
     }
     if (sizeStr.back() >= '0' && sizeStr.back() <= '9') {
         try {
             return std::stoull(std::string(sizeStr));
         } catch (...)  {
-            OMNISCRIPT_UNLIKELY
+            OMOGISCRIPT_UNLIKELY
             return std::unexpected("Invalid numeric value");
         }
     }
     auto suffixPos = sizeStr.find_first_not_of("0123456789.");
     if (suffixPos == 0) {
-        OMNISCRIPT_UNLIKELY
+        OMOGISCRIPT_UNLIKELY
         return std::unexpected("Invalid size string: no numeric part");
     }
     double value;
     try {
         value = std::stod(std::string(sizeStr.substr(0, suffixPos)));
     } catch (...) {
-        OMNISCRIPT_UNLIKELY 
+        OMOGISCRIPT_UNLIKELY 
         return std::unexpected("Invalid numeric value");
     }
     if (value < 0) {
-        OMNISCRIPT_UNLIKELY 
+        OMOGISCRIPT_UNLIKELY 
         return std::unexpected("Size cannot be negative");
     }
     size_t multiplier = 1;
@@ -544,7 +544,7 @@ std::expected<size_t, std::string> Engine::parseSizeString(std::string_view size
     }
     double result = value * multiplier;
     if (result > static_cast<double>(SIZE_MAX)) {
-        OMNISCRIPT_UNLIKELY
+        OMOGISCRIPT_UNLIKELY
         return std::unexpected("Size value too large");
     }
     return static_cast<size_t>(result);
@@ -553,7 +553,7 @@ std::expected<size_t, std::string> Engine::parseSizeString(std::string_view size
 TargetArch Engine::parseTargetArch(std::string_view arch) noexcept {
     auto it = ArgumentParser::archMap.find(arch);
     if (it != ArgumentParser::archMap.end()) {
-        OMNISCRIPT_LIKELY
+        OMOGISCRIPT_LIKELY
         return it->second;
     }
     console.warn("Unknown architecture '" + std::string(arch) + "', using auto-detection");
@@ -563,7 +563,7 @@ TargetArch Engine::parseTargetArch(std::string_view arch) noexcept {
 TargetOS Engine::parseTargetOS(std::string_view os) noexcept {
     auto it = ArgumentParser::osMap.find(os);
     if (it != ArgumentParser::osMap.end()) {
-        OMNISCRIPT_LIKELY
+        OMOGISCRIPT_LIKELY
         return it->second;
     }
     console.warn("Unknown operating system '" + std::string(os) + "', using auto-detection");
@@ -571,7 +571,7 @@ TargetOS Engine::parseTargetOS(std::string_view os) noexcept {
 }
 
 std::pair<TargetArch, TargetOS> Engine::parseTargetTriple(std::string_view triple) noexcept {
-    OMNISCRIPT_PROFILE_FUNCTION();
+    OMOGISCRIPT_PROFILE_FUNCTION();
     auto parsed = TargetInfo::TargetTriple::parse(std::string(triple));
     TargetArch arch = TargetArch::Auto;
     auto archIt = ArgumentParser::archMap.find(parsed.arch);
@@ -588,7 +588,7 @@ std::pair<TargetArch, TargetOS> Engine::parseTargetTriple(std::string_view tripl
 
 GCStrategy Engine::parseGCStrategy(std::string_view gc) noexcept {
     auto it = ArgumentParser::gcMap.find(gc);
-    if (it != ArgumentParser::gcMap.end()) OMNISCRIPT_LIKELY {
+    if (it != ArgumentParser::gcMap.end()) OMOGISCRIPT_LIKELY {
         return it->second;
     }
     return GCStrategy::RefCounting;
@@ -597,14 +597,14 @@ GCStrategy Engine::parseGCStrategy(std::string_view gc) noexcept {
 SafetyLevel Engine::parseSafetyLevel(std::string_view safety) noexcept {
     auto it = ArgumentParser::safetyMap.find(safety);
     if (it != ArgumentParser::safetyMap.end()) {
-        OMNISCRIPT_LIKELY
+        OMOGISCRIPT_LIKELY
         return it->second;
     }
     return SafetyLevel::Standard;
 }
 
 std::expected<std::string, std::string> Engine::readSourceCode(const Config& config) noexcept {
-    OMNISCRIPT_PROFILE_FUNCTION();
+    OMOGISCRIPT_PROFILE_FUNCTION();
     try {
         auto filePath = config.mainSourceFile.empty() ? config.filePath : config.mainSourceFile;
         if (filePath == "-") {
@@ -614,18 +614,18 @@ std::expected<std::string, std::string> Engine::readSourceCode(const Config& con
         } else {
             fs::path path(filePath);
             if (!fs::exists(path)) {
-                OMNISCRIPT_UNLIKELY
+                OMOGISCRIPT_UNLIKELY
                 return std::unexpected("File not found: " + filePath);
             }
             auto fileSize = fs::file_size(path);
             if (fileSize == 0) {
-                OMNISCRIPT_UNLIKELY 
+                OMOGISCRIPT_UNLIKELY 
                 return std::string{};
             }
             if (fileSize < 1024 * 1024) {
                 std::ifstream file(filePath, std::ios::binary);
                 if (!file) {
-                    OMNISCRIPT_UNLIKELY 
+                    OMOGISCRIPT_UNLIKELY 
                     return std::unexpected("Cannot open file: " + filePath);
                 }
                 std::string content;
@@ -638,7 +638,7 @@ std::expected<std::string, std::string> Engine::readSourceCode(const Config& con
             } else {
                 std::ifstream file(filePath, std::ios::binary);
                 if (!file) {
-                    OMNISCRIPT_UNLIKELY 
+                    OMOGISCRIPT_UNLIKELY 
                     return std::unexpected("Cannot open file: " + filePath);
                 }
                 std::ostringstream buffer;
@@ -647,13 +647,13 @@ std::expected<std::string, std::string> Engine::readSourceCode(const Config& con
             }
         }
     } catch (const std::exception& e) {
-        OMNISCRIPT_UNLIKELY
+        OMOGISCRIPT_UNLIKELY
         return std::unexpected("I/O error: " + std::string(e.what()));
     }
 }
 
 void Engine::printUsage() noexcept {
-    console.log("Usage: omniscript [options] <file>");
+    console.log("Usage: omogiscript [options] <file>");
     console.log("Options:");
     console.log("  --main-source <file>     Specify main source file");
     console.log("  --source <file>          Add additional source file");
@@ -737,11 +737,11 @@ void Engine::listTargets() noexcept {
 }
 
 void Engine::printVersion() noexcept {
-    console.log(std::string("Omniscript version ") + std::string(VERSION));
+    console.log(std::string("Omogiscript version ") + std::string(VERSION));
 }
 
 void Engine::resolveTargetConfiguration(Config& config) noexcept {
-    OMNISCRIPT_PROFILE_FUNCTION();
+    OMOGISCRIPT_PROFILE_FUNCTION();
     if (config.targetArch == TargetArch::Auto) {
         config.targetArch = TargetInfo::detectHostArchitecture();
         DEBUG_LOG("Auto-detected target architecture: " + TargetInfo::getArchitectureName(config.targetArch));
@@ -753,7 +753,7 @@ void Engine::resolveTargetConfiguration(Config& config) noexcept {
 }
 
 void Engine::setDefaultOutputPath(Config& config) noexcept {
-    OMNISCRIPT_PROFILE_FUNCTION();
+    OMOGISCRIPT_PROFILE_FUNCTION();
     if (config.outputPath.empty() || config.outputPath == "a.out") {
         fs::path inputPath(config.mainSourceFile.empty() ? config.filePath : config.mainSourceFile);
         std::string baseName = inputPath.stem().string();
@@ -802,7 +802,7 @@ void Engine::printConfigDebugInfo(const Config& config) noexcept {
 }
 
 size_t Engine::getCurrentMemoryUsage() noexcept {
-    OMNISCRIPT_PROFILE_FUNCTION();
+    OMOGISCRIPT_PROFILE_FUNCTION();
 #ifdef __linux__
     struct mallinfo mi = mallinfo();
     return mi.uordblks;
@@ -823,7 +823,7 @@ size_t Engine::getCurrentMemoryUsage() noexcept {
 }
 
 void Engine::trackResourceUsage(ExecutionStats& stats) noexcept {
-    OMNISCRIPT_PROFILE_FUNCTION();
+    OMOGISCRIPT_PROFILE_FUNCTION();
     stats.memoryUsage = getCurrentMemoryUsage();
 }
 
@@ -955,7 +955,7 @@ Engine::ParseResult Engine::handleLinkingArgs(Config& config, std::span<char*>& 
     return ParseResult::Success;
 }
 
-} // namespace Omniscript
+} // namespace Omogiscript
 ```
 
 ### Explanation
@@ -981,7 +981,7 @@ The `Engine` class is the main entry point for running the OS compiler from the 
 
 - **AOT Compilation**:
   ```bash
-  omniscript --make --target-arch x86_64 --target-os linux --output starfield starfield.os
+  omogiscript --make --target-arch x86_64 --target-os linux --output starfield starfield.oms
   ```
   ```cpp
   int main(int argc, char* argv[]) {
@@ -1000,7 +1000,7 @@ The `Engine` class is the main entry point for running the OS compiler from the 
 
 - **JIT Execution**:
   ```bash
-  omniscript --execute types.os
+  omogiscript --execute types.oms
   ```
   ```cpp
   auto config = Engine::parseArguments(argc, argv);
@@ -1011,7 +1011,7 @@ The `Engine` class is the main entry point for running the OS compiler from the 
 
 - **Debug Mode with WebAssembly**:
   ```bash
-  omniscript --debug --emit-wasm starfield.os
+  omogiscript --debug --emit-wasm starfield.oms
   ```
   ```cpp
   auto config = Engine::parseArguments(argc, argv);
@@ -1020,7 +1020,7 @@ The `Engine` class is the main entry point for running the OS compiler from the 
   }
   ```
 
-These examples show how `Engine` processes command-line arguments and compiles scripts like `starfield.os` or `types.os`.
+These examples show how `Engine` processes command-line arguments and compiles scripts like `starfield.oms` or `types.oms`.
 
 ## Development Notes
 The `Engine` class was designed to be the user-facing interface for the OS compiler, handling command-line input and orchestrating the compilation pipeline. Key design decisions include:
@@ -1034,20 +1034,20 @@ Challenges included designing a flexible argument parsing system and ensuring ro
 - **Standard Library**: Uses `<unordered_map>`, `<string>`, `<vector>`, `<span>`, `<expected>`, `<chrono>`, `<functional>`, `<iostream>`, `<filesystem>`, `<fstream>`, `<sstream>`, `<algorithm>`.
 - **Platform-Specific**: `<sys/resource.h>`, `<malloc.h>` (Linux), `<windows.h>` (Windows), `<mach/mach.h>`, `<sys/resource.h>` (macOS) for memory usage tracking.
 - **OS Components**:
-  - `<omniscript/Core.h>`: For `console`, `DEBUG_LOG`, `error::globalErrorCollector`, `perf::ScopedTimer`, `perf::MemoryTracker`.
-  - `<omniscript/TargetInfo.h>`: For target detection and triple parsing.
-  - `<omniscript/EngineConfigs.h>`: For `Config` and related structs.
-  - `<omniscript/Compiler.h>`: For `Compiler` in AOT/hybrid modes.
-  - `<omniscript/Lexer.h>`, `<omniscript/Parser.h>`: For parsing source code.
-  - `<omniscript/Backends/llvm/LLVMJITBackend.h>`: For JIT execution.
+  - `<omogiscript/Core.h>`: For `console`, `DEBUG_LOG`, `error::globalErrorCollector`, `perf::ScopedTimer`, `perf::MemoryTracker`.
+  - `<omogiscript/TargetInfo.h>`: For target detection and triple parsing.
+  - `<omogiscript/EngineConfigs.h>`: For `Config` and related structs.
+  - `<omogiscript/Compiler.h>`: For `Compiler` in AOT/hybrid modes.
+  - `<omogiscript/Lexer.h>`, `<omogiscript/Parser.h>`: For parsing source code.
+  - `<omogiscript/Backends/llvm/LLVMJITBackend.h>`: For JIT execution.
 
 ## Source Code
-- Header: [https://github.com/0m0g1/omniscript/blob/main/include/omniscript/Engine.h](https://github.com/0m0g1/omniscript/blob/main/include/omniscript/Engine.h)
-- Implementation: [https://github.com/0m0g1/omniscript/blob/main/src/Engine.cpp](https://github.com/0m0g1/omniscript/blob/main/src/Engine.cpp)
+- Header: [https://github.com/omogiscript/omogiscript/blob/main/include/omogiscript/Engine.h](https://github.com/omogiscript/omogiscript/blob/main/include/omogiscript/Engine.h)
+- Implementation: [https://github.com/omogiscript/omogiscript/blob/main/src/Engine.cpp](https://github.com/omogiscript/omogiscript/blob/main/src/Engine.cpp)
 
 ## Integration with Project
 - **File Placement**:
-  - Header: `include/omniscript/Engine.h`
+  - Header: `include/omogiscript/Engine.h`
   - Implementation: `src/Engine.cpp`
 - **Build System**: The `premake5.lua` script includes `Engine.cpp` in the source file list and `Engine.h` in the include path. Requires dependencies (`Core.h`, `TargetInfo.h`, `EngineConfigs.h`, `Compiler.h`, `Lexer.h`, `Parser.h`, `LLVMJITBackend.h`) in the include path. Platform-specific headers are handled via conditional compilation.
 - **Compatibility**: Supports Debug/Release modes and integrates with the OS build system, particularly for LLVM-based compilation. No additional libraries beyond LLVM are required.

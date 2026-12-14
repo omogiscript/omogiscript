@@ -1,8 +1,8 @@
-#include <omniscript/Backends/LLVM/IRGenerator.h>
-#include <omniscript/Backends/LLVM/LLVMExternalFunctionResolver.h>
-#include <omniscript/Backends/LLVM/ExternalFunctionResolvers/DarwinLLVMResolver.h>
+#include <omogiscript/Backends/LLVM/IRGenerator.h>
+#include <omogiscript/Backends/LLVM/LLVMExternalFunctionResolver.h>
+#include <omogiscript/Backends/LLVM/ExternalFunctionResolvers/DarwinLLVMResolver.h>
 
-namespace Omniscript {
+namespace Omogiscript {
 DarwinResolver::DarwinResolver() {
 }
 

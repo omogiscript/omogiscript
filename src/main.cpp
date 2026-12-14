@@ -1,5 +1,5 @@
-#include <omniscript/Core/Application.h>
-#include <omniscript/Core/utils.h>
+#include <omogiscript/Core/Application.h>
+#include <omogiscript/Core/utils.h>
 #include <string>
 #include <vector>
 #ifdef _WIN32
@@ -43,7 +43,7 @@ int main(int argc, char* argv[]) noexcept {
     }
     args.push_back(nullptr);
 
-    Omniscript::setToolchainRoot(Omniscript::findToolchainRoot(argv[0]));
-    Omniscript::Application app(static_cast<int>(args.size()) - 1, args.data());
+    Omogiscript::setToolchainRoot(Omogiscript::findToolchainRoot(argv[0]));
+    Omogiscript::Application app(static_cast<int>(args.size()) - 1, args.data());
     return app.run();
 }

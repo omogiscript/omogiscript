@@ -1,9 +1,9 @@
-#include <omniscript/Frontend/Lexer.h>
-#include <omniscript/Frontend/Tokens.h>
-#include <omniscript/Core/Console.h>
+#include <omogiscript/Frontend/Lexer.h>
+#include <omogiscript/Frontend/Tokens.h>
+#include <omogiscript/Core/Console.h>
 #include <algorithm>
 
-namespace Omniscript {
+namespace Omogiscript {
 
 Token Lexer::parseIdentifierOrKeyword() {
     size_t startLine = line_;
@@ -107,4 +107,4 @@ TokenTypes Lexer::getKeywordType(const std::string& identifier) {
     return it != keywordMap_.end() ? it->second : TokenTypes::Invalid;
 }
 
-} // namespace Omniscript
+} // namespace Omogiscript

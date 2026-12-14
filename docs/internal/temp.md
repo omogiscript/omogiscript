@@ -1,8 +1,8 @@
 markdown
-# OmniScript (os) Language Tutorial
+# OmogiScript (os) Language Tutorial
 
 ## Introduction
-OmniScript (os) is a systems programming language with modern features, combining low-level control with high-level abstractions. It supports interoperability with C, object-oriented programming, and a standard library.
+OmogiScript (os) is a systems programming language with modern features, combining low-level control with high-level abstractions. It supports interoperability with C, object-oriented programming, and a standard library.
 
 ## Basic Syntax
 

@@ -1,20 +1,20 @@
 # Compiler
 
 ## Purpose
-The `Compiler` class in the OmniScript++ (OS) compiler is the core component responsible for orchestrating the compilation process. It integrates parsing, code generation, and linking for Just-In-Time (JIT), Ahead-Of-Time (AOT), and hybrid compilation modes, leveraging the `Parser`, `LLVMJITBackend`, and `LLVMAOTBackend` components. It supports parallel compilation, incremental builds, and progress tracking via callbacks, while collecting compilation statistics (e.g., timing, memory usage). The class ensures thread-safety and cancellation support, making it suitable for compiling scripts like `starfield.os` or `types.os` across various target architectures and operating systems.
+The `Compiler` class in the OmogiScript++ (OS) compiler is the core component responsible for orchestrating the compilation process. It integrates parsing, code generation, and linking for Just-In-Time (JIT), Ahead-Of-Time (AOT), and hybrid compilation modes, leveraging the `Parser`, `LLVMJITBackend`, and `LLVMAOTBackend` components. It supports parallel compilation, incremental builds, and progress tracking via callbacks, while collecting compilation statistics (e.g., timing, memory usage). The class ensures thread-safety and cancellation support, making it suitable for compiling scripts like `starfield.oms` or `types.oms` across various target architectures and operating systems.
 
 ## Declarations
-Below is the header file for `Compiler`, with `<omniscript/omniscript_pch.h>` replaced by the necessary standard library includes.
+Below is the header file for `Compiler`, with `<omogiscript/omogiscript_pch.h>` replaced by the necessary standard library includes.
 
 ```cpp
 #pragma once
 
-#include <omniscript/Core.h>
-#include <omniscript/Statements/Statement.h>
-#include <omniscript/TargetInfo.h>
-#include <omniscript/EngineConfigs.h>
-#include <omniscript/Backends/llvm/LLVMJITBackend.h>
-#include <omniscript/Backends/llvm/LLVMAOTBackend.h>
+#include <omogiscript/Core.h>
+#include <omogiscript/Statements/Statement.h>
+#include <omogiscript/TargetInfo.h>
+#include <omogiscript/EngineConfigs.h>
+#include <omogiscript/Backends/llvm/LLVMJITBackend.h>
+#include <omogiscript/Backends/llvm/LLVMAOTBackend.h>
 #include <memory>
 #include <vector>
 #include <string>
@@ -26,7 +26,7 @@ Below is the header file for `Compiler`, with `<omniscript/omniscript_pch.h>` re
 #include <functional>
 #include <iostream>
 
-namespace Omniscript {
+namespace Omogiscript {
 
 class Compiler final {
 public:
@@ -96,7 +96,7 @@ private:
     mutable std::mutex cacheMutex_;
 };
 
-} // namespace Omniscript
+} // namespace Omogiscript
 ```
 
 ### Explanation
@@ -134,10 +134,10 @@ private:
 Below is the implementation file for `Compiler`, with necessary includes.
 
 ```cpp
-#include <omniscript/Compiler.h>
-#include <omniscript/Engine.h>
-#include <omniscript/EngineConfigs.h>
-#include <omniscript/Parser.h>
+#include <omogiscript/Compiler.h>
+#include <omogiscript/Engine.h>
+#include <omogiscript/EngineConfigs.h>
+#include <omogiscript/Parser.h>
 #include <filesystem>
 #include <fstream>
 #include <future>
@@ -152,20 +152,20 @@ Below is the implementation file for `Compiler`, with necessary includes.
 #include <sys/resource.h>
 #endif
 
-namespace Omniscript {
+namespace Omogiscript {
 
 namespace fs = std::filesystem;
 
 Compiler::Compiler() noexcept 
     : memoryBaseline_(getCurrentMemoryUsage()) {
-    OMNISCRIPT_PROFILE_FUNCTION();
+    OMOGISCRIPT_PROFILE_FUNCTION();
     validationCache_.reserve(64);
     jitBackend_ = std::make_unique<LLVMJITBackend>();
     aotBackend_ = std::make_unique<LLVMAOTBackend>();
 }
 
 Compiler::~Compiler() noexcept {
-    OMNISCRIPT_PROFILE_FUNCTION();
+    OMOGISCRIPT_PROFILE_FUNCTION();
     cleanupResources();
 }
 
@@ -173,8 +173,8 @@ std::expected<Compiler::CompilationStats, std::string>
 Compiler::compile(const std::vector<std::shared_ptr<Statement>>& statements, 
                  const Config& config, 
                  CompileCallback callback) noexcept {
-    OMNISCRIPT_PROFILE_FUNCTION();
-    if (busy_.exchange(true, std::memory_order_acq_rel)) OMNISCRIPT_UNLIKELY {
+    OMOGISCRIPT_PROFILE_FUNCTION();
+    if (busy_.exchange(true, std::memory_order_acq_rel)) OMOGISCRIPT_UNLIKELY {
         return std::unexpected("Compiler is already busy");
     }
 
@@ -193,18 +193,18 @@ Compiler::compile(const std::vector<std::shared_ptr<Statement>>& statements,
     }
 
     std::string error;
-    if (!validateTargetConfiguration(config, error)) OMNISCRIPT_UNLIKELY {
+    if (!validateTargetConfiguration(config, error)) OMOGISCRIPT_UNLIKELY {
         error::globalErrorCollector.addError(error::Severity::Error, error, "Target validation");
         return std::unexpected("Configuration validation failed: " + error);
     }
     updateProgress(callback, "Configuration validated", 10.0);
 
-    if (config.diagnostics.debugMode) OMNISCRIPT_LIKELY {
+    if (config.diagnostics.debugMode) OMOGISCRIPT_LIKELY {
         printTargetInfo(config);
     }
 
     auto backendResult = initializeBackend(config);
-    if (!backendResult) OMNISCRIPT_UNLIKELY {
+    if (!backendResult) OMOGISCRIPT_UNLIKELY {
         error::globalErrorCollector.addError(error::Severity::Error, backendResult.error(), "Backend initialization");
         return std::unexpected("Backend initialization failed: " + backendResult.error());
     }
@@ -238,7 +238,7 @@ Compiler::compile(const std::vector<std::shared_ptr<Statement>>& statements,
     parseTimer.~ScopedTimer();
     updateProgress(callback, "Parsing complete", 50.0);
 
-    if (cancelled_.load(std::memory_order_acquire)) OMNISCRIPT_UNLIKELY {
+    if (cancelled_.load(std::memory_order_acquire)) OMOGISCRIPT_UNLIKELY {
         error::globalErrorCollector.addError(error::Severity::Info, "Compilation cancelled", "User request");
         return std::unexpected("Compilation cancelled");
     }
@@ -258,7 +258,7 @@ Compiler::compile(const std::vector<std::shared_ptr<Statement>>& statements,
         lastStats_.optimizationsApplied = config.optimization.level > 0 ? 1 : 0;
         lastStats_.linesProcessed = parsedStatements.size();
     } catch (const std::exception& e) {
-        OMNISCRIPT_UNLIKELY
+        OMOGISCRIPT_UNLIKELY
         error::globalErrorCollector.addError(error::Severity::Error, e.what(), "Compilation");
         return std::unexpected("Compilation failed: " + std::string(e.what()));
     }
@@ -457,7 +457,7 @@ Compiler::compileParallel(const std::vector<std::shared_ptr<Statement>>& stateme
     }
 }
 
-} // namespace Omniscript
+} // namespace Omogiscript
 ```
 
 ### Explanation
@@ -480,13 +480,13 @@ Compiler::compileParallel(const std::vector<std::shared_ptr<Statement>>& stateme
 - **Error Handling**: Uses `std::expected` for robust error reporting, integrating with `error::globalErrorCollector`.
 
 ## Usage in OS Compiler
-The `Compiler` class is the main entry point for compiling OmniScript++ scripts like `starfield.os` or `types.os`. Examples include:
+The `Compiler` class is the main entry point for compiling OmogiScript++ scripts like `starfield.oms` or `types.oms`. Examples include:
 
 - **Basic Compilation**:
   ```cpp
   Compiler compiler;
   Config config;
-  config.mainSourceFile = "starfield.os";
+  config.mainSourceFile = "starfield.oms";
   config.mode = CompileMode::AOT;
   config.outputPath = "starfield" + config.getExecutableExtension();
   config.autoConfigureForTarget();
@@ -502,7 +502,7 @@ The `Compiler` class is the main entry point for compiling OmniScript++ scripts 
   ```cpp
   Compiler compiler;
   Config config;
-  config.mainSourceFile = "types.os";
+  config.mainSourceFile = "types.oms";
   config.mode = CompileMode::JIT;
   auto callback = [](const std::string& phase, double progress) {
       console.log(phase, ": ", progress, "%");
@@ -515,7 +515,7 @@ The `Compiler` class is the main entry point for compiling OmniScript++ scripts 
   Config config;
   config.incremental.enabled = true;
   config.incremental.dependencyCachePath = "cache/";
-  config.sourcePaths = {"starfield.os"};
+  config.sourcePaths = {"starfield.oms"};
   Compiler compiler;
   auto result = compiler.compile({}, config);
   ```
@@ -535,21 +535,21 @@ Challenges included ensuring thread-safety, handling platform-specific memory us
 - **Standard Library**: Uses `<memory>`, `<vector>`, `<string>`, `<mutex>`, `<atomic>`, `<unordered_map>`, `<expected>`, `<chrono>`, `<functional>`, `<iostream>`, `<fstream>`, `<filesystem>`, `<future>`.
 - **Platform-Specific**: `<sys/resource.h>`, `<malloc.h>` (Linux), `<windows.h>`, `<psapi.h>` (Windows), `<mach/mach.h>` (macOS) for memory usage tracking.
 - **OS Components**:
-  - `<omniscript/Core.h>`: For `error::globalErrorCollector`, `DEBUG_LOG`, `console`, and profiling macros.
-  - `<omniscript/Statements/Statement.h>`: For `std::shared_ptr<Statement>`.
-  - `<omniscript/TargetInfo.h>`: For target-specific queries via `EngineConfigs`.
-  - `<omniscript/EngineConfigs.h>`: For `Config` and related structs.
-  - `<omniscript/Parser.h>`: For parsing source files.
-  - `<omniscript/Engine.h>`: For `Engine::readSourceCode`.
-  - `<omniscript/Backends/llvm/LLVMJITBackend.h>`, `<omniscript/Backends/llvm/LLVMAOTBackend.h>`: For code generation and linking.
+  - `<omogiscript/Core.h>`: For `error::globalErrorCollector`, `DEBUG_LOG`, `console`, and profiling macros.
+  - `<omogiscript/Statements/Statement.h>`: For `std::shared_ptr<Statement>`.
+  - `<omogiscript/TargetInfo.h>`: For target-specific queries via `EngineConfigs`.
+  - `<omogiscript/EngineConfigs.h>`: For `Config` and related structs.
+  - `<omogiscript/Parser.h>`: For parsing source files.
+  - `<omogiscript/Engine.h>`: For `Engine::readSourceCode`.
+  - `<omogiscript/Backends/llvm/LLVMJITBackend.h>`, `<omogiscript/Backends/llvm/LLVMAOTBackend.h>`: For code generation and linking.
 
 ## Source Code
-- Header: [https://github.com/0m0g1/omniscript/blob/main/include/omniscript/Compiler.h](https://github.com/0m0g1/omniscript/blob/main/include/omniscript/Compiler.h)
-- Implementation: [https://github.com/0m0g1/omniscript/blob/main/src/Compiler.cpp](https://github.com/0m0g1/omniscript/blob/main/src/Compiler.cpp)
+- Header: [https://github.com/omogiscript/omogiscript/blob/main/include/omogiscript/Compiler.h](https://github.com/omogiscript/omogiscript/blob/main/include/omogiscript/Compiler.h)
+- Implementation: [https://github.com/omogiscript/omogiscript/blob/main/src/Compiler.cpp](https://github.com/omogiscript/omogiscript/blob/main/src/Compiler.cpp)
 
 ## Integration with Project
 - **File Placement**:
-  - Header: `include/omniscript/Compiler.h`
+  - Header: `include/omogiscript/Compiler.h`
   - Implementation: `src/Compiler.cpp`
 - **Build System**: The `premake5.lua` script includes `Compiler.cpp` in the source file list and `Compiler.h` in the include path. Requires dependencies (`Core.h`, `Statement.h`, `TargetInfo.h`, `EngineConfigs.h`, `Parser.h`, `Engine.h`, LLVM backend headers) in the include path. Platform-specific headers are handled via conditional compilation.
 - **Compatibility**: Supports Debug/Release modes and integrates with the OS build system, particularly for LLVM-based compilation. No additional libraries beyond LLVM are required.

@@ -1,6 +1,6 @@
 #include "IRGenFunctionsInternal.h"
 
-namespace Omniscript {
+namespace Omogiscript {
 
 llvm::Value* IRGenerator::createCall(
     const std::string& callee,

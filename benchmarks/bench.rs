@@ -1,5 +1,5 @@
 // docs/examples/bench/langs/bench.rs
-// Rust reference for the OmniScript benchmark suite. Same algorithms, sizes and checks as bench.c.
+// Rust reference for the OmogiScript benchmark suite. Same algorithms, sizes and checks as bench.c.
 // Idiomatic safe Rust (bounds checks on). Build: rustc -C opt-level=3 -C target-cpu=native -o bench_rs.exe bench.rs
 // Run: bench_rs fib|sieve|nbody|spectral|fannkuch|trees [n]
 use std::env;

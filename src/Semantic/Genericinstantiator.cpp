@@ -1,22 +1,22 @@
 // src\Semantic\Genericinstantiator.cpp
-#include <omniscript/Semantic/Genericinstantiator.h>
+#include <omogiscript/Semantic/Genericinstantiator.h>
 
 #include <algorithm>
-#include <omniscript/Core/Core.h>
-#include <omniscript/Semantic/FunctionAttributes.h>
-#include <omniscript/Core/Console.h>
-#include <omniscript/Statements/CallableStatement.h>
-#include <omniscript/Statements/FunctionStatement.h>
-#include <omniscript/Statements/ControlFlowStatements.h>
-#include <omniscript/Statements/AccessStatements.h>
-#include <omniscript/Statements/AssignmentAndGetterStatements.h>
-#include <omniscript/Statements/ExpressionStatements.h>
-#include <omniscript/Statements/SizeOfStatement.h>
-#include <omniscript/Statements/OffsetOfStatement.h>
-#include <omniscript/Statements/ClassConstructorStatement.h>
-#include <omniscript/Expressions/ClassExpression.h>
+#include <omogiscript/Core/Core.h>
+#include <omogiscript/Semantic/FunctionAttributes.h>
+#include <omogiscript/Core/Console.h>
+#include <omogiscript/Statements/CallableStatement.h>
+#include <omogiscript/Statements/FunctionStatement.h>
+#include <omogiscript/Statements/ControlFlowStatements.h>
+#include <omogiscript/Statements/AccessStatements.h>
+#include <omogiscript/Statements/AssignmentAndGetterStatements.h>
+#include <omogiscript/Statements/ExpressionStatements.h>
+#include <omogiscript/Statements/SizeOfStatement.h>
+#include <omogiscript/Statements/OffsetOfStatement.h>
+#include <omogiscript/Statements/ClassConstructorStatement.h>
+#include <omogiscript/Expressions/ClassExpression.h>
 
-namespace Omniscript {
+namespace Omogiscript {
 
 std::string canonicalTypeName(const std::string& name);   // ModuleAndImportStatements.cpp
 
@@ -1202,4 +1202,4 @@ bool GenericInstantiator::inferFunctionTypeArgs(const std::string& callee,
     return true;
 }
 
-} // namespace Omniscript
+} // namespace Omogiscript

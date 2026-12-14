@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-    Test suite for the OmniScript grep example (examples\programs\grep\main.os).
+    Test suite for the OmogiScript grep example (examples\programs\grep\main.oms).
 
 .DESCRIPTION
     Builds a set of fixture files in a "fixtures" folder next to this script, runs the grep
@@ -21,12 +21,12 @@
                A Missing test that passes is reported as NEW.
 
     Modes
-      jit  (default)  every test starts Osengine.exe and JIT-compiles main.os (slow: about 1.4 s per test).
-      aot             the script is built ONCE with `Osengine.exe main.os --make -o <exe>` and every test runs that exe.
+      jit  (default)  every test starts Osengine.exe and JIT-compiles main.oms (slow: about 1.4 s per test).
+      aot             the script is built ONCE with `Osengine.exe main.oms --make -o <exe>` and every test runs that exe.
                       Use -Opt 0..3 for the -O level, -Exe to pick the output path, -NoBuild to reuse an existing exe.
                       AOT also tests what you would actually ship: argv handling and exit codes of a native binary.
 
-    Lives in examples\programs\grep\ next to main.os. Run it from the repository root (the folder you
+    Lives in examples\programs\grep\ next to main.oms. Run it from the repository root (the folder you
     normally start Osengine.exe from), because Osengine.exe is looked up relative to the current folder.
 
 .EXAMPLE
@@ -45,7 +45,7 @@
 [CmdletBinding()]
 param(
     [string]$Engine = '.\bin\Release-windows-x86_64\Osengine.exe',
-    [string]$Script = (Join-Path $PSScriptRoot 'main.os'),
+    [string]$Script = (Join-Path $PSScriptRoot 'main.oms'),
     [ValidateSet('Core','Edge','Exit','Extra','Missing')][string[]]$Tier = @('Core','Edge','Exit','Extra','Missing'),
     [string]$Filter = '*',            # wildcard on the test name
     [int]$TimeoutSec = 30,            # per test; a hung test is killed and reported as FAIL
@@ -53,7 +53,7 @@ param(
     [switch]$Quiet,                   # do not print details for TODO tests
     [switch]$List,                    # only list the test names
     [switch]$FixturesOnly,            # only (re)create the fixtures folder
-    [ValidateSet('jit','aot')][string]$Mode = 'jit',   # jit = Osengine runs main.os per test; aot = build an exe with --make once
+    [ValidateSet('jit','aot')][string]$Mode = 'jit',   # jit = Osengine runs main.oms per test; aot = build an exe with --make once
     [int]$Opt = -1,                   # aot: -O level 0..3 (-1 = engine default)
     [string]$Exe,                     # aot: output exe path (default: build\grep-test.exe next to this script)
     [switch]$NoBuild                  # aot: reuse the exe if it already exists
@@ -65,7 +65,7 @@ $ScriptPath = (Resolve-Path -LiteralPath $Script).Path
 $WorkDir    = (Get-Location).Path
 $FixDir     = Join-Path $PSScriptRoot 'fixtures'
 $FixPrefixRx = '^' + [regex]::Escape($FixDir) + '[\\/]'
-$BannerRx   = '^(Starting Omniscript engine execution\.\.\.|Engine execution completed successfully|Application completed successfully)$'
+$BannerRx   = '^(Starting Omogiscript engine execution\.\.\.|Engine execution completed successfully|Application completed successfully)$'
 
 # ---------------------------------------------------------------- fixtures
 function Add-Bytes([string]$Name, [byte[]]$Bytes) {
@@ -170,7 +170,7 @@ function Invoke-Grep([string[]]$Cmd, [string]$Stdin) {
         $psi.FileName = $ExePath                                  # AOT: the built grep.exe
         $psi.Arguments = (@($Cmd) | ForEach-Object { ConvertTo-WinArg $_ }) -join ' '
     } else {
-        $psi.FileName = $EnginePath                               # JIT: Osengine.exe main.os ...
+        $psi.FileName = $EnginePath                               # JIT: Osengine.exe main.oms ...
         $psi.Arguments = ((@($ScriptPath) + @($Cmd)) | ForEach-Object { ConvertTo-WinArg $_ }) -join ' '
     }
     $psi.WorkingDirectory = $WorkDir

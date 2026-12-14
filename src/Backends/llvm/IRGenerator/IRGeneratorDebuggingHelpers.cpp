@@ -1,9 +1,9 @@
 // IRGeneratorDebuggingHelpers.cpp
-#include <omniscript/Backends/LLVM/IRGenerator.h>
+#include <omogiscript/Backends/LLVM/IRGenerator.h>
 #include <llvm/IR/Verifier.h>
 #include <llvm/TargetParser/Triple.h>
 
-namespace Omniscript {
+namespace Omogiscript {
 void IRGenerator::printAssembly(llvm::Module* module) {
     // Initialize targets
     llvm::Triple targetTriple(llvm::sys::getDefaultTargetTriple());
@@ -107,7 +107,7 @@ void IRGenerator::setupDebugInfo() {
     // auto debugCompileUnit = debugBuilder->createCompileUnit(
     //     llvm::dwarf::DW_LANG_C,  // You might want to define your own language constant
     //     debugBuilder->createFile(file, directory),
-    //     "OmniScript Compiler",
+    //     "OmogiScript Compiler",
     //     configs.optimization.level > 0,  // isOptimized
     //     "",  // flags
     //     0    // runtime version

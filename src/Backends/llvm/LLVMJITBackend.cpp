@@ -4,10 +4,10 @@
 #include <llvm/Support/raw_ostream.h>
 #include <llvm/Support/Format.h>
 #include <chrono>
-#include <omniscript/Backends/LLVM/LLVMJITBackend.h>
-#include <omniscript/Diagnostics/CompilationErrors.h>
-#include <omniscript/Core/Core.h>
-#include <omniscript/omniscript_pch.h>
+#include <omogiscript/Backends/LLVM/LLVMJITBackend.h>
+#include <omogiscript/Diagnostics/CompilationErrors.h>
+#include <omogiscript/Core/Core.h>
+#include <omogiscript/omogiscript_pch.h>
 #include <llvm/Transforms/Utils/Cloning.h>
 #include <llvm/Support/TargetSelect.h>
 #include <llvm/TargetParser/Host.h>
@@ -37,7 +37,7 @@
 #include <windows.h>
 #endif
 
-namespace Omniscript {
+namespace Omogiscript {
 
 void checkInterfaceConformance(SymbolTableType scope);   // PrototypeStatements.cpp
 
@@ -232,7 +232,7 @@ void LLVMJITBackend::registerRuntimeSymbols(const Config& config) {
         if (triple.isOSWindows() && triple.getArch() == llvm::Triple::x86_64 &&
             triple.isWindowsGNUEnvironment()) {
             auto probeCtx = std::make_unique<llvm::LLVMContext>();
-            auto probeModule = std::make_unique<llvm::Module>("omniscript_chkstk", *probeCtx);
+            auto probeModule = std::make_unique<llvm::Module>("omogiscript_chkstk", *probeCtx);
             probeModule->setTargetTriple(triple);
             probeModule->setDataLayout(jit->getDataLayout());
 
@@ -351,9 +351,9 @@ void LLVMJITBackend::execute(const std::vector<std::shared_ptr<Statement>>& stat
         }
     };
 
-    // With OMNISCRIPT_TIMINGS set, each phase reports how long it took.
+    // With OMOGISCRIPT_TIMINGS set, each phase reports how long it took.
     using Clock = std::chrono::steady_clock;
-    const bool timings = std::getenv("OMNISCRIPT_TIMINGS") != nullptr;
+    const bool timings = std::getenv("OMOGISCRIPT_TIMINGS") != nullptr;
     Clock::duration expressTime{}, irTime{};
     auto report = [&](const char* name, Clock::duration d) {
         if (!timings) return;
@@ -376,7 +376,7 @@ void LLVMJITBackend::execute(const std::vector<std::shared_ptr<Statement>>& stat
                                     "1. Increase the memory limit with `--heap-size [size]MB` (e.g., `--heap-size 1024MB`).\n"
                                     "2. Simplify your code by reducing large arrays or structs.\n"
                                     "3. Check for infinite loops or recursive functions that might consume too much memory.\n"
-                                    "See compiler options at: https://github.com/0m0g1/omniscript/blob/main/docs/compiler/Compiler.md";
+                                    "See compiler options at: https://github.com/omogiscript/omogiscript/blob/main/docs/compiler/Compiler.md";
             console.reportError(Console::ErrorType::RUNTIME_ERROR, message, suggestion);
             throw CompilationAborted("Compilation memory limit exceeded");
         }
@@ -428,9 +428,9 @@ void LLVMJITBackend::execute(const std::vector<std::shared_ptr<Statement>>& stat
     // Do not hand a broken module to the JIT.
     phaseStart = Clock::now();
     if (auto verifyTarget = irGen->getCurrentModule()) {
-        // Set OMNISCRIPT_DUMP_IR=path\to\file.ll to write the module out before it is verified.
+        // Set OMOGISCRIPT_DUMP_IR=path\to\file.ll to write the module out before it is verified.
         // A crash while verifying then leaves the IR behind so the bad function can be found.
-        if (const char* dumpPath = std::getenv("OMNISCRIPT_DUMP_IR")) {
+        if (const char* dumpPath = std::getenv("OMOGISCRIPT_DUMP_IR")) {
             std::error_code dumpEc;
             llvm::raw_fd_ostream dumpOut(dumpPath, dumpEc);
             if (!dumpEc) {
@@ -438,9 +438,9 @@ void LLVMJITBackend::execute(const std::vector<std::shared_ptr<Statement>>& stat
                 dumpOut.flush();
             }
         }
-        // Set OMNISCRIPT_VERIFY_TRACE=1 to verify one function at a time and print each name first.
+        // Set OMOGISCRIPT_VERIFY_TRACE=1 to verify one function at a time and print each name first.
         // If the verifier crashes, the last "[verify]" line names the function with the bad IR.
-        if (std::getenv("OMNISCRIPT_VERIFY_TRACE")) {
+        if (std::getenv("OMOGISCRIPT_VERIFY_TRACE")) {
             for (llvm::Function& fn : *verifyTarget) {
                 if (fn.isDeclaration()) continue;
                 llvm::errs() << "[verify] " << fn.getName() << "\n";
@@ -691,9 +691,9 @@ bool LLVMJITBackend::hasMainFunction() {
 }
 
 void LLVMJITBackend::executeFunction(const std::string& functionName, const Config& config) {
-    // Set OMNISCRIPT_TIMINGS=1 to print compile and run times separately (to stderr).
+    // Set OMOGISCRIPT_TIMINGS=1 to print compile and run times separately (to stderr).
     // LLJIT generates machine code during lookup(), so the lookup belongs to compile time.
-    const bool timings = std::getenv("OMNISCRIPT_TIMINGS") != nullptr;
+    const bool timings = std::getenv("OMOGISCRIPT_TIMINGS") != nullptr;
     auto codegenStart = std::chrono::steady_clock::now();
 
     auto symbol = jit->lookup(functionName);
@@ -746,7 +746,7 @@ void LLVMJITBackend::executeFunction(const std::string& functionName, const Conf
 
     // A script without a main: destroy its top-level objects now. (A main wrapper does this itself.)
     if (functionName == "__top_level__") {
-        if (auto dtors = jit->lookup("__omni_global_dtors")) {
+        if (auto dtors = jit->lookup("__omogi_global_dtors")) {
             dtors->toPtr<void()>()();
         } else {
             llvm::consumeError(dtors.takeError());
@@ -982,11 +982,11 @@ bool LLVMJITBackend::checkTimeLimit(const Config& config) {
                                 "1. Increase the time limit with `--max-compilation-time [seconds]` (e.g., `--max-compilation-time 30`).\n"
                                 "2. Simplify your code to reduce complexity (e.g., fewer nested structs or functions).\n"
                                 "3. Use `--parallel-jobs [n]` to speed up compilation with multiple threads.\n"
-                                "See compiler options at: https://omniscript.dev/docs";
+                                "See compiler options at: https://omogiscript.dev/docs";
         console.reportError(Console::ErrorType::RUNTIME_ERROR, message, suggestion);
         throw CompilationAborted("Compilation time limit exceeded");
     }
     return true;
 }
 
-} // namespace Omniscript
+} // namespace Omogiscript

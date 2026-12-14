@@ -7,7 +7,7 @@ $out  = Join-Path $here "out"
 New-Item -ItemType Directory -Force $out | Out-Null
 
 function Get-IR($name) {
-    $src = Join-Path $here "$name.os"
+    $src = Join-Path $here "$name.oms"
     $ll  = Join-Path $out "$name.ll"
     Remove-Item $ll -ErrorAction SilentlyContinue
     $text = (& $Os --emit-ir -O 0 -o $ll $src 2>&1 | Out-String)

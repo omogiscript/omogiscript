@@ -1,6 +1,6 @@
 # Add a package
 
-The **OmniScript** view in the Activity Bar has a **Packages** section that reads `omni.json`.
+The **OmogiScript** view in the Activity Bar has a **Packages** section that reads `omogi.json`.
 
 Add a dependency from GitHub, a local folder or a `.tar.gz` URL. Update, remove and publish from the same view.
 

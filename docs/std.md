@@ -439,7 +439,7 @@ _No documentation yet._
 
 Files and standard streams on top of C stdio.
 
-Text goes in as `char*` or `String*`; text comes out into a `String*` you own (see `String.os`).
+Text goes in as `char*` or `String*`; text comes out into a `String*` you own (see `String.oms`).
 Failure is reported with a `bool` return (`false` means failed, or end of file).
 There is no `defer` yet, so `close()` your files.
 
@@ -912,7 +912,7 @@ _No documentation yet._
 
 Text helpers over `char*` and `String`: split, join, pad, parse, escape, UTF-8, hex, URL and base64.
 
-Tier 3. Functions that build text append into a `String` you own (see `String.os`), so call
+Tier 3. Functions that build text append into a `String` you own (see `String.oms`), so call
 `free()` on it when you are done. Functions that can fail return `bool`.
 
 ### `function split(s: char*, sep: char*, out: L.List<Str.String>*) => bool`

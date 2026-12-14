@@ -1,24 +1,24 @@
 // src\Parser\ParseStatements.cpp
-#include <omniscript/Core/Core.h>
-#include <omniscript/Core/utils.h>
-#include <omniscript/Frontend/Lexer.h>
-#include <omniscript/Frontend/Tokens.h>
-#include <omniscript/Frontend/Parser.h>
-#include <omniscript/Statements/Statement.h>
-#include <omniscript/Semantic/Symboltable.h>
-#include <omniscript/omniscript_pch.h>
-#include <omniscript/Statements/AssignmentAndGetterStatements.h>
-#include <omniscript/Statements/DeleteStatement.h>
-#include <omniscript/Statements/DeferStatement.h>
-#include <omniscript/Statements/FunctionStatement.h>
-#include <omniscript/Statements/TryStatement.h>
-#include <omniscript/Statements/ControlFlowStatements.h>
-#include <omniscript/Statements/LiteralStatements.h>
-#include <omniscript/Statements/ClassConstructorStatement.h>
-#include <omniscript/Semantic/FunctionAttributes.h>
-#include <omniscript/Safety/SafeRegions.h>
+#include <omogiscript/Core/Core.h>
+#include <omogiscript/Core/utils.h>
+#include <omogiscript/Frontend/Lexer.h>
+#include <omogiscript/Frontend/Tokens.h>
+#include <omogiscript/Frontend/Parser.h>
+#include <omogiscript/Statements/Statement.h>
+#include <omogiscript/Semantic/Symboltable.h>
+#include <omogiscript/omogiscript_pch.h>
+#include <omogiscript/Statements/AssignmentAndGetterStatements.h>
+#include <omogiscript/Statements/DeleteStatement.h>
+#include <omogiscript/Statements/DeferStatement.h>
+#include <omogiscript/Statements/FunctionStatement.h>
+#include <omogiscript/Statements/TryStatement.h>
+#include <omogiscript/Statements/ControlFlowStatements.h>
+#include <omogiscript/Statements/LiteralStatements.h>
+#include <omogiscript/Statements/ClassConstructorStatement.h>
+#include <omogiscript/Semantic/FunctionAttributes.h>
+#include <omogiscript/Safety/SafeRegions.h>
 
-namespace Omniscript {
+namespace Omogiscript {
 // Parse a single statement
 std::shared_ptr<Statement> Parser::parseStatement(bool checkForTerminalChar) {
     FileSpan span;
@@ -175,7 +175,7 @@ std::shared_ptr<Statement> Parser::parseStatement(bool checkForTerminalChar) {
                 }
             }
             // `export "C" function name(...)`: the definition is also visible under its plain C name, for code
-            // outside OmniScript that looks a symbol up by name (Android's ANativeActivity_onCreate, C hosts).
+            // outside OmogiScript that looks a symbol up by name (Android's ANativeActivity_onCreate, C hosts).
             if (word == "export" && lexer.peekToken(1).getType() == TokenTypes::StringLiteral &&
                 lexer.peekToken(1).getValue() == "C" && lexer.peekToken(2).getType() == TokenTypes::Function) {
                 eat(TokenTypes::Identifier);      // export
@@ -594,7 +594,7 @@ std::shared_ptr<Statement> Parser::parseArena() {
     if (stmts.size() != 3) {
         REPORT_ERROR_WITH_SPAN(
             Console::SYNTAX_ERROR,
-            "Could not set up the arena '" + name + "' (is the Arena type available? import standard/1/Arena.os)",
+            "Could not set up the arena '" + name + "' (is the Arena type available? import standard/1/Arena.oms)",
             errorSpanAtCurrentToken()
         );
         return nullptr;
@@ -607,4 +607,4 @@ std::shared_ptr<Statement> Parser::parseArena() {
     return block;
 }
 
-} // namespace Omniscript
+} // namespace Omogiscript

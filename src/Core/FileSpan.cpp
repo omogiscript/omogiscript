@@ -1,7 +1,7 @@
 // core.cpp
-#include <omniscript/Core/FileSpan.h>
+#include <omogiscript/Core/FileSpan.h>
 
-namespace Omniscript {
+namespace Omogiscript {
 // filePosition method definitions
 FileSpan currentSpan;
 

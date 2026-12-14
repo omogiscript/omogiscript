@@ -1,10 +1,10 @@
 <#
 .SYNOPSIS
-  Lists places in OmniScript (.os) source that another safety check could cover.
+  Lists places in OmogiScript (.oms) source that another safety check could cover.
 
 .DESCRIPTION
   Array bounds, `.value` null checks and enum-match checks already exist in --safety-check, so they are
-  not scanned here. This looks for the other classes in OMNISCRIPT_SAFETY_CONTEXT.txt: divide/modulo,
+  not scanned here. This looks for the other classes in OMOGISCRIPT_SAFETY_CONTEXT.txt: divide/modulo,
   shifts, narrowing casts, pointer use, uninitialised variables, escaping locals, overflow hot spots,
   leaks, swallowed errors, huge stack arrays, dead code.
 
@@ -23,7 +23,7 @@ param(
     [string[]]$Only = @(),
     [switch]$IncludeStd,
     [switch]$List,
-    [string]$Out = ".omniscript\safety-scan.txt",
+    [string]$Out = ".omogiscript\safety-scan.txt",
     [switch]$NoCopy
 )
 
@@ -59,10 +59,10 @@ foreach ($o in $Only) { if ($known -notcontains $o) { throw "Unknown class '$o'.
 function Want([string]$id) { return ($Only.Count -eq 0) -or ($Only -contains $id) }
 
 $root = (Resolve-Path -LiteralPath $Path).Path
-$skipDir = '[\\/](\.git|\.omni|\.omniscript|bin|obj|node_modules)[\\/]'
-$files = Get-ChildItem -LiteralPath $root -Recurse -File -Filter *.os |
+$skipDir = '[\\/](\.git|\.omogi|\.omogiscript|bin|obj|node_modules)[\\/]'
+$files = Get-ChildItem -LiteralPath $root -Recurse -File -Filter *.oms |
     Where-Object { ($_.FullName -notmatch $skipDir) -and ($IncludeStd -or $_.FullName -notmatch '[\\/]standard[\\/]') }
-if (-not $files) { Write-Host "No .os files under $root (use -IncludeStd to scan standard/)."; return }
+if (-not $files) { Write-Host "No .oms files under $root (use -IncludeStd to scan standard/)."; return }
 
 # ---- source text helpers ----------------------------------------------------------------------
 

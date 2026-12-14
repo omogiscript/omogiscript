@@ -1,5 +1,5 @@
 # 1. Compile to an object file
-& $os --target windows --entry efi_main --emit-object -O 0 -o "$dir\hello_os.obj" "$dir\hello_os.os"
+& $os --target windows --entry efi_main --emit-object -O 0 -o "$dir\hello_os.obj" "$dir\hello_os.oms"
 
 # 2. Check there is no U ___chkstk_ms / __chkstk and efi_main is plain
 llvm-nm "$dir\hello_os.obj"

@@ -2,9 +2,9 @@
 // Shared includes and file-local helpers for the CHeaderParser.cpp split.
 // Private to these files: include it only from the .cpp files next to it.
 #pragma once
-// engine/src/omniscript/extern/CHeaderParser.cpp
+// engine/src/omogiscript/extern/CHeaderParser.cpp
 //
-// C and C++ header parser for OmniScript's `extern` FFI system.
+// C and C++ header parser for OmogiScript's `extern` FFI system.
 //
 // Handles:
 //   C:
@@ -21,7 +21,7 @@
 //     'using' type aliases, inline variables, constexpr, default arguments,
 //     rvalue references (&&), deleted/defaulted functions (skipped).
 
-#include <omniscript/extern/CHeaderParser.h>
+#include <omogiscript/extern/CHeaderParser.h>
 
 #include <algorithm>
 #include <cassert>
@@ -33,7 +33,7 @@
 #include <sstream>
 #include <unordered_map>
 
-namespace Omniscript {
+namespace Omogiscript {
 namespace extern_support {
 
 // =============================================================================
@@ -594,4 +594,4 @@ static void resolveTypeNames(CHeaderResult& r) {
 static std::string ind(int n) { return std::string(static_cast<std::size_t>(n * 2), ' '); }
 
 } // namespace extern_support
-} // namespace Omniscript
+} // namespace Omogiscript

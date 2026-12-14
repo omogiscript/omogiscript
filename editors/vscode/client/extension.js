@@ -11,11 +11,11 @@ function activate(context) {
     debug: { module: serverModule, transport: TransportKind.ipc, options: { execArgv: ['--nolazy', '--inspect=6009'] } }
   };
   const clientOptions = {
-    documentSelector: [{ scheme: 'file', language: 'omniscript' }],
-    synchronize: { configurationSection: 'omniscript' }
+    documentSelector: [{ scheme: 'file', language: 'omogiscript' }],
+    synchronize: { configurationSection: 'omogiscript' }
   };
 
-  client = new LanguageClient('omniLangServer', 'OmniScript Language Server', serverOptions, clientOptions);
+  client = new LanguageClient('omogiLangServer', 'OmogiScript Language Server', serverOptions, clientOptions);
   client.start();
   context.subscriptions.push({ dispose: () => client && client.stop() });
 }

@@ -1,20 +1,20 @@
-#include <omniscript/Statements/Statement.h>
-#include <omniscript/Statements/AccessStatements.h>
-#include <omniscript/Statements/CallableStatement.h>
-#include <omniscript/Statements/AssignmentAndGetterStatements.h>
+#include <omogiscript/Statements/Statement.h>
+#include <omogiscript/Statements/AccessStatements.h>
+#include <omogiscript/Statements/CallableStatement.h>
+#include <omogiscript/Statements/AssignmentAndGetterStatements.h>
 
-#include <omniscript/Expressions/ClassExpression.h>
-#include <omniscript/Expressions/StructExpression.h>
-#include <omniscript/Expressions/AccessExpressions.h>
-#include <omniscript/Expressions/AssignmentExpression.h>
-#include <omniscript/Expressions/VariableAccessExpression.h>
+#include <omogiscript/Expressions/ClassExpression.h>
+#include <omogiscript/Expressions/StructExpression.h>
+#include <omogiscript/Expressions/AccessExpressions.h>
+#include <omogiscript/Expressions/AssignmentExpression.h>
+#include <omogiscript/Expressions/VariableAccessExpression.h>
 
-#include <omniscript/Core/Core.h>
-#include <omniscript/Core/utils.h>
-#include <omniscript/omniscript_pch.h>
-#include <omniscript/Semantic/Symboltable.h>
+#include <omogiscript/Core/Core.h>
+#include <omogiscript/Core/utils.h>
+#include <omogiscript/omogiscript_pch.h>
+#include <omogiscript/Semantic/Symboltable.h>
 
-namespace Omniscript {
+namespace Omogiscript {
 
 ArrowAccess::ArrowAccess(std::shared_ptr<Statement> ptr, const std::string& member) 
     : pointer(ptr) {
@@ -315,4 +315,4 @@ std::string ArrowAccess::formatError(const std::string& msg) const {
     return "Error in '" + toString() + "'.\n" + msg;
 }
 
-} // namespace Omniscript
+} // namespace Omogiscript

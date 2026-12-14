@@ -1,7 +1,7 @@
-#include <omniscript/Core/Console.h>
-#include <omniscript/Diagnostics/FixSuggestions.h>
-#include <omniscript/Safety/SafeRegions.h>
-#include <omniscript/Diagnostics/WarningRange.h>
+#include <omogiscript/Core/Console.h>
+#include <omogiscript/Diagnostics/FixSuggestions.h>
+#include <omogiscript/Safety/SafeRegions.h>
+#include <omogiscript/Diagnostics/WarningRange.h>
 #include <filesystem>
 #include <map>
 #include <cstdarg>
@@ -16,7 +16,7 @@
 #include <algorithm>
 #include <regex>
 
-namespace Omniscript {
+namespace Omogiscript {
 
 namespace {
 // A default-constructed FileSpan holds the max value in every field; never print that as a location.
@@ -370,10 +370,10 @@ bool Console::shouldDisplay(const std::string& key, bool isError) {
 }
 
 // Diagnostics are built from the compiler's internal type names (`Int32`, `* Char`, `Char*`). A beginner wrote
-// `int` and `char*`, so show those. Set OMNISCRIPT_RAW_TYPE_NAMES=1 to see the internal names again (for example
+// `int` and `char*`, so show those. Set OMOGISCRIPT_RAW_TYPE_NAMES=1 to see the internal names again (for example
 // when a test compares message text).
 static std::string tidyDiagnosticText(const std::string& in) {
-    static const bool raw = std::getenv("OMNISCRIPT_RAW_TYPE_NAMES") != nullptr;
+    static const bool raw = std::getenv("OMOGISCRIPT_RAW_TYPE_NAMES") != nullptr;
     if (raw || in.empty()) return in;
 
     std::string text = in;
@@ -383,7 +383,7 @@ static std::string tidyDiagnosticText(const std::string& in) {
         static const std::regex fakeMethod("[^\\n]*Conversion method: `value\\.to_[^\\n]*\\n?");
         text = std::regex_replace(text, fakeMethod, "");
     }
-    // `(T)value` is C syntax; OmniScript writes `value as T`.
+    // `(T)value` is C syntax; OmogiScript writes `value as T`.
     {
         static const std::regex cCast("`\\(([^()`]+)\\)value`");
         text = std::regex_replace(text, cCast, "`value as $1`");
@@ -507,8 +507,8 @@ void Console::writeSafetyReport() {
     for (const auto& finding : safetyFindings) ++counts[finding.first];
 
     std::error_code ec;
-    std::filesystem::create_directories(".omniscript", ec);
-    const std::filesystem::path path = std::filesystem::path(".omniscript") / "safety-report.txt";
+    std::filesystem::create_directories(".omogiscript", ec);
+    const std::filesystem::path path = std::filesystem::path(".omogiscript") / "safety-report.txt";
     std::ofstream out(path, std::ios::trunc);
     for (const auto& group : counts) {
         out << "== " << group.first << " (" << group.second << ") ==\n";
@@ -602,12 +602,12 @@ void Console::addDiagnosticNote(const std::string& note) {
 
 void Console::writeToLogFile(const std::string& content) const {
     if (debugFile.is_open()) debugFile.flush();   // an error is the moment the debug log matters most
-    // Tooling (the VS Code extension lints on every save) sets OMNISCRIPT_NO_ERROR_LOG=1 so that
-    // those runs do not keep appending to omniscript_errors.log in the working directory.
-    if (const char* off = std::getenv("OMNISCRIPT_NO_ERROR_LOG"); off && *off && std::string_view(off) != "0") return;
-    // OMNISCRIPT_ERROR_LOG=<path> redirects the log (the VS Code extension uses it to keep one log per run in .omniscript/logs).
-    std::string logPath = errorLogPath.empty() ? "omniscript_errors.log" : errorLogPath;
-    if (const char* p = std::getenv("OMNISCRIPT_ERROR_LOG"); p && *p) logPath = p;
+    // Tooling (the VS Code extension lints on every save) sets OMOGISCRIPT_NO_ERROR_LOG=1 so that
+    // those runs do not keep appending to omogiscript_errors.log in the working directory.
+    if (const char* off = std::getenv("OMOGISCRIPT_NO_ERROR_LOG"); off && *off && std::string_view(off) != "0") return;
+    // OMOGISCRIPT_ERROR_LOG=<path> redirects the log (the VS Code extension uses it to keep one log per run in .omogiscript/logs).
+    std::string logPath = errorLogPath.empty() ? "omogiscript_errors.log" : errorLogPath;
+    if (const char* p = std::getenv("OMOGISCRIPT_ERROR_LOG"); p && *p) logPath = p;
     std::ofstream logFile(logPath, std::ios::app);
     if (logFile.is_open()) {
         auto now = std::chrono::system_clock::now();
@@ -643,4 +643,4 @@ void Console::clear() {
 
 Console::Console(bool debugEnabled) : debugEnabled(debugEnabled) {}
 
-} // namespace Omniscript
+} // namespace Omogiscript

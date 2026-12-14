@@ -1,12 +1,12 @@
 // client/run.js
 // Run / build / debug / UEFI commands, executed as VS Code tasks (output in the terminal panel).
-// Engine rule (Engine.cpp): options go BEFORE the .os file; everything after the file is passed to the script.
+// Engine rule (Engine.cpp): options go BEFORE the .oms file; everything after the file is passed to the script.
 const vscode = require('vscode');
 const fs = require('fs');
 const path = require('path');
 const engineLib = require('../shared/engine');   // shared/engine.js: same lookup as the language server
 
-const cfg = () => vscode.workspace.getConfiguration('omniscript');
+const cfg = () => vscode.workspace.getConfiguration('omogiscript');
 const same = (a, b) => path.resolve(a).toLowerCase() === path.resolve(b).toLowerCase();
 
 // ---------------------------------------------------------------- engine + working folder
@@ -27,7 +27,7 @@ async function engineStatus(wsRoot) {
   return { res, info, text: engineLib.statusText(res, info) };
 }
 
-// One place to fix a missing engine: pick the exe, store it in omniscript.enginePath.
+// One place to fix a missing engine: pick the exe, store it in omogiscript.enginePath.
 async function selectEngine() {
   const r = await vscode.window.showOpenDialog({
     canSelectMany: false, openLabel: 'Use this engine',
@@ -62,7 +62,7 @@ function includersOf(file, root) {
   let dir = path.dirname(file);
   for (let up = 0; up < 5; up++) {
     let names = [];
-    try { names = fs.readdirSync(dir).filter(n => /\.os$/i.test(n)); } catch (e) { break; }
+    try { names = fs.readdirSync(dir).filter(n => /\.oms$/i.test(n)); } catch (e) { break; }
     const out = [];
     for (const n of names) {
       const other = path.join(dir, n);
@@ -72,7 +72,7 @@ function includersOf(file, root) {
       const re = /^\s*include\s*"([^"]+)"/gm;
       let m;
       while ((m = re.exec(t))) {
-        if ([root, dir].some(base => { const p = path.resolve(base, m[1]); return same(p, file) || same(p + '.os', file); })) { out.push(other); break; }
+        if ([root, dir].some(base => { const p = path.resolve(base, m[1]); return same(p, file) || same(p + '.oms', file); })) { out.push(other); break; }
       }
     }
     if (out.length) return out;
@@ -83,7 +83,7 @@ function includersOf(file, root) {
   return [];
 }
 
-// The file to hand to the engine: `// @entry x.os`, else the single sibling that includes this file (up to 4 levels).
+// The file to hand to the engine: `// @entry x.oms`, else the single sibling that includes this file (up to 4 levels).
 function entryFor(file, text, wsRoot) {
   const d = directives(text);
   if (d.entry) {
@@ -105,7 +105,7 @@ function entryFor(file, text, wsRoot) {
 }
 
 
-// The Debug build is the only one that writes --debug logs. Looks at: omniscript.debugEnginePath, the Debug-* sibling of
+// The Debug build is the only one that writes --debug logs. Looks at: omogiscript.debugEnginePath, the Debug-* sibling of
 // the configured release engine, then bin/Debug-*/Osengine.exe above the workspace.
 function resolveDebugEngine(wsRoot) {
   return engineLib.findDebugEngine({
@@ -123,7 +123,7 @@ function hasDebugEngine(doc) {
   return !!wsRoot && !!resolveDebugEngine(wsRoot);
 }
 function updateDebugContext() {
-  vscode.commands.executeCommand('setContext', 'omniscript.hasDebugEngine', hasDebugEngine());
+  vscode.commands.executeCommand('setContext', 'omogiscript.hasDebugEngine', hasDebugEngine());
 }
 
 async function askForDebugEngine(wsRoot) {
@@ -147,28 +147,28 @@ async function askForDebugEngine(wsRoot) {
 // ---------------------------------------------------------------- debug logs
 // --debug logging is done by the engine (Debug build): it writes <folder>/<entry>.<stamp>.debug.log, never overwrites or
 // deletes anything, adds a .gitignore, and prints `[debug] log: <path>` in the terminal. The run stays a normal terminal task,
-// so the script's own output and stdin work as usual. Default folder: <engine root>/.omniscript/logs. Override: omniscript.debugLogDir
+// so the script's own output and stdin work as usual. Default folder: <engine root>/.omogiscript/logs. Override: omogiscript.debugLogDir
 // (passed to the engine as --log-dir).
-const channel = vscode.window.createOutputChannel('OmniScript');   // also handed to debug.js
+const channel = vscode.window.createOutputChannel('OmogiScript');   // also handed to debug.js
 
 function logDirFor(cwd) {
   const custom = cfg().get('debugLogDir', '');
-  return custom ? (path.isAbsolute(custom) ? custom : path.resolve(cwd, custom)) : path.join(cwd, '.omniscript', 'logs');
+  return custom ? (path.isAbsolute(custom) ? custom : path.resolve(cwd, custom)) : path.join(cwd, '.omogiscript', 'logs');
 }
 
-// Normal (non-debug) runs: the engine only appends errors to ./omniscript_errors.log, so point that at a per-run file in the logs folder.
+// Normal (non-debug) runs: the engine only appends errors to ./omogiscript_errors.log, so point that at a per-run file in the logs folder.
 function errorLogFor(cwd, entry) {
   const dir = logDirFor(cwd);
   try {
     fs.mkdirSync(dir, { recursive: true });
-    const root = path.dirname(dir) === path.join(cwd, '.omniscript') ? path.join(cwd, '.omniscript') : dir;
+    const root = path.dirname(dir) === path.join(cwd, '.omogiscript') ? path.join(cwd, '.omogiscript') : dir;
     const gi = path.join(root, '.gitignore');
     if (!fs.existsSync(gi)) fs.writeFileSync(gi, '*\n');
   } catch (e) { /* the engine reports an unwritable folder */ }
   const d = new Date();
   const p2 = n => String(n).padStart(2, '0');
   const stamp = `${d.getFullYear()}${p2(d.getMonth() + 1)}${p2(d.getDate())}-${p2(d.getHours())}${p2(d.getMinutes())}${p2(d.getSeconds())}`;
-  const base = path.basename(entry).replace(/[^\w.-]/g, '_').replace(/\.os$/i, '');
+  const base = path.basename(entry).replace(/[^\w.-]/g, '_').replace(/\.oms$/i, '');
   return path.join(dir, `${base}.${stamp}.errors.log`);
 }
 
@@ -177,11 +177,11 @@ function errorLogFor(cwd, entry) {
 const MODES = {
   run:        { label: '$(play) Run (JIT)',                         opts: () => ['--execute'] },
   safety:     { label: '$(shield) Safety check (--safety-check)',     opts: () => ['--safety-check'] },
-  runDebug:   { debug: true, label: '$(debug-alt) Run with --debug (Debug engine, log file in .omniscript/logs)', opts: () => ['--debug', '--execute'] },
+  runDebug:   { debug: true, label: '$(debug-alt) Run with --debug (Debug engine, log file in .omogiscript/logs)', opts: () => ['--debug', '--execute'] },
   build:      { label: '$(package) Build executable (AOT)',         opts: () => ['--make'] },
   buildRun:   { thenRun: true, label: '$(run-all) Build and run (AOT)', opts: () => ['--make'] },
   buildDebug: { debug: true, label: '$(bug) Build executable with --debug (log to file)', opts: () => ['--debug', '--make'] },
-  dry:        { label: '$(check) Compile only (--dry)',             opts: () => ['--dry', '-o', path.join(require('os').tmpdir(), 'omniscript-lint', 'check.out')] },
+  dry:        { label: '$(check) Compile only (--dry)',             opts: () => ['--dry', '-o', path.join(require('os').tmpdir(), 'omogiscript-lint', 'check.out')] },
   uefi:       { label: '$(vm) Build UEFI + boot in QEMU',           opts: () => ['--target', 'uefi', '--make', '--run', ...uefiTools()] },
   androidBuild: { android: true, label: '$(device-mobile) Build Android APK', opts: () => ['--target', 'android', ...androidOpts()] },
   androidRun:   { android: true, label: '$(device-mobile) Run on Android phone', opts: () => ['--target', 'android', '--run', ...androidOpts()] },
@@ -202,7 +202,7 @@ function androidOpts() {
 // Show the Android lenses only for programs that can be an Android app: a Canvas/App/GUI program, or an entry marked `@lint-args --target android`.
 function looksAndroid(text) {
   if (/^\s*\/\/\s*@lint-args\b[^\n]*--target\s+android\b/m.test(text)) return true;
-  return /standard\/1\/(?:Canvas|App|OpenGL|Ui)\.os|platform\/android/.test(text);
+  return /standard\/1\/(?:Canvas|App|OpenGL|Ui)\.oms|platform\/android/.test(text);
 }
 
 function uefiTools() {
@@ -254,7 +254,7 @@ function specOpts(spec) {
 function specLabel(spec) {
   if (spec.preset) return `Build: ${spec.preset}`;
   if (spec.args) return 'Build (custom args)';
-  const t = TARGET_OS.find(x => x.os === spec.target);
+  const t = TARGET_OS.find(x => x.oms === spec.target);
   return `Build for ${t ? t.label : spec.target}${spec.arch ? ' ' + spec.arch : ''}`;
 }
 
@@ -268,7 +268,7 @@ async function ensureAndroidTools(eng, cwd, opts) {
   if (['ANDROID_NDK_HOME', 'ANDROID_NDK_ROOT', 'ANDROID_NDK', 'ANDROID_HOME', 'ANDROID_SDK_ROOT'].some(v => process.env[v])) return true;
   const setup = 'Run --setup android', pick = 'Select NDK folder...', anyway = 'Build anyway';
   const choice = await vscode.window.showWarningMessage(
-    'No Android NDK was found (no omniscript.toolchain, no ANDROID_NDK_HOME). The engine may still have one installed by --setup android.',
+    'No Android NDK was found (no omogiscript.toolchain, no ANDROID_NDK_HOME). The engine may still have one installed by --setup android.',
     setup, pick, anyway);
   if (choice === anyway) return true;
   if (choice === setup) { await startTask('Set up android tools', eng.exe, ['--setup', 'android'], cwd); return false; }
@@ -283,7 +283,7 @@ async function ensureAndroidTools(eng, cwd, opts) {
 }
 
 async function pickTarget() {
-  const last = extState && extState.get('omniscript.lastTarget');
+  const last = extState && extState.get('omogiscript.lastTarget');
   const items = [];
   const lastItem = last && (last.preset || last.target) ? { label: '$(history) ' + specLabel(last), description: 'last used', spec: last } : null;
   if (lastItem) items.push(lastItem);
@@ -293,7 +293,7 @@ async function pickTarget() {
     for (const p of ps) items.push({ label: '$(star) ' + p.name, description: p.args.join(' '), spec: { preset: p.name } });
   }
   items.push({ label: 'Targets', kind: vscode.QuickPickItemKind.Separator });
-  for (const t of TARGET_OS) items.push({ label: t.label, description: t.detail, spec: { target: t.os }, ask: t.os !== 'uefi' && t.os !== 'wasm' });
+  for (const t of TARGET_OS) items.push({ label: t.label, description: t.detail, spec: { target: t.oms }, ask: t.oms !== 'uefi' && t.oms !== 'wasm' });
   const picked = await vscode.window.showQuickPick(items, { placeHolder: 'Build the current file for which target?', matchOnDescription: true });
   if (!picked) return null;
   let spec = picked.spec;
@@ -304,7 +304,7 @@ async function pickTarget() {
     if (!a) return null;
     spec = { target: spec.target, arch: a.arch };
   }
-  if (extState) await extState.update('omniscript.lastTarget', spec);
+  if (extState) await extState.update('omogiscript.lastTarget', spec);
   return spec;
 }
 
@@ -329,10 +329,10 @@ async function setupTools() {
   }
   const folder = (vscode.workspace.workspaceFolders || [])[0];
   const wsRoot = folder ? folder.uri.fsPath : process.cwd();
-  await startTask('OmniScript ' + t.label, resolveEngine(wsRoot).exe, t.args, cfg().get('engineRoot', '') || wsRoot);
+  await startTask('OmogiScript ' + t.label, resolveEngine(wsRoot).exe, t.args, cfg().get('engineRoot', '') || wsRoot);
 }
 
-// Tasks: every preset is offered, and tasks.json may say { "type": "omniscript", "preset": "..." } or { "target": "android", "arch": "arm64" }.
+// Tasks: every preset is offered, and tasks.json may say { "type": "omogiscript", "preset": "..." } or { "target": "android", "arch": "arm64" }.
 function taskFor(def, fileArg) {
   const opts = specOpts(def);
   if (!opts) return undefined;
@@ -342,7 +342,7 @@ function taskFor(def, fileArg) {
   const tc = cfg().get('toolchain', '');
   const q = x => ({ value: x, quoting: vscode.ShellQuoting.Strong });
   const args = [...(tc && !opts.includes('--toolchain') ? ['--toolchain', tc] : []), ...cfg().get('runArgs', []), ...opts, def.file || fileArg || '${file}'];
-  return new vscode.Task(def, folder || vscode.TaskScope.Workspace, specLabel(def), 'omniscript',
+  return new vscode.Task(def, folder || vscode.TaskScope.Workspace, specLabel(def), 'omogiscript',
     new vscode.ShellExecution(q(resolveEngine(wsRoot).exe), args.map(q), { cwd }));
 }
 
@@ -350,11 +350,11 @@ const taskProvider = {
   provideTasks() {
     const e = vscode.window.activeTextEditor;
     let fileArg;
-    if (e && e.document.languageId === 'omniscript' && e.document.uri.scheme === 'file') {
+    if (e && e.document.languageId === 'omogiscript' && e.document.uri.scheme === 'file') {
       const wsRoot = workspaceFolderFor(e.document);
       fileArg = entryFor(e.document.uri.fsPath, e.document.getText(), wsRoot);
     }
-    return presets().map(p => taskFor({ type: 'omniscript', preset: p.name }, fileArg)).filter(Boolean);
+    return presets().map(p => taskFor({ type: 'omogiscript', preset: p.name }, fileArg)).filter(Boolean);
   },
   resolveTask(task) {
     const d = task.definition;
@@ -365,7 +365,7 @@ const taskProvider = {
 
 // ---------------------------------------------------------------- execution
 function stopRunning() {
-  for (const e of vscode.tasks.taskExecutions) if (e.task.source === 'omniscript') e.terminate();
+  for (const e of vscode.tasks.taskExecutions) if (e.task.source === 'omogiscript') e.terminate();
 }
 
 // Start the built program once the build task succeeds. A failed or stopped build runs nothing.
@@ -379,7 +379,7 @@ function runWhenBuilt(build, exe, cwd) {
 
 function startTask(label, exe, args, cwd, env, clear = true) {
   const q = s => ({ value: s, quoting: vscode.ShellQuoting.Strong });
-  const task = new vscode.Task({ type: 'omniscript' }, vscode.TaskScope.Workspace, label, 'omniscript',
+  const task = new vscode.Task({ type: 'omogiscript' }, vscode.TaskScope.Workspace, label, 'omogiscript',
     new vscode.ShellExecution(q(exe), args.map(q), { cwd, env }));
   task.presentationOptions = { reveal: vscode.TaskRevealKind.Always, panel: vscode.TaskPanelKind.Shared, clear, focus: false, showReuseMessage: false };
   return vscode.tasks.executeTask(task);
@@ -387,8 +387,8 @@ function startTask(label, exe, args, cwd, env, clear = true) {
 
 async function runMode(modeKey) {   // a MODES key, or a mode object { label, opts, android? }
   const editor = vscode.window.activeTextEditor;
-  if (!editor || editor.document.languageId !== 'omniscript') {
-    vscode.window.showWarningMessage('Open an OmniScript (.os) file first.');
+  if (!editor || editor.document.languageId !== 'omogiscript') {
+    vscode.window.showWarningMessage('Open an OmogiScript (.oms) file first.');
     return;
   }
   const doc = editor.document;
@@ -444,7 +444,7 @@ async function runMode(modeKey) {   // a MODES key, or a mode object { label, op
     const dirArgs = cfg().get('debugLogDir', '') ? ['--log-dir', logDirFor(cwd)] : [];
     await startTask(title, eng.exe, [...dirArgs, ...args], cwd);
   } else {
-    const execution = await startTask(title, eng.exe, args.filter(a => a !== '--debug'), cwd, { OMNISCRIPT_ERROR_LOG: errorLogFor(cwd, entry) });
+    const execution = await startTask(title, eng.exe, args.filter(a => a !== '--debug'), cwd, { OMOGISCRIPT_ERROR_LOG: errorLogFor(cwd, entry) });
     if (outExe) runWhenBuilt(execution, outExe, cwd);
   }
 }
@@ -453,19 +453,19 @@ function activate(context) {
   extState = context.workspaceState;
   updateDebugContext();
   for (const key of Object.keys(MODES)) {
-    context.subscriptions.push(vscode.commands.registerCommand('omniscript.' + key, () => runMode(key)));
+    context.subscriptions.push(vscode.commands.registerCommand('omogiscript.' + key, () => runMode(key)));
   }
-  context.subscriptions.push(vscode.commands.registerCommand('omniscript.stop', stopRunning));
+  context.subscriptions.push(vscode.commands.registerCommand('omogiscript.stop', stopRunning));
   context.subscriptions.push(
-    vscode.commands.registerCommand('omniscript.buildTarget', async () => buildSpec(await pickTarget())),
-    vscode.commands.registerCommand('omniscript.buildLastTarget', async () => {
-      const last = extState.get('omniscript.lastTarget');
+    vscode.commands.registerCommand('omogiscript.buildTarget', async () => buildSpec(await pickTarget())),
+    vscode.commands.registerCommand('omogiscript.buildLastTarget', async () => {
+      const last = extState.get('omogiscript.lastTarget');
       if (last) await buildSpec(last); else await buildSpec(await pickTarget());
     }),
-    vscode.commands.registerCommand('omniscript.setup', setupTools),
-    vscode.tasks.registerTaskProvider('omniscript', taskProvider)
+    vscode.commands.registerCommand('omogiscript.setup', setupTools),
+    vscode.tasks.registerTaskProvider('omogiscript', taskProvider)
   );
-  context.subscriptions.push(vscode.commands.registerCommand('omniscript.openLogs', async () => {
+  context.subscriptions.push(vscode.commands.registerCommand('omogiscript.openLogs', async () => {
     const e = vscode.window.activeTextEditor;
     const ws = e ? workspaceFolderFor(e.document) : ((vscode.workspace.workspaceFolders || [])[0] || {}).uri?.fsPath;
     if (!ws) return;
@@ -474,10 +474,10 @@ function activate(context) {
     if (!fs.existsSync(dir)) { vscode.window.showInformationMessage('No logs yet: ' + dir); return; }
     vscode.commands.executeCommand('revealFileInOS', vscode.Uri.file(dir));
   }));
-  context.subscriptions.push(vscode.commands.registerCommand('omniscript.pick', async () => {
+  context.subscriptions.push(vscode.commands.registerCommand('omogiscript.pick', async () => {
     const picked = await vscode.window.showQuickPick(
       [...Object.entries(MODES).filter(([, m]) => !m.debug || hasDebugEngine()).map(([key, m]) => ({ label: m.label, key })), { label: '$(globe) Build for target...', key: '__target' }],
-      { placeHolder: 'OmniScript: run or build the current file' });
+      { placeHolder: 'OmogiScript: run or build the current file' });
     if (!picked) return;
     if (picked.key === '__target') buildSpec(await pickTarget()); else runMode(picked.key);
   }));
@@ -485,17 +485,17 @@ function activate(context) {
   // Code lens above `function main(` / `function efi_main(`: Run, Run with --debug (UEFI entry: Build and boot).
   const lensEmitter = new vscode.EventEmitter();
   context.subscriptions.push(
-    vscode.commands.registerCommand('omniscript.toggleSafetyHints', () => cfg().update('safetyHints', !cfg().get('safetyHints', true),
+    vscode.commands.registerCommand('omogiscript.toggleSafetyHints', () => cfg().update('safetyHints', !cfg().get('safetyHints', true),
       vscode.workspace.workspaceFolders ? vscode.ConfigurationTarget.Workspace : vscode.ConfigurationTarget.Global)),
-    vscode.commands.registerCommand('omniscript.lensRun', async (uri, key) => {
+    vscode.commands.registerCommand('omogiscript.lensRun', async (uri, key) => {
       const doc = await vscode.workspace.openTextDocument(uri);
       await vscode.window.showTextDocument(doc, { preserveFocus: false });
       runMode(key);
     }),
-    vscode.workspace.onDidChangeConfiguration(e => { if (['codeLens', 'codeLensActions', 'safetyHints', 'enginePath', 'debugEnginePath'].some(k => e.affectsConfiguration('omniscript.' + k))) lensEmitter.fire(); }),
+    vscode.workspace.onDidChangeConfiguration(e => { if (['codeLens', 'codeLensActions', 'safetyHints', 'enginePath', 'debugEnginePath'].some(k => e.affectsConfiguration('omogiscript.' + k))) lensEmitter.fire(); }),
     // Re-check on editor switch, so a Debug build made while VS Code is open shows up.
     vscode.window.onDidChangeActiveTextEditor(() => { updateDebugContext(); lensEmitter.fire(); }),
-    vscode.languages.registerCodeLensProvider({ language: 'omniscript', scheme: 'file' }, {
+    vscode.languages.registerCodeLensProvider({ language: 'omogiscript', scheme: 'file' }, {
       onDidChangeCodeLenses: lensEmitter.event,
       provideCodeLenses(document) {
         if (!cfg().get('codeLens', true)) return [];
@@ -505,7 +505,7 @@ function activate(context) {
           const m = re.exec(document.lineAt(i).text);
           if (!m) continue;
           const range = new vscode.Range(i, 0, i, 0);
-          const mk = (title, key) => new vscode.CodeLens(range, { title, command: 'omniscript.lensRun', arguments: [document.uri, key] });
+          const mk = (title, key) => new vscode.CodeLens(range, { title, command: 'omogiscript.lensRun', arguments: [document.uri, key] });
           if (m[1] === 'efi_main') lenses.push(mk('$(vm) Build UEFI and boot', 'uefi'), mk('$(package) Build UEFI only', 'uefiBuild'));
           else {
             const hints = cfg().get('safetyHints', true);
@@ -514,12 +514,12 @@ function activate(context) {
               build: mk('$(package) Build', 'build'),
               buildRun: mk('$(run-all) Build and run', 'buildRun'),
               safety: mk('$(shield) Safety check', 'safety'),
-              hints: new vscode.CodeLens(range, { title: `$(lightbulb) Hints: ${hints ? 'on' : 'off'}`, command: 'omniscript.toggleSafetyHints' }),
+              hints: new vscode.CodeLens(range, { title: `$(lightbulb) Hints: ${hints ? 'on' : 'off'}`, command: 'omogiscript.toggleSafetyHints' }),
               runDebug: hasDebugEngine(document) ? mk('$(debug-alt) Run with --debug', 'runDebug') : null,
               androidRun: looksAndroid(document.getText()) ? mk('$(device-mobile) Run on Android', 'androidRun') : null,
               androidBuild: looksAndroid(document.getText()) ? mk('$(device-mobile) Build APK', 'androidBuild') : null,
               dry: mk('$(check) Check (--dry)', 'dry'),
-              debug: new vscode.CodeLens(range, { title: '$(debug) Debug', command: 'omniscript.lensDebug', arguments: [document.uri, 'aot'] })
+              debug: new vscode.CodeLens(range, { title: '$(debug) Debug', command: 'omogiscript.lensDebug', arguments: [document.uri, 'aot'] })
             };
             for (const key of cfg().get('codeLensActions', ['run', 'build', 'buildRun', 'runDebug', 'androidRun', 'safety', 'hints'])) if (all[key]) lenses.push(all[key]);
           }
@@ -533,27 +533,27 @@ function activate(context) {
   let seq = 0;
   const refresh = async () => {
     const e = vscode.window.activeTextEditor;
-    if (!e || e.document.languageId !== 'omniscript') { item.hide(); return; }
+    if (!e || e.document.languageId !== 'omogiscript') { item.hide(); return; }
     const mine = ++seq;
     const st = await engineStatus(workspaceFolderFor(e.document));
     if (mine !== seq) return;
     if (!st.res.found) {
       item.text = '$(warning) Osengine: not found';
       item.tooltip = engineLib.searchedMessage(st.res) + '\nClick to select Osengine.exe.';
-      item.command = 'omniscript.selectEngine';
+      item.command = 'omogiscript.selectEngine';
     } else {
       item.text = '$(play) ' + st.text;
       item.tooltip = st.res.exe + '\nfound via ' + st.res.source + '\nClick: run / build / debug / UEFI';
-      item.command = 'omniscript.pick';
+      item.command = 'omogiscript.pick';
     }
     item.show();
   };
   context.subscriptions.push(
     item,
-    vscode.commands.registerCommand('omniscript.selectEngine', async () => { if (await selectEngine()) refresh(); }),
+    vscode.commands.registerCommand('omogiscript.selectEngine', async () => { if (await selectEngine()) refresh(); }),
     vscode.window.onDidChangeActiveTextEditor(refresh),
     vscode.workspace.onDidChangeConfiguration(e => {
-      if (e.affectsConfiguration('omniscript.enginePath') || e.affectsConfiguration('omniscript.debugEnginePath')) refresh();
+      if (e.affectsConfiguration('omogiscript.enginePath') || e.affectsConfiguration('omogiscript.debugEnginePath')) refresh();
     })
   );
   refresh();

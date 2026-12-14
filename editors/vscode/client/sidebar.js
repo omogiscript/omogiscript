@@ -1,27 +1,27 @@
 // client/sidebar.js
-// The OmniScript view in the Activity Bar: Packages (omni.json + `Osengine pkg ...`) and Environment.
+// The OmogiScript view in the Activity Bar: Packages (omogi.json + `Osengine pkg ...`) and Environment.
 const vscode = require('vscode');
 const fs = require('fs');
 const path = require('path');
 const { execFile } = require('child_process');
 const engineLib = require('../shared/engine');
 
-const cfg = () => vscode.workspace.getConfiguration('omniscript');
+const cfg = () => vscode.workspace.getConfiguration('omogiscript');
 const workspaceRoot = () => ((vscode.workspace.workspaceFolders || [])[0] || {}).uri?.fsPath;
 
-// The folder holding omni.json: above the open file first, then the workspace folder.
+// The folder holding omogi.json: above the open file first, then the workspace folder.
 function projectRoot() {
   const doc = (vscode.window.activeTextEditor || {}).document;
   const ws = workspaceRoot();
   let dir = doc && doc.uri.scheme === 'file' ? path.dirname(doc.uri.fsPath) : ws;
   for (; dir; dir = path.dirname(dir)) {
-    if (fs.existsSync(path.join(dir, 'omni.json'))) return dir;
+    if (fs.existsSync(path.join(dir, 'omogi.json'))) return dir;
     if (path.dirname(dir) === dir) break;
   }
-  return ws && fs.existsSync(path.join(ws, 'omni.json')) ? ws : null;
+  return ws && fs.existsSync(path.join(ws, 'omogi.json')) ? ws : null;
 }
 
-// omni.json may hold // and /* */ comments and trailing commas.
+// omogi.json may hold // and /* */ comments and trailing commas.
 function parseManifest(text) {
   const plain = text.replace(/("(?:\\.|[^"\\])*")|\/\/[^\n]*|\/\*[\s\S]*?\*\//g, (m, str) => str || '')
     .replace(/("(?:\\.|[^"\\])*")|,(?=\s*[}\]])/g, (m, str) => str || '');
@@ -53,8 +53,8 @@ async function packageItems() {
   const root = projectRoot();
   if (!root) return [];   // the welcome text offers "Create a project"
   let m;
-  try { m = parseManifest(fs.readFileSync(path.join(root, 'omni.json'), 'utf8')); }
-  catch (e) { return [node('omni.json could not be read', { icon: 'warning', tooltip: e.message })]; }
+  try { m = parseManifest(fs.readFileSync(path.join(root, 'omogi.json'), 'utf8')); }
+  catch (e) { return [node('omogi.json could not be read', { icon: 'warning', tooltip: e.message })]; }
   const status = await engineStatusFor(root);
   const out = [node(m.name || path.basename(root), { icon: 'package', description: m.version })];
   for (const [section, note] of [['dependencies', ''], ['devDependencies', 'dev ']]) {
@@ -66,7 +66,7 @@ async function packageItems() {
       out.push(node(alias, {
         icon: problem ? 'warning' : d.path ? 'folder' : 'cloud',
         description: note + (problem ? problem + ': ' : '') + (d.path || st.version || d.version || d.url || ''),
-        tooltip: JSON.stringify(dep, null, 2), context: 'omniDependency', alias
+        tooltip: JSON.stringify(dep, null, 2), context: 'omogiDependency', alias
       }));
     }
   }
@@ -81,11 +81,11 @@ async function environmentItems() {
   const debug = engineLib.findDebugEngine({ setting: cfg().get('debugEnginePath', ''), workspaceRoot: ws, engineExe: res.exe });
   return [
     node(res.found ? 'Engine' : 'Engine not found', { icon: res.found ? 'check' : 'warning',
-      description: res.found ? (info && info.version) || res.exe : 'click to select', tooltip: res.exe, command: 'omniscript.selectEngine' }),
+      description: res.found ? (info && info.version) || res.exe : 'click to select', tooltip: res.exe, command: 'omogiscript.selectEngine' }),
     ...(debug ? [node('Debug engine', { icon: 'debug-alt', description: 'available', tooltip: debug })] : []),
-    node('Set up target tools...', { icon: 'tools', command: 'omniscript.setup' }),
-    node('Build for target...', { icon: 'globe', command: 'omniscript.buildTarget' }),
-    node('Open log folder', { icon: 'folder-opened', command: 'omniscript.openLogs' })
+    node('Set up target tools...', { icon: 'tools', command: 'omogiscript.setup' }),
+    node('Build for target...', { icon: 'globe', command: 'omogiscript.buildTarget' }),
+    node('Open log folder', { icon: 'folder-opened', command: 'omogiscript.openLogs' })
   ];
 }
 
@@ -96,56 +96,56 @@ function activate(context, host) {
   const refresh = () => changed.fire();
 
   async function pkg(args, cwd = projectRoot()) {
-    if (!cwd) { vscode.window.showWarningMessage('No omni.json found. Create a project first.'); return; }
+    if (!cwd) { vscode.window.showWarningMessage('No omogi.json found. Create a project first.'); return; }
     let eng = host.resolveEngine(cwd);
     if (!eng.found) eng = host.resolveEngine(workspaceRoot() || cwd);
     if (!eng.found && !(await host.engineNotFound(eng))) return;
     if (!eng.found) eng = host.resolveEngine(workspaceRoot() || cwd);
-    const execution = await host.startTask('OmniScript pkg ' + args[0], eng.exe, ['pkg', ...args], cwd);
+    const execution = await host.startTask('OmogiScript pkg ' + args[0], eng.exe, ['pkg', ...args], cwd);
     const done = vscode.tasks.onDidEndTaskProcess(e => { if (e.execution === execution) { done.dispose(); refresh(); } });
   }
 
-  // "Create OmniScript Project / Library" (Explorer welcome buttons and the Command Palette): pick a parent folder, name it,
-  // let the engine write omni.json + src/ (`pkg init [--lib]`), then open the new folder. The same files are written by hand
+  // "Create OmogiScript Project / Library" (Explorer welcome buttons and the Command Palette): pick a parent folder, name it,
+  // let the engine write omogi.json + src/ (`pkg init [--lib]`), then open the new folder. The same files are written by hand
   // when no engine can be found, so the button works before the engine is installed.
   async function createProject(lib) {
     const pick = await vscode.window.showOpenDialog({ canSelectFolders: true, canSelectFiles: false, canSelectMany: false,
       openLabel: 'Create here', title: lib ? 'Where should the new library go?' : 'Where should the new project go?' });
     if (!pick || !pick[0]) return;
     const name = await vscode.window.showInputBox({
-      title: lib ? 'New OmniScript library' : 'New OmniScript project', prompt: 'Name (letters, digits, _, - and .)', value: lib ? 'mylib' : 'myapp', ignoreFocusOut: true,
+      title: lib ? 'New OmogiScript library' : 'New OmogiScript project', prompt: 'Name (letters, digits, _, - and .)', value: lib ? 'mylib' : 'myapp', ignoreFocusOut: true,
       validateInput: v => !/^[A-Za-z0-9_][A-Za-z0-9_.\-]*$/.test(v || '') ? 'Use letters, digits, _, - or . only.'
         : fs.existsSync(path.join(pick[0].fsPath, v)) ? v + ' already exists in that folder.' : null
     });
     if (!name) return;
     const dir = path.join(pick[0].fsPath, name);
     fs.mkdirSync(dir, { recursive: true });
-    const mainRel = path.join('src', lib ? 'mod.os' : 'main.os');
+    const mainRel = path.join('src', lib ? 'mod.oms' : 'main.oms');
     const eng = host.resolveEngine(dir);
     let ok = false, detail = '';
     if (eng.found) {
       ok = await new Promise(done => execFile(eng.exe, ['pkg', 'init', name, ...(lib ? ['--lib'] : [])], { cwd: dir, timeout: 15000, windowsHide: true },
-        (err, out, errOut) => { detail = (errOut || err && err.message || '').trim(); done(!err && fs.existsSync(path.join(dir, 'omni.json'))); }));
+        (err, out, errOut) => { detail = (errOut || err && err.message || '').trim(); done(!err && fs.existsSync(path.join(dir, 'omogi.json'))); }));
     }
-    if (!ok && !fs.existsSync(path.join(dir, 'omni.json'))) {   // no engine, or an engine without `pkg init`: same files by hand
+    if (!ok && !fs.existsSync(path.join(dir, 'omogi.json'))) {   // no engine, or an engine without `pkg init`: same files by hand
       fs.mkdirSync(path.join(dir, 'src'), { recursive: true });
-      fs.writeFileSync(path.join(dir, 'omni.json'), JSON.stringify({ name, version: '0.1.0' }, null, 2) + '\n');
+      fs.writeFileSync(path.join(dir, 'omogi.json'), JSON.stringify({ name, version: '0.1.0' }, null, 2) + '\n');
       fs.writeFileSync(path.join(dir, mainRel), lib ? 'function answer() => int {\n    return 42;\n}\n'
-        : 'module Console = import "standard/1/Console.os";\n\nfunction main() => int {\n    Console.println("Hello from ' + name + '");\n    return 0;\n}\n');
-      if (lib) fs.writeFileSync(path.join(dir, '.gitignore'), '.omni/\n.oscache/\nomni.json.bak\n');
+        : 'module Console = import "standard/1/Console.oms";\n\nfunction main() => int {\n    Console.println("Hello from ' + name + '");\n    return 0;\n}\n');
+      if (lib) fs.writeFileSync(path.join(dir, '.gitignore'), '.omogi/\n.oscache/\nomogi.json.bak\n');
       ok = true;
     } else if (!ok && detail) { vscode.window.showWarningMessage('pkg init said: ' + detail); }
     if (!ok) return;
-    await context.globalState.update('omniscript.openAfterCreate', { dir, file: path.join(dir, mainRel) });
+    await context.globalState.update('omogiscript.openAfterCreate', { dir, file: path.join(dir, mainRel) });
     await vscode.commands.executeCommand('vscode.openFolder', vscode.Uri.file(dir), { forceNewWindow: !!vscode.workspace.workspaceFolders });
   }
 
   // After the folder opened (the extension restarted with it), show the new file once.
-  const pending = context.globalState.get('omniscript.openAfterCreate');
+  const pending = context.globalState.get('omogiscript.openAfterCreate');
   if (pending) {
     const ws = workspaceRoot();
     if (ws && path.resolve(ws).toLowerCase() === path.resolve(pending.dir).toLowerCase()) {
-      context.globalState.update('omniscript.openAfterCreate', undefined);
+      context.globalState.update('omogiscript.openAfterCreate', undefined);
       vscode.workspace.openTextDocument(vscode.Uri.file(pending.file)).then(d => vscode.window.showTextDocument(d), () => {});
     }
   }
@@ -193,16 +193,16 @@ function activate(context, host) {
     }
   };
 
-  const watcher = vscode.workspace.createFileSystemWatcher('**/omni.json');
+  const watcher = vscode.workspace.createFileSystemWatcher('**/omogi.json');
   context.subscriptions.push(
-    vscode.window.registerTreeDataProvider('omniscript.packages', provider(packageItems)),
-    vscode.window.registerTreeDataProvider('omniscript.environment', provider(environmentItems)),
-    ...Object.entries(commands).map(([k, f]) => vscode.commands.registerCommand('omniscript.pkg.' + k, f)),
-    vscode.commands.registerCommand('omniscript.newProject', () => createProject(false)),
-    vscode.commands.registerCommand('omniscript.newLibrary', () => createProject(true)),
+    vscode.window.registerTreeDataProvider('omogiscript.packages', provider(packageItems)),
+    vscode.window.registerTreeDataProvider('omogiscript.environment', provider(environmentItems)),
+    ...Object.entries(commands).map(([k, f]) => vscode.commands.registerCommand('omogiscript.pkg.' + k, f)),
+    vscode.commands.registerCommand('omogiscript.newProject', () => createProject(false)),
+    vscode.commands.registerCommand('omogiscript.newLibrary', () => createProject(true)),
     watcher, watcher.onDidChange(refresh), watcher.onDidCreate(refresh), watcher.onDidDelete(refresh),
     vscode.window.onDidChangeActiveTextEditor(refresh),
-    vscode.workspace.onDidChangeConfiguration(e => { if (e.affectsConfiguration('omniscript')) refresh(); })
+    vscode.workspace.onDidChangeConfiguration(e => { if (e.affectsConfiguration('omogiscript')) refresh(); })
   );
 }
 

@@ -1,31 +1,31 @@
-#include <omniscript/Core/Core.h>
-#include <omniscript/Core/utils.h>
-#include <omniscript/Frontend/Lexer.h>
-#include <omniscript/Frontend/Parser.h>
-#include <omniscript/omniscript_pch.h>
-#include <omniscript/Statements/Statement.h>
-#include <omniscript/Semantic/Symboltable.h>
+#include <omogiscript/Core/Core.h>
+#include <omogiscript/Core/utils.h>
+#include <omogiscript/Frontend/Lexer.h>
+#include <omogiscript/Frontend/Parser.h>
+#include <omogiscript/omogiscript_pch.h>
+#include <omogiscript/Statements/Statement.h>
+#include <omogiscript/Semantic/Symboltable.h>
 
-#include <omniscript/Statements/ControlFlowStatements.h>
-#include <omniscript/Statements/AssignmentAndGetterStatements.h>
-#include <omniscript/Safety/SafeRegions.h>
-#include <omniscript/Safety/SafeRanges.h>
+#include <omogiscript/Statements/ControlFlowStatements.h>
+#include <omogiscript/Statements/AssignmentAndGetterStatements.h>
+#include <omogiscript/Safety/SafeRegions.h>
+#include <omogiscript/Safety/SafeRanges.h>
 
-namespace Omniscript { void flushBoundsGroups(size_t block); }   // IndexAccessStatment.cpp
+namespace Omogiscript { void flushBoundsGroups(size_t block); }   // IndexAccessStatment.cpp
 
-#include <omniscript/Expressions/BlockExpression.h>
+#include <omogiscript/Expressions/BlockExpression.h>
 
-// #include <omniscript/runtime/object.h>
-// #include <omniscript/runtime/Class.h>
-// #include <omniscript/runtime/Namespace.h>
-// #include <omniscript/runtime/Enum.h>
-// #include <omniscript/runtime/object.h>
-// // #include <omniscript/runtime/Function.h>
-// #include <omniscript/runtime/Number.h>
-// #include <omniscript/runtime/String.h>
-// #include <omniscript/runtime/Pointer.h>
+// #include <omogiscript/runtime/object.h>
+// #include <omogiscript/runtime/Class.h>
+// #include <omogiscript/runtime/Namespace.h>
+// #include <omogiscript/runtime/Enum.h>
+// #include <omogiscript/runtime/object.h>
+// // #include <omogiscript/runtime/Function.h>
+// #include <omogiscript/runtime/Number.h>
+// #include <omogiscript/runtime/String.h>
+// #include <omogiscript/runtime/Pointer.h>
 
-namespace Omniscript {
+namespace Omogiscript {
     
 void Initializer::initialize() {
     
@@ -166,4 +166,4 @@ void BlockStatement::updateInternalContext() {
     }
 }
 
-} // namespace Omniscript
+} // namespace Omogiscript

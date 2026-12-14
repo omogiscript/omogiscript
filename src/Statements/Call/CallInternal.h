@@ -2,54 +2,54 @@
 // Shared includes and file-local helpers for the CallStatement.cpp split.
 // Private to these files: include it only from the .cpp files next to it.
 #pragma once
-#include <omniscript/Semantic/Genericinstantiator.h>
+#include <omogiscript/Semantic/Genericinstantiator.h>
 // CallStatement.cpp
 #include <cstdio>
 #include <algorithm>
 #include <cctype>
-#include <omniscript/Statements/Statement.h>
-#include <omniscript/Statements/AccessStatements.h>
-#include <omniscript/Statements/FunctionStatement.h>
-#include <omniscript/Statements/CallableStatement.h>
-#include <omniscript/Statements/ControlFlowStatements.h>
-#include <omniscript/Statements/ModuleAndImportStatements.h>
-#include <omniscript/Statements/ClassConstructorStatement.h>
-#include <omniscript/Statements/StructConstructorStatement.h>
-#include <omniscript/Statements/AssignmentAndGetterStatements.h>
-#include <omniscript/Types/DerivedTypes.h>
-#include <omniscript/Safety/SafeRegions.h>
-#include <omniscript/Safety/SafeRanges.h>
-#include <omniscript/Expressions/CastExpression.h>
+#include <omogiscript/Statements/Statement.h>
+#include <omogiscript/Statements/AccessStatements.h>
+#include <omogiscript/Statements/FunctionStatement.h>
+#include <omogiscript/Statements/CallableStatement.h>
+#include <omogiscript/Statements/ControlFlowStatements.h>
+#include <omogiscript/Statements/ModuleAndImportStatements.h>
+#include <omogiscript/Statements/ClassConstructorStatement.h>
+#include <omogiscript/Statements/StructConstructorStatement.h>
+#include <omogiscript/Statements/AssignmentAndGetterStatements.h>
+#include <omogiscript/Types/DerivedTypes.h>
+#include <omogiscript/Safety/SafeRegions.h>
+#include <omogiscript/Safety/SafeRanges.h>
+#include <omogiscript/Expressions/CastExpression.h>
 
-#include <omniscript/Core/Core.h>
-#include <omniscript/Core/utils.h>
-#include <omniscript/omniscript_pch.h>
-#include <omniscript/Statements/Statement.h>
-#include <omniscript/Semantic/Symboltable.h>
-#include <omniscript/Expressions/ClassExpression.h>
-#include <omniscript/Expressions/StructExpression.h>
-#include <omniscript/Expressions/AccessExpressions.h>
-#include <omniscript/Expressions/CallableExpression.h>
-#include <omniscript/Expressions/LiteralExpressions.h>
-#include <omniscript/Expressions/FunctionExpression.h>
-#include <omniscript/Expressions/AggregateExpressions.h>
-#include <omniscript/Expressions/FunctionInputExpression.h>
-#include <omniscript/Expressions/VariableAccessExpression.h>
+#include <omogiscript/Core/Core.h>
+#include <omogiscript/Core/utils.h>
+#include <omogiscript/omogiscript_pch.h>
+#include <omogiscript/Statements/Statement.h>
+#include <omogiscript/Semantic/Symboltable.h>
+#include <omogiscript/Expressions/ClassExpression.h>
+#include <omogiscript/Expressions/StructExpression.h>
+#include <omogiscript/Expressions/AccessExpressions.h>
+#include <omogiscript/Expressions/CallableExpression.h>
+#include <omogiscript/Expressions/LiteralExpressions.h>
+#include <omogiscript/Expressions/FunctionExpression.h>
+#include <omogiscript/Expressions/AggregateExpressions.h>
+#include <omogiscript/Expressions/FunctionInputExpression.h>
+#include <omogiscript/Expressions/VariableAccessExpression.h>
 
 // IntegerLiteral / FloatLiteral (AST statements) live in the literal statements header. The first path that
 // exists is used; without it the argument check below falls back to its i8 heuristic only.
-#if __has_include(<omniscript/Statements/LiteralStatements.h>)
-#include <omniscript/Statements/LiteralStatements.h>
+#if __has_include(<omogiscript/Statements/LiteralStatements.h>)
+#include <omogiscript/Statements/LiteralStatements.h>
 #define OS_HAS_LITERAL_STATEMENTS 1
-#elif __has_include(<omniscript/Statements/LiteralStatement.h>)
-#include <omniscript/Statements/LiteralStatement.h>
+#elif __has_include(<omogiscript/Statements/LiteralStatement.h>)
+#include <omogiscript/Statements/LiteralStatement.h>
 #define OS_HAS_LITERAL_STATEMENTS 1
-#elif __has_include(<omniscript/Statements/Literals.h>)
-#include <omniscript/Statements/Literals.h>
+#elif __has_include(<omogiscript/Statements/Literals.h>)
+#include <omogiscript/Statements/Literals.h>
 #define OS_HAS_LITERAL_STATEMENTS 1
 #endif
 
-namespace Omniscript {
+namespace Omogiscript {
 
 // Stage C2a/C2b (ParseObjects.cpp)
 bool isInterfaceName(const std::string& n);
@@ -293,4 +293,4 @@ FnPtrInfo resolveFunctionPointerType(std::shared_ptr<Type> t, SymbolTableType sc
 }
 } // namespace
 
-} // namespace Omniscript
+} // namespace Omogiscript

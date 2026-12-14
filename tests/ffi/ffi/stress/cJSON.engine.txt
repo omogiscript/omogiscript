@@ -1,9 +1,9 @@
 // [ExternResolver] tests/ffi/ffi/third_party/cjson/cJSON.h parsed with libclang
 
 // ========================================================================
-// [ExternResolver] generated .os for: tests/ffi/ffi/third_party/cjson/cJSON.h
+// [ExternResolver] generated .oms for: tests/ffi/ffi/third_party/cjson/cJSON.h
 // ========================================================================
-// -- structs from: C:\dev\omniscript\omniscript\tests\ffi\ffi\third_party\cjson\cJSON.h --
+// -- structs from: C:\dev\omogiscript\omogiscript\tests\ffi\ffi\third_party\cjson\cJSON.h --
 struct cJSON {
     next: cJSON* = nullptr;
     prev: cJSON* = nullptr;
@@ -120,84 +120,84 @@ extern "tests/ffi/ffi/ffitest.dll" {
     fn cJSON_free(object: void*) => void;
 }
 
-link error: Symbol 'cJSON_Version' does not exist in the library 'C:\dev\omniscript\omniscript\tests\ffi\ffi\ffitest.dll'.
-link error: Symbol 'cJSON_InitHooks' does not exist in the library 'C:\dev\omniscript\omniscript\tests\ffi\ffi\ffitest.dll'.
-link error: Symbol 'cJSON_Parse' does not exist in the library 'C:\dev\omniscript\omniscript\tests\ffi\ffi\ffitest.dll'.
-link error: Symbol 'cJSON_ParseWithLength' does not exist in the library 'C:\dev\omniscript\omniscript\tests\ffi\ffi\ffitest.dll'.
-link error: Symbol 'cJSON_ParseWithOpts' does not exist in the library 'C:\dev\omniscript\omniscript\tests\ffi\ffi\ffitest.dll'.
-link error: Symbol 'cJSON_ParseWithLengthOpts' does not exist in the library 'C:\dev\omniscript\omniscript\tests\ffi\ffi\ffitest.dll'.
-link error: Symbol 'cJSON_Print' does not exist in the library 'C:\dev\omniscript\omniscript\tests\ffi\ffi\ffitest.dll'.
-link error: Symbol 'cJSON_PrintUnformatted' does not exist in the library 'C:\dev\omniscript\omniscript\tests\ffi\ffi\ffitest.dll'.
-link error: Symbol 'cJSON_PrintBuffered' does not exist in the library 'C:\dev\omniscript\omniscript\tests\ffi\ffi\ffitest.dll'.
-link error: Symbol 'cJSON_PrintPreallocated' does not exist in the library 'C:\dev\omniscript\omniscript\tests\ffi\ffi\ffitest.dll'.
-link error: Symbol 'cJSON_Delete' does not exist in the library 'C:\dev\omniscript\omniscript\tests\ffi\ffi\ffitest.dll'.
-link error: Symbol 'cJSON_GetArraySize' does not exist in the library 'C:\dev\omniscript\omniscript\tests\ffi\ffi\ffitest.dll'.
-link error: Symbol 'cJSON_GetArrayItem' does not exist in the library 'C:\dev\omniscript\omniscript\tests\ffi\ffi\ffitest.dll'.
-link error: Symbol 'cJSON_GetObjectItem' does not exist in the library 'C:\dev\omniscript\omniscript\tests\ffi\ffi\ffitest.dll'.
-link error: Symbol 'cJSON_GetObjectItemCaseSensitive' does not exist in the library 'C:\dev\omniscript\omniscript\tests\ffi\ffi\ffitest.dll'.
-link error: Symbol 'cJSON_HasObjectItem' does not exist in the library 'C:\dev\omniscript\omniscript\tests\ffi\ffi\ffitest.dll'.
-link error: Symbol 'cJSON_GetErrorPtr' does not exist in the library 'C:\dev\omniscript\omniscript\tests\ffi\ffi\ffitest.dll'.
-link error: Symbol 'cJSON_GetStringValue' does not exist in the library 'C:\dev\omniscript\omniscript\tests\ffi\ffi\ffitest.dll'.
-link error: Symbol 'cJSON_GetNumberValue' does not exist in the library 'C:\dev\omniscript\omniscript\tests\ffi\ffi\ffitest.dll'.
-link error: Symbol 'cJSON_IsInvalid' does not exist in the library 'C:\dev\omniscript\omniscript\tests\ffi\ffi\ffitest.dll'.
-link error: Symbol 'cJSON_IsFalse' does not exist in the library 'C:\dev\omniscript\omniscript\tests\ffi\ffi\ffitest.dll'.
-link error: Symbol 'cJSON_IsTrue' does not exist in the library 'C:\dev\omniscript\omniscript\tests\ffi\ffi\ffitest.dll'.
-link error: Symbol 'cJSON_IsBool' does not exist in the library 'C:\dev\omniscript\omniscript\tests\ffi\ffi\ffitest.dll'.
-link error: Symbol 'cJSON_IsNull' does not exist in the library 'C:\dev\omniscript\omniscript\tests\ffi\ffi\ffitest.dll'.
-link error: Symbol 'cJSON_IsNumber' does not exist in the library 'C:\dev\omniscript\omniscript\tests\ffi\ffi\ffitest.dll'.
-link error: Symbol 'cJSON_IsString' does not exist in the library 'C:\dev\omniscript\omniscript\tests\ffi\ffi\ffitest.dll'.
-link error: Symbol 'cJSON_IsArray' does not exist in the library 'C:\dev\omniscript\omniscript\tests\ffi\ffi\ffitest.dll'.
-link error: Symbol 'cJSON_IsObject' does not exist in the library 'C:\dev\omniscript\omniscript\tests\ffi\ffi\ffitest.dll'.
-link error: Symbol 'cJSON_IsRaw' does not exist in the library 'C:\dev\omniscript\omniscript\tests\ffi\ffi\ffitest.dll'.
-link error: Symbol 'cJSON_CreateNull' does not exist in the library 'C:\dev\omniscript\omniscript\tests\ffi\ffi\ffitest.dll'.
-link error: Symbol 'cJSON_CreateTrue' does not exist in the library 'C:\dev\omniscript\omniscript\tests\ffi\ffi\ffitest.dll'.
-link error: Symbol 'cJSON_CreateFalse' does not exist in the library 'C:\dev\omniscript\omniscript\tests\ffi\ffi\ffitest.dll'.
-link error: Symbol 'cJSON_CreateBool' does not exist in the library 'C:\dev\omniscript\omniscript\tests\ffi\ffi\ffitest.dll'.
-link error: Symbol 'cJSON_CreateNumber' does not exist in the library 'C:\dev\omniscript\omniscript\tests\ffi\ffi\ffitest.dll'.
-link error: Symbol 'cJSON_CreateString' does not exist in the library 'C:\dev\omniscript\omniscript\tests\ffi\ffi\ffitest.dll'.
-link error: Symbol 'cJSON_CreateRaw' does not exist in the library 'C:\dev\omniscript\omniscript\tests\ffi\ffi\ffitest.dll'.
-link error: Symbol 'cJSON_CreateArray' does not exist in the library 'C:\dev\omniscript\omniscript\tests\ffi\ffi\ffitest.dll'.
-link error: Symbol 'cJSON_CreateObject' does not exist in the library 'C:\dev\omniscript\omniscript\tests\ffi\ffi\ffitest.dll'.
-link error: Symbol 'cJSON_CreateStringReference' does not exist in the library 'C:\dev\omniscript\omniscript\tests\ffi\ffi\ffitest.dll'.
-link error: Symbol 'cJSON_CreateObjectReference' does not exist in the library 'C:\dev\omniscript\omniscript\tests\ffi\ffi\ffitest.dll'.
-link error: Symbol 'cJSON_CreateArrayReference' does not exist in the library 'C:\dev\omniscript\omniscript\tests\ffi\ffi\ffitest.dll'.
-link error: Symbol 'cJSON_CreateIntArray' does not exist in the library 'C:\dev\omniscript\omniscript\tests\ffi\ffi\ffitest.dll'.
-link error: Symbol 'cJSON_CreateFloatArray' does not exist in the library 'C:\dev\omniscript\omniscript\tests\ffi\ffi\ffitest.dll'.
-link error: Symbol 'cJSON_CreateDoubleArray' does not exist in the library 'C:\dev\omniscript\omniscript\tests\ffi\ffi\ffitest.dll'.
-link error: Symbol 'cJSON_CreateStringArray' does not exist in the library 'C:\dev\omniscript\omniscript\tests\ffi\ffi\ffitest.dll'.
-link error: Symbol 'cJSON_AddItemToArray' does not exist in the library 'C:\dev\omniscript\omniscript\tests\ffi\ffi\ffitest.dll'.
-link error: Symbol 'cJSON_AddItemToObject' does not exist in the library 'C:\dev\omniscript\omniscript\tests\ffi\ffi\ffitest.dll'.
-link error: Symbol 'cJSON_AddItemToObjectCS' does not exist in the library 'C:\dev\omniscript\omniscript\tests\ffi\ffi\ffitest.dll'.
-link error: Symbol 'cJSON_AddItemReferenceToArray' does not exist in the library 'C:\dev\omniscript\omniscript\tests\ffi\ffi\ffitest.dll'.
-link error: Symbol 'cJSON_AddItemReferenceToObject' does not exist in the library 'C:\dev\omniscript\omniscript\tests\ffi\ffi\ffitest.dll'.
-link error: Symbol 'cJSON_DetachItemViaPointer' does not exist in the library 'C:\dev\omniscript\omniscript\tests\ffi\ffi\ffitest.dll'.
-link error: Symbol 'cJSON_DetachItemFromArray' does not exist in the library 'C:\dev\omniscript\omniscript\tests\ffi\ffi\ffitest.dll'.
-link error: Symbol 'cJSON_DeleteItemFromArray' does not exist in the library 'C:\dev\omniscript\omniscript\tests\ffi\ffi\ffitest.dll'.
-link error: Symbol 'cJSON_DetachItemFromObject' does not exist in the library 'C:\dev\omniscript\omniscript\tests\ffi\ffi\ffitest.dll'.
-link error: Symbol 'cJSON_DetachItemFromObjectCaseSensitive' does not exist in the library 'C:\dev\omniscript\omniscript\tests\ffi\ffi\ffitest.dll'.
-link error: Symbol 'cJSON_DeleteItemFromObject' does not exist in the library 'C:\dev\omniscript\omniscript\tests\ffi\ffi\ffitest.dll'.
-link error: Symbol 'cJSON_DeleteItemFromObjectCaseSensitive' does not exist in the library 'C:\dev\omniscript\omniscript\tests\ffi\ffi\ffitest.dll'.
-link error: Symbol 'cJSON_InsertItemInArray' does not exist in the library 'C:\dev\omniscript\omniscript\tests\ffi\ffi\ffitest.dll'.
-link error: Symbol 'cJSON_ReplaceItemViaPointer' does not exist in the library 'C:\dev\omniscript\omniscript\tests\ffi\ffi\ffitest.dll'.
-link error: Symbol 'cJSON_ReplaceItemInArray' does not exist in the library 'C:\dev\omniscript\omniscript\tests\ffi\ffi\ffitest.dll'.
-link error: Symbol 'cJSON_ReplaceItemInObject' does not exist in the library 'C:\dev\omniscript\omniscript\tests\ffi\ffi\ffitest.dll'.
-link error: Symbol 'cJSON_ReplaceItemInObjectCaseSensitive' does not exist in the library 'C:\dev\omniscript\omniscript\tests\ffi\ffi\ffitest.dll'.
-link error: Symbol 'cJSON_Duplicate' does not exist in the library 'C:\dev\omniscript\omniscript\tests\ffi\ffi\ffitest.dll'.
-link error: Symbol 'cJSON_Compare' does not exist in the library 'C:\dev\omniscript\omniscript\tests\ffi\ffi\ffitest.dll'.
-link error: Symbol 'cJSON_Minify' does not exist in the library 'C:\dev\omniscript\omniscript\tests\ffi\ffi\ffitest.dll'.
-link error: Symbol 'cJSON_AddNullToObject' does not exist in the library 'C:\dev\omniscript\omniscript\tests\ffi\ffi\ffitest.dll'.
-link error: Symbol 'cJSON_AddTrueToObject' does not exist in the library 'C:\dev\omniscript\omniscript\tests\ffi\ffi\ffitest.dll'.
-link error: Symbol 'cJSON_AddFalseToObject' does not exist in the library 'C:\dev\omniscript\omniscript\tests\ffi\ffi\ffitest.dll'.
-link error: Symbol 'cJSON_AddBoolToObject' does not exist in the library 'C:\dev\omniscript\omniscript\tests\ffi\ffi\ffitest.dll'.
-link error: Symbol 'cJSON_AddNumberToObject' does not exist in the library 'C:\dev\omniscript\omniscript\tests\ffi\ffi\ffitest.dll'.
-link error: Symbol 'cJSON_AddStringToObject' does not exist in the library 'C:\dev\omniscript\omniscript\tests\ffi\ffi\ffitest.dll'.
-link error: Symbol 'cJSON_AddRawToObject' does not exist in the library 'C:\dev\omniscript\omniscript\tests\ffi\ffi\ffitest.dll'.
-link error: Symbol 'cJSON_AddObjectToObject' does not exist in the library 'C:\dev\omniscript\omniscript\tests\ffi\ffi\ffitest.dll'.
-link error: Symbol 'cJSON_AddArrayToObject' does not exist in the library 'C:\dev\omniscript\omniscript\tests\ffi\ffi\ffitest.dll'.
-link error: Symbol 'cJSON_SetNumberHelper' does not exist in the library 'C:\dev\omniscript\omniscript\tests\ffi\ffi\ffitest.dll'.
-link error: Symbol 'cJSON_SetValuestring' does not exist in the library 'C:\dev\omniscript\omniscript\tests\ffi\ffi\ffitest.dll'.
-link error: Symbol 'cJSON_malloc' does not exist in the library 'C:\dev\omniscript\omniscript\tests\ffi\ffi\ffitest.dll'.
-link error: Symbol 'cJSON_free' does not exist in the library 'C:\dev\omniscript\omniscript\tests\ffi\ffi\ffitest.dll'.
+link error: Symbol 'cJSON_Version' does not exist in the library 'C:\dev\omogiscript\omogiscript\tests\ffi\ffi\ffitest.dll'.
+link error: Symbol 'cJSON_InitHooks' does not exist in the library 'C:\dev\omogiscript\omogiscript\tests\ffi\ffi\ffitest.dll'.
+link error: Symbol 'cJSON_Parse' does not exist in the library 'C:\dev\omogiscript\omogiscript\tests\ffi\ffi\ffitest.dll'.
+link error: Symbol 'cJSON_ParseWithLength' does not exist in the library 'C:\dev\omogiscript\omogiscript\tests\ffi\ffi\ffitest.dll'.
+link error: Symbol 'cJSON_ParseWithOpts' does not exist in the library 'C:\dev\omogiscript\omogiscript\tests\ffi\ffi\ffitest.dll'.
+link error: Symbol 'cJSON_ParseWithLengthOpts' does not exist in the library 'C:\dev\omogiscript\omogiscript\tests\ffi\ffi\ffitest.dll'.
+link error: Symbol 'cJSON_Print' does not exist in the library 'C:\dev\omogiscript\omogiscript\tests\ffi\ffi\ffitest.dll'.
+link error: Symbol 'cJSON_PrintUnformatted' does not exist in the library 'C:\dev\omogiscript\omogiscript\tests\ffi\ffi\ffitest.dll'.
+link error: Symbol 'cJSON_PrintBuffered' does not exist in the library 'C:\dev\omogiscript\omogiscript\tests\ffi\ffi\ffitest.dll'.
+link error: Symbol 'cJSON_PrintPreallocated' does not exist in the library 'C:\dev\omogiscript\omogiscript\tests\ffi\ffi\ffitest.dll'.
+link error: Symbol 'cJSON_Delete' does not exist in the library 'C:\dev\omogiscript\omogiscript\tests\ffi\ffi\ffitest.dll'.
+link error: Symbol 'cJSON_GetArraySize' does not exist in the library 'C:\dev\omogiscript\omogiscript\tests\ffi\ffi\ffitest.dll'.
+link error: Symbol 'cJSON_GetArrayItem' does not exist in the library 'C:\dev\omogiscript\omogiscript\tests\ffi\ffi\ffitest.dll'.
+link error: Symbol 'cJSON_GetObjectItem' does not exist in the library 'C:\dev\omogiscript\omogiscript\tests\ffi\ffi\ffitest.dll'.
+link error: Symbol 'cJSON_GetObjectItemCaseSensitive' does not exist in the library 'C:\dev\omogiscript\omogiscript\tests\ffi\ffi\ffitest.dll'.
+link error: Symbol 'cJSON_HasObjectItem' does not exist in the library 'C:\dev\omogiscript\omogiscript\tests\ffi\ffi\ffitest.dll'.
+link error: Symbol 'cJSON_GetErrorPtr' does not exist in the library 'C:\dev\omogiscript\omogiscript\tests\ffi\ffi\ffitest.dll'.
+link error: Symbol 'cJSON_GetStringValue' does not exist in the library 'C:\dev\omogiscript\omogiscript\tests\ffi\ffi\ffitest.dll'.
+link error: Symbol 'cJSON_GetNumberValue' does not exist in the library 'C:\dev\omogiscript\omogiscript\tests\ffi\ffi\ffitest.dll'.
+link error: Symbol 'cJSON_IsInvalid' does not exist in the library 'C:\dev\omogiscript\omogiscript\tests\ffi\ffi\ffitest.dll'.
+link error: Symbol 'cJSON_IsFalse' does not exist in the library 'C:\dev\omogiscript\omogiscript\tests\ffi\ffi\ffitest.dll'.
+link error: Symbol 'cJSON_IsTrue' does not exist in the library 'C:\dev\omogiscript\omogiscript\tests\ffi\ffi\ffitest.dll'.
+link error: Symbol 'cJSON_IsBool' does not exist in the library 'C:\dev\omogiscript\omogiscript\tests\ffi\ffi\ffitest.dll'.
+link error: Symbol 'cJSON_IsNull' does not exist in the library 'C:\dev\omogiscript\omogiscript\tests\ffi\ffi\ffitest.dll'.
+link error: Symbol 'cJSON_IsNumber' does not exist in the library 'C:\dev\omogiscript\omogiscript\tests\ffi\ffi\ffitest.dll'.
+link error: Symbol 'cJSON_IsString' does not exist in the library 'C:\dev\omogiscript\omogiscript\tests\ffi\ffi\ffitest.dll'.
+link error: Symbol 'cJSON_IsArray' does not exist in the library 'C:\dev\omogiscript\omogiscript\tests\ffi\ffi\ffitest.dll'.
+link error: Symbol 'cJSON_IsObject' does not exist in the library 'C:\dev\omogiscript\omogiscript\tests\ffi\ffi\ffitest.dll'.
+link error: Symbol 'cJSON_IsRaw' does not exist in the library 'C:\dev\omogiscript\omogiscript\tests\ffi\ffi\ffitest.dll'.
+link error: Symbol 'cJSON_CreateNull' does not exist in the library 'C:\dev\omogiscript\omogiscript\tests\ffi\ffi\ffitest.dll'.
+link error: Symbol 'cJSON_CreateTrue' does not exist in the library 'C:\dev\omogiscript\omogiscript\tests\ffi\ffi\ffitest.dll'.
+link error: Symbol 'cJSON_CreateFalse' does not exist in the library 'C:\dev\omogiscript\omogiscript\tests\ffi\ffi\ffitest.dll'.
+link error: Symbol 'cJSON_CreateBool' does not exist in the library 'C:\dev\omogiscript\omogiscript\tests\ffi\ffi\ffitest.dll'.
+link error: Symbol 'cJSON_CreateNumber' does not exist in the library 'C:\dev\omogiscript\omogiscript\tests\ffi\ffi\ffitest.dll'.
+link error: Symbol 'cJSON_CreateString' does not exist in the library 'C:\dev\omogiscript\omogiscript\tests\ffi\ffi\ffitest.dll'.
+link error: Symbol 'cJSON_CreateRaw' does not exist in the library 'C:\dev\omogiscript\omogiscript\tests\ffi\ffi\ffitest.dll'.
+link error: Symbol 'cJSON_CreateArray' does not exist in the library 'C:\dev\omogiscript\omogiscript\tests\ffi\ffi\ffitest.dll'.
+link error: Symbol 'cJSON_CreateObject' does not exist in the library 'C:\dev\omogiscript\omogiscript\tests\ffi\ffi\ffitest.dll'.
+link error: Symbol 'cJSON_CreateStringReference' does not exist in the library 'C:\dev\omogiscript\omogiscript\tests\ffi\ffi\ffitest.dll'.
+link error: Symbol 'cJSON_CreateObjectReference' does not exist in the library 'C:\dev\omogiscript\omogiscript\tests\ffi\ffi\ffitest.dll'.
+link error: Symbol 'cJSON_CreateArrayReference' does not exist in the library 'C:\dev\omogiscript\omogiscript\tests\ffi\ffi\ffitest.dll'.
+link error: Symbol 'cJSON_CreateIntArray' does not exist in the library 'C:\dev\omogiscript\omogiscript\tests\ffi\ffi\ffitest.dll'.
+link error: Symbol 'cJSON_CreateFloatArray' does not exist in the library 'C:\dev\omogiscript\omogiscript\tests\ffi\ffi\ffitest.dll'.
+link error: Symbol 'cJSON_CreateDoubleArray' does not exist in the library 'C:\dev\omogiscript\omogiscript\tests\ffi\ffi\ffitest.dll'.
+link error: Symbol 'cJSON_CreateStringArray' does not exist in the library 'C:\dev\omogiscript\omogiscript\tests\ffi\ffi\ffitest.dll'.
+link error: Symbol 'cJSON_AddItemToArray' does not exist in the library 'C:\dev\omogiscript\omogiscript\tests\ffi\ffi\ffitest.dll'.
+link error: Symbol 'cJSON_AddItemToObject' does not exist in the library 'C:\dev\omogiscript\omogiscript\tests\ffi\ffi\ffitest.dll'.
+link error: Symbol 'cJSON_AddItemToObjectCS' does not exist in the library 'C:\dev\omogiscript\omogiscript\tests\ffi\ffi\ffitest.dll'.
+link error: Symbol 'cJSON_AddItemReferenceToArray' does not exist in the library 'C:\dev\omogiscript\omogiscript\tests\ffi\ffi\ffitest.dll'.
+link error: Symbol 'cJSON_AddItemReferenceToObject' does not exist in the library 'C:\dev\omogiscript\omogiscript\tests\ffi\ffi\ffitest.dll'.
+link error: Symbol 'cJSON_DetachItemViaPointer' does not exist in the library 'C:\dev\omogiscript\omogiscript\tests\ffi\ffi\ffitest.dll'.
+link error: Symbol 'cJSON_DetachItemFromArray' does not exist in the library 'C:\dev\omogiscript\omogiscript\tests\ffi\ffi\ffitest.dll'.
+link error: Symbol 'cJSON_DeleteItemFromArray' does not exist in the library 'C:\dev\omogiscript\omogiscript\tests\ffi\ffi\ffitest.dll'.
+link error: Symbol 'cJSON_DetachItemFromObject' does not exist in the library 'C:\dev\omogiscript\omogiscript\tests\ffi\ffi\ffitest.dll'.
+link error: Symbol 'cJSON_DetachItemFromObjectCaseSensitive' does not exist in the library 'C:\dev\omogiscript\omogiscript\tests\ffi\ffi\ffitest.dll'.
+link error: Symbol 'cJSON_DeleteItemFromObject' does not exist in the library 'C:\dev\omogiscript\omogiscript\tests\ffi\ffi\ffitest.dll'.
+link error: Symbol 'cJSON_DeleteItemFromObjectCaseSensitive' does not exist in the library 'C:\dev\omogiscript\omogiscript\tests\ffi\ffi\ffitest.dll'.
+link error: Symbol 'cJSON_InsertItemInArray' does not exist in the library 'C:\dev\omogiscript\omogiscript\tests\ffi\ffi\ffitest.dll'.
+link error: Symbol 'cJSON_ReplaceItemViaPointer' does not exist in the library 'C:\dev\omogiscript\omogiscript\tests\ffi\ffi\ffitest.dll'.
+link error: Symbol 'cJSON_ReplaceItemInArray' does not exist in the library 'C:\dev\omogiscript\omogiscript\tests\ffi\ffi\ffitest.dll'.
+link error: Symbol 'cJSON_ReplaceItemInObject' does not exist in the library 'C:\dev\omogiscript\omogiscript\tests\ffi\ffi\ffitest.dll'.
+link error: Symbol 'cJSON_ReplaceItemInObjectCaseSensitive' does not exist in the library 'C:\dev\omogiscript\omogiscript\tests\ffi\ffi\ffitest.dll'.
+link error: Symbol 'cJSON_Duplicate' does not exist in the library 'C:\dev\omogiscript\omogiscript\tests\ffi\ffi\ffitest.dll'.
+link error: Symbol 'cJSON_Compare' does not exist in the library 'C:\dev\omogiscript\omogiscript\tests\ffi\ffi\ffitest.dll'.
+link error: Symbol 'cJSON_Minify' does not exist in the library 'C:\dev\omogiscript\omogiscript\tests\ffi\ffi\ffitest.dll'.
+link error: Symbol 'cJSON_AddNullToObject' does not exist in the library 'C:\dev\omogiscript\omogiscript\tests\ffi\ffi\ffitest.dll'.
+link error: Symbol 'cJSON_AddTrueToObject' does not exist in the library 'C:\dev\omogiscript\omogiscript\tests\ffi\ffi\ffitest.dll'.
+link error: Symbol 'cJSON_AddFalseToObject' does not exist in the library 'C:\dev\omogiscript\omogiscript\tests\ffi\ffi\ffitest.dll'.
+link error: Symbol 'cJSON_AddBoolToObject' does not exist in the library 'C:\dev\omogiscript\omogiscript\tests\ffi\ffi\ffitest.dll'.
+link error: Symbol 'cJSON_AddNumberToObject' does not exist in the library 'C:\dev\omogiscript\omogiscript\tests\ffi\ffi\ffitest.dll'.
+link error: Symbol 'cJSON_AddStringToObject' does not exist in the library 'C:\dev\omogiscript\omogiscript\tests\ffi\ffi\ffitest.dll'.
+link error: Symbol 'cJSON_AddRawToObject' does not exist in the library 'C:\dev\omogiscript\omogiscript\tests\ffi\ffi\ffitest.dll'.
+link error: Symbol 'cJSON_AddObjectToObject' does not exist in the library 'C:\dev\omogiscript\omogiscript\tests\ffi\ffi\ffitest.dll'.
+link error: Symbol 'cJSON_AddArrayToObject' does not exist in the library 'C:\dev\omogiscript\omogiscript\tests\ffi\ffi\ffitest.dll'.
+link error: Symbol 'cJSON_SetNumberHelper' does not exist in the library 'C:\dev\omogiscript\omogiscript\tests\ffi\ffi\ffitest.dll'.
+link error: Symbol 'cJSON_SetValuestring' does not exist in the library 'C:\dev\omogiscript\omogiscript\tests\ffi\ffi\ffitest.dll'.
+link error: Symbol 'cJSON_malloc' does not exist in the library 'C:\dev\omogiscript\omogiscript\tests\ffi\ffi\ffitest.dll'.
+link error: Symbol 'cJSON_free' does not exist in the library 'C:\dev\omogiscript\omogiscript\tests\ffi\ffi\ffitest.dll'.
 Not executing: 78 error(s) reported during IR generation
 terminate called after throwing an instance of 'std::runtime_error'
   what():  Not executing: 78 error(s) reported during IR generation

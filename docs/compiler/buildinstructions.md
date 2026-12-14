@@ -1,6 +1,6 @@
 # Build Instructions
 
-How to build the OmniScript compiler (`Osengine`) from source, and a reference for its command-line options.
+How to build the OmogiScript compiler (`Osengine`) from source, and a reference for its command-line options.
 
 > ⚠️ Early development. Build steps and flags may change.
 
@@ -51,18 +51,18 @@ Examples: `bin/Debug-windows-x86_64/`, `bin/Release-windows-x86_64/`. The premak
 ## Running
 
 ```bash
-Osengine.exe [options] file.os
+Osengine.exe [options] file.oms
 ```
 
 ```bash
 # JIT
-Osengine.exe examples/types.os --execute
+Osengine.exe examples/types.oms --execute
 
 # JIT with debug logs
-Osengine.exe examples/types.os --execute --debug
+Osengine.exe examples/types.oms --execute --debug
 
 # AOT: standalone executable
-Osengine.exe examples/types.os --make -o types.exe
+Osengine.exe examples/types.oms --make -o types.exe
 ```
 
 ## Command-line reference
@@ -181,7 +181,7 @@ For `--make`, the compiler generates linker arguments from the library paths in 
 ```bash
 ./tools/scripts/premake/premake5.exe gmake2     # when project structure changed
 make config=debug
-./bin/Debug-windows-x86_64/Osengine.exe examples/types.os --execute --debug
+./bin/Debug-windows-x86_64/Osengine.exe examples/types.oms --execute --debug
 make config=release                        # when ready
 ```
 

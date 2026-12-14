@@ -1,8 +1,8 @@
 // src/DocGen.cpp
-#include <omniscript/Tooling/DocGen.h>
-#include <omniscript/Frontend/Lexer.h>
-#include <omniscript/Frontend/Tokens.h>
-#include <omniscript/Core/utils.h>
+#include <omogiscript/Tooling/DocGen.h>
+#include <omogiscript/Frontend/Lexer.h>
+#include <omogiscript/Frontend/Tokens.h>
+#include <omogiscript/Core/utils.h>
 
 #include <algorithm>
 #include <cctype>
@@ -15,7 +15,7 @@
 #include <string>
 #include <vector>
 
-namespace Omniscript {
+namespace Omogiscript {
 
 namespace fs = std::filesystem;
 
@@ -450,7 +450,7 @@ bool scanImports(const std::string& path, ScanResult& result, std::string& error
 
 // Mirrors the engine's explicit-path lookup (ModuleResolver's PathSource): std/ and standard/ paths go to the
 // toolchain; everything else is tried relative to the working directory, then the importing file's directory
-// and every ancestor of it (closest wins), with ".os" appended for extension-less paths.
+// and every ancestor of it (closest wins), with ".oms" appended for extension-less paths.
 fs::path resolveImportPath(const std::string& p, const fs::path& importer) {
     std::error_code ec;
     const fs::path given(p);
@@ -473,7 +473,7 @@ fs::path resolveImportPath(const std::string& p, const fs::path& importer) {
     }
     if (given.extension().empty()) {
         const size_t n = candidates.size();
-        for (size_t i = 0; i < n; ++i) candidates.push_back(candidates[i].string() + ".os");
+        for (size_t i = 0; i < n; ++i) candidates.push_back(candidates[i].string() + ".oms");
     }
     for (const auto& c : candidates) {
         if (fs::is_regular_file(c, ec)) return c;
@@ -1045,16 +1045,16 @@ std::string resolveDocTarget(const std::string& name) {
         isStd = true;
     }
 
-    // Append .os if the user didn't give an extension.
+    // Append .oms if the user didn't give an extension.
     const size_t slash = path.find_last_of("/\\");
     const size_t dot   = path.find_last_of('.');
     if (dot == std::string::npos || (slash != std::string::npos && dot < slash)) {
-        path += ".os";
+        path += ".oms";
     }
 
     if (!isStd) return path;   // bare file path: unchanged, cwd-relative
 
-    // Optional leading edition: "1/Canvas.os" -> edition="1", rest="Canvas.os"
+    // Optional leading edition: "1/Canvas.oms" -> edition="1", rest="Canvas.oms"
     std::string edition;
     std::string rest = path;
     const size_t firstSlash = rest.find_first_of("/\\");
@@ -1532,4 +1532,4 @@ bool listLibraryDocs(const std::string& rootFile, const std::string& kindFilter,
     return true;
 }
 
-} // namespace Omniscript
+} // namespace Omogiscript

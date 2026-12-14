@@ -1,4 +1,4 @@
-// ffi_dump.cpp - standalone tool: header in, generated OmniScript out. No engine, lexer or parser needed.
+// ffi_dump.cpp - standalone tool: header in, generated OmogiScript out. No engine, lexer or parser needed.
 //
 //   ffi_dump [--hand] [--cpp] [--no-follow] [-I dir]... [-D NAME[=VAL]]... [--root dir]... [--lib name]... header
 //
@@ -8,23 +8,23 @@
 //   --root dir    extra directory tree whose headers count as "project" headers
 //   --lib name    library name(s) for the extern block (default: derived from the header name)
 //
-// The emitted .os goes to stdout; which parser ran, and its diagnostics, go to stderr.
+// The emitted .oms goes to stdout; which parser ran, and its diagnostics, go to stderr.
 //
 // Build (from the project root; adjust include paths / clang-c location):
 //   g++ -std=c++17 -Iinclude -Idependencies/llvm/include tests/ffi/ffi/ffi_dump.cpp \
-//       src/omniscript/extern/CHeaderParser.cpp src/omniscript/extern/ClangHeaderParser.cpp \
-//       src/omniscript/extern/OsEmitter.cpp -ldl -o ffi_dump
+//       src/omogiscript/extern/CHeaderParser.cpp src/omogiscript/extern/ClangHeaderParser.cpp \
+//       src/omogiscript/extern/OsEmitter.cpp -ldl -o ffi_dump
 // (on Windows with llvm-mingw clang++: drop -ldl)
 
-#include <omniscript/extern/CHeaderParser.h>
-#include <omniscript/extern/ClangHeaderParser.h>
-#include <omniscript/extern/OsEmitter.h>
+#include <omogiscript/extern/CHeaderParser.h>
+#include <omogiscript/extern/ClangHeaderParser.h>
+#include <omogiscript/extern/OsEmitter.h>
 
 #include <fstream>
 #include <iostream>
 #include <sstream>
 
-using namespace Omniscript::extern_support;
+using namespace Omogiscript::extern_support;
 
 int main(int argc, char** argv) {
     bool hand = false, noFollow = false;

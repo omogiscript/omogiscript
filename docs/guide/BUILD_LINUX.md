@@ -1,4 +1,4 @@
-# Building OmniScript on Linux
+# Building OmogiScript on Linux
 
 Tested on Ubuntu 24.04, x86_64, g++ 13. Other distributions need the equivalent packages and are untested.
 
@@ -14,21 +14,21 @@ sudo apt-get install -y build-essential git curl unzip zstd \
 ## 2. Build
 
 ```bash
-git clone https://github.com/0m0g1/omniscript.git
-cd omniscript
+git clone https://github.com/omogiscript/omogiscript.git
+cd omogiscript
 tools/linux/build.sh
 ```
 
-The script downloads LLVM 23 into `~/.cache/omniscript` (set `OMNISCRIPT_CACHE` to change it), builds the
+The script downloads LLVM 23 into `~/.cache/omogiscript` (set `OMOGISCRIPT_CACHE` to change it), builds the
 helper libraries (`libstb.so`, `liblunasvg.so`, `libomwebp.so`) and then the engine at `bin/linux/os`.
 Each compile job needs about 1.5 GB of RAM; the default is 2 jobs (`JOBS=4 tools/linux/build.sh`).
 
 ## 3. Run and export
 
 ```bash
-bin/linux/os examples/graphics/tasks.os                        # run
+bin/linux/os examples/graphics/tasks.oms                        # run
 mkdir -p dist
-bin/linux/os --make -o dist/tasks examples/graphics/tasks.os   # export (options go before the .os file)
+bin/linux/os --make -o dist/tasks examples/graphics/tasks.oms   # export (options go before the .oms file)
 ```
 
 Ship the whole `dist/` folder: the program loads the `.so` files beside it. The other machine also needs:
@@ -51,7 +51,7 @@ sudo apt-get install -y libglfw3 libgl1 libvulkan1 libshaderc1 libwebp7
 After `tools/linux/build.sh`:
 
 ```bash
-tools/linux/package.sh 0.0.1      # writes dist/omniscript-0.0.1-linux-x86_64.tar.gz
+tools/linux/package.sh 0.0.1      # writes dist/omogiscript-0.0.1-linux-x86_64.tar.gz
 ```
 
 The tarball holds the engine, LLVM (`lib/`), `standard/`, `examples/` and the helper libraries, so the
@@ -63,9 +63,9 @@ sudo apt-get install -y gcc g++    # only for `--make`
 ```
 
 ```bash
-tar -xzf omniscript-0.0.1-linux-x86_64.tar.gz
-cd omniscript-0.0.1-linux-x86_64
-./os examples/graphics/tasks.os
+tar -xzf omogiscript-0.0.1-linux-x86_64.tar.gz
+cd omogiscript-0.0.1-linux-x86_64
+./os examples/graphics/tasks.oms
 ```
 
 Build the tarball on the oldest Ubuntu you want to support (it needs that release's glibc or newer).

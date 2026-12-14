@@ -3,26 +3,26 @@
 #include <variant>
 #include <functional>
 #include <algorithm>
-#include <omniscript/Statements/Statement.h>
-#include <omniscript/Statements/NewStatement.h>
-#include <omniscript/Statements/AccessStatements.h>
-#include <omniscript/Statements/LiteralStatements.h>
-#include <omniscript/Statements/ExpressionStatements.h>
-#include <omniscript/Statements/ObjectLiteralStatement.h>
-#include <omniscript/Statements/AssignmentAndGetterStatements.h>
-#include <omniscript/Statements/FunctionStatement.h>
-#include <omniscript/Core/Core.h>
-#include <omniscript/Core/utils.h>
-#include <omniscript/Frontend/Parser.h>
-#include <omniscript/Frontend/Tokens.h>
-#include <omniscript/Types/Types.h>
-#include <omniscript/Semantic/Symboltable.h>
-#include <omniscript/omniscript_pch.h>
-#include <omniscript/Statements/Statement.h>
+#include <omogiscript/Statements/Statement.h>
+#include <omogiscript/Statements/NewStatement.h>
+#include <omogiscript/Statements/AccessStatements.h>
+#include <omogiscript/Statements/LiteralStatements.h>
+#include <omogiscript/Statements/ExpressionStatements.h>
+#include <omogiscript/Statements/ObjectLiteralStatement.h>
+#include <omogiscript/Statements/AssignmentAndGetterStatements.h>
+#include <omogiscript/Statements/FunctionStatement.h>
+#include <omogiscript/Core/Core.h>
+#include <omogiscript/Core/utils.h>
+#include <omogiscript/Frontend/Parser.h>
+#include <omogiscript/Frontend/Tokens.h>
+#include <omogiscript/Types/Types.h>
+#include <omogiscript/Semantic/Symboltable.h>
+#include <omogiscript/omogiscript_pch.h>
+#include <omogiscript/Statements/Statement.h>
 
 #include <quadmath.h>
 
-namespace Omniscript {
+namespace Omogiscript {
 
 extern bool g_deferAssignmentToUnary;  // defined in ParseIdentifiers.cpp
 
@@ -746,4 +746,4 @@ std::shared_ptr<Statement> Parser::factor() {
     return left;
 }
 
-} // namespace Omniscript
+} // namespace Omogiscript

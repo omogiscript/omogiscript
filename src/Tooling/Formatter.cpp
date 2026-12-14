@@ -1,6 +1,6 @@
 // src/Formatter.cpp
-#include <omniscript/Tooling/Formatter.h>
-#include <omniscript/Frontend/Parser.h>
+#include <omogiscript/Tooling/Formatter.h>
+#include <omogiscript/Frontend/Parser.h>
 
 #include <algorithm>
 #include <cctype>
@@ -13,7 +13,7 @@
 #include <unordered_map>
 #include <unordered_set>
 
-namespace Omniscript {
+namespace Omogiscript {
 
 namespace fs = std::filesystem;
 
@@ -784,7 +784,7 @@ int runFormatCli(int argc, char* argv[], const std::vector<std::string>& skipDir
             if (a == "--format") {
                 while (i + 1 < argc && (argv[i + 1][0] != '-' || std::string(argv[i + 1]) == "-")) paths.push_back(argv[++i]);
             } else if (a == "--format-all") {
-                if (i + 1 >= argc || argv[i + 1][0] == '-') { std::cerr << "--format-all needs a root file, e.g. --format-all main.os\n"; return 2; }
+                if (i + 1 >= argc || argv[i + 1][0] == '-') { std::cerr << "--format-all needs a root file, e.g. --format-all main.oms\n"; return 2; }
                 rootFile = argv[++i];
             } else if (a == "--semicolons") {
                 if (i + 1 >= argc) { std::cerr << "--semicolons needs keep or add\n"; return 2; }
@@ -807,14 +807,14 @@ int runFormatCli(int argc, char* argv[], const std::vector<std::string>& skipDir
                 else if (v == "trailing") opt.generics = GenericsStyle::Trailing;
                 else { std::cerr << "--generics: expected keep, leading or trailing, got '" << v << "'\n"; return 2; }
             } else if (a[0] != '-' || a == "-") {
-                paths.push_back(a);   // paths may appear anywhere, e.g. --format --write file.os
+                paths.push_back(a);   // paths may appear anywhere, e.g. --format --write file.oms
             } else {
                 std::cerr << "--format: unknown option '" << a << "'. Valid: --check, --write, --no-parser, --semicolons <keep|add>, --generics <keep|leading|trailing>\n";
                 return 2;
             }
         }
         if (paths.empty() && rootFile.empty()) {
-            std::cerr << "Usage: --format <files or folders...> | --format-all <root.os>  [--check] [--write] [--no-parser] [--semicolons keep|add] [--generics keep|leading|trailing]\n";
+            std::cerr << "Usage: --format <files or folders...> | --format-all <root.oms>  [--check] [--write] [--no-parser] [--semicolons keep|add] [--generics keep|leading|trailing]\n";
             return 2;
         }
 
@@ -823,7 +823,7 @@ int runFormatCli(int argc, char* argv[], const std::vector<std::string>& skipDir
         auto addFile = [&](const fs::path& p) {
             if (seen.insert(lowerGeneric(canon(p))).second) files.push_back(p);
         };
-        static const std::set<std::string> skipNames{".git", "node_modules", ".vscode", ".omniscript", "bin", "obj", "esp", "out", "dist", "build"};
+        static const std::set<std::string> skipNames{".git", "node_modules", ".vscode", ".omogiscript", "bin", "obj", "esp", "out", "dist", "build"};
         bool useStdin = false;
 
         for (const auto& p : paths) {
@@ -838,7 +838,7 @@ int runFormatCli(int argc, char* argv[], const std::vector<std::string>& skipDir
                         if (skipNames.count(it->path().filename().string())) it.disable_recursion_pending();
                         continue;
                     }
-                    if (it->is_regular_file(e2) && it->path().extension() == ".os") addFile(it->path());
+                    if (it->is_regular_file(e2) && it->path().extension() == ".oms") addFile(it->path());
                 }
             } else {
                 addFile(p);
@@ -851,7 +851,7 @@ int runFormatCli(int argc, char* argv[], const std::vector<std::string>& skipDir
             const fs::path root = canon(fs::absolute(rootFile, ec));
             fs::path proj = root.parent_path();
             for (fs::path d = proj;; d = d.parent_path()) {
-                if (fs::exists(d / "omni.json", ec)) { proj = d; break; }
+                if (fs::exists(d / "omogi.json", ec)) { proj = d; break; }
                 if (d == d.parent_path()) break;
             }
             std::vector<fs::path> skips;
@@ -864,7 +864,7 @@ int runFormatCli(int argc, char* argv[], const std::vector<std::string>& skipDir
                     fs::path c = b / p;
                     if (fs::is_regular_file(c, ec)) return canon(c);
                     if (!fs::path(p).has_extension()) {
-                        fs::path c2 = b / (p + ".os");
+                        fs::path c2 = b / (p + ".oms");
                         if (fs::is_regular_file(c2, ec)) return canon(c2);
                     }
                 }
@@ -948,4 +948,4 @@ int runFormatCli(int argc, char* argv[], const std::vector<std::string>& skipDir
     }
 }
 
-} // namespace Omniscript
+} // namespace Omogiscript

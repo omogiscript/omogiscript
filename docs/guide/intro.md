@@ -40,7 +40,7 @@ function customStart() => void {
 
 Compile and run with:
 ```bash
-./path/to/Osengine.exe program.os --entry=customStart
+./path/to/Osengine.exe program.oms --entry=customStart
 ```
 
 ## Running OS Programs
@@ -49,15 +49,15 @@ OS programs can be executed in two primary ways, leveraging its LLVM-based compi
 
 1. **JIT Execution**: Run programs directly using the JIT compiler for immediate execution, ideal for development and testing. For example:
    ```bash
-   ./path/to/Osengine.exe examples/graphics/opengl/shaders/starlikeglad.os
+   ./path/to/Osengine.exe examples/graphics/opengl/shaders/starlikeglad.oms
    ```
-   This command executes the `starlikeglad.os` script using the JIT compiler, targeting the native architecture with `-O3` optimization.
+   This command executes the `starlikeglad.oms` script using the JIT compiler, targeting the native architecture with `-O3` optimization.
 
 2. **AOT Compilation**: Generate standalone executables for distribution using the `--make` flag. For example:
    ```bash
-   ./path/to/Osengine.exe examples/graphics/opengl/shaders/starlikeglad.os --make -o myappname.exe
+   ./path/to/Osengine.exe examples/graphics/opengl/shaders/starlikeglad.oms --make -o myappname.exe
    ```
-   This command compiles `starlikeglad.os` into a standalone executable named `myappname.exe`, optimized for portability like C++ binaries.
+   This command compiles `starlikeglad.oms` into a standalone executable named `myappname.exe`, optimized for portability like C++ binaries.
 
 ## Library Integration
 
@@ -114,12 +114,12 @@ function main() => i32 {
 
 Run with:
 ```bash
-./path/to/Osengine.exe sdl_example.os
+./path/to/Osengine.exe sdl_example.oms
 ```
 
 Or compile to an executable:
 ```bash
-./path/to/Osengine.exe sdl_example.os --make -o sdl_example.exe
+./path/to/Osengine.exe sdl_example.oms --make -o sdl_example.exe
 ```
 
 This example shows how OS can link to SDL2's dynamic (`.dll`) and static (`.a`) libraries, initialize a window, and handle events, demonstrating its ability to integrate with widely used C libraries.
@@ -154,7 +154,7 @@ OS is designed for developers who need low-level control without the verbosity o
 
 ## Next Steps
 
-To learn more about OmniScript, explore the following topics:
+To learn more about OmogiScript, explore the following topics:
 
 - [**FFI Details**](./ffi.md): How to link and use external libraries (e.g., GLFW, OpenGL, SDL2)
 - [**Syntax**](./syntax.md): An introduction to OS's syntax; 
@@ -167,8 +167,8 @@ To learn more about OmniScript, explore the following topics:
 - [**Control Flow**](./operations.md): Control flow operations in OS. 
 - [**Functions**](./functions.md): An introduction to Functions in OS. 
 - [**Classes and Structs**](./classesandstructs.md): An introduction to Classes and structs.
-- [**Threading**](./threading.md): Using OmniScript's low-level threading APIs for concurrent programming  
+- [**Threading**](./threading.md): Using OmogiScript's low-level threading APIs for concurrent programming  
 - [**Examples Scripts**](): Examples
-- [**Graphics Programming**](): Creating real-time graphics with OmniScript and libraries like OpenGL or SDL2
+- [**Graphics Programming**](): Creating real-time graphics with OmogiScript and libraries like OpenGL or SDL2
 
 Stay tuned for more documentation as OS evolves!

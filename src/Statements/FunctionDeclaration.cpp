@@ -1,31 +1,31 @@
-#include <omniscript/Safety/SafeRegions.h>
-#include <omniscript/Safety/SafeRanges.h>
-#include <omniscript/Statements/Statement.h>
-#include <omniscript/Statements/FunctionStatement.h>
-#include <omniscript/Statements/CallableStatement.h>
-#include <omniscript/Statements/ControlFlowStatements.h>
-#include <omniscript/Statements/ModuleAndImportStatements.h>
-#include <omniscript/Statements/ClassConstructorStatement.h>
-#include <omniscript/Statements/StructConstructorStatement.h>
-#include <omniscript/Statements/AssignmentAndGetterStatements.h>
+#include <omogiscript/Safety/SafeRegions.h>
+#include <omogiscript/Safety/SafeRanges.h>
+#include <omogiscript/Statements/Statement.h>
+#include <omogiscript/Statements/FunctionStatement.h>
+#include <omogiscript/Statements/CallableStatement.h>
+#include <omogiscript/Statements/ControlFlowStatements.h>
+#include <omogiscript/Statements/ModuleAndImportStatements.h>
+#include <omogiscript/Statements/ClassConstructorStatement.h>
+#include <omogiscript/Statements/StructConstructorStatement.h>
+#include <omogiscript/Statements/AssignmentAndGetterStatements.h>
 
 #include <map>
-#include <omniscript/Core/Core.h>
-#include <omniscript/Semantic/Genericinstantiator.h>
-#include <omniscript/Core/utils.h>
-#include <omniscript/Types/Types.h>
-#include <omniscript/omniscript_pch.h>
-#include <omniscript/Statements/Statement.h>
-#include <omniscript/Semantic/Symboltable.h>
-#include <omniscript/Expressions/ClassExpression.h>
-#include <omniscript/Expressions/StructExpression.h>
-#include <omniscript/Expressions/CallableExpression.h>
-#include <omniscript/Expressions/FunctionExpression.h>
-#include <omniscript/Expressions/LiteralExpressions.h>
-#include <omniscript/Expressions/FunctionInputExpression.h>
-#include <omniscript/Expressions/VariableAccessExpression.h>
+#include <omogiscript/Core/Core.h>
+#include <omogiscript/Semantic/Genericinstantiator.h>
+#include <omogiscript/Core/utils.h>
+#include <omogiscript/Types/Types.h>
+#include <omogiscript/omogiscript_pch.h>
+#include <omogiscript/Statements/Statement.h>
+#include <omogiscript/Semantic/Symboltable.h>
+#include <omogiscript/Expressions/ClassExpression.h>
+#include <omogiscript/Expressions/StructExpression.h>
+#include <omogiscript/Expressions/CallableExpression.h>
+#include <omogiscript/Expressions/FunctionExpression.h>
+#include <omogiscript/Expressions/LiteralExpressions.h>
+#include <omogiscript/Expressions/FunctionInputExpression.h>
+#include <omogiscript/Expressions/VariableAccessExpression.h>
 
-namespace Omniscript {
+namespace Omogiscript {
 
 void FunctionDeclaration::registerInScope(SymbolTableType scope) {
     if (isRegistered) {
@@ -413,4 +413,4 @@ void FunctionDeclaration::setReturnTypesInStatement(
     }
 }
 
-} // namespace Omniscript
+} // namespace Omogiscript

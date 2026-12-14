@@ -1,5 +1,5 @@
 # docs/examples/bench/langs/bench.py
-# Python reference for the OmniScript benchmark suite. Same algorithms, sizes and checks as bench.c.
+# Python reference for the OmogiScript benchmark suite. Same algorithms, sizes and checks as bench.c.
 # Run: python bench.py fib|sieve|nbody|spectral|fannkuch|trees [n]
 # NOTE: CPython is 50-100x slower than C; the full sizes take many minutes (nbody: hours). Pass a smaller n to try it.
 import sys

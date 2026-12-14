@@ -1,9 +1,9 @@
-#include <omniscript/Types/Casting.h>
-#include <omniscript/Types/BaseType.h>
-#include <omniscript/Types/DerivedTypes.h>
-#include <omniscript/Core/Core.h>
+#include <omogiscript/Types/Casting.h>
+#include <omogiscript/Types/BaseType.h>
+#include <omogiscript/Types/DerivedTypes.h>
+#include <omogiscript/Core/Core.h>
 
-namespace Omniscript {
+namespace Omogiscript {
 
 CastResult CastingSystem::canCast(const std::shared_ptr<Type>& from, const std::shared_ptr<Type>& to, CastKind castKind) {
     if (!from || !to) {
@@ -158,4 +158,4 @@ bool CastingSystem::checkInheritanceCast(const std::shared_ptr<Type>& from, cons
     return fromUDT->derivesFrom(toUDT);
 }
 
-} // namespace Omniscript
+} // namespace Omogiscript

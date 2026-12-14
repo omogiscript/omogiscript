@@ -1,6 +1,6 @@
 #include "IRGenFunctionsInternal.h"
 
-namespace Omniscript {
+namespace Omogiscript {
 
 void IRGenerator::createEntryFunction() {
     DEBUG_LOG("creating the entry function '__top_level'.");
@@ -84,9 +84,9 @@ void IRGenerator::addMainFunction() {
     // CHANGE: Call the top-level function and return its result
     llvm::Value* topLevelResult = Builder->CreateCall(topFunc);
     {
-        // A throw nothing caught leaves __omni_err_flag set when the top level returns: say so, exit 1.
+        // A throw nothing caught leaves __omogi_err_flag set when the top level returns: say so, exit 1.
         llvm::Type* i32 = llvm::Type::getInt32Ty(*Context);
-        llvm::GlobalVariable* flag = errorGlobal("__omni_err_flag", Builder->getInt8Ty());
+        llvm::GlobalVariable* flag = errorGlobal("__omogi_err_flag", Builder->getInt8Ty());
         llvm::Value* raised = Builder->CreateICmpNE(Builder->CreateLoad(Builder->getInt8Ty(), flag), Builder->getInt8(0));
         llvm::BasicBlock* uncaught = llvm::BasicBlock::Create(*Context, "uncaught", mainFn);
         llvm::BasicBlock* clean = llvm::BasicBlock::Create(*Context, "clean", mainFn);

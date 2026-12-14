@@ -1,5 +1,5 @@
-#include <omniscript/Backends/LLVM/IRGenerator.h>
-#include <omniscript/Backends/LLVM/ExternalFunctionResolvers/WindowsAPILLVMResolver.h>
+#include <omogiscript/Backends/LLVM/IRGenerator.h>
+#include <omogiscript/Backends/LLVM/ExternalFunctionResolvers/WindowsAPILLVMResolver.h>
 
 #include <mutex>
 #include <unordered_map>
@@ -10,7 +10,7 @@
 #include <libloaderapi.h>
 #endif
 
-namespace Omniscript {
+namespace Omogiscript {
 namespace {
 // Which system DLL exports `name`? Probed once per name against the real export tables, so the gate
 // and the library choice no longer depend on a hand-written prefix list. ws2_32 is left out on
@@ -181,7 +181,7 @@ bool WindowsAPIResolver::isLikelyWindowsAPIFunction(const std::string& name) {
         "Find", "Load", "Free", "Query", "Reg", "Shell", "Show", "Update",
         "Message", "Window", "File", "Handle", "Process", "Thread", "WSA",
         "Copy", "Move", "Remove", "Rename",
-        // Synchronization, threading and timing (Thread.os): none of these matched a prefix above,
+        // Synchronization, threading and timing (Thread.oms): none of these matched a prefix above,
         // so the AOT backend never treated them as Windows API calls.
         "Sleep", "Wait", "Initialize", "Enter", "TryEnter", "Leave", "Wake", "Switch",
         "Release", "Acquire", "Interlocked"
@@ -341,4 +341,4 @@ bool WindowsAPIResolver::functionExistsInLibrary(const std::string& functionName
 #endif
 }
 
-} // namespace Omniscript
+} // namespace Omogiscript

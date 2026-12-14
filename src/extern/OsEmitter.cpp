@@ -1,6 +1,6 @@
-// engine/src/omniscript/extern/OsEmitter.cpp
+// engine/src/omogiscript/extern/OsEmitter.cpp
 //
-// Converts parsed C/C++ declarations into OmniScript `extern` block source.
+// Converts parsed C/C++ declarations into OmogiScript `extern` block source.
 //
 // OS type syntax recap:
 //   fn foo(x: int, ptr: char*) => void;
@@ -8,7 +8,7 @@
 //   const MY_CONST: int = 42;
 //   let g_counter: int;
 
-#include <omniscript/extern/OsEmitter.h>
+#include <omogiscript/extern/OsEmitter.h>
 
 #include <algorithm>
 #include <cctype>
@@ -20,13 +20,13 @@
 #include <sstream>
 #include <unordered_map>
 
-namespace Omniscript {
+namespace Omogiscript {
 namespace extern_support {
 
 namespace {
 
 // Strip C numeric suffixes (1u, 10UL, 2.0f) and validate that `in` is a plain
-// literal / simple constant expression that OmniScript can parse as-is.
+// literal / simple constant expression that OmogiScript can parse as-is.
 // Returns false for anything else (identifiers other than enumerator names are
 // allowed only when `allowIdents` is true).
 bool cleanLiteral(const std::string& in, std::string& out, bool allowIdents) {
@@ -75,7 +75,7 @@ bool parseInteger(const std::string& s, long long& v) {
     return end && *end == '\0';
 }
 
-// Words the OmniScript lexer turns into keyword tokens (see Tokens.h); they
+// Words the OmogiScript lexer turns into keyword tokens (see Tokens.h); they
 // cannot be used as identifiers.
 bool isOsKeyword(const std::string& n) {
     static const std::set<std::string> k = {
@@ -221,7 +221,7 @@ std::string OsEmitter::toOsType(const CType& t) {
     const std::string mapped = mapPrimitive(base);
     std::string result = mapped.empty() ? base : mapped;
 
-    // OmniScript cannot parse 'T*[N]' (array of pointers), e.g. Vulkan's
+    // OmogiScript cannot parse 'T*[N]' (array of pointers), e.g. Vulkan's
     // VkPhysicalDevice physicalDevices[32]. Pointers are 8 bytes on 64-bit targets,
     // so u64[N] has the same size and layout.
     if (t.isArray && t.pointers > 0 && !t.isRef && !t.isRvalRef) {
@@ -230,7 +230,7 @@ std::string OsEmitter::toOsType(const CType& t) {
 
     // Pointer chain
     for (int i = 0; i < t.pointers; ++i) result += '*';
-    // (a trailing C "const" on a pointer has no OmniScript equivalent: dropped)
+    // (a trailing C "const" on a pointer has no OmogiScript equivalent: dropped)
     if (t.isRef)      result += '&';
     if (t.isRvalRef)  result += "&&";
     if (t.isArray) {
@@ -320,7 +320,7 @@ bool OsEmitter::shouldSkip(const std::string& name) const {
 void OsEmitter::emitFunction(std::ostream& os, const CFunctionDecl& fn) const {
     if (shouldSkip(fn.name)) return;
     if (isOsKeyword(fn.name)) {
-        os << m_opts.indent << "// skipped '" << fn.name << "': OmniScript keyword (cannot be bound by name)\n";
+        os << m_opts.indent << "// skipped '" << fn.name << "': OmogiScript keyword (cannot be bound by name)\n";
         return;
     }
     if (fn.isConstructor || fn.isDestructor) return;
@@ -368,12 +368,12 @@ void OsEmitter::emitFunction(std::ostream& os, const CFunctionDecl& fn) const {
 void OsEmitter::emitVariable(std::ostream& os, const CVarDecl& var) const {
     if (shouldSkip(var.name)) return;
     if (isOsKeyword(var.name)) {
-        os << m_opts.indent << "// skipped '" << var.name << "': OmniScript keyword (cannot be bound by name)\n";
+        os << m_opts.indent << "// skipped '" << var.name << "': OmogiScript keyword (cannot be bound by name)\n";
         return;
     }
     if (m_opts.skipStaticMembers && var.isStatic && !var.classOwner.empty()) return;
     if (var.type.isArray && var.type.arraySize.empty()) {
-        // extern T name[];  - the array's address is the data and its size is unknown: no faithful OmniScript type
+        // extern T name[];  - the array's address is the data and its size is unknown: no faithful OmogiScript type
         os << m_opts.indent << "// skipped '" << var.name << "': extern array of unknown size\n";
         return;
     }
@@ -438,7 +438,7 @@ void OsEmitter::emitStruct(std::ostream& os, const CStructDecl& s, const CHeader
         // '_'-prefixed fields (padding, reserved) are kept: dropping them would change the layout.
         if (f.isStatic) continue; // static fields aren't layout members
         if (f.isBitField) {
-            // OmniScript has no bitfields. Emitting the field would also put the ';' inside the
+            // OmogiScript has no bitfields. Emitting the field would also put the ';' inside the
             // trailing comment (syntax error), so keep it as a comment only. Note: the struct's
             // size/layout then differs from the C original.
             os << m_opts.indent << "// bitfield '" << f.name << " : " << f.bitWidth
@@ -447,7 +447,7 @@ void OsEmitter::emitStruct(std::ostream& os, const CStructDecl& s, const CHeader
         }
 
         if (f.type.isArray && f.type.arraySize.empty()) {
-            // C flexible array member (T data[];): contributes no size, and "T[]" is not valid OmniScript
+            // C flexible array member (T data[];): contributes no size, and "T[]" is not valid OmogiScript
             os << m_opts.indent << "// flexible array member '" << f.name << "' omitted\n";
             continue;
         }
@@ -605,7 +605,7 @@ void OsEmitter::emit(std::ostream& os,
         if (any) os << '\n';
     }
 
-    // 2. #define constants and enumerators (real OmniScript constants)
+    // 2. #define constants and enumerators (real OmogiScript constants)
     {
         std::ostringstream tmp;
         for (const auto& c : result.constants) top.emitConstant(tmp, c);
@@ -684,4 +684,4 @@ void OsEmitter::emit(std::ostream& os,
 }
 
 } // namespace extern_support
-} // namespace Omniscript
+} // namespace Omogiscript

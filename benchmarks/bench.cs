@@ -1,5 +1,5 @@
 // docs/examples/bench/langs/dotnet/bench.cs
-// C# (.NET) reference for the OmniScript benchmark suite. Same algorithms, sizes and checks as bench.c.
+// C# (.NET) reference for the OmogiScript benchmark suite. Same algorithms, sizes and checks as bench.c.
 // Build: dotnet build -c Release -o out        Run: dotnet out/bench_dotnet.dll fib|sieve|nbody|spectral|fannkuch|trees [n]
 using System;
 using System.Globalization;

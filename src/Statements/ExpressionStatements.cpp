@@ -1,29 +1,29 @@
 // src/Statements/ExpressionStatements.cpp
-#include <omniscript/Semantic/Genericinstantiator.h>
-#include <omniscript/Statements/Statement.h>
-#include <omniscript/Diagnostics/FixSuggestions.h>
-#include <omniscript/Safety/SafeRegions.h>
-#include <omniscript/Statements/AccessStatements.h>
-#include <omniscript/Statements/LiteralStatements.h>
-#include <omniscript/Statements/ExpressionStatements.h>
-#include <omniscript/Statements/AssignmentAndGetterStatements.h>
+#include <omogiscript/Semantic/Genericinstantiator.h>
+#include <omogiscript/Statements/Statement.h>
+#include <omogiscript/Diagnostics/FixSuggestions.h>
+#include <omogiscript/Safety/SafeRegions.h>
+#include <omogiscript/Statements/AccessStatements.h>
+#include <omogiscript/Statements/LiteralStatements.h>
+#include <omogiscript/Statements/ExpressionStatements.h>
+#include <omogiscript/Statements/AssignmentAndGetterStatements.h>
 
-#include <omniscript/Core/Core.h>
-#include <omniscript/Core/utils.h>
-#include <omniscript/omniscript_pch.h>
-#include <omniscript/Types/BaseType.h>
-#include <omniscript/Types/Types.h>
-#include <omniscript/Statements/Statement.h>
-#include <omniscript/Semantic/Symboltable.h>
-#include <omniscript/Expressions/VariableAccessExpression.h>
-#include <omniscript/Expressions/Expressions.h>
-#include <omniscript/Expressions/AccessExpressions.h>
-#include <omniscript/Safety/SafeConstant.h>
-#include <omniscript/Safety/SafeRegions.h>
-#include <omniscript/Safety/SafeRanges.h>
-#include <omniscript/Expressions/NullableExpressions.h>
+#include <omogiscript/Core/Core.h>
+#include <omogiscript/Core/utils.h>
+#include <omogiscript/omogiscript_pch.h>
+#include <omogiscript/Types/BaseType.h>
+#include <omogiscript/Types/Types.h>
+#include <omogiscript/Statements/Statement.h>
+#include <omogiscript/Semantic/Symboltable.h>
+#include <omogiscript/Expressions/VariableAccessExpression.h>
+#include <omogiscript/Expressions/Expressions.h>
+#include <omogiscript/Expressions/AccessExpressions.h>
+#include <omogiscript/Safety/SafeConstant.h>
+#include <omogiscript/Safety/SafeRegions.h>
+#include <omogiscript/Safety/SafeRanges.h>
+#include <omogiscript/Expressions/NullableExpressions.h>
 
-namespace Omniscript {
+namespace Omogiscript {
 
 // Bit width of a fixed-size integer type, or 0 for anything else (floats, pointers, 128+ bit, unknown).
 static int fixedIntWidth(const std::shared_ptr<Type>& t) {
@@ -1220,4 +1220,4 @@ std::shared_ptr<Expression> ASTUnaryExpression::express(SymbolTableType scope) {
     return unaryExpr;
 }
 
-} // namespace Omniscript
+} // namespace Omogiscript

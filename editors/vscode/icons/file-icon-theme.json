@@ -1,0 +1,12 @@
+{
+  "iconDefinitions": {
+    "omniscript": { "iconPath": "./omniscript-file-dark.svg" },
+    "omniscript-light": { "iconPath": "./omniscript-file.svg" }
+  },
+  "fileExtensions": { "os": "omniscript" },
+  "languageIds": { "omniscript": "omniscript" },
+  "light": {
+    "fileExtensions": { "os": "omniscript-light" },
+    "languageIds": { "omniscript": "omniscript-light" }
+  }
+}

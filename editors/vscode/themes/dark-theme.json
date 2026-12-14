@@ -1,0 +1,26 @@
+{
+  "name": "OmniScript",
+  "type": "dark", 
+  "colors": {},
+  "tokenColors": [
+    {
+      "scope": [
+        "string.quoted.double.raw.omniscript",
+        "string.quoted.single.raw.omniscript",
+        "string.quoted.other.backtick.raw.omniscript",
+        "string.quoted.double.triple.raw.omniscript",
+        "string.quoted.single.triple.raw.omniscript",
+        "string.quoted.other.backtick.triple.raw.omniscript"
+      ],
+      "settings": {
+        "foreground": "#D16969"
+      }
+    },
+    {
+      "scope": "keyword.operator.string.omniscript",
+      "settings": {
+        "foreground": "#569CD6"
+      }
+    }
+  ]
+}

@@ -1,0 +1,11 @@
+module Console = import "standard/1/Console.oms";
+module L = import "standard/1/List.oms";
+
+function main() => int {
+    let l: L.List<int>;
+    l.push(1);
+    Console.println("before");
+    Console.println(l.at(5));
+    Console.println("after");
+    return 0;
+}

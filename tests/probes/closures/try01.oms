@@ -1,0 +1,9 @@
+module Console = import "standard/1/Console.oms";
+
+function main() => int {
+    try { throw "boom1"; } catch (e: string) { Console.println("1 string-catch got literal"); } catch { Console.println("1 fell to catch-all"); }
+    let p: char* = "boom2";
+    try { throw p; } catch (e: string) { Console.println("2 string-catch got char*"); } catch { Console.println("2 fell to catch-all"); }
+    try { throw "boom3"; } catch (e: char*) { Console.println("3 char* catch got literal"); } catch { Console.println("3 fell to catch-all"); }
+    return 0;
+}

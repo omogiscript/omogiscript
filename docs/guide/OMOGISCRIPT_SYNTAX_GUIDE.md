@@ -1,7 +1,7 @@
 <!-- OMOGISCRIPT_SYNTAX_GUIDE.md -->
 # OmogiScript syntax guide (v0, compact; syntax frozen, compiler in beta)
 
-Status (2026-12-13; audited against the source on this date, engine not rebuilt or run): compiler patches 1-23 verified; interfaces and `can as` (v1) verified on the 77 `conv` probes (JIT and AOT); everything here needs an engine rebuilt with the latest patches. The `safe` feature is partly built (§18). History is in `CHANGELOG.md`; bugs with repros are in `OMOGISCRIPT_BUGS_AND_LIMITATIONS.md` (BUG-/LIM- ids). Regression suite `run_regressions.ps1` last recorded 47 of 47 probes behaving as expected before the class work (§7); the author reported it OK on 2026-12-09 after the interface work (count not recorded).
+Status (2026-12-15: `List<T>` of structs with array or `List<char>` members verified 12 of 12, see §12; 2026-12-13; audited against the source on this date, engine not rebuilt or run; build output layout, `os pkg gitignore` and the Android APK path updated 2026-12-15 from the source, not run): compiler patches 1-23 verified; interfaces and `can as` (v1) verified on the 77 `conv` probes (JIT and AOT); everything here needs an engine rebuilt with the latest patches. The `safe` feature is partly built (§18). History is in `CHANGELOG.md`; bugs with repros are in `OMOGISCRIPT_BUGS_AND_LIMITATIONS.md` (BUG-/LIM- ids). Regression suite `run_regressions.ps1` last recorded 47 of 47 probes behaving as expected before the class work (§7); the author reported it OK on 2026-12-09 after the interface work (count not recorded).
 
 Version: 0.0.1 (README, `Engine::VERSION` and the installer scripts agree as of 2026-12-13). Missing files [code]: `OMOGISCRIPT_OPEN_PROBES.md` and `run_regressions.ps1` are cited in this guide but are not in the repository, so `P<n>` ids cannot currently be looked up.
 
@@ -49,7 +49,7 @@ Not production-stable: narrowing wraps with a warning (§4), classes are being f
 - C libraries: import the C header with `extern "lib.h", "lib.dll" { }`. Hand-write `extern` declarations only when no header exists. Do not retype prototypes from documentation (§11).
 - `safe` blocks and functions exist but are only partly implemented (§18). Never tell the user that code inside `safe` is memory-safe; check the §18 lists before claiming a check exists.
 - Interfaces and `can as` v1 are built (§7). Use only the forms listed there. Interface inheritance is built (`interface B : A, C`, declared parents first) [test, `conv/p_iface_inherit`]: B has its parents' methods and `can B` also satisfies `A*`; converting a `B*` value to an `A*` is not built. Generic interfaces, statics, default bodies and generic bounds (`T can I`) are NOT built; say so instead of guessing. A downcast `I*` to `T*` is unchecked.
-- Packages (§19): use only the `os pkg` commands listed there. Do not invent package names, versions or registry URLs; ask the user for the `github:owner/repo` they mean. To learn a package's API, give the user the `--doc-show` command on its `src/mod.oms` (§13), do not guess. Tell the user to commit `omogi.json` and `omogi.lock.json` and to ignore `.omogi/`.
+- Packages (§19): use only the `os pkg` commands listed there. Do not invent package names, versions or registry URLs; ask the user for the `github:owner/repo` they mean. To learn a package's API, give the user the `--doc-show` command on its `src/mod.oms` (§13), do not guess. Tell the user to commit `omogi.json` and `omogi.lock.json` and to ignore `.omogi/`, `bin/` and `bin-int/` (`os pkg init` and project builds write a `.gitignore`; `os pkg gitignore` fills in missing entries).
 - Text and input: read with `Console.input` / `readInt` / `readDouble` / `readChar` / `readYesNo` (§10); join text with `"Hello " + name` or a backtick template (§4); print a `Str.String` with `.cstr()` or `&s`. Do not write buffers by hand or `let x: string`.
 - Closures: a nested function may use enclosing locals, and `closure(T) => R` is the callable type that carries them (§6) [test]. They capture by reference and cannot escape the creating function.
 
@@ -71,10 +71,11 @@ os pkg <command> | os i github:user/repo[@tag]   // package manager, see §19 (`
 ```
 - Options go BEFORE the `.oms` file; everything after it is passed to the script (`main(argc, argv)`).
 - IR: `os --emit-ir -O 2 -o out.ll file.oms` writes LLVM IR to the `-o` file. Also `--emit-assembly`, `--emit-staticlib`, `--emit-sharedlib`, `--log-final-code`.
+- **Build output** [code: `ProjectLayout.cpp`, `EngineHelpers.cpp`; not run, changelog 2026-12-15]. Inside a project (a folder with `omogi.json`, found by walking up from the source file) `--make` writes the result to `bin/<Config>-<os>-<arch>/` (e.g. `bin/Release-windows-x86_64/`), copies the DLLs next to it, and puts temporary object files in `bin-int/<Config>-<os>-<arch>/`. `<Config>` is `Debug` for `-g` or `-O 0`, otherwise `Release`. A build in a project with no `.gitignore` creates one. A loose `.oms` file outside a project keeps the old layout: the output goes next to the source file (stdin: the current folder). `-o` overrides the output path.
 - Parse errors stop everything ("nothing was compiled or executed"). Misspelled options get a "Did you mean" hint.
 - `os --help` also lists `--target-os <os>`, `--target-arch <arch>` and `--target-triple <triple>` [test: seen in `--help`]. Use `--target`; whether `--target-os` behaves identically is P3.
 - JIT needs host OS = target OS; AOT can cross-compile but may fail on platform-specific symbols (e.g. `CreateThread` on Linux) [old-doc].
-- **Android** [code: `--help` text and `src/Driver/Engine`; the install-and-start output is [test]]. `os --target android --run file.oms` builds an arm64 shared library, packs a signed debug APK at `<folder of file.oms>/build/android/<name>.apk`, installs it with adb and starts it. Options go before the file: `--package <id>` (default `com.omogiscript.<file name>`), `--app-name <label>`, `--toolchain <NDK root>` (or set `ANDROID_NDK_HOME`). `os --setup android [--status] [--accept-licenses] [--android-sdk <dir>]` finds or installs the SDK and NDK pieces. Only arm64 is verified [author]; 32-bit ABIs are untested.
+- **Android** [code: `--help` text and `src/Driver/Engine`; the install-and-start output is [test]]. `os --target android --run file.oms` builds an arm64 shared library, packs a signed debug APK, installs it with adb and starts it. Options go before the file: `--package <id>` (default `com.omogiscript.<file name>`), `--app-name <label>`, `--toolchain <NDK root>` (or set `ANDROID_NDK_HOME`). `os --setup android [--status] [--accept-licenses] [--android-sdk <dir>]` finds or installs the SDK and NDK pieces. Only arm64 is verified [author]; 32-bit ABIs are untested. APK location [code: `EngineParseArgs.cpp`]: inside a project `bin/<Config>-android-arm64/<name>.apk` with staging files in `bin-int/<Config>-android-arm64/staging`; for a loose file `<folder of file.oms>/build/android/<name>.apk`.
   - The APK is a `NativeActivity` with `hasCode="false"` (no Java) and `debuggable="true"`, so `adb shell run-as <package>` works. The manifest requests `MANAGE_EXTERNAL_STORAGE` (plus the legacy read/write storage permissions up to API 32 / 29). That permission is not granted at install time: turn on "All files access" for the app in Android Settings, or for testing run `adb shell appops set <package> MANAGE_EXTERNAL_STORAGE allow`.
   - **API level** [code: `Toolchain.h`]: the library is compiled against, and the manifest requires, API 29 (Android 10) or newer: AAudio needs 26 and the engine's thread-local storage needs 29. `$ANDROID_API` overrides the compile level; below 26, a program that uses audio fails to link with `unable to find library -laaudio`. NDK libraries (`log android aaudio EGL GLESv2 vulkan mediandk camera2ndk OpenSLES` and others) are linked from the names of the functions you declare.
   - **Screen** [code: `EngineInternal.h`, `platform/android/Host.oms`]: the activity follows the sensor in all orientations (`fullSensor`), and `Win` sizes change on rotation, so lay out from the current size each frame. The window is drawn at half the screen resolution and stretched (`RENDER_SCALE = 2`), so widgets appear twice as large and touch positions are in the same half-size units.
@@ -461,7 +462,12 @@ Import pattern: `module X = import "standard/1/<File>.oms";` then `X.Type`, `X.f
 **Behaviour notes** (what `--doc-show` cannot tell you)
 - **HttpServer**: handler is `fn(req: HS.Request*, res: HS.Response*) => void`, a local function. Register `serveStatic("/", dir)` LAST (catch-all GET). `listen(port)` blocks and returns false on bind failure: always check (it fails silently otherwise). One thread per connection, so guard shared globals with a Mutex. `Http.Response.finalUrl` leaks (small).
 - **Sqlite**: always `?` binds (1-based; columns 0-based), never build SQL from user text. `step()` returns `Sql.ROW`(100)/`Sql.DONE`(101)/error: check on writes. `colText` is valid only until the next `step/reset/finalize`: copy it. Wrap a request's DB work in `db.lock()`/`db.unlock()`. Money = integer cents.
-- **List<T>**: `free()` releases the buffer, not element contents.
+- **List<T>**: `free()` releases the buffer, not element contents. Verified by `risk_list_struct.oms` (12 of 12 checks pass, 2026-12-15, author-run [test]; JIT assumed, AOT not recorded):
+  - API used: `push(v)`, `len` (a field, cast `lines.len as i64` or `as int` for arithmetic), `ptr(i as u64)` (index is `u64`; returns `T*`, edit elements in place through it), `at(i)`, `insert(i, v)`, `removeAt(i)`, `free()`.
+  - Elements that are structs with a fixed array member (`text: char[64]`) survive repeated growth (200 pushes), `insert` in the middle and `removeAt` with contents intact and the tail shifted correctly. `let copy = lines;` for such a list gives an independent buffer.
+  - Elements that own a `List<char>` survive growth of the OUTER list: the inner buffer pointers stay valid because the structs are moved bitwise. This is safe only because the element was pushed EMPTY (no buffer yet) and filled in place through `ptr()`. Pushing an element whose inner list already has a buffer copies the struct bitwise (two owners), and `let copy = lines;` of an owning list shares the inner lists (§16).
+  - `List` never destroys elements: loop and call `.free()` on each inner list before freeing the outer list. `insert` of an empty element and `removeAt` of it leak nothing.
+  - Test helpers (`standard/1/Test.oms`, as used by the probe): `Test.check(ok: bool, suite, name)`, `Test.eqI64(a: i64, b: i64, suite, name)` (cast both sides to `i64`), `Test.summary() => int` (return it from `main` as the exit code).
 - **Thread**: entry must be `fn(void*) => u32` (local function). `Mutex` needs `init()` before use and `free()` after.
 - **Fs / String**: out-params are pointers (`&out`). The caller frees any `Str.String` it receives.
 
@@ -671,7 +677,7 @@ os pkg install                               // download what is missing, write 
 module Json = import "json";                 // preferred
 import json                                  // also works
 ```
-- Commit `omogi.json` and `omogi.lock.json`; ignore `.omogi/`.
+- Commit `omogi.json` and `omogi.lock.json`; ignore `.omogi/`. `os pkg init` writes a `.gitignore` for programs and libraries (`bin/`, `bin-int/`, `build/`, `esp/`, `.oscache/`, `.omogiscript/`, `.omogi/`, `*.log`, `*.o`, `*.obj`, `*.pdb`, `*.apk` and more) unless one exists; `os pkg gitignore` appends whatever is missing and leaves existing lines alone.
 - `add`, `remove` and `update` keep the lockfile in step and edit only the dependency entries that change (comments and layout in `omogi.json` stay). `install --locked` only checks that the lock matches (use it in CI).
 - Name clash: `os i github:alice/chemistry` and `os i bobchem github:bob/chemistry`, then `module A = import "alice/chemistry";` and `module B = import "bob/chemistry";`.
 - Downloaded files are checked against the hash in `omogi.json`.
@@ -700,7 +706,8 @@ os pkg publish 0.1.0                         // tags v0.1.0 and pushes to GitHub
 | `remove <alias>` (alias `rm`) | drop a dependency |
 | `update [alias] [tag or range]` | no alias = every ranged one; a range such as `"^2"` = new range |
 | `install [--locked]` | fetch and lock; `--locked` only checks the lock |
-| `tree` (alias `list`) | show dependencies |
-| `publish [version]` | bump, tag, push |
+| `tree [--json]` (alias `list`) | show dependencies |
+| `publish [version] [--dry-run]` | bump, tag, push |
+| `gitignore [--check]` | add missing build-output and cache patterns to `.gitignore`; `--check` only reports and exits 1 if something is missing |
 
 **Not supported yet**: see §16 (Not yet built, packages).

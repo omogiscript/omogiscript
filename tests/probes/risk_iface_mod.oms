@@ -1,0 +1,2 @@
+// Module for risk_iface_module.oms. Not run on its own.
+interface Lexer { lex(n: int) => int; }

@@ -1,0 +1,42 @@
+// Run: os risk_owning_copy.oms
+// Documents the owning-value hazards from guide section 16 so textkit's rules rest on a recorded result.
+// Nothing asserts and nothing is freed (a double free is the hazard). Read the printed lines.
+//
+//   A: after `a.push(ln)` with a NON-empty inner list, do `ln` and `a[0]` share one buffer?
+//      "shared" confirms the bitwise copy; textkit must push lines EMPTY and fill through ptr().
+//   B: after `let b = a;`, does writing a byte through b change a? "shared" confirms inner lists are
+//      shared by a list copy; textkit must never copy a Doc by value.
+
+module Console = import "standard/1/Console.oms";
+module L = import "standard/1/List.oms";
+
+struct Line {
+    chars: L.List<u8>;
+    endState: int = 0;
+}
+
+function main() => int {
+    // A
+    let a: L.List<Line>;
+    let ln: Line;
+    ln.chars.push(1 as u8);
+    a.push(ln);
+    let qa: u8* = a.ptr(0 as u64).chars.ptr(0 as u64);
+    qa[0] = 55 as u8;
+    if ((ln.chars.at(0) as int) == 55) {
+        Console.println("A: push shared the inner buffer (bitwise copy)");
+    } else {
+        Console.println("A: push gave the element its own buffer");
+    }
+
+    // B
+    let b = a;
+    let qb: u8* = b.ptr(0 as u64).chars.ptr(0 as u64);
+    qb[0] = 77 as u8;
+    if ((a.ptr(0 as u64).chars.at(0) as int) == 77) {
+        Console.println("B: list copy shared the inner buffer");
+    } else {
+        Console.println("B: list copy deep-copied the inner buffer");
+    }
+    return 0;
+}

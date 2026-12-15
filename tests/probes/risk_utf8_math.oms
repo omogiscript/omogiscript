@@ -1,0 +1,108 @@
+// Run: os risk_utf8_math.oms
+// Probes the integer rules a Utf8 module depends on: u8 promotion, shifts, masks, comparisons.
+// Expected: all checks pass. A FAIL names the exact rule (narrow-operand shifts, u8 compare against literals).
+
+module Test = import "standard/1/Test.oms";
+
+function isCont(b: u8) => bool {
+    return (b & 0xC0) == 0x80;
+}
+
+// returns the byte length of the sequence at buf, writes the code point to *cp. 0 = invalid.
+function decodeAt(buf: u8*, cp: int*) => int {
+    let b0: u8 = buf[0];
+    if (b0 < 0x80) {
+        cp[0] = b0 as int;
+        return 1;
+    }
+    if ((b0 & 0xE0) == 0xC0) {
+        cp[0] = (((b0 & 0x1F) as int) << 6) | ((buf[1] & 0x3F) as int);
+        return 2;
+    }
+    if ((b0 & 0xF0) == 0xE0) {
+        cp[0] = (((b0 & 0x0F) as int) << 12) | (((buf[1] & 0x3F) as int) << 6) | ((buf[2] & 0x3F) as int);
+        return 3;
+    }
+    if ((b0 & 0xF8) == 0xF0) {
+        cp[0] = (((b0 & 0x07) as int) << 18) | (((buf[1] & 0x3F) as int) << 12) | (((buf[2] & 0x3F) as int) << 6) | ((buf[3] & 0x3F) as int);
+        return 4;
+    }
+    return 0;
+}
+
+function encodeTo(cp: int, out: u8*) => int {
+    if (cp < 0x80) {
+        out[0] = cp as u8;
+        return 1;
+    }
+    if (cp < 0x800) {
+        out[0] = (0xC0 | (cp >> 6)) as u8;
+        out[1] = (0x80 | (cp & 0x3F)) as u8;
+        return 2;
+    }
+    if (cp < 0x10000) {
+        out[0] = (0xE0 | (cp >> 12)) as u8;
+        out[1] = (0x80 | ((cp >> 6) & 0x3F)) as u8;
+        out[2] = (0x80 | (cp & 0x3F)) as u8;
+        return 3;
+    }
+    out[0] = (0xF0 | (cp >> 18)) as u8;
+    out[1] = (0x80 | ((cp >> 12) & 0x3F)) as u8;
+    out[2] = (0x80 | ((cp >> 6) & 0x3F)) as u8;
+    out[3] = (0x80 | (cp & 0x3F)) as u8;
+    return 4;
+}
+
+function roundTrip(cp: int, expectLen: int, name: char*) => void {
+    let buf: u8[4];
+    let n: int = encodeTo(cp, &buf[0]);
+    Test.eqI64(n as i64, expectLen as i64, name, "encoded length");
+    let back: int = 0;
+    let m: int = decodeAt(&buf[0], &back);
+    Test.eqI64(m as i64, expectLen as i64, name, "decoded length");
+    Test.eqI64(back as i64, cp as i64, name, "code point round trip");
+}
+
+function main() => int {
+    // fixed byte sequences
+    let e2: u8[2];
+    e2[0] = 0xC3;
+    e2[1] = 0xA9;
+    let v: int = 0;
+    decodeAt(&e2[0], &v);
+    Test.eqI64(v as i64, 233, "decode", "e-acute");
+
+    let e3: u8[3];
+    e3[0] = 0xE2;
+    e3[1] = 0x82;
+    e3[2] = 0xAC;
+    decodeAt(&e3[0], &v);
+    Test.eqI64(v as i64, 8364, "decode", "euro");
+
+    let e4: u8[4];
+    e4[0] = 0xF0;
+    e4[1] = 0x9F;
+    e4[2] = 0x98;
+    e4[3] = 0x80;
+    decodeAt(&e4[0], &v);
+    Test.eqI64(v as i64, 128512, "decode", "emoji, 4 bytes");
+
+    // classification
+    Test.check(isCont(0xA9), "cont", "0xA9 is a continuation byte");
+    Test.check(!isCont(0x61), "cont", "0x61 is not");
+    Test.check(!isCont(0xC3), "cont", "0xC3 is a lead byte, not a continuation");
+    let hi: u8 = 255;
+    Test.check(hi >= 0x80, "cmp", "u8 255 >= 0x80 (unsigned compare)");
+    let lo: u8 = 0x7F;
+    Test.check(lo < 0x80, "cmp", "u8 0x7F < 0x80");
+
+    // boundaries
+    roundTrip(0x7F, 1, "rt 7F");
+    roundTrip(0x80, 2, "rt 80");
+    roundTrip(0x7FF, 2, "rt 7FF");
+    roundTrip(0x800, 3, "rt 800");
+    roundTrip(0xFFFF, 3, "rt FFFF");
+    roundTrip(0x10000, 4, "rt 10000");
+    roundTrip(0x10FFFF, 4, "rt 10FFFF");
+    return Test.summary();
+}

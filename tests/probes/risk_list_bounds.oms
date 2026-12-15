@@ -1,0 +1,54 @@
+// Run: os risk_list_bounds.oms <case>      case = 1..5, one fresh process per case
+// The guide marks List<T> bad-index behaviour as unprobed. Each case may crash: that IS the result.
+// Record for each case: printed output, or exit code / hang. Nothing here asserts.
+//   1 ptr(5) on a list of 3        prints nullptr or a pointer (then reads it)
+//   2 at(5) on a list of 3         prints a value
+//   3 insert(10, 99) on 3 elements prints the length afterwards
+//   4 removeAt(10) on 3 elements   prints the length afterwards
+//   5 removeAt(0) on an empty list prints the length afterwards
+
+module Console = import "standard/1/Console.oms";
+module L = import "standard/1/List.oms";
+
+function main(argc: int, argv: char**) => int {
+    if (argc < 2) {
+        Console.println("usage: os risk_list_bounds.oms <1-5>");
+        return 2;
+    }
+    let c: int = argv[1][0] as int;
+    let l: L.List<int>;
+    l.push(10);
+    l.push(20);
+    l.push(30);
+    if (c == 49) {
+        let p: int* = l.ptr(5 as u64);
+        if (p == nullptr) {
+            Console.println("ptr(5): nullptr");
+        } else {
+            Console.println("ptr(5): non-null, value follows");
+            Console.println(p[0]);
+        }
+    }
+    if (c == 50) {
+        Console.println("at(5):");
+        Console.println(l.at(5));
+    }
+    if (c == 51) {
+        l.insert(10, 99);
+        Console.println("len after insert(10):");
+        Console.println(l.len);
+    }
+    if (c == 52) {
+        l.removeAt(10);
+        Console.println("len after removeAt(10):");
+        Console.println(l.len);
+    }
+    if (c == 53) {
+        let e: L.List<int>;
+        e.removeAt(0);
+        Console.println("len after removeAt(0) on empty:");
+        Console.println(e.len);
+    }
+    Console.println("done");
+    return 0;
+}

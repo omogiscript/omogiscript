@@ -1,0 +1,13 @@
+module Console = import "standard/1/Console.oms";
+
+enum Color { Red, Green }
+
+function main() => int {
+    let c: Color = Color.Green;
+    match (c) {
+        Red => Console.println("red"),
+        Green => Console.println("green")
+        _ => Console.println("other")
+    }
+    return 0;
+}

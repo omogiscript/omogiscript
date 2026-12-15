@@ -1,5 +1,6 @@
 // IRGenAssignmentsAndGetters.cpp
 #include <omogiscript/Backends/LLVM/IRGenerator.h>
+#include <omogiscript/Backends/LLVM/BulkStore.h>
 #include <omogiscript/Semantic/VariableAttributes.h>
 #include <omogiscript/Expressions/LiteralExpressions.h>
 #include <omogiscript/Expressions/Expressions.h>
@@ -838,13 +839,18 @@ llvm::Value* IRGenerator::assignVariable(
             }
             
             if (!freshTemp) initValue = copyOwnedStruct(initValue, alloca->getAllocatedType());
-            llvm::StoreInst* store = Builder->CreateStore(initValue, alloca, isVolatile);
-            store->setAlignment(align);
+            // `let raw: char[32768];` arrives here with a zero constant as its initializer: memset it, because a
+            // first-class store of a big array makes instruction selection create one value per element.
+            if (isVolatile || !emitBulkStore(*Builder, initValue, alloca->getAllocatedType(), alloca)) {
+                llvm::StoreInst* store = Builder->CreateStore(initValue, alloca, isVolatile);
+                store->setAlignment(align);
+            }
             if (freshTemp) unregisterDtorLocal(freshTemp);   // `alloca` now owns the object
         }
     } else {
         llvm::Value* zeroInit = llvm::Constant::getNullValue(type);
-        Builder->CreateStore(zeroInit, alloca);
+        // memset for big aggregates: a first-class store of a hundreds-of-KB struct makes LLVM run out of memory.
+        if (!emitBulkStore(*Builder, zeroInit, type, alloca)) Builder->CreateStore(zeroInit, alloca);
 
         // `let r: R;` of a struct with field defaults: store them over the zero fill.
         // A derived class has its base embedded as element 0 (`__base`): that element is initialised by the
@@ -857,9 +863,17 @@ llvm::Value* IRGenerator::assignVariable(
             auto* st = llvm::cast<llvm::StructType>(type);
             for (unsigned i = 0; i < defaults.size(); ++i) {
                 if (i == 0 && derivedClass) continue;
-                llvm::Value* v = fitToField(defaults[i], st->getElementType(i));
+                llvm::Type* fieldTy = st->getElementType(i);
+                llvm::Value* fieldPtr = Builder->CreateStructGEP(st, alloca, i);
+                // A big array / nested struct field: copy the bytes (zero defaults are already there from the fill).
+                if (defaults[i]->getType() == fieldTy) {
+                    auto* zc = llvm::dyn_cast<llvm::Constant>(defaults[i]);
+                    if (zc && zc->isNullValue() && (fieldTy->isStructTy() || fieldTy->isArrayTy())) continue;
+                }
+                if (emitBulkStore(*Builder, defaults[i], fieldTy, fieldPtr)) continue;
+                llvm::Value* v = fitToField(defaults[i], fieldTy);
                 if (!v) continue;   // incompatible default: leave this field zero
-                Builder->CreateStore(v, Builder->CreateStructGEP(st, alloca, i));
+                Builder->CreateStore(v, fieldPtr);
             }
         }
         // A derived class: run its zero-argument constructor, which stores the base's field defaults and calls

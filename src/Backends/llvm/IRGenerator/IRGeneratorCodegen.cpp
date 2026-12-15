@@ -1179,12 +1179,12 @@ llvm::Value* IRGenerator::codegenImpl(std::shared_ptr<Expression> value, SymbolT
                 };
                 llvm::Value* l = codegen(binary->left, scope);
                 if (!l) {
-                    console.reportError(Console::SEMANTIC_ERROR, "The lhs value is invalid", FileSpan{});
+                    console.reportError(Console::SEMANTIC_ERROR, "The lhs value is invalid", binary->getSpan());
                     return nullptr;
                 }
                 llvm::Value* lcond = toBool(l, "lhscond");
                 if (!lcond) {
-                    console.reportError(Console::TYPE_ERROR, "Left operand of '" + binary->op.getValue() + "' is not boolean-like (got '" + debugType(l->getType()) + "')", FileSpan{});
+                    console.reportError(Console::TYPE_ERROR, "Left operand of '" + binary->op.getValue() + "' is not boolean-like (got '" + debugType(l->getType()) + "')", binary->getSpan());
                     return nullptr;
                 }
                 llvm::Function* scFn = Builder->GetInsertBlock()->getParent();
@@ -1197,12 +1197,12 @@ llvm::Value* IRGenerator::codegenImpl(std::shared_ptr<Expression> value, SymbolT
                 Builder->SetInsertPoint(rhsBlock);
                 llvm::Value* r = codegen(binary->right, scope);
                 if (!r) {
-                    console.reportError(Console::SEMANTIC_ERROR, "The rhs value is invalid", FileSpan{});
+                    console.reportError(Console::SEMANTIC_ERROR, "The rhs value is invalid", binary->getSpan());
                     return nullptr;
                 }
                 llvm::Value* rcond = toBool(r, "rhscond");
                 if (!rcond) {
-                    console.reportError(Console::TYPE_ERROR, "Right operand of '" + binary->op.getValue() + "' is not boolean-like (got '" + debugType(r->getType()) + "')", FileSpan{});
+                    console.reportError(Console::TYPE_ERROR, "Right operand of '" + binary->op.getValue() + "' is not boolean-like (got '" + debugType(r->getType()) + "')", binary->getSpan());
                     return nullptr;
                 }
                 llvm::BasicBlock* rhsEnd = Builder->GetInsertBlock();   // evaluating the right side may have opened blocks
@@ -1219,11 +1219,11 @@ llvm::Value* IRGenerator::codegenImpl(std::shared_ptr<Expression> value, SymbolT
         llvm::Value* lhs = codegen(binary->left, scope);
         llvm::Value* rhs = codegen(binary->right, scope);
         if (!lhs) {
-            console.reportError(Console::SEMANTIC_ERROR, "The lhs value is invalid", FileSpan{});
+            console.reportError(Console::SEMANTIC_ERROR, "The lhs value is invalid", binary->getSpan());
             return nullptr;
         }
         if (!rhs) {
-            console.reportError(Console::SEMANTIC_ERROR, "The rhs value is invalid", FileSpan{});
+            console.reportError(Console::SEMANTIC_ERROR, "The rhs value is invalid", binary->getSpan());
             return nullptr;
         }
         DEBUG_LOG("lhs type: '" + debugType(lhs->getType()) + "' rhs type: '" + debugType(rhs->getType()) + "'.");

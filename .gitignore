@@ -19,6 +19,7 @@ dependencies/ffmpeg/
 dependencies/openssl/
 dependencies/toolchain
 *.pdb
+*.log
 bin/
 /.vscode/*
 browser_cookies.txt

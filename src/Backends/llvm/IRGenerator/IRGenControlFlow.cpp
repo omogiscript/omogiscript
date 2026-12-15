@@ -1,5 +1,6 @@
 // src/Backends/llvm/IRGenerator/IRGenControlFlow.cpp
 #include <omogiscript/Backends/LLVM/IRGenerator.h>
+#include <omogiscript/Backends/LLVM/BulkStore.h>
 #include <omogiscript/Expressions/BlockExpression.h>
 #include <algorithm>
 
@@ -459,10 +460,21 @@ void IRGenerator::ensureOwningMembers(const std::string& structName) {
     copy->addFnAttr("os.copyctor");
     b.SetInsertPoint(llvm::BasicBlock::Create(*Context, "entry", copy));
     // Every field first (plain data), then each owning field again from empty, through its own copy constructor.
-    b.CreateStore(b.CreateLoad(st, copy->getArg(1)), copy->getArg(0));
+    // memcpy, not a first-class load + store: App / Board hold hundreds of KB of inline arrays, and loading that as one
+    // LLVM value makes instruction selection and the optimiser run out of memory.
+    {
+        const llvm::DataLayout& DL = mod->getDataLayout();
+        const uint64_t size = DL.getTypeAllocSize(st).getFixedValue();
+        const llvm::Align al = DL.getABITypeAlign(st);
+        b.CreateMemCpy(copy->getArg(0), al, copy->getArg(1), al, size);
+    }
     for (const Owned& o : owned) {
         llvm::Value* to = b.CreateStructGEP(st, copy->getArg(0), o.index);
-        b.CreateStore(llvm::Constant::getNullValue(st->getElementType(o.index)), to);
+        {
+            llvm::Type* ft = st->getElementType(o.index);
+            llvm::Constant* zero = llvm::Constant::getNullValue(ft);
+            if (!emitBulkStore(b, zero, ft, to)) b.CreateStore(zero, to);
+        }
         b.CreateCall(o.copy, {to, b.CreateStructGEP(st, copy->getArg(1), o.index)});
     }
     b.CreateRetVoid();
@@ -493,7 +505,10 @@ llvm::Value* IRGenerator::copyOwnedStruct(llvm::Value* value, llvm::Type* type) 
     llvm::Function* fn = Builder->GetInsertBlock()->getParent();
     llvm::IRBuilder<> entry(&fn->getEntryBlock(), fn->getEntryBlock().begin());
     llvm::AllocaInst* copy = entry.CreateAlloca(st, nullptr, "assign.copy");
-    Builder->CreateStore(llvm::Constant::getNullValue(st), copy);
+    {
+        llvm::Constant* zero = llvm::Constant::getNullValue(st);
+        if (!emitBulkStore(*Builder, zero, st, copy)) Builder->CreateStore(zero, copy);
+    }
     Builder->CreateCall(copyCtor, { copy, source });
     return Builder->CreateLoad(st, copy, "assign.val");
 }

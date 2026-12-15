@@ -35,6 +35,12 @@ struct Pen2D {
     clip: char* = nullptr; clipLen: int = 0;     // in-app clipboard for textbox copy/cut/paste
     noDrag: bool = false;               // a double-click word selection is active: ignore drag until release
     wantsMouse: bool = false;           // true while the mouse is over any widget: game code can ignore the click
+    fitBuf: char* = nullptr; fitCap: int = 0;     // scratch string for ellipsize / textWrapped (valid until the next call)
+    tipW: Widget* = nullptr; tipT: double = 0.0;  // widget under the mouse and when the mouse arrived on it (tooltips)
+    // flow layout cursor (see Pen2D/Layout.oms)
+    lyX: float = 0.0; lyY: float = 0.0; lyW: float = 0.0; lyGap: float = 0.0;
+    lyCx: float = 0.0; lyCy: float = 0.0; lyRowH: float = 0.0; lyMinRow: float = 0.0;
+    lyVert: bool = true; lyFill: bool = false;
 
     include "standard/1/Canvas/Pen2D/Init.oms";
     include "standard/1/Canvas/Pen2D/Images.oms";
@@ -44,7 +50,9 @@ struct Pen2D {
     include "standard/1/Canvas/Pen2D/Batch.oms";
     include "standard/1/Canvas/Pen2D/Shapes.oms";
     include "standard/1/Canvas/Pen2D/Text.oms";
+    include "standard/1/Canvas/Pen2D/TextFit.oms";
     include "standard/1/Canvas/Pen2D/Widgets.oms";
+    include "standard/1/Canvas/Pen2D/Layout.oms";
     include "standard/1/Canvas/Pen2D/TextBox.oms";
     include "standard/1/Canvas/Pen2D/WidgetUpdate.oms";
     include "standard/1/Canvas/Pen2D/Vulkan.oms";

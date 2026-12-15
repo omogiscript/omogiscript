@@ -1,0 +1,73 @@
+    // standard/1/Canvas/Pen2D/Layout.oms  (included inside struct Pen2D)
+    // ---- layout helpers: stop hand-placing every x, y ----
+    // Flow layout (a column or a wrapping row):
+    //     pen.layoutBegin(10.0, 10.0, 200.0, 6.0, true);      // x, y, width, gap between widgets, vertical?
+    //     pen.layoutAdd(openBtn); pen.layoutAdd(saveBtn);     // sets wd.x / wd.y
+    //     let bottom: float = pen.layoutEnd();
+    // vertical = false makes a row that wraps to a new row when the next widget would pass x + width (width 0 = never wrap).
+    // layoutFill(true) stretches buttons / sliders / textboxes in a column to the layout width.
+    // layoutRowHeight(h): every widget in a row is centred vertically in a row at least h tall (a label beside a button).
+    // Anchors place a widget against the window edge; call them every frame (the window may have been resized).
+
+    layoutBegin(x: float, y: float, w: float, gap: float, vertical: bool) => void {
+        this.lyX = x; this.lyY = y; this.lyW = w; this.lyGap = gap; this.lyVert = vertical;
+        this.lyCx = x; this.lyCy = y; this.lyRowH = 0.0; this.lyMinRow = 0.0; this.lyFill = false;
+    }
+
+    layoutFill(on: bool) => void { this.lyFill = on; }
+    layoutRowHeight(h: float) => void { this.lyMinRow = h; }
+
+    layoutNextRow() => void {
+        this.lyCx = this.lyX;
+        this.lyCy = this.lyCy + this.lyRowH + this.lyGap;
+        this.lyRowH = 0.0;
+    }
+
+    layoutSpace(px: float) => void {
+        if (this.lyVert) { this.lyCy = this.lyCy + px; }
+        else { this.lyCx = this.lyCx + px; }
+    }
+
+    layoutAdd(wd: Widget*) => void {
+        if (this.lyVert) {
+            wd.x = snap(this.lyX); wd.y = snap(this.lyCy);
+            if (this.lyFill && this.lyW > 0.0 && wd.kind != WK_LABEL && wd.kind != WK_CHECKBOX) wd.w = snap(this.lyW);
+            this.lyCy = this.lyCy + wd.h + this.lyGap;
+        }
+        else {
+            if (this.lyW > 0.0 && this.lyCx > this.lyX && this.lyCx + wd.w > this.lyX + this.lyW) this.layoutNextRow();
+            let dy: float = 0.0;
+            if (this.lyMinRow > wd.h) dy = (this.lyMinRow - wd.h) * 0.5;
+            wd.x = snap(this.lyCx); wd.y = snap(this.lyCy + dy);
+            this.lyCx = this.lyCx + wd.w + this.lyGap;
+            if (wd.h > this.lyRowH) this.lyRowH = wd.h;
+            if (this.lyMinRow > this.lyRowH) this.lyRowH = this.lyMinRow;
+        }
+    }
+
+    // bottom edge of what was laid out (no trailing gap)
+    layoutEnd() => float {
+        if (this.lyVert) { return this.lyCy - this.lyGap; }
+        return this.lyCy + this.lyRowH;
+    }
+
+    // ax / ay: 0 = left / top, 1 = centre, 2 = right / bottom. mx / my: distance from that edge (from the centre for 1).
+    anchor(wd: Widget*, ax: int, ay: int, mx: float, my: float) => void {
+        let ww: float = this.w as float; let wh: float = this.ht as float;
+        if (ax == 0) { wd.x = mx; }
+        else if (ax == 1) { wd.x = (ww - wd.w) * 0.5 + mx; }
+        else { wd.x = ww - wd.w - mx; }
+        if (ay == 0) { wd.y = my; }
+        else if (ay == 1) { wd.y = (wh - wd.h) * 0.5 + my; }
+        else { wd.y = wh - wd.h - my; }
+        wd.x = snap(wd.x); wd.y = snap(wd.y);
+    }
+
+    // fills the window minus the given margins (a toolbar strip, a side panel, a status bar)
+    stretch(wd: Widget*, left: float, top: float, right: float, bottom: float) => void {
+        let nw: float = (this.w as float) - left - right;
+        let nh: float = (this.ht as float) - top - bottom;
+        if (nw < 0.0) nw = 0.0;
+        if (nh < 0.0) nh = 0.0;
+        wd.x = snap(left); wd.y = snap(top); wd.w = snap(nw); wd.h = snap(nh);
+    }

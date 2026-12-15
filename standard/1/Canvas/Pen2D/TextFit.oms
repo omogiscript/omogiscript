@@ -1,0 +1,136 @@
+    // standard/1/Canvas/Pen2D/TextFit.oms  (included inside struct Pen2D)
+    // ---- fitting text into a box: "..." truncation and word wrap ----
+    // Everything here measures through cpAdvance()/spanWidth(), so when the font gains per-glyph advances only cpAdvance changes.
+    // No `return` inside loop bodies.
+
+    // advance of one code point at scale (after folding to ASCII look-alikes, like textScaled does)
+    cpAdvance(cp: int, scale: float) => float {
+        let rep: char* = this.foldText(cp);
+        let n: int = 1;
+        if (rep != nullptr) n = this.foldLen(rep);
+        return (n * F.GLYPH_W) as float * scale;
+    }
+
+    // width of the bytes [a, b) of s (single line)
+    spanWidth(s: char*, a: int, b: int, scale: float) => float {
+        let w: float = 0.0;
+        let i: int = a;
+        while (i < b) {
+            let ul: int = 1;
+            let cp: int = this.cpAt(s, i, &ul);
+            if (cp == 0) { i = b; }
+            else { w = w + this.cpAdvance(cp, scale); i = i + ul; }
+        }
+        return w;
+    }
+
+    // scratch string of at least n chars + NUL; the pen owns it (freed with the widgets), so it is only valid until the next call
+    fitReserve(n: int) => char* {
+        if (this.fitCap < n + 1) {
+            if (this.fitBuf != nullptr) CMem.free(this.fitBuf as void*);
+            let cap: int = n + 1;
+            if (cap < 128) cap = 128;
+            this.fitBuf = CMem.malloc(cap as u64) as char*;
+            this.fitCap = cap;
+        }
+        return this.fitBuf;
+    }
+
+    // s itself when it fits in maxW; otherwise a scratch copy cut on a code point boundary and ending in "...".
+    // Single line: a '\n' ends the text. Returns "" when even the dots do not fit. The result is valid until the next ellipsize / textWrapped call.
+    ellipsize(s: char*, maxW: float, scale: float) => char* {
+        if (this.textWidth(s, scale) <= maxW) return s;
+        let ell: float = 3.0 * (F.GLYPH_W as float) * scale;
+        let i: int = 0; let w: float = 0.0; let cut: int = 0;
+        let go: bool = true;
+        while (go) {
+            let ul: int = 1;
+            let cp: int = this.cpAt(s, i, &ul);
+            if (cp == 0 || cp == 10) { go = false; }
+            else {
+                let a: float = this.cpAdvance(cp, scale);
+                if (w + a + ell > maxW) { go = false; }
+                else { w = w + a; i = i + ul; cut = i; }
+            }
+        }
+        let out: char* = this.fitReserve(cut + 4);
+        if (ell > maxW) { out[0] = 0 as char; }
+        else {
+            let k: int = 0;
+            while (k < cut) { out[k] = s[k]; k = k + 1; }
+            out[cut] = 46 as char; out[cut + 1] = 46 as char; out[cut + 2] = 46 as char; out[cut + 3] = 0 as char;
+        }
+        return out;
+    }
+
+    // one line of text cut with "..." so it never goes past maxW
+    textFit(x: float, y: float, maxW: float, s: char*, c: u32, scale: float) => void {
+        let t: char* = this.ellipsize(s, maxW, scale);
+        this.textScaled(x, y, t, c, scale);
+    }
+
+    // draws bytes [a, b) of s as one line (wrapCore helper)
+    wrapLine(x: float, y: float, s: char*, a: int, b: int, c: u32, scale: float, draw: bool) => void {
+        if (!draw) return;
+        let len: int = b - a;
+        if (len <= 0) return;
+        let buf: char* = this.fitReserve(len);
+        let k: int = 0;
+        while (k < len) { buf[k] = s[a + k]; k = k + 1; }
+        buf[len] = 0 as char;
+        this.textScaled(x, y, buf, c, scale);
+    }
+
+    // Word wrap to maxW. Breaks at spaces (the space is dropped), at '\n', and inside a word that is wider than maxW.
+    // draw = false only measures. Returns the total height.
+    wrapCore(x: float, y: float, maxW: float, s: char*, c: u32, scale: float, draw: bool) => float {
+        let lh: float = this.textHeight(scale);
+        let n: int = slen(s);
+        let cy: float = y;
+        let lineStart: int = 0;
+        let lastSp: int = 0 - 1;
+        let lw: float = 0.0;
+        let i: int = 0;
+        let lines: int = 0;
+        let go: bool = true;
+        while (go) {
+            let ul: int = 1;
+            let cp: int = this.cpAt(s, i, &ul);
+            if (cp == 0) {
+                if (lineStart < n || lines == 0) {
+                    this.wrapLine(x, cy, s, lineStart, n, c, scale, draw);
+                    cy = cy + lh; lines = lines + 1;
+                }
+                go = false;
+            }
+            else if (cp == 10) {
+                this.wrapLine(x, cy, s, lineStart, i, c, scale, draw);
+                cy = cy + lh; lines = lines + 1;
+                i = i + ul; lineStart = i; lastSp = 0 - 1; lw = 0.0;
+            }
+            else {
+                let a: float = this.cpAdvance(cp, scale);
+                if (cp == 32) lastSp = i;
+                if (lw + a > maxW && i > lineStart) {
+                    let brk: int = i;
+                    let nextStart: int = i;
+                    if (lastSp > lineStart) { brk = lastSp; nextStart = lastSp + 1; }
+                    this.wrapLine(x, cy, s, lineStart, brk, c, scale, draw);
+                    cy = cy + lh; lines = lines + 1;
+                    lineStart = nextStart; i = nextStart; lastSp = 0 - 1; lw = 0.0;
+                }
+                else { lw = lw + a; i = i + ul; }
+            }
+        }
+        return cy - y;
+    }
+
+    // draws s word-wrapped inside maxW starting at (x, y); returns the height used
+    textWrapped(x: float, y: float, maxW: float, s: char*, c: u32, scale: float) => float {
+        return this.wrapCore(x, y, maxW, s, c, scale, true);
+    }
+
+    // height textWrapped would use (to size a panel before drawing into it)
+    wrapHeight(maxW: float, s: char*, scale: float) => float {
+        return this.wrapCore(0.0, 0.0, maxW, s, 0xFFFFFFFF, scale, false);
+    }

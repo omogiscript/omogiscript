@@ -1,0 +1,110 @@
+// tests/misc/layout_test.oms
+// Headless self-test (software backend, no window) of the Pen2D text-fit, auto-size, layout, anchor and tooltip helpers.
+// Not compiled/run. No `return` inside loop bodies.
+module C = import "standard/1/Canvas.oms";
+module Console = import "standard/1/Console.oms";
+
+function absf(v: float) => float { if (v < 0.0) return 0.0 - v; return v; }
+
+function endsWithDots(s: char*) => bool {
+    let n: int = 0;
+    while (s[n] as int != 0) { n = n + 1; }
+    if (n < 3) return false;
+    return (s[n - 1] as int) == 46 && (s[n - 2] as int) == 46 && (s[n - 3] as int) == 46;
+}
+
+let failed: int = 0;
+function check(name: char*, cond: bool) => void {
+    if (!cond) { failed = failed + 1; Console.log("  FAIL: "); Console.log(name); }
+}
+
+function main() => int {
+    let pen: C.Pen2D;
+    if (!pen.initSoftware(320, 240)) { Console.log("FAIL: initSoftware"); return 2; }
+    pen.begin(320, 240);
+
+    // --- auto-sized button ---
+    let bw: float = pen.autoWidth("Open in edit");
+    check("autoWidth = text + 2 * pad", absf(bw - (pen.textWidth("Open in edit", 1.0) + 2.0 * UI_PAD_X)) < 0.01);
+    let b = pen.createButtonAuto("Open in edit", 10.0, 10.0);
+    check("auto button is wider than the old fixed 100", b != nullptr && b.w > 100.0);
+    check("auto button has the standard height", absf(b.h - UI_BTN_H) < 0.01);
+    pen.setWidgetText(b, "Go");
+    check("setWidgetText re-measures an auto button", absf(b.w - pen.autoWidth("Go")) < 0.01);
+
+    // --- ellipsize ---
+    let full: char* = "Open in edit";
+    check("fits: same string back", pen.ellipsize(full, 500.0, 1.0) == full);
+    let cut: char* = pen.ellipsize(full, 60.0, 1.0);
+    check("cut text ends in ...", endsWithDots(cut));
+    check("cut text fits", pen.textWidth(cut, 1.0) <= 60.0);
+    let none: char* = pen.ellipsize(full, 10.0, 1.0);
+    check("too narrow for the dots gives empty text", (none[0] as int) == 0);
+
+    // --- word wrap (8 px per glyph, 16 px per line) ---
+    check("wrap: fits on one line", absf(pen.wrapHeight(200.0, "aaa bbb", 1.0) - 16.0) < 0.01);
+    check("wrap: breaks at a space", absf(pen.wrapHeight(56.0, "aaa bbb ccc", 1.0) - 32.0) < 0.01);
+    check("wrap: breaks inside a long word", absf(pen.wrapHeight(40.0, "abcdefghij", 1.0) - 32.0) < 0.01);
+    check("wrap: newline starts a line", absf(pen.wrapHeight(200.0, "a\nb", 1.0) - 32.0) < 0.01);
+    check("wrap: empty text is one line", absf(pen.wrapHeight(200.0, "", 1.0) - 16.0) < 0.01);
+
+    // --- column layout ---
+    let c1 = pen.createButton("A", 0.0, 0.0, 80.0, 28.0);
+    let c2 = pen.createButton("B", 0.0, 0.0, 80.0, 28.0);
+    pen.layoutBegin(10.0, 10.0, 200.0, 6.0, true);
+    pen.layoutFill(true);
+    pen.layoutAdd(c1); pen.layoutAdd(c2);
+    check("column: first at the start", absf(c1.x - 10.0) < 0.01 && absf(c1.y - 10.0) < 0.01);
+    check("column: second below plus gap", absf(c2.y - 44.0) < 0.01);
+    check("column: fill stretches to the layout width", absf(c1.w - 200.0) < 0.01);
+    check("column: layoutEnd is the bottom edge", absf(pen.layoutEnd() - 72.0) < 0.01);
+
+    // --- wrapping row ---
+    let r1 = pen.createButton("1", 0.0, 0.0, 60.0, 28.0);
+    let r2 = pen.createButton("2", 0.0, 0.0, 60.0, 28.0);
+    let r3 = pen.createButton("3", 0.0, 0.0, 60.0, 28.0);
+    pen.layoutBegin(10.0, 10.0, 130.0, 4.0, false);
+    pen.layoutAdd(r1); pen.layoutAdd(r2); pen.layoutAdd(r3);
+    check("row: second beside the first", absf(r2.x - 74.0) < 0.01 && absf(r2.y - 10.0) < 0.01);
+    check("row: third wraps to the next row", absf(r3.x - 10.0) < 0.01 && absf(r3.y - 42.0) < 0.01);
+
+    // --- row with a minimum height centres small widgets ---
+    let lab = pen.createLabel("Name", 0.0, 0.0);
+    pen.layoutBegin(10.0, 100.0, 0.0, 8.0, false);
+    pen.layoutRowHeight(28.0);
+    pen.layoutAdd(lab);
+    check("row: label centred in a 28 px row", absf(lab.y - (100.0 + (28.0 - lab.h) * 0.5)) < 1.0);
+
+    // --- anchors ---
+    let a = pen.createButton("Corner", 0.0, 0.0, 100.0, 28.0);
+    pen.anchor(a, 2, 2, 10.0, 10.0);
+    check("anchor bottom right", absf(a.x - 210.0) < 0.01 && absf(a.y - 202.0) < 0.01);
+    pen.anchor(a, 1, 0, 0.0, 4.0);
+    check("anchor top centre", absf(a.x - 110.0) < 0.01 && absf(a.y - 4.0) < 0.01);
+    pen.stretch(a, 0.0, 200.0, 0.0, 0.0);
+    check("stretch fills the width and the rest of the height", absf(a.w - 320.0) < 0.01 && absf(a.h - 40.0) < 0.01 && absf(a.y - 200.0) < 0.01);
+
+    // --- tooltip timing ---
+    pen.destroyWidget(c1); pen.destroyWidget(c2);
+    pen.destroyWidget(r1); pen.destroyWidget(r2); pen.destroyWidget(r3);
+    pen.destroyWidget(lab); pen.destroyWidget(a);
+    b.x = 10.0; b.y = 10.0;
+    b.setTip("Opens the file in the editor");
+    pen.inp.mx = 20.0; pen.inp.my = 20.0; pen.inp.time = 1.0;
+    pen.updateWidgets();
+    check("tooltip: hovered widget is tracked", pen.tipW == b);
+    check("tooltip: not yet due", pen.inp.time - pen.tipT < TIP_DELAY);
+    pen.inp.time = 1.6;
+    pen.updateWidgets();
+    check("tooltip: due after the delay", pen.tipW == b && pen.inp.time - pen.tipT >= TIP_DELAY);
+    pen.inp.mx = 300.0; pen.inp.my = 200.0;
+    pen.updateWidgets();
+    check("tooltip: cleared when the mouse leaves", pen.tipW == nullptr);
+    pen.begin(320, 240);
+    pen.drawWidgets();                 // smoke test: draws the widgets and no tooltip
+    pen.flush();
+
+    pen.free();
+    if (failed == 0) { Console.log("layout_test: all passed"); return 0; }
+    return 1;
+}

@@ -22,6 +22,11 @@ let UI_TEXT: u32 = 0xE8E8F0FF;
 let UI_DIM: u32 = 0x6A6A7AFF;
 let UI_SEL: u32 = 0x3A5BC8FF;       // text selection background
 let UI_FOCUS: u32 = 0x8FA8FFFF;     // keyboard focus ring
+let UI_TIP_BG: u32 = 0x1B1B22F2;    // tooltip background
+let UI_RADIUS: float = 4.0;         // corner radius of buttons / textboxes
+let UI_PAD_X: float = 12.0;         // horizontal padding of an auto-sized button
+let UI_BTN_H: float = 28.0;         // height of an auto-sized button
+let TIP_DELAY: double = 0.5;        // seconds the mouse must rest on a widget before its tooltip shows
 
 let KEY_FIRST: int = 32;
 let KEY_LAST: int = 348;

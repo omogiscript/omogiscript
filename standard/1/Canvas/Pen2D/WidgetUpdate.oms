@@ -10,6 +10,8 @@
             i = i - 1;
         }
         if (hit != nullptr) this.wantsMouse = true;
+        if (hit != this.tipW) { this.tipW = hit; this.tipT = this.inp.time; }      // tooltip delay restarts on every new widget
+        if (this.inp.pressed) this.tipT = this.inp.time;
         if (this.focusW != nullptr && !this.focusable(this.focusW)) this.focusW = nullptr;   // hidden/disabled loses focus
 
         if (this.inp.pressed) {
@@ -91,14 +93,23 @@
                 if (!wd.enabled) tc = UI_DIM;
 
                 if (wd.kind == WK_BUTTON) {
-                    this.fillRect(x, y, w, h, col);
-                    this.rect(x, y, w, h, 1.0, UI_BORDER);
-                    let tw: float = this.textWidth(wd.text, 1.0);
-                    this.text(x + (w - tw) * 0.5, y + (h - th) * 0.5, wd.text, tc);
+                    this.fillRoundRect(x, y, w, h, UI_RADIUS, col);
+                    this.strokeRoundRect(x, y, w, h, UI_RADIUS, 1.0, UI_BORDER);
+                    // caption: cut with "..." and clipped to the button so it can never spill out
+                    this.pushClip((x + 1.0) as int, (y + 1.0) as int, (w - 2.0) as int, (h - 2.0) as int);
+                    let lbl: char* = this.ellipsize(wd.text, w - 8.0, 1.0);
+                    let tw: float = this.textWidth(lbl, 1.0);
+                    this.text(snap(x + (w - tw) * 0.5), snap(y + (h - th) * 0.5), lbl, tc);
+                    this.popClip();
                 } else if (wd.kind == WK_CHECKBOX) {
-                    this.fillRect(x, y, 22.0, 22.0, col);
-                    this.rect(x, y, 22.0, 22.0, 1.0, UI_BORDER);
-                    if (wd.checked) this.fillRect(x + 5.0, y + 5.0, 12.0, 12.0, UI_ACTIVE);
+                    let boxCol: u32 = col;
+                    if (wd.checked && wd.enabled) boxCol = UI_ACTIVE;
+                    this.fillRoundRect(x, y, 22.0, 22.0, 3.0, boxCol);
+                    this.strokeRoundRect(x, y, 22.0, 22.0, 3.0, 1.0, UI_BORDER);
+                    if (wd.checked) {
+                        this.line(x + 5.0, y + 11.0, x + 9.0, y + 16.0, 2.0, UI_TEXT);
+                        this.line(x + 9.0, y + 16.0, x + 17.0, y + 6.0, 2.0, UI_TEXT);
+                    }
                     this.text(x + 30.0, y + (22.0 - th) * 0.5, wd.text, tc);
                 } else if (wd.kind == WK_SLIDER) {
                     let ty: float = y + snap(h * 0.5) - 2.0;
@@ -112,10 +123,10 @@
                 } else if (wd.kind == WK_LABEL) {
                     this.text(x, y, wd.text, tc);
                 } else if (wd.kind == WK_TEXTBOX) {
-                    this.fillRect(x, y, w, h, UI_PANEL);
+                    this.fillRoundRect(x, y, w, h, UI_RADIUS, UI_PANEL);
                     let bc: u32 = UI_BORDER;
                     if (wd.focused) bc = UI_ACTIVE;
-                    this.rect(x, y, w, h, 1.0, bc);
+                    this.strokeRoundRect(x, y, w, h, UI_RADIUS, 1.0, bc);
                     let gw: float = F.GLYPH_W as float;
                     let ty: float = y + snap((h - th) * 0.5);
                     let tx: float = x + 6.0 - wd.scrollX;
@@ -139,4 +150,26 @@
             }
             i = i + 1;
         }
+        // tooltip last, so it lands on top of every widget
+        if (this.tipW != nullptr && this.tipW.tip != nullptr && this.tipW.visible && this.tipW.enabled && !this.inp.down) {
+            if (this.inp.time - this.tipT >= TIP_DELAY) this.drawTip(this.tipW.tip);
+        }
+    }
+
+    // small box near the mouse, kept inside the window
+    drawTip(s: char*) => void {
+        let pad: float = 6.0;
+        let tw: float = this.textWidth(s, 1.0);
+        let th: float = this.textHeight(1.0);
+        let bw: float = snap(tw + 2.0 * pad);
+        let bh: float = snap(th + 2.0 * pad - 2.0);
+        let tx: float = snap(this.inp.mx + 14.0);
+        let ty: float = snap(this.inp.my + 20.0);
+        if (tx + bw > (this.w as float) - 2.0) tx = (this.w as float) - bw - 2.0;
+        if (tx < 2.0) tx = 2.0;
+        if (ty + bh > (this.ht as float) - 2.0) ty = snap(this.inp.my - bh - 8.0);
+        if (ty < 2.0) ty = 2.0;
+        this.fillRoundRect(tx, ty, bw, bh, 3.0, UI_TIP_BG);
+        this.strokeRoundRect(tx, ty, bw, bh, 3.0, 1.0, UI_BORDER);
+        this.text(tx + pad, ty + snap((bh - th) * 0.5), s, UI_TEXT);
     }

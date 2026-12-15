@@ -20,9 +20,32 @@
         return b;
     }
 
+    // Width a button needs for this caption: the text plus UI_PAD_X on both sides, on whole pixels.
+    autoWidth(text: char*) => float { return snap(this.textWidth(text, 1.0)) + 2.0 * UI_PAD_X; }
+
+    // A button that sizes itself to its caption (UI_BTN_H tall). Call setWidgetText, not setText, to change the caption later.
+    createButtonAuto(text: char*, x: float, y: float) => Widget* {
+        let b: Widget* = this.addWidget(WK_BUTTON, x, y, this.autoWidth(text), UI_BTN_H);
+        if (b != nullptr) { b.text = text; b.autoW = true; }
+        return b;
+    }
+
+    // Re-measures a button / checkbox / label from its current caption.
+    fitWidget(wd: Widget*) => void {
+        if (wd.kind == WK_BUTTON) { wd.w = this.autoWidth(wd.text); }
+        else if (wd.kind == WK_CHECKBOX) { wd.w = 22.0 + 8.0 + this.textWidth(wd.text, 1.0); }
+        else if (wd.kind == WK_LABEL) { wd.w = this.textWidth(wd.text, 1.0); wd.h = this.textHeight(1.0); }
+    }
+
+    // Changes the caption; widgets created auto-sized (createButtonAuto, createCheckbox, createLabel) are re-measured.
+    setWidgetText(wd: Widget*, s: char*) => void {
+        wd.setText(s);
+        if (wd.autoW) this.fitWidget(wd);
+    }
+
     createCheckbox(text: char*, x: float, y: float) => Widget* {
         let c: Widget* = this.addWidget(WK_CHECKBOX, x, y, 22.0, 22.0);
-        if (c != nullptr) { c.text = text; c.w = 22.0 + 8.0 + this.textWidth(text, 1.0); }
+        if (c != nullptr) { c.text = text; c.w = 22.0 + 8.0 + this.textWidth(text, 1.0); c.autoW = true; }
         return c;
     }
 
@@ -34,7 +57,7 @@
 
     createLabel(text: char*, x: float, y: float) => Widget* {
         let l: Widget* = this.addWidget(WK_LABEL, x, y, this.textWidth(text, 1.0), this.textHeight(1.0));
-        if (l != nullptr) l.text = text;
+        if (l != nullptr) { l.text = text; l.autoW = true; }
         return l;
     }
 
@@ -55,6 +78,7 @@
         if (at >= 0) {
             if (this.activeW == wd) this.activeW = nullptr;
             if (this.focusW == wd) this.focusW = nullptr;
+            if (this.tipW == wd) this.tipW = nullptr;
             if (wd.owned && wd.text != nullptr) CMem.free(wd.text as void*);
             CMem.free(wd as void*);
             i = at;
@@ -72,6 +96,8 @@
             i = i + 1;
         }
         this.wcount = 0;
+        this.tipW = nullptr;
+        if (this.fitBuf != nullptr) { CMem.free(this.fitBuf as void*); this.fitBuf = nullptr; this.fitCap = 0; }
         if (this.widgets != nullptr) { CMem.free(this.widgets as void*); this.widgets = nullptr; }
         if (this.clip != nullptr) { CMem.free(this.clip as void*); this.clip = nullptr; this.clipLen = 0; }
     }

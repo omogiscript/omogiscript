@@ -1,0 +1,155 @@
+// Run: os risk_edit_blob.oms
+// Probes the undo design: plain-struct Edit records (with a nested Pos) in a List<Edit>, whose
+// inserted/removed text lives in ONE blob List<u8>, applied and undone with insert/removeAt.
+// Index arguments are plain ints on purpose; if the compiler rejects an int index for insert,
+// removeAt or at, its error text is the finding (check `os --doc-show standard/1/List.oms`).
+// Expected: all checks pass.
+
+module L = import "standard/1/List.oms";
+module Test = import "standard/1/Test.oms";
+
+struct Pos {
+    line: int = 0;
+    col: int = 0;
+}
+
+struct Edit {
+    kind: int = 0;      // 0 = insert, 1 = delete
+    at: Pos;
+    off: int = 0;       // offset of the text in the blob
+    len: int = 0;
+    group: int = 0;
+}
+
+function insertBytes(line: L.List<u8>*, col: int, blob: L.List<u8>*, off: int, n: int) => void {
+    let k: int = 0;
+    while (k < n) {
+        line.insert(col + k, blob.at(off + k));
+        k = k + 1;
+    }
+}
+
+function deleteBytes(line: L.List<u8>*, col: int, n: int) => void {
+    let k: int = 0;
+    while (k < n) {
+        line.removeAt(col);
+        k = k + 1;
+    }
+}
+
+function textEq(line: L.List<u8>*, s: char*, n: int) => bool {
+    if ((line.len as int) != n) {
+        return false;
+    }
+    let k: int = 0;
+    while (k < n) {
+        if ((line.at(k) as int) != (s[k] as int)) {
+            return false;
+        }
+        k = k + 1;
+    }
+    return true;
+}
+
+function pushText(blob: L.List<u8>*, s: char*, n: int) => void {
+    let k: int = 0;
+    while (k < n) {
+        blob.push(s[k] as u8);
+        k = k + 1;
+    }
+}
+
+function main() => int {
+    let line: L.List<u8>;
+    let blob: L.List<u8>;
+    let edits: L.List<Edit>;
+
+    // edit 1: insert "hello" at col 0
+    let e1: Edit;
+    e1.kind = 0;
+    e1.at.col = 0;
+    e1.off = blob.len as int;
+    e1.len = 5;
+    e1.group = 1;
+    pushText(&blob, "hello", 5);
+    edits.push(e1);
+    insertBytes(&line, 0, &blob, e1.off, e1.len);
+    Test.check(textEq(&line, "hello", 5), "edit", "after insert 1");
+
+    // edit 2: insert " world" at col 5
+    let e2: Edit;
+    e2.kind = 0;
+    e2.at.col = 5;
+    e2.off = blob.len as int;
+    e2.len = 6;
+    e2.group = 1;
+    pushText(&blob, " world", 6);
+    edits.push(e2);
+    insertBytes(&line, 5, &blob, e2.off, e2.len);
+    Test.check(textEq(&line, "hello world", 11), "edit", "after insert 2");
+
+    // edit 3: delete "lo w" at col 3; the removed bytes are saved into the blob first
+    let e3: Edit;
+    e3.kind = 1;
+    e3.at.col = 3;
+    e3.off = blob.len as int;
+    e3.len = 4;
+    e3.group = 2;
+    let k: int = 0;
+    while (k < 4) {
+        blob.push(line.at(3 + k));
+        k = k + 1;
+    }
+    edits.push(e3);
+    deleteBytes(&line, 3, 4);
+    Test.check(textEq(&line, "helorld", 7), "edit", "after delete");
+
+    // undo in reverse
+    let u3: Edit* = edits.ptr(2 as u64);
+    insertBytes(&line, u3.at.col, &blob, u3.off, u3.len);
+    Test.check(textEq(&line, "hello world", 11), "undo", "delete undone");
+    let u2: Edit* = edits.ptr(1 as u64);
+    deleteBytes(&line, u2.at.col, u2.len);
+    Test.check(textEq(&line, "hello", 5), "undo", "insert 2 undone");
+    let u1: Edit* = edits.ptr(0 as u64);
+    deleteBytes(&line, u1.at.col, u1.len);
+    Test.eqI64(line.len as i64, 0, "undo", "back to empty");
+
+    // redo from the blob
+    insertBytes(&line, u1.at.col, &blob, u1.off, u1.len);
+    insertBytes(&line, u2.at.col, &blob, u2.off, u2.len);
+    deleteBytes(&line, u3.at.col, u3.len);
+    Test.check(textEq(&line, "helorld", 7), "redo", "redo reaches the same state");
+
+    // growth: thousands of records with nested structs keep their fields
+    let i: int = 0;
+    while (i < 5000) {
+        let e: Edit;
+        e.kind = i % 2;
+        e.at.line = i;
+        e.at.col = i % 80;
+        e.off = i * 3;
+        e.len = 3;
+        e.group = i / 10;
+        edits.push(e);
+        i = i + 1;
+    }
+    let ok: bool = true;
+    i = 0;
+    while (i < 5000) {
+        let p: Edit* = edits.ptr((i + 3) as u64);
+        if (p.kind != i % 2) ok = false;
+        if (p.at.line != i) ok = false;
+        if (p.at.col != i % 80) ok = false;
+        if (p.off != i * 3) ok = false;
+        if (p.group != i / 10) ok = false;
+        i = i + 1;
+    }
+    Test.check(ok, "grow", "5000 Edit records intact after growth");
+    Test.eqI64(edits.len as i64, 5003, "grow", "length");
+
+    line.free();
+    blob.free();
+    edits.free();
+    return Test.summary();
+}

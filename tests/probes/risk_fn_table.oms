@@ -1,0 +1,51 @@
+// Run: os risk_fn_table.oms      (needs risk_fn_table_mod.oms in the same folder)
+// Probes the fn-table Highlighter: module-qualified fn used as a value, assignment to a fn field,
+// call through a struct value, through a pointer, from a List element, and a default (null) fn field.
+// A compile error here points at the exact unsupported form (the plan assumes all of these work).
+
+module L = import "standard/1/List.oms";
+module Test = import "standard/1/Test.oms";
+module M = import "risk_fn_table_mod.oms";
+
+function main() => int {
+    let ctx: M.CounterCtx;
+    let h: M.Highlighter;
+    Test.check(h.lexLine == nullptr, "table", "fn field defaults to nullptr");
+
+    h.ctx = &ctx as void*;
+    h.lexLine = M.countLex;
+
+    let tok: M.Token;
+    let txt: u8[4];
+    let r: int = h.lexLine(h.ctx, &txt[0], 4, 2, &tok, 1);
+    Test.eqI64(r as i64, 1, "table", "call through struct value");
+    Test.eqI64(tok.kind as i64, 9, "table", "token written through Token*");
+    Test.eqI64(tok.len as i64, 4, "table", "token len");
+    Test.eqI64(ctx.calls as i64, 1, "table", "ctx updated through void*");
+
+    let hp: M.Highlighter* = &h;
+    hp.lexLine(hp.ctx, &txt[0], 4, 0, &tok, 1);
+    Test.eqI64(ctx.calls as i64, 2, "table", "call through pointer");
+    Test.eqI64(tok.kind as i64, 7, "table", "state passed through pointer call");
+
+    let list: L.List<M.Highlighter>;
+    let h2: M.Highlighter;
+    h2.ctx = &ctx as void*;
+    h2.lexLine = M.otherLex;
+    list.push(h);
+    list.push(h2);
+    let q: M.Highlighter* = list.ptr(1 as u64);
+    q.lexLine(q.ctx, &txt[0], 4, 1, &tok, 1);
+    Test.eqI64(tok.kind as i64, 10, "table", "second table from a List element");
+    let q0: M.Highlighter* = list.ptr(0 as u64);
+    q0.lexLine(q0.ctx, &txt[0], 4, 1, &tok, 1);
+    Test.eqI64(tok.kind as i64, 8, "table", "first table from a List element");
+    Test.eqI64(ctx.calls as i64, 3, "table", "shared ctx counted only countLex calls");
+
+    // swapping the function at run time
+    h.lexLine = M.otherLex;
+    h.lexLine(h.ctx, &txt[0], 4, 0, &tok, 1);
+    Test.eqI64(tok.kind as i64, 9, "table", "reassigned fn field");
+    list.free();
+    return Test.summary();
+}

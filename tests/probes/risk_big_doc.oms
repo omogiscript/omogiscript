@@ -1,0 +1,63 @@
+// Run: powershell  Measure-Command { os risk_big_doc.oms }
+// Measures the one-allocation-per-line layout at scale: 100000 lines x 40 bytes (4 million pushes),
+// then a middle insert (memmove of the whole Line array) and a full free.
+// Expected: all checks pass. Record the wall time and, if you can, peak memory (Task Manager).
+// Change LINES to try 10000 and 1000000.
+
+module L = import "standard/1/List.oms";
+module Test = import "standard/1/Test.oms";
+
+const LINES: int = 100000;
+
+struct Line {
+    chars: L.List<u8>;
+    endState: int = 0;
+}
+
+function main() => int {
+    let lines: L.List<Line>;
+    let i: int = 0;
+    while (i < LINES) {
+        let ln: Line;
+        lines.push(ln);
+        i = i + 1;
+    }
+    i = 0;
+    while (i < LINES) {
+        let p: Line* = lines.ptr(i as u64);
+        let j: int = 0;
+        while (j < 40) {
+            p.chars.push((97 + (j % 26)) as u8);
+            j = j + 1;
+        }
+        p.endState = i;
+        i = i + 1;
+    }
+    Test.eqI64(lines.len as i64, LINES as i64, "big", "line count");
+
+    let ok: bool = true;
+    i = 0;
+    while (i < LINES) {
+        let p: Line* = lines.ptr(i as u64);
+        if (p.chars.len != 40) ok = false;
+        if ((p.chars.at(0) as int) != 97) ok = false;
+        if ((p.chars.at(39) as int) != 110) ok = false;
+        if (p.endState != i) ok = false;
+        i = i + 1;
+    }
+    Test.check(ok, "big", "every line intact");
+
+    let blank: Line;
+    lines.insert(LINES / 2, blank);
+    Test.eqI64(lines.ptr((LINES / 2) as u64).chars.len as i64, 0, "big", "inserted blank line");
+    Test.eqI64(lines.ptr((LINES / 2 + 1) as u64).chars.len as i64, 40, "big", "old line shifted");
+    lines.removeAt(LINES / 2);
+
+    i = 0;
+    while (i < (lines.len as int)) {
+        lines.ptr(i as u64).chars.free();
+        i = i + 1;
+    }
+    lines.free();
+    return Test.summary();
+}

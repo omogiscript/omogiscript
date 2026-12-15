@@ -1,0 +1,15 @@
+module Console = import "standard/1/Console.oms";
+module L = import "standard/1/List.oms";
+
+struct Line { chars: L.List<u8>; }
+
+function main() => int {
+    let ln: Line;
+    ln.chars.push(1 as u8);
+    let l2 = ln;
+    let q: u8* = l2.chars.ptr(0 as u64);
+    q[0] = 9 as u8;
+    if ((ln.chars.at(0) as int) == 9) { Console.println("struct copy: SHARED"); }
+    else { Console.println("struct copy: DEEP"); }
+    return 0;
+}

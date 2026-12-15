@@ -1,0 +1,90 @@
+// Run: os risk_list_u8.oms
+// M0 probe. Same Line layout as risk_list_struct.oms but with List<u8> text and bytes >= 128 (UTF-8).
+// Part A (u8) must pass 8/8. Part B documents char vs u8: a FAIL in part B is the finding, not a bug in the probe.
+
+module L = import "standard/1/List.oms";
+module Test = import "standard/1/Test.oms";
+
+struct Line {
+    chars: L.List<u8>;
+    endState: int = 0;
+}
+
+function testU8() => void {
+    let lines: L.List<Line>;
+    let i: int = 0;
+    while (i < 50) {
+        let ln: Line;
+        lines.push(ln);
+        i = i + 1;
+    }
+    // fill each line in place with the bytes of "a" + e-acute (C3 A9) + euro (E2 82 AC) + "b"
+    i = 0;
+    while (i < 50) {
+        let p: Line* = lines.ptr(i as u64);
+        p.chars.push(0x61 as u8);
+        p.chars.push(0xC3 as u8);
+        p.chars.push(0xA9 as u8);
+        p.chars.push(0xE2 as u8);
+        p.chars.push(0x82 as u8);
+        p.chars.push(0xAC as u8);
+        p.chars.push(0x62 as u8);
+        p.endState = i;
+        i = i + 1;
+    }
+    // grow the outer list so the structs move
+    let k: int = 0;
+    while (k < 300) {
+        let ln: Line;
+        lines.push(ln);
+        k = k + 1;
+    }
+    let ok: bool = true;
+    i = 0;
+    while (i < 50) {
+        let p: Line* = lines.ptr(i as u64);
+        if (p.chars.len != 7) ok = false;
+        if ((p.chars.at(0) as int) != 97) ok = false;
+        if ((p.chars.at(1) as int) != 195) ok = false;
+        if ((p.chars.at(2) as int) != 169) ok = false;
+        if ((p.chars.at(3) as int) != 226) ok = false;
+        if ((p.chars.at(5) as int) != 172) ok = false;
+        if ((p.chars.at(6) as int) != 98) ok = false;
+        i = i + 1;
+    }
+    Test.check(ok, "u8", "bytes >= 128 read back positive after outer growth");
+
+    // byte-level insert and remove in the middle of a line (editing inside a UTF-8 sequence boundary)
+    let q: Line* = lines.ptr(10 as u64);
+    let x: u8 = 0x58;
+    q.chars.insert(3, x);
+    Test.eqI64(q.chars.len as i64, 8, "u8", "len after insert");
+    Test.eqI64((q.chars.at(3) as int) as i64, 88, "u8", "inserted byte");
+    Test.eqI64((q.chars.at(4) as int) as i64, 226, "u8", "tail shifted, high byte intact");
+    q.chars.removeAt(3);
+    Test.eqI64((q.chars.at(3) as int) as i64, 226, "u8", "removeAt restores");
+
+    i = 0;
+    while (i < (lines.len as int)) {
+        lines.ptr(i as u64).chars.free();
+        i = i + 1;
+    }
+    lines.free();
+}
+
+function testCharVsU8() => void {
+    let cl: L.List<char>;
+    let b: u8 = 233;
+    cl.push(b as char);
+    // C semantics expected: char is signed, 233 reads back as -23
+    Test.eqI64((cl.at(0) as int) as i64, -23, "char", "u8 233 stored in char reads back as -23");
+    // going back through u8 recovers the byte
+    Test.eqI64(((cl.at(0) as u8) as int) as i64, 233, "char", "round trip via u8 gives 233");
+    cl.free();
+}
+
+function main() => int {
+    testU8();
+    testCharVsU8();
+    return Test.summary();
+}

@@ -1,0 +1,12 @@
+module Console = import "standard/1/Console.oms";
+module M = import "risk_iface_mod.oms"
+
+class Dbl can M.Lexer { public lex(n: int) => int { return n * 2; } }
+
+function run(l: M.Lexer*) => int { return l.lex(5); }
+
+function main() => int {
+    let d = Dbl();
+    Console.println(run(&d));
+    return 0;
+}

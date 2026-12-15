@@ -1,0 +1,58 @@
+// Run: os risk_template_buffers.oms
+// Documents the backtick-template footgun (guide section 4) with numbers, so editor code that builds
+// status-bar or gutter text knows the safe forms. Read the printed lines. Nothing asserts.
+//   1: an inline template kept as a pointer, then 20 more inline templates. Guide says OVERWRITTEN.
+//   2: an inline template of 700 chars. Guide says cut off near 512.
+//   3: the same text stored with `let`. Guide says exact length (699), never freed.
+
+module Console = import "standard/1/Console.oms";
+
+let keep: char*;
+
+function stash(s: char*) => void {
+    keep = s;
+}
+
+function strlen8(p: char*) => int {
+    let n: int = 0;
+    while (n < 5000) {
+        if ((p[n] as int) == 0) {
+            return n;
+        }
+        n = n + 1;
+    }
+    return n;
+}
+
+function main() => int {
+    // 1
+    let n: int = 1;
+    stash(`X${n}`);
+    let i: int = 0;
+    while (i < 20) {
+        Console.println(`churn ${i}`);
+        i = i + 1;
+    }
+    if ((keep[1] as int) == 49) {
+        Console.println("1: inline template still intact after 20 more");
+    } else {
+        Console.println("1: inline template was OVERWRITTEN");
+    }
+
+    // 2 and 3
+    let big: char[700];
+    let k: int = 0;
+    while (k < 699) {
+        big[k] = 'a';
+        k = k + 1;
+    }
+    big[699] = 0 as char;
+    stash(`${&big[0]}`);
+    Console.println("2: inline 699-char template length:");
+    Console.println(strlen8(keep));
+
+    let t = `${&big[0]}`;
+    Console.println("3: stored template length:");
+    Console.println(strlen8(t));
+    return 0;
+}

@@ -1,0 +1,34 @@
+// Module for risk_fn_table.oms. Not run on its own.
+// The shape the Highlighter takes across a module boundary: struct of fn fields plus a void* context.
+
+struct Token {
+    start: int = 0;
+    len: int = 0;
+    kind: int = 0;
+}
+
+struct Highlighter {
+    ctx: void*;
+    lexLine: fn(ctx: void*, text: u8*, n: int, state: int, out: Token*, cap: int) => int;
+}
+
+struct CounterCtx {
+    calls: int = 0;
+}
+
+function countLex(ctx: void*, text: u8*, n: int, state: int, out: Token*, cap: int) => int {
+    let c: CounterCtx* = ctx as CounterCtx*;
+    c.calls = c.calls + 1;
+    if (cap < 1) {
+        return 0;
+    }
+    out.start = 0;
+    out.len = n;
+    out.kind = state + 7;
+    return 1;
+}
+
+function otherLex(ctx: void*, text: u8*, n: int, state: int, out: Token*, cap: int) => int {
+    out.kind = state + 9;
+    return 1;
+}

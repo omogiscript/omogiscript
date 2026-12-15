@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Build dependencies/webp/bin/webp.dll.  Run from dependencies/webp in an MSYS2 MINGW64 shell:
-#   cd /c/dev/omniscript/omniscript/dependencies/webp && ./build_webp.sh
+#   cd /c/dev/omogiscript/omogiscript/dependencies/webp && ./build_webp.sh
 # Needs: gcc (pacman -S mingw-w64-x86_64-gcc) and either git or curl+tar. src/webp_impl.c must be in ./src/.
 set -e
 if [ ! -d libwebp ]; then

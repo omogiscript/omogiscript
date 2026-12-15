@@ -1,4 +1,4 @@
-// dependencies/webp/src/webp_impl.c -- thin WebP decoder DLL for Omniscript (wraps libwebp's decoder).
+// dependencies/webp/src/webp_impl.c -- thin WebP decoder DLL for omogiscript (wraps libwebp's decoder).
 #include <stdint.h>
 #include "webp/decode.h"
 

@@ -61,6 +61,7 @@ void rebindUserTypeName(const std::shared_ptr<Type>& type, const SymbolTableType
 
     
 bool isInterfaceName(const std::string& n);   // ParseObjects.cpp
+std::string canonicalInterfaceName(const std::string& n);
 
 // A negative integer converted to char32_t (`let c: char = -3;`) is far above U+10FFFF, and the UTF-32 encoders
 // throw "Invalid UTF-32 codepoint" (BUG-006). Such a value is a raw byte / unit, not a code point: keep its low bits.

@@ -21,6 +21,7 @@ namespace Omogiscript {
 // C2b (ParseObjects.cpp)
 void rebindUserTypeName(const std::shared_ptr<Type>& type, const SymbolTableType& scope);   // AssignmentsAndGetterStatements.cpp
 bool isInterfaceName(const std::string& n);
+std::string canonicalInterfaceName(const std::string& n);
 bool typePromisesInterface(const std::string& type, const std::string& iface);
 
 namespace {
@@ -28,14 +29,14 @@ namespace {
 bool isInterfacePointerType(const std::shared_ptr<Type>& t) {
     if (!t || !t->isPointer()) return false;
     auto u = std::dynamic_pointer_cast<UserDefinedType>(t->getPointeeType());
-    return u && isInterfaceName(u->name);
+    return u && isInterfaceName(canonicalInterfaceName(u->name));
 }
 // `T*` to `I*` where T promises I (`T can I`): converted without `as`.
 bool isInterfaceUpcastPtr(const std::shared_ptr<Type>& from, const std::shared_ptr<Type>& to) {
     if (!from || !to || !from->isPointer() || !to->isPointer()) return false;
     auto f = std::dynamic_pointer_cast<UserDefinedType>(from->getPointeeType());
     auto t = std::dynamic_pointer_cast<UserDefinedType>(to->getPointeeType());
-    return f && t && f->name != t->name && isInterfaceName(t->name) && !isInterfaceName(f->name) &&
+    return f && t && canonicalInterfaceName(f->name) != canonicalInterfaceName(t->name) && isInterfaceName(canonicalInterfaceName(t->name)) && !isInterfaceName(canonicalInterfaceName(f->name)) &&
            typePromisesInterface(f->name, t->name);
 }
 // `if` bodies receive the enclosing function's return type through setType(). Loop bodies did

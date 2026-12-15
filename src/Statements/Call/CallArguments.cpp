@@ -1,5 +1,7 @@
 #include "CallInternal.h"
 
+namespace Omogiscript { std::string canonicalInterfaceName(const std::string& n); }
+
 namespace Omogiscript {
 
 std::vector<std::shared_ptr<FunctionInputExpression>> Call::evaluateArguments(SymbolTableType scope) {
@@ -491,6 +493,18 @@ bool Call::processRegularPositionalArgument(
         return false;
     }
 
+    // Same interface under two spellings (`M.Lexer*` receiver vs `Lexer*` parameter): no conversion needed.
+    if (value->getType() && value->getType()->isPointer() && param->getType() && param->getType()->isPointer()) {
+        auto fu = std::dynamic_pointer_cast<UserDefinedType>(value->getType()->getPointeeType());
+        auto tu = std::dynamic_pointer_cast<UserDefinedType>(param->getType()->getPointeeType());
+        if (fu && tu && fu->name != tu->name && isInterfaceName(canonicalInterfaceName(tu->name)) &&
+            canonicalInterfaceName(fu->name) == canonicalInterfaceName(tu->name)) {
+            localScope->set(param->name, value);
+            collectedArgs[paramIndex] = value;
+            return true;
+        }
+    }
+
     // C2b: `T*` passed where `I*` is expected and T promises I: build the fat pointer (same as `x as I*`).
     if (isInterfaceUpcastPointer(value->getType(), param->getType())) {
         auto upcast = std::make_shared<CastExpression>(value, param->getType());
@@ -531,7 +545,8 @@ bool Call::processRegularPositionalArgument(
     if (!bindsToReferent && value->getType() && value->getType()->isPointer() && param->getType() && param->getType()->isPointer()) {
         auto fromU = std::dynamic_pointer_cast<UserDefinedType>(value->getType()->getPointeeType());
         auto toU = std::dynamic_pointer_cast<UserDefinedType>(param->getType()->getPointeeType());
-        if (fromU && toU && isInterfaceName(toU->name) && !isInterfaceName(fromU->name) && !typePromisesInterface(fromU->name, toU->name)) {
+        if (fromU && toU && isInterfaceName(canonicalInterfaceName(toU->name)) && !isInterfaceName(canonicalInterfaceName(fromU->name)) &&
+            !typePromisesInterface(canonicalInterfaceName(fromU->name), canonicalInterfaceName(toU->name))) {
             console.reportError(Console::TYPE_ERROR,
                 "Type '" + fromU->name + "' does not promise interface '" + toU->name + "'",
                 "To resolve this:\n1. Add `" + fromU->name + " can " + toU->name + ";`\n2. Or pass a type that does", reportSpan);

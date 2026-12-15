@@ -29,6 +29,7 @@ namespace Omogiscript {
 
 // ---- Stage C2a (ParseObjects.cpp / IRGeneratorTypes.cpp / IRGenFunctions.cpp)
 bool isInterfaceName(const std::string& n);
+std::string canonicalInterfaceName(const std::string& n);
 bool typePromisesInterface(const std::string& type, const std::string& iface);
 llvm::StructType* interfaceFatType(llvm::LLVMContext& context);
 llvm::GlobalVariable* getOrCreateInterfaceTable(llvm::Module* mod, const std::string& type, const std::string& iface);
@@ -599,7 +600,9 @@ llvm::Value* IRGenerator::codegenImpl(std::shared_ptr<Expression> value, SymbolT
             auto pointeeName = [](const std::shared_ptr<Type>& t) -> std::string {
                 if (!t || !t->isPointer()) return std::string();
                 auto u = std::dynamic_pointer_cast<UserDefinedType>(t->getPointeeType());
-                return u ? u->getName() : std::string();
+                if (!u) return std::string();
+                const std::string c = canonicalInterfaceName(u->getName());
+                return isInterfaceName(c) ? c : u->getName();
             };
             const std::string fromName = pointeeName(castExpr->targetExpr->getType());
             const std::string toName = pointeeName(castExpr->type);
@@ -1259,7 +1262,7 @@ llvm::Value* IRGenerator::codegenImpl(std::shared_ptr<Expression> value, SymbolT
             auto isIfacePtr = [](const std::shared_ptr<Type>& t) {
                 if (!t || !t->isPointer()) return false;
                 auto u = std::dynamic_pointer_cast<UserDefinedType>(t->getPointeeType());
-                return u && isInterfaceName(u->name);
+                return u && isInterfaceName(canonicalInterfaceName(u->name));
             };
             llvm::StructType* fat = interfaceFatType(*Context);
             // Decide from the LLVM values too: the front end may have retyped one operand to the pointee type

@@ -1170,6 +1170,22 @@ std::string canonicalTypeName(const std::string& name) {
     return it == typeAliases().end() ? name : it->second;
 }
 
+bool isInterfaceName(const std::string& n);
+
+// Interface identity must not depend on spelling: `M.Lexer` (qualified or alias-qualified, e.g. `module m = import "x"`)
+// and `Lexer` are the same interface. The interface registry is keyed by the declared name, so map any spelling
+// to the registered one: exact, then alias table, then progressively shorter qualified suffixes.
+std::string canonicalInterfaceName(const std::string& n) {
+    if (isInterfaceName(n)) return n;
+    const std::string c = canonicalTypeName(n);
+    if (c != n && isInterfaceName(c)) return c;
+    for (size_t p = n.find('.'); p != std::string::npos; p = n.find('.', p + 1)) {
+        const std::string suffix = n.substr(p + 1);
+        if (isInterfaceName(suffix)) return suffix;
+    }
+    return n;
+}
+
 std::vector<std::string> ImportModule::splitModulePath(const std::string& path) {
     std::vector<std::string> components;
     size_t start = 0;

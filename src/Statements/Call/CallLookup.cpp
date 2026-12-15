@@ -533,7 +533,7 @@ void Call::coerceArgumentTypes(const std::vector<std::shared_ptr<FunctionInputEx
             // must not be stamped `* Shape`, or the upcast is never seen). Null literals still take the parameter type.
             if (auto ifacePt = param->getType(); ifacePt && ifacePt->isPointer()) {
                 auto ifaceU = std::dynamic_pointer_cast<UserDefinedType>(ifacePt->getPointeeType());
-                if (ifaceU && isInterfaceName(ifaceU->name) &&
+                if (ifaceU && isInterfaceName(canonicalInterfaceName(ifaceU->name)) &&
                     !std::dynamic_pointer_cast<Null>(matchingArg) && !std::dynamic_pointer_cast<Nullptr>(matchingArg)) {
                     continue;
                 }

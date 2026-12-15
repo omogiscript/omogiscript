@@ -233,6 +233,8 @@ struct InterfaceInfo {
     std::string name;
     std::vector<InterfaceMethodSig> methods;
 };
+void normalizeInterfacePromises();
+std::string canonicalInterfaceName(const std::string& n);
 std::map<std::string, InterfaceInfo>& interfaceRegistry();                      // interface name -> signatures
 std::map<std::string, std::vector<std::string>>& typeInterfaces();              // type name -> interfaces it promises
 // Clears the interface registries (interfaceRegistry, typeInterfaces, interfaceSlotImpl). They are process-wide, so a

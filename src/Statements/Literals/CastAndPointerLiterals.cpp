@@ -83,7 +83,7 @@ std::shared_ptr<Expression> ASTCast::express(SymbolTableType scope) {
     bool toInterfacePtr = false;
     if (type && type->isPointer()) {
         auto ifaceU = std::dynamic_pointer_cast<UserDefinedType>(type->getPointeeType());
-        toInterfacePtr = ifaceU && isInterfaceName(ifaceU->name);
+        toInterfacePtr = ifaceU && isInterfaceName(canonicalInterfaceName(ifaceU->name));
     }
     if (type && type->isPointer() && !toInterfacePtr && (SafeRegions::contains(getSpan()) || SafeRegions::contains(value->getSpan()))) {
         auto fromTyped = std::dynamic_pointer_cast<TypedStatement>(value);

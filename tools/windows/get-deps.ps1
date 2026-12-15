@@ -2,7 +2,7 @@
 #   .\tools\windows\get-deps.ps1
 #   .\tools\windows\get-deps.ps1 -Force    (download again and replace)
 param(
-    [string]$Tag = "deps-v1",
+    [string]$Tag = "deps-v2",
     [string]$Repo = "omogiscript/omogiscript",
     [switch]$Force
 )

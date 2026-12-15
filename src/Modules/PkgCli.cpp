@@ -4,6 +4,7 @@
 #include <omogiscript/Modules/PackageManifest.h>
 #include <omogiscript/Modules/Lockfile.h>
 #include <omogiscript/Modules/Sha256.h>
+#include <omogiscript/Driver/ProjectLayout.h>
 
 #include <algorithm>
 #include <cctype>
@@ -429,6 +430,7 @@ void usage(std::ostream& out) {
            "  update [alias] [tag|range]                    move to a newer tag; no alias: all ranged ones\n"
            "  publish [patch|minor|major|x.y.z] [--dry-run] bump the version, tag and push (needs git)\n"
            "  remove <alias>                                remove a dependency\n"
+           "  gitignore [--check]                           add missing build output/cache patterns to .gitignore\n"
            "  tree [--json]                                 show the dependency tree\n"
            "  install [--locked]                            check dependencies and write omogi.lock.json\n"
            "                                                (--locked: only verify it)\n"
@@ -468,7 +470,7 @@ int cmdInit(const Args& args) {
     const fs::path mainFile = cwd / "src" / (lib ? "mod.oms" : "main.oms");
     std::error_code ec;
     fs::create_directories(mainFile.parent_path(), ec);
-    if (lib && !fs::exists(cwd / ".gitignore")) writeText(cwd / ".gitignore", ".omogi/\n.oscache/\nomogi.json.bak\n");
+    ProjectLayout::ensureGitIgnore(cwd);   // bin/, bin-int/, .oscache/, logs, ... (an existing .gitignore is left alone)
     if (!fs::exists(mainFile)) {
         writeText(mainFile, lib ? "function answer() => int {\n    return 42;\n}\n" :
             "module Console = import \"standard/1/Console.oms\";\n\n"
@@ -482,6 +484,21 @@ int cmdInit(const Args& args) {
     else std::cout << "created omogi.json (" << name << "@0.1.0) and src/main.oms\n"
                    << "run it with: os src/main.oms\n";
     return 0;
+}
+
+// os pkg gitignore [--check]: add whatever build output / cache patterns the project's .gitignore is missing.
+int cmdGitIgnore(const Args& args) {
+    for (const auto& flag : args.flags)
+        if (flag != "--check") { std::cerr << "error: unknown option " << flag << "\n"; return 2; }
+    auto manifest = currentManifest();
+    if (!manifest) return 1;
+    const bool check = args.flags.count("--check") > 0;
+    const auto r = ProjectLayout::updateGitIgnore(manifest->root, check);
+    if (!r.ok) { std::cerr << "error: " << r.error << "\n"; return 1; }
+    if (r.added.empty()) { std::cout << ".gitignore is up to date\n"; return 0; }
+    std::cout << (check ? "missing from .gitignore:" : (r.created ? "created .gitignore with:" : "added to .gitignore:")) << "\n";
+    for (const auto& e : r.added) std::cout << "  " << e << "\n";
+    return check ? 1 : 0;   // --check is for scripts and CI: non-zero means "out of date"
 }
 
 int cmdAdd(const Args& args) {
@@ -1177,7 +1194,7 @@ int cmdPublish(const Args& args) {
     if (git("rev-parse --show-prefix", &out) != 0) {
         if (dryRun || !confirm("This is not a git repository. Create one and commit these files?"))
             return fail("not a git repository (run `git init` and commit first)");
-        if (!fs::exists(".gitignore", ec)) writeText(".gitignore", ".omogi/\n.oscache/\nomogi.json.bak\n");
+        ProjectLayout::ensureGitIgnore(fs::current_path(ec));
         if (git("init -q") != 0 || git("add .") != 0 || git("commit -q -m \"first version\"") != 0)
             return fail("git setup failed (is your git user.name and user.email set?)");
         out.clear();
@@ -1302,6 +1319,7 @@ int runPkgCli(int argc, char* argv[]) {
         args.positional.insert(args.positional.begin() + 1, alias);
     }
     if (cmd == "init") return cmdInit(args);
+    if (cmd == "gitignore") return cmdGitIgnore(args);
     if (cmd == "add") return cmdAdd(args);
     if (cmd == "remove" || cmd == "rm") return cmdRemove(args);
     if (cmd == "tree" || cmd == "list") return cmdTree(args);

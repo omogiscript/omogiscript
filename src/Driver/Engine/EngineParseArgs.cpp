@@ -359,10 +359,24 @@ Engine::parseArguments(int argc, char* argv[]) noexcept {
             if (id.empty() || std::isdigit(static_cast<unsigned char>(id[0]))) id = "app" + id;
             config.androidPackage = "com.omogiscript." + id;
         }
-        if (config.outputPath.empty() || config.outputPath == "a.out")
-            config.outputPath = (base / "build" / "android" / (stem + ".apk")).generic_string();
+        // In a project (omogi.json): bin/<Config>-android-arm64/<name>.apk, staging in bin-int/. Otherwise the old
+        // <source folder>/build/android/ layout.
+        fs::path stagingBase;
+        const auto projectRoot = src.empty() || src == "-" ? std::nullopt : ProjectLayout::findProjectRoot(srcPath);
+        if (projectRoot) {
+            const std::string platform = ProjectLayout::platformDir(
+                ProjectLayout::configName(config.debugInfo, config.optimization.level), "android", "arm64");
+            stagingBase = ProjectLayout::objDir(*projectRoot, platform) / "staging";
+            if (config.outputPath.empty() || config.outputPath == "a.out")
+                config.outputPath = (ProjectLayout::binDir(*projectRoot, platform) / (stem + ".apk")).generic_string();
+            ProjectLayout::ensureGitIgnore(*projectRoot);
+        } else {
+            if (config.outputPath.empty() || config.outputPath == "a.out")
+                config.outputPath = (base / "build" / "android" / (stem + ".apk")).generic_string();
+            stagingBase = fs::path(config.outputPath).parent_path() / "staging";
+        }
         // The compiler writes the library here; packageAndroidApk() wraps it into the APK at outputPath.
-        config.androidLib = (fs::path(config.outputPath).parent_path() / "staging" / "lib" / "arm64-v8a" / "libmain.so").generic_string();
+        config.androidLib = (stagingBase / "lib" / "arm64-v8a" / "libmain.so").generic_string();
     }
     if (config.runAfterBuild && !config.uefi && !config.androidApk) {
         return std::unexpected("--run works with --target uefi (boots in QEMU) and --target android (installs on a connected phone). Example: osengine --target android --run main.oms");

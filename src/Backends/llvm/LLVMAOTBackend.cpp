@@ -1372,6 +1372,7 @@ fs::path LLVMAOTBackend::getTemporaryPath(const Config& config, const std::strin
     fs::path basePath = !config.tempDirectory.empty() ? 
         fs::path(config.tempDirectory) : 
         fs::path(config.outputPath).parent_path();
+    if (!basePath.empty()) { std::error_code ec; fs::create_directories(basePath, ec); }   // bin-int/<platform>/ may not exist yet
     return basePath / (fs::path(config.outputPath).stem().string() + extension);
 }
 

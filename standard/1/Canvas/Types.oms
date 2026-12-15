@@ -46,6 +46,8 @@ struct Widget {
     scrollX: float = 0.0;               // textbox horizontal scroll in px
     blinkT: double = 0.0;               // last caret activity (keeps the caret solid while typing)
     hint: char* = nullptr;              // textbox placeholder shown while empty
+    autoW: bool = false;                // width follows the caption (createButtonAuto, checkbox, label): setWidgetText re-measures
+    tip: char* = nullptr;               // tooltip text, shown after TIP_DELAY seconds of hovering (must outlive the widget)
 
     // Textbox: copies s into its own buffer. Other kinds: stores the pointer (s must outlive the widget).
     setText(s: char*) => void {
@@ -57,6 +59,7 @@ struct Widget {
         } else { this.text = s; }
     }
     getText() => char* { return this.text; }
+    setTip(s: char*) => void { this.tip = s; }
     selectAll() => void { this.anc = 0; this.cur = this.len; }
     show() => void { this.visible = true; }
     hide() => void { this.visible = false; }

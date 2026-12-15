@@ -30,4 +30,46 @@ struct Sound {
     setVolume(v: float) => void { CA.ma_sound_set_volume(this.mem, v); }
     setLooping(on: bool) => void { if (on) CA.ma_sound_set_looping(this.mem, 1); else CA.ma_sound_set_looping(this.mem, 0); }
     isPlaying() => bool { return CA.ma_sound_is_playing(this.mem) != 0; }
+    setPitch(p: float) => void { CA.ma_sound_set_pitch(this.mem, p); }
+}
+
+// ma_waveform_config, field for field (32 bytes, same layout as the C struct)
+struct WaveCfg {
+    format: int = 5;          // ma_format_f32
+    channels: u32 = 1;
+    sampleRate: u32 = 48000;
+    kind: int = 1;            // ma_waveform_type: 0 sine, 1 square, 2 triangle, 3 sawtooth
+    amplitude: double = 1.0;
+    frequency: double = 440.0;
+}
+
+// A generated tone: no file, the frequency can change while it plays.
+struct Tone {
+    wave: void* = nullptr;    // ma_waveform (120 bytes)
+    snd: void* = nullptr;     // ma_sound (1024 bytes)
+    // kind: 0 sine, 1 square, 2 triangle, 3 sawtooth. Created stopped.
+    init(e: Engine*, hz: double, kind: int) => bool {
+        this.wave = CMem.calloc(1, 256);
+        this.snd = CMem.calloc(1, 2048);
+        if (this.wave == nullptr || this.snd == nullptr) { this.free(); return false; }
+        let cfg: WaveCfg;
+        cfg.kind = kind;
+        cfg.frequency = hz;
+        if (CA.ma_waveform_init(&cfg as void*, this.wave) != 0) { this.free(); return false; }
+        if (CA.ma_sound_init_from_data_source(e.mem, this.wave, 0, nullptr, this.snd) != 0) {
+            CA.ma_waveform_uninit(this.wave);
+            this.free();
+            return false;
+        }
+        return true;
+    }
+    free() => void {
+        if (this.snd != nullptr) { CA.ma_sound_uninit(this.snd); CMem.free(this.snd); this.snd = nullptr; }
+        if (this.wave != nullptr) { CA.ma_waveform_uninit(this.wave); CMem.free(this.wave); this.wave = nullptr; }
+    }
+    start() => void { CA.ma_sound_start(this.snd); }
+    stop() => void { CA.ma_sound_stop(this.snd); }
+    setFrequency(hz: double) => void { CA.ma_waveform_set_frequency(this.wave, hz); }
+    setVolume(v: float) => void { CA.ma_sound_set_volume(this.snd, v); }
+    isPlaying() => bool { return CA.ma_sound_is_playing(this.snd) != 0; }
 }

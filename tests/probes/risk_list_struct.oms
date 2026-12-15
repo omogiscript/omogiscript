@@ -1,0 +1,130 @@
+// Run: os risk_list_struct.oms
+// Tests the Line-layout risks for textkit. Every failure prints one FAIL line.
+
+module L = import "standard/1/List.oms";
+module Test = import "standard/1/Test.oms";
+
+// Option A: fixed array member inside the element
+struct LineFixed {
+    len: int = 0;
+    text: char[64];
+    endState: int = 0;
+}
+
+// Option B: element owns a growable List<char>
+struct LineDyn {
+    chars: L.List<char>;
+    endState: int = 0;
+}
+
+function testFixed() => void {
+    let lines: L.List<LineFixed>;
+    let i: int = 0;
+    // push 200 lines: forces several realloc/grow cycles
+    while (i < 200) {
+        let ln: LineFixed;
+        ln.len = 3;
+        ln.text[0] = 'a';
+        ln.text[1] = 'b';
+        ln.text[2] = (48 + (i % 10)) as char;
+        ln.endState = i;
+        lines.push(ln);
+        i = i + 1;
+    }
+    Test.eqI64(lines.len as i64, 200, "fixed", "length after growth");
+
+    let ok: bool = true;
+    i = 0;
+    while (i < 200) {
+        let p: LineFixed* = lines.ptr(i as u64);
+        if (p.endState != i) ok = false;
+        if ((p.text[2] as int) != 48 + (i % 10)) ok = false;
+        if ((p.text[0] as int) != 97) ok = false;
+        i = i + 1;
+    }
+    Test.check(ok, "fixed", "array member survives realloc growth");
+
+    // insert in the middle (memmove of whole structs)
+    let n: LineFixed;
+    n.len = 1;
+    n.text[0] = 'X';
+    n.endState = 9999;
+    lines.insert(100, n);
+    Test.eqI64(lines.ptr(100).endState as i64, 9999, "fixed", "insert middle");
+    Test.eqI64(lines.ptr(101).endState as i64, 100, "fixed", "tail shifted after insert");
+    Test.eqI64((lines.ptr(100).text[0]) as i64, 88, "fixed", "inserted array member intact");
+
+    lines.removeAt(100);
+    Test.eqI64(lines.ptr(100).endState as i64, 100, "fixed", "removeAt shifts back");
+    Test.eqI64(lines.len as i64, 200, "fixed", "length after remove");
+
+    // copy constructor: independent buffer
+    let copy = lines;
+    copy.ptr(0).text[0] = 'Z';
+    Test.eqI64((lines.ptr(0).text[0]) as i64, 97, "fixed", "copy is independent");
+}
+
+function testDyn() => void {
+    let lines: L.List<LineDyn>;
+    let i: int = 0;
+    // push EMPTY elements only (data == nullptr, so the bitwise copy is safe),
+    // then fill them in place through ptr().
+    while (i < 100) {
+        let ln: LineDyn;
+        lines.push(ln);
+        i = i + 1;
+    }
+    i = 0;
+    while (i < 100) {
+        let p: LineDyn* = lines.ptr(i as u64);
+        let j: int = 0;
+        while (j < 20) {
+            p.chars.push((65 + (j % 26)) as char);
+            j = j + 1;
+        }
+        p.endState = i;
+        i = i + 1;
+    }
+
+    // grow the OUTER list again after inner lists have buffers: realloc moves the
+    // structs but the inner data pointers must stay valid
+    let k: int = 0;
+    while (k < 300) {
+        let ln: LineDyn;
+        lines.push(ln);
+        k = k + 1;
+    }
+
+    let ok: bool = true;
+    i = 0;
+    while (i < 100) {
+        let p: LineDyn* = lines.ptr(i as u64);
+        if (p.chars.len != 20) ok = false;
+        if ((p.chars.at(0) as int) != 65) ok = false;
+        if ((p.chars.at(19) as int) != 65 + 19) ok = false;
+        if (p.endState != i) ok = false;
+        i = i + 1;
+    }
+    Test.check(ok, "dyn", "inner List<char> survives outer growth");
+
+    // insert a line mid-list (the editor's Enter key)
+    let blank: LineDyn;
+    lines.insert(50, blank);
+    Test.eqI64(lines.ptr(50).chars.len as i64, 0, "dyn", "inserted line empty");
+    Test.eqI64(lines.ptr(51).chars.len as i64, 20, "dyn", "old line shifted intact");
+    lines.removeAt(50);   // blank has no buffer, nothing leaks
+
+    // List does NOT destroy elements: free inner buffers yourself.
+    i = 0;
+    while (i < (lines.len as int)) {
+        lines.ptr(i as u64).chars.free();
+        i = i + 1;
+    }
+    Test.check(true, "dyn", "freed inner lists without crash");
+}
+
+function main() => int {
+    testFixed();
+    testDyn();
+    return Test.summary();
+}

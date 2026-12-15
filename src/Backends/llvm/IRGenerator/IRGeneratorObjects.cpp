@@ -1,7 +1,7 @@
 // IRGeneratorObjects.cpp
 #include <omogiscript/Backends/LLVM/IRGenerator.h>
+#include <omogiscript/Backends/LLVM/BigAggregateStore.h>
 #include <omogiscript/Semantic/FunctionAttributes.h>
-#include <omogiscript/Backends/LLVM/BulkStore.h>
 
 #include <string>
 #include <vector>
@@ -341,10 +341,7 @@ llvm::Value* IRGenerator::createStructInstance(
         
             llvm::Value* valueToStore = args[i];
             llvm::Type* expectedType = structType->getElementType(i);
-
-            // Big array / nested struct field: memset / memcpy instead of a first-class load + store.
-            if (emitBulkStore(*Builder, valueToStore, expectedType, fieldPtr)) continue;
-
+        
             // If the argument is a pointer and we expect a value type, load it first
             if (valueToStore->getType()->isPointerTy() && !expectedType->isPointerTy()) {
                 // In modern LLVM with opaque pointers, we need to specify the type to load
@@ -372,15 +369,12 @@ llvm::Value* IRGenerator::createStructInstance(
                 }
             }
 
-            Builder->CreateStore(valueToStore, fieldPtr);
+            if (!storeBigAggregate(*Builder, valueToStore, fieldPtr)) Builder->CreateStore(valueToStore, fieldPtr);
         }
     };
 
     if (ctor) {
-        {
-            llvm::Constant* zero = llvm::Constant::getNullValue(structType);
-            if (!emitBulkStore(*Builder, zero, structType, localVar)) Builder->CreateStore(zero, localVar);
-        }
+        if (!storeBigAggregate(*Builder, llvm::Constant::getNullValue(structType), localVar)) Builder->CreateStore(llvm::Constant::getNullValue(structType), localVar);
         if (!ctorTakesArgs) storeFields();   // field defaults first, then the user's constructor body runs
         std::vector<llvm::Value*> cargs{ localVar };
         auto* fty = ctor->getFunctionType();

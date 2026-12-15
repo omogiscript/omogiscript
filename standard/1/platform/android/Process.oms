@@ -1,0 +1,302 @@
+// standard/1/platform/android/Process.oms
+// Android overlay of standard/1/Process.oms: same names and signatures, POSIX (bionic). NOT compiled or run yet.
+// An app may only run programs it can execute: /system/bin/sh and system tools, or an executable shipped in the APK
+// native-library folder. It cannot run a desktop toolchain. SPAWN_NO_WINDOW is ignored; spawn() uses /system/bin/sh -c.
+// Differences from the Windows version: SPAWN_NO_WINDOW is accepted and ignored; spawn() runs the command line
+// through /bin/sh -c (so shell quoting applies), spawnArgs() runs the program directly with no shell.
+module Str = import "standard/1/String.oms";
+module CMem = import "standard/1/c/mem.oms";
+module CStr = import "standard/1/c/string.oms";
+
+extern "C" fn popen(cmd: char*, mode: char*) => void*;
+extern "C" fn pclose(f: void*) => int;
+extern "C" fn system(cmd: char*) => int;
+extern "C" fn fgets(buf: char*, n: int, f: void*) => char*;
+extern "C" fn getenv(name: char*) => char*;
+extern "C" fn setenv(name: char*, value: char*, overwrite: int) => int;
+extern "C" fn getcwd(buf: char*, size: u64) => char*;
+extern "C" fn chdir_(path: char*) => int;
+extern "C" fn getpid() => int;
+extern "C" fn exit(code: int) => void;
+
+extern "C" fn pipe(fds: int*) => int;
+extern "C" fn fork() => int;
+extern "C" fn dup2(a: int, b: int) => int;
+extern "C" fn close(fd: int) => int;
+extern "C" fn read(fd: int, buf: void*, n: u64) => i64;
+extern "C" fn write(fd: int, buf: void*, n: u64) => i64;
+extern "C" fn execv(path: char*, argv: char**) => int;
+extern "C" fn execvp(file: char*, argv: char**) => int;
+extern "C" fn _exit(code: int) => void;
+extern "C" fn waitpid(pid: int, status: int*, options: int) => int;
+extern "C" fn kill(pid: int, sig: int) => int;
+extern "C" fn usleep(us: uint) => int;
+extern "C" fn fcntl(fd: int, cmd: int, arg: int) => int;
+extern "C" fn signal(sig: int, handler: i64) => i64;
+
+// Runs cmd through the shell, returns exit code (-1 on failure to start).
+function run(cmd: char*) => int {
+    let st: int = system(cmd);
+    let code: int = -1;
+    if (st != -1) {
+        code = (st >> 8) & 255;
+        if ((st & 127) != 0) { code = 128 + (st & 127); }
+    }
+    return code;
+}
+
+// Runs cmd and captures stdout into out. Returns exit code or -1.
+function capture(cmd: char*, out: Str.String*) => int {
+    let f = popen(cmd, "r");
+    if (f == nullptr) return -1;
+    let buf: [512]char;
+    while (fgets(&buf as char*, 512, f) != nullptr) out.append(&buf as char*);
+    let st: int = pclose(f);
+    let code: int = -1;
+    if (st != -1) {
+        code = (st >> 8) & 255;
+        if ((st & 127) != 0) { code = 128 + (st & 127); }
+    }
+    return code;
+}
+
+function getEnv(name: char*) => char* { return getenv(name); }       // nullptr if unset
+function setEnv(name: char*, val: char*) => bool { return setenv(name, val, 1) == 0; }
+function pid() => int { return getpid(); }
+function quit(code: int) => void { exit(code); }
+
+function cwd(out: Str.String*) => bool {
+    let buf: [1024]char;
+    if (getcwd(&buf as char*, 1024) == nullptr) return false;
+    return out.set(&buf as char*);
+}
+function chdir(path: char*) => bool { return chdir_(path) == 0; }
+
+// ---------------------------------------------------------------------------------------------------------------
+// Child processes (POSIX). Same use as the Windows version:
+//   let ch: Process.Child;
+//   if (Process.spawn("git status", Process.SPAWN_STDOUT, &ch)) { ch.readAll(&out); let code = ch.wait(); ch.close(); }
+// Deadlock warning, as on Windows: pipe both stdin and stdout only if you write all input first (then closeStdin()).
+// ---------------------------------------------------------------------------------------------------------------
+let SPAWN_STDIN: int = 1;         // parent gets a pipe to write the child's stdin
+let SPAWN_STDOUT: int = 2;        // parent gets a pipe to read the child's stdout AND stderr
+let SPAWN_NO_WINDOW: int = 4;     // ignored on this platform
+
+let IGNORED_SIGPIPE: bool = false;
+
+struct Child {
+    pidv: int = 0;                // 0 = no child
+    stdinW: int = -1;
+    stdoutR: int = -1;
+    reaped: bool = false;
+    exitCode: int = -1;
+    pid: u32 = 0;
+
+    valid() => bool { return this.pidv > 0; }
+
+    // Bytes written, -1 on error (needs SPAWN_STDIN).
+    write(p: u8*, n: u64) => i64 {
+        if (this.stdinW < 0) return -1;
+        return write(this.stdinW, p as void*, n);
+    }
+
+    writeAll(p: u8*, n: u64) => bool {
+        let off: u64 = 0;
+        let ok: bool = true;
+        while (ok && off < n) {
+            let r: i64 = this.write(&p[off], n - off);
+            if (r <= 0) ok = false;
+            else off = off + (r as u64);
+        }
+        return ok;
+    }
+
+    writeStr(s: char*) => bool { return this.writeAll(s as u8*, CStr.strlen(s)); }
+
+    closeStdin() => void {
+        if (this.stdinW >= 0) { close(this.stdinW); this.stdinW = -1; }
+    }
+
+    // Bytes read; 0 = the child closed its output (EOF), -1 = error / not piped.
+    read(p: u8*, n: u64) => i64 {
+        if (this.stdoutR < 0) return -1;
+        let got: i64 = read(this.stdoutR, p as void*, n);
+        if (got < 0) got = 0;
+        return got;
+    }
+
+    readAll(out: Str.String*) => bool {
+        let buf: [4096]u8;
+        let more: bool = true;
+        let ok: bool = true;
+        while (more) {
+            let n: i64 = this.read(&buf as u8*, 4096);
+            if (n > 0) ok = out.appendN(&buf as char*, n as u64);
+            else more = false;
+            if (!ok) more = false;
+        }
+        return ok;
+    }
+
+    // turns a wait status into an exit code (128 + signal when the child was killed)
+    finish(st: int) => void {
+        this.reaped = true;
+        this.exitCode = (st >> 8) & 255;
+        if ((st & 127) != 0) { this.exitCode = 128 + (st & 127); }
+    }
+
+    // Blocks until the child exits, returns its exit code (-1 on error).
+    wait() => int {
+        if (this.pidv <= 0) return -1;
+        if (!this.reaped) {
+            let st: int = 0;
+            if (waitpid(this.pidv, &st, 0) < 0) return -1;
+            this.finish(st);
+        }
+        return this.exitCode;
+    }
+
+    // True (and *code set) if the child exited within ms milliseconds.
+    waitMs(ms: u32, code: int*) => bool {
+        if (this.pidv <= 0) return false;
+        let waited: u32 = 0;
+        let done: bool = this.reaped;
+        while (!done) {
+            let st: int = 0;
+            let r: int = waitpid(this.pidv, &st, 1);          // WNOHANG
+            if (r == this.pidv) { this.finish(st); done = true; }
+            else if (r < 0) { waited = ms; done = true; }      // not our child (any more): give up
+            else if (waited >= ms) { done = true; }
+            else { usleep(1000); waited = waited + 1; }
+        }
+        if (!this.reaped) return false;
+        code[0] = this.exitCode;
+        return true;
+    }
+
+    kill() => bool {
+        if (this.pidv <= 0) return false;
+        return kill(this.pidv, 9) == 0;
+    }
+
+    // Releases the pipes (does not kill the child). A finished child is reaped so it leaves no zombie.
+    close() => void {
+        this.closeStdin();
+        if (this.stdoutR >= 0) { close(this.stdoutR); this.stdoutR = -1; }
+        if (this.pidv > 0 && !this.reaped) {
+            let st: int = 0;
+            if (waitpid(this.pidv, &st, 1) == this.pidv) { this.finish(st); }
+        }
+        this.pidv = 0;
+    }
+}
+
+// Starts exe with a nullptr-terminated argv (argv[0] is the program name). usePath: look exe up on PATH.
+function startV(exe: char*, argv: char**, usePath: bool, flags: int, out: Child*) => bool {
+    if (!IGNORED_SIGPIPE) { signal(13, 1); IGNORED_SIGPIPE = true; }      // SIGPIPE -> SIG_IGN: a closed pipe makes write() fail instead of killing us
+    let inP: [2]int;
+    let outP: [2]int;
+    inP[0] = -1; inP[1] = -1; outP[0] = -1; outP[1] = -1;
+    let ok: bool = true;
+    if ((flags & 1) != 0) { ok = pipe(&inP as int*) == 0; }
+    if (ok && (flags & 2) != 0) {
+        ok = pipe(&outP as int*) == 0;
+        if (!ok) { close(inP[0]); close(inP[1]); }
+    }
+    if (!ok) return false;
+
+    let child: int = fork();
+    if (child == 0) {
+        // child: wire the pipes to stdin / stdout / stderr, then replace ourselves with the program
+        if (inP[0] >= 0) { dup2(inP[0], 0); close(inP[0]); close(inP[1]); }
+        if (outP[1] >= 0) { dup2(outP[1], 1); dup2(outP[1], 2); close(outP[0]); close(outP[1]); }
+        if (usePath) { execvp(exe, argv); } else { execv(exe, argv); }
+        _exit(127);
+    }
+    if (inP[0] >= 0) close(inP[0]);
+    if (outP[1] >= 0) close(outP[1]);
+    if (child < 0) {
+        if (inP[1] >= 0) close(inP[1]);
+        if (outP[0] >= 0) close(outP[0]);
+        return false;
+    }
+    if (inP[1] >= 0) fcntl(inP[1], 2, 1);              // F_SETFD, FD_CLOEXEC: later children must not inherit our ends
+    if (outP[0] >= 0) fcntl(outP[0], 2, 1);
+    out.pidv = child;
+    out.pid = child as u32;
+    out.stdinW = inP[1];
+    out.stdoutR = outP[0];
+    out.reaped = false;
+    out.exitCode = -1;
+    return true;
+}
+
+// Starts cmdline through /bin/sh -c. flags: SPAWN_* bits (0 = inherit everything).
+function spawn(cmdline: char*, flags: int, out: Child*) => bool {
+    let argv: [4]char*;
+    argv[0] = "sh"; argv[1] = "-c"; argv[2] = cmdline; argv[3] = nullptr;
+    return startV("/system/bin/sh", &argv as char**, false, flags, out);
+}
+
+// Appends one argument to out, quoted for the Windows rules. Kept so code that builds command lines compiles everywhere;
+// spawnArgs below does not use it on this platform.
+function quoteArg(s: char*, out: Str.String*) => bool {
+    let needs: bool = (s[0] as int) == 0;
+    let i: u64 = 0;
+    while ((s[i] as int) != 0) {
+        let c: int = s[i] as int;
+        if (c == 32 || c == 9 || c == 10 || c == 11 || c == 34) needs = true;
+        i = i + 1;
+    }
+    if (!needs) return out.append(s);
+    out.appendChar(34 as char);
+    i = 0;
+    let done: bool = false;
+    while (!done) {
+        let bs: u64 = 0;
+        while ((s[i] as int) == 92) { i = i + 1; bs = bs + 1; }
+        let c: int = s[i] as int;
+        let k: u64 = 0;
+        if (c == 0) {
+            while (k < bs * 2) { out.appendChar(92 as char); k = k + 1; }
+            done = true;
+        } else if (c == 34) {
+            while (k < bs * 2 + 1) { out.appendChar(92 as char); k = k + 1; }
+            out.appendChar(34 as char);
+            i = i + 1;
+        } else {
+            while (k < bs) { out.appendChar(92 as char); k = k + 1; }
+            out.appendChar(c as char);
+            i = i + 1;
+        }
+    }
+    return out.appendChar(34 as char);
+}
+
+// Runs exe (found on PATH if it has no slash) with a nullptr-terminated argument array: args = {"-c", "print(1)", nullptr}.
+// No shell is involved, so no quoting is needed. At most 64 arguments; more fails.
+function spawnArgs(exe: char*, args: char**, flags: int, out: Child*) => bool {
+    let argv: [66]char*;
+    argv[0] = exe;
+    let n: int = 0;
+    let ok: bool = true;
+    if (args != nullptr) {
+        while (ok && args[n] != nullptr) {
+            if (n >= 64) { ok = false; }
+            else { argv[n + 1] = args[n]; n = n + 1; }
+        }
+    }
+    argv[n + 1] = nullptr;
+    if (!ok) return false;
+    return startV(exe, &argv as char**, true, flags, out);
+}
+
+// Runs cmdline, captures stdout + stderr into out, returns the exit code (-1 if it could not be started).
+function runCapture(cmdline: char*, out: Str.String*) => int {
+    let ch: Child;
+    if (!spawn(cmdline, SPAWN_STDOUT | SPAWN_NO_WINDOW, &ch)) return -1;
+    ch.readAll(out);
+    let code: int = ch.wait();
+    ch.close();
+    return code;
+}

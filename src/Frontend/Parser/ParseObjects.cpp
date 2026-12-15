@@ -89,6 +89,7 @@ std::shared_ptr<Statement> Parser::parseObject() {
 extern std::string g_lastParentInitName;   // ParseFunctions.cpp
 extern std::shared_ptr<Type> g_canAsShortReturn;   // ParseFunctions.cpp (short form of `can as T { }`)
 extern bool g_canAsNoParams;                       // ParseFunctions.cpp (full form: no parameters allowed)
+std::string canonicalInterfaceName(const std::string& n);   // ModuleAndImportStatements.cpp: `M.I` / `m.I` -> registered `I`
 std::map<std::string, InterfaceInfo>& interfaceRegistry() { static std::map<std::string, InterfaceInfo> m; return m; }
 std::map<std::string, std::vector<std::string>>& typeInterfaces() { static std::map<std::string, std::vector<std::string>> m; return m; }
 // ---- Stage C2a accessors (used by the IR generator and the conformance pass) ----
@@ -100,8 +101,11 @@ static std::map<std::string, std::vector<std::vector<std::shared_ptr<Statement>>
 // Records `type can A, B`. An interface also promises everything it extends; those implied names are added once, and
 // naming one of them explicitly as well is fine (naming the same interface twice yourself is still an error).
 static std::set<std::string>& impliedPromises() { static std::set<std::string> s; return s; }
-static void addPromises(const std::string& type, const std::vector<std::string>& names) {
+static void addPromises(const std::string& type, const std::vector<std::string>& spelled) {
     auto& list = typeInterfaces()[type];
+    // `T can M.I` / `T can m.I` promise the registered interface `I`: store the registered spelling.
+    std::vector<std::string> names;
+    for (const auto& n : spelled) names.push_back(canonicalInterfaceName(n));
     for (const auto& n : names) {
         if (!impliedPromises().erase(type + "|" + n)) list.push_back(n);
         for (const auto& up : interfaceParents()[n]) {
@@ -129,8 +133,14 @@ size_t interfaceMethodCount(const std::string& n) {
 bool typePromisesInterface(const std::string& type, const std::string& iface) {
     auto it = typeInterfaces().find(type);
     if (it == typeInterfaces().end()) return false;
-    for (const auto& i : it->second) if (i == iface) return true;
+    const std::string want = canonicalInterfaceName(iface);
+    for (const auto& i : it->second)
+        if (i == iface || i == want || canonicalInterfaceName(i) == want) return true;
     return false;
+}
+void normalizeInterfacePromises() {
+    for (auto& kv : typeInterfaces())
+        for (auto& n : kv.second) n = canonicalInterfaceName(n);
 }
 std::string interfaceSlotImplName(const std::string& type, const std::string& iface, size_t slot) {
     auto it = interfaceSlotImpl().find(type + "|" + iface + "|" + std::to_string(slot));
@@ -628,6 +638,7 @@ std::shared_ptr<Statement> Parser::parseInterface() {
                 parent += "." + currentToken.getValue();
                 eat(TokenTypes::Identifier);
             }
+            parent = canonicalInterfaceName(parent);   // `interface B : m.A`
             auto found = interfaceRegistry().find(parent);
             if (found == interfaceRegistry().end()) {
                 console.reportError(Console::SYNTAX_ERROR, "Interface '" + info.name + "' extends unknown interface '" + parent + "'.",

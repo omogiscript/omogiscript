@@ -1459,6 +1459,7 @@ std::string interfaceSigText(SymbolTableType scope, const InterfaceMethodSig& si
 
 void checkInterfaceConformance(SymbolTableType scope) {
     if (!scope || typeInterfaces().empty()) return;
+    normalizeInterfacePromises();
 
     for (const auto& entry : typeInterfaces()) {
         const std::string& typeName = entry.first;

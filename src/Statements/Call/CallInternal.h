@@ -53,6 +53,7 @@ namespace Omogiscript {
 
 // Stage C2a/C2b (ParseObjects.cpp)
 bool isInterfaceName(const std::string& n);
+std::string canonicalInterfaceName(const std::string& n);
 bool typePromisesInterface(const std::string& type, const std::string& iface);
 
 std::string instanceAliasTarget(const std::string& name);
@@ -130,9 +131,12 @@ bool isInterfaceUpcastPointer(const std::shared_ptr<Type>& from, const std::shar
     if (!from || !to || !from->isPointer() || !to->isPointer()) return false;
     auto fromClass = std::dynamic_pointer_cast<UserDefinedType>(from->getPointeeType());
     auto toClass = std::dynamic_pointer_cast<UserDefinedType>(to->getPointeeType());
-    return fromClass && toClass && fromClass->name != toClass->name &&
-           isInterfaceName(toClass->name) && !isInterfaceName(fromClass->name) &&
-           typePromisesInterface(fromClass->name, toClass->name);
+    if (!fromClass || !toClass) return false;
+    const std::string fromName = canonicalInterfaceName(fromClass->name);
+    const std::string toName = canonicalInterfaceName(toClass->name);
+    return fromName != toName &&
+           isInterfaceName(toName) && !isInterfaceName(fromName) &&
+           typePromisesInterface(fromName, toName);
 }
 
 bool isDerivedToBasePointerInScope(const std::shared_ptr<Type>& from, const std::shared_ptr<Type>& to, SymbolTableType scope) {

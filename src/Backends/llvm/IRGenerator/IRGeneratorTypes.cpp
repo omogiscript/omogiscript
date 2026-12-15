@@ -5,6 +5,7 @@ namespace Omogiscript { std::string instanceAliasTarget(const std::string& name)
 
 namespace Omogiscript {
 bool isInterfaceName(const std::string& n);   // ParseObjects.cpp
+std::string canonicalInterfaceName(const std::string& n);
 
 // C2a: `I*` for an interface I is a fat pointer { object, method table }.
 llvm::StructType* interfaceFatType(llvm::LLVMContext& context) {
@@ -186,7 +187,7 @@ llvm::Type* IRGenerator::resolveLLVMType(std::shared_ptr<Type> type) {
         }
         if (auto pointee = type->getPointeeType()) {
             if (auto udt = std::dynamic_pointer_cast<UserDefinedType>(pointee)) {
-                if (isInterfaceName(udt->getName())) return interfaceFatType(context);
+                if (isInterfaceName(canonicalInterfaceName(udt->getName()))) return interfaceFatType(context);
             }
         }
         return llvm::PointerType::get(context, 0);

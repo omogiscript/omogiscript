@@ -42,6 +42,7 @@ std::string canonicalTypeName(const std::string& name);
 
 // C2b (ParseObjects.cpp)
 bool isInterfaceName(const std::string& n);
+std::string canonicalInterfaceName(const std::string& n);
 bool typePromisesInterface(const std::string& type, const std::string& iface);
 
 namespace {
@@ -50,7 +51,7 @@ bool isInterfaceUpcastPtr(const std::shared_ptr<Type>& from, const std::shared_p
     if (!from || !to || !from->isPointer() || !to->isPointer()) return false;
     auto f = std::dynamic_pointer_cast<UserDefinedType>(from->getPointeeType());
     auto t = std::dynamic_pointer_cast<UserDefinedType>(to->getPointeeType());
-    return f && t && f->name != t->name && isInterfaceName(t->name) && !isInterfaceName(f->name) &&
+    return f && t && canonicalInterfaceName(f->name) != canonicalInterfaceName(t->name) && isInterfaceName(canonicalInterfaceName(t->name)) && !isInterfaceName(canonicalInterfaceName(f->name)) &&
            typePromisesInterface(f->name, t->name);
 }
 // `can <op>` methods are ordinary methods named '<Type>.operator<op>' (see Parser::parseStruct).

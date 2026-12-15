@@ -211,7 +211,7 @@ void Engine::printUsage() noexcept {
     console.log("  --optimization-level, -O <n> Optimization level: 0-3");
     console.log("  --target <os>            Build for windows, linux, android, macos, ios or wasm");
     console.log("  --target uefi            Build a UEFI application (esp/EFI/BOOT/BOOTX64.EFI, entry efi_main; needs lld-link)");
-    console.log("  --target android         Build a signed debug APK (build/android/<name>.apk); needs the Android tools, see --setup android");
+    console.log("  --target android         Build a signed debug APK (bin/Release-android-arm64/<name>.apk in a project); needs the Android tools, see --setup android");
     console.log("  --run                    With --target uefi: boot in QEMU. With --target android: install on the phone and start it (options go BEFORE the .oms file)");
     console.log("  --package <id>           Android: application id (default com.omogiscript.<file name>)");
     console.log("  --app-name <label>       Android: name shown under the app icon (default: the file name)");
@@ -331,6 +331,18 @@ void Engine::setDefaultOutputPath(Config& config) noexcept {
         // (stdin has no folder, so that case stays in the current directory).
         const std::string srcName = inputPath.string();
         fs::path outDir = (srcName.empty() || srcName == "-") ? fs::path() : inputPath.parent_path();
+        // Inside a project (omogi.json): bin/<Config>-<os>-<arch>/ for the result (DLLs are copied next to it)
+        // and bin-int/<Config>-<os>-<arch>/ for temporary object files, so the source folders stay clean.
+        if (!srcName.empty() && srcName != "-") {
+            if (auto root = ProjectLayout::findProjectRoot(inputPath)) {
+                const std::string platform = ProjectLayout::platformDir(
+                    ProjectLayout::configName(config.debugInfo, config.optimization.level),
+                    config.getOSName(), config.getArchitectureName());
+                outDir = ProjectLayout::binDir(*root, platform);
+                if (config.tempDirectory.empty()) config.tempDirectory = ProjectLayout::objDir(*root, platform).generic_string();
+                ProjectLayout::ensureGitIgnore(*root);
+            }
+        }
         config.outputPath = (outDir / (baseName + extension)).generic_string();
         DEBUG_LOG("Default output path set to: " + config.outputPath);
     }

@@ -25,6 +25,7 @@
 #include <omogiscript/Tooling/Formatter.h>
 #include <omogiscript/Modules/PkgCli.h>
 #include <omogiscript/Driver/BuildCache.h>
+#include <omogiscript/Driver/ProjectLayout.h>
 #include <omogiscript/Modules/Sha256.h>
 #include <omogiscript/Modules/ModuleResolver.h>
 #include <omogiscript/Toolchain/Toolchain.h>

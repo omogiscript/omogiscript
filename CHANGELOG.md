@@ -2,6 +2,12 @@
 
 Newest first. Extracted unchanged from the v0 syntax guide; probe ids (T01, C25b, ...) refer to `tests/probes`.
 
+**Changed 2026-12-15**
+- Build output layout: inside a project (a folder with `omogi.json`), builds go to `bin/<Config>-<os>-<arch>/` (e.g. `bin/Release-windows-x86_64/`) with the DLLs copied next to the executable, and temporary object files go to `bin-int/<Config>-<os>-<arch>/`. `--target android` writes the APK to `bin/<Config>-android-arm64/` and its staging files to `bin-int/`. Config is `Debug` for `-g` or `-O 0`, else `Release`. Loose `.oms` files outside a project keep the old layout.
+- `os pkg init` now writes a `.gitignore` for programs as well as libraries (bin, bin-int, build, esp, .oscache, .omogiscript logs, .omogi, `*.log`, `*.o`, `*.obj`, `*.pdb`, `*.apk`, ...). A build inside a project with no `.gitignore` creates one.
+- New `os pkg gitignore [--check]`: appends whatever patterns the project's `.gitignore` is missing (existing lines are untouched; `/bin-int` and `bin-int/` count as the same). `--check` only reports and exits 1 when something is missing.
+- Code: `src/Driver/ProjectLayout.cpp` holds the layout paths and the ignore list (`recommendedIgnoreEntries()`).
+
 **Changed 2026-12-14**
 - Classes: `super.method()` and `super.field`. `super` is no longer a reserved word at the lexer.
 - Interfaces: `interface B : A, C`.

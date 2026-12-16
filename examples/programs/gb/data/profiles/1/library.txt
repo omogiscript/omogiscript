@@ -65,3 +65,7 @@
 3|153|1797252032|0|d9ed871ef01bbfcb|C:\dev\omogiscript\omogiscript\examples\programs\gb\roms\Tekken 3 (USA)\Tekken 3 (USA) (Track 1).bin
 1|112|1797185461|0|8c1081145caf6d1a|C:\dev\omogiscript\omogiscript\examples\programs\gb\roms\Legend of Zelda, The - Majora's Mask (USA)\Legend of Zelda, The - Majora's Mask (USA).z64
 2|188|1797252089|0|8c2f92de2818fbb1|C:\dev\omogiscript\omogiscript\examples\programs\gb\roms\JoJo's Bizarre Adventure (USA)\JoJo's Bizarre Adventure (USA).bin
+1|130|1797404352|0|d9ed871ef01bbfcb|C:\dev\omniscript\omniscript\examples\programs\gb\roms\Tekken 3 (USA)\Tekken 3 (USA) (Track 1).bin
+1|24|1797404507|0|bee89e9a1865270e|C:\dev\omniscript\omniscript\examples\programs\gb\roms\Pokemon - FireRed Version (USA, Europe) (Rev 1).gba
+1|66|1797404545|0|583f8cf6363bac65|C:\dev\omniscript\omniscript\examples\programs\gb\roms\tobutobugirl\tobu.gb
+1|78|1797404650|0|ab63094d5afaa535|C:\dev\omniscript\omniscript\examples\programs\gb\roms\A_FAIRY_WITHOUT_WINGS_v1_3_0\A_FAIRY_WITHOUT_WINGS_v1_3_0.gb

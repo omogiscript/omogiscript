@@ -204,6 +204,25 @@ llvm::Value* IRGenerator::createBinaryExpression(llvm::Value* left, TokenTypes o
         }
     }
 
+    // A bool (i1) against a wider integer: `flag == 0`, `ok != 1`. The mixed-width block above skips i1 on purpose
+    // (bool must not be sign-extended), so the compare reached LLVM as `icmp eq i1 %x, i32 0`, which is invalid IR.
+    // A constant becomes the bool it means (zero -> false, anything else -> true); a variable is zero-extended.
+    if (op != TokenTypes::LogicalAnd && op != TokenTypes::LogicalOr &&
+        left->getType()->isIntegerTy() && right->getType()->isIntegerTy() &&
+        left->getType() != right->getType()) {
+        const bool lBool = left->getType()->isIntegerTy(1);
+        const bool rBool = right->getType()->isIntegerTy(1);
+        if (lBool != rBool) {
+            llvm::Value*& boolSide = lBool ? left : right;
+            llvm::Value*& wideSide = lBool ? right : left;
+            if (auto* c = llvm::dyn_cast<llvm::ConstantInt>(wideSide)) {
+                wideSide = llvm::ConstantInt::get(boolSide->getType(), c->isZero() ? 0 : 1);
+            } else {
+                boolSide = Builder->CreateZExt(boolSide, wideSide->getType(), "boolwiden");
+            }
+        }
+    }
+
     // Mixed floating-point operands (float vs double) or float vs integer.
     // Literals adopt the other operand's type; otherwise widen to the wider FP type.
     if (op != TokenTypes::LogicalAnd && op != TokenTypes::LogicalOr) {

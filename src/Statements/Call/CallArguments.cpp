@@ -546,7 +546,10 @@ bool Call::processRegularPositionalArgument(
         auto fromU = std::dynamic_pointer_cast<UserDefinedType>(value->getType()->getPointeeType());
         auto toU = std::dynamic_pointer_cast<UserDefinedType>(param->getType()->getPointeeType());
         if (fromU && toU && isInterfaceName(canonicalInterfaceName(toU->name)) && !isInterfaceName(canonicalInterfaceName(fromU->name)) &&
-            !typePromisesInterface(canonicalInterfaceName(fromU->name), canonicalInterfaceName(toU->name))) {
+            !typePromisesInterface(canonicalInterfaceName(fromU->name), canonicalInterfaceName(toU->name)) &&
+            !typePromisesInterface(fromU->name, toU->name) &&
+            !typePromisesInterface(canonicalInterfaceName(fromU->name), toU->name) &&
+            !typePromisesInterface(fromU->name, canonicalInterfaceName(toU->name))) {
             console.reportError(Console::TYPE_ERROR,
                 "Type '" + fromU->name + "' does not promise interface '" + toU->name + "'",
                 "To resolve this:\n1. Add `" + fromU->name + " can " + toU->name + ";`\n2. Or pass a type that does", reportSpan);

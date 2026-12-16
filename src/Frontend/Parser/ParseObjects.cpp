@@ -130,12 +130,37 @@ size_t interfaceMethodCount(const std::string& n) {
     auto it = interfaceRegistry().find(n);
     return it == interfaceRegistry().end() ? 0 : it->second.methods.size();
 }
+// A promise is recorded under the type's declared name (`OmsLexer`), but a use site may spell the type
+// alias-qualified (`TK.OmsLexer`). Try the name as given, then with each leading `Alias.` stripped, then any
+// recorded name that ends in `.<type>`.
 bool typePromisesInterface(const std::string& type, const std::string& iface) {
-    auto it = typeInterfaces().find(type);
-    if (it == typeInterfaces().end()) return false;
     const std::string want = canonicalInterfaceName(iface);
-    for (const auto& i : it->second)
-        if (i == iface || i == want || canonicalInterfaceName(i) == want) return true;
+    auto promises = [&](const std::vector<std::string>& list) {
+        for (const auto& i : list)
+            if (i == iface || i == want || canonicalInterfaceName(i) == want) return true;
+        return false;
+    };
+    std::vector<std::string> found;   // the promise list that matched, when it matched under another spelling
+    auto exact = [&](const std::string& t) {
+        auto it = typeInterfaces().find(t);
+        if (it == typeInterfaces().end() || !promises(it->second)) return false;
+        found = it->second;
+        return true;
+    };
+    if (exact(type)) return true;
+    // Matched under another spelling: also record the promise under the spelling used here (`TK.OmsLexer`). The
+    // scope knows the type under that name, so the conformance pass (which skips names the scope does not know)
+    // checks it and records its itable slots.
+    auto alias = [&]() { typeInterfaces()[type] = found; return true; };
+    for (size_t dot = type.find('.'); dot != std::string::npos; dot = type.find('.', dot + 1)) {
+        if (exact(type.substr(dot + 1))) return alias();
+    }
+    const std::string suffix = "." + type;
+    for (const auto& kv : typeInterfaces()) {
+        if (kv.first.size() > suffix.size() &&
+            kv.first.compare(kv.first.size() - suffix.size(), std::string::npos, suffix) == 0 &&
+            promises(kv.second)) return true;
+    }
     return false;
 }
 void normalizeInterfacePromises() {
@@ -144,7 +169,26 @@ void normalizeInterfacePromises() {
 }
 std::string interfaceSlotImplName(const std::string& type, const std::string& iface, size_t slot) {
     auto it = interfaceSlotImpl().find(type + "|" + iface + "|" + std::to_string(slot));
-    return it == interfaceSlotImpl().end() ? std::string() : it->second;
+    if (it != interfaceSlotImpl().end()) return it->second;
+    // The implementation may have been recorded under another spelling of the type (`OmsLexer` vs `TK.OmsLexer`)
+    // or of the interface (`Highlighter` vs `TK.Highlighter`). Compare the last `.` segment of each name.
+    auto lastSeg = [](const std::string& s) {
+        const size_t d = s.rfind('.');
+        return d == std::string::npos ? s : s.substr(d + 1);
+    };
+    const std::string wantType = lastSeg(type);
+    const std::string wantIface = lastSeg(canonicalInterfaceName(iface));
+    const std::string wantSlot = std::to_string(slot);
+    for (const auto& kv : interfaceSlotImpl()) {
+        const size_t a = kv.first.find('|');
+        const size_t b = a == std::string::npos ? a : kv.first.find('|', a + 1);
+        if (b == std::string::npos) continue;
+        if (kv.first.substr(b + 1) != wantSlot) continue;
+        if (lastSeg(kv.first.substr(0, a)) != wantType) continue;
+        if (lastSeg(canonicalInterfaceName(kv.first.substr(a + 1, b - a - 1))) != wantIface) continue;
+        return kv.second;
+    }
+    return std::string();
 }
 bool g_anyImplicitConversion = false;              // set when any `can implicit as T` was parsed (CallStatement.cpp checks it)
 std::string castHookSuffix(const std::shared_ptr<Type>& target, bool implicitHook);   // ExpressionStatements.cpp

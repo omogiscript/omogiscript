@@ -18,6 +18,7 @@ dependencies/llvm/
 dependencies/ffmpeg/
 dependencies/openssl/
 dependencies/toolchain
+examples\programs\gb\data\
 *.pdb
 *.log
 bin/

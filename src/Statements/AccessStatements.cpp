@@ -1,6 +1,7 @@
 #include <omogiscript/Statements/Statement.h>
 #include <omogiscript/Statements/AccessStatements.h>
 #include <omogiscript/Statements/CallableStatement.h>
+#include <omogiscript/Statements/LiteralStatements.h>
 #include <omogiscript/Statements/AssignmentAndGetterStatements.h>
 
 #include <omogiscript/Expressions/ClassExpression.h>
@@ -219,6 +220,17 @@ std::shared_ptr<Expression> Dereference::express(SymbolTableType scope) {
     std::shared_ptr<Expression> valueExpr;
     if (assignmentValue) {
         extendContextOf(assignmentValue);
+        if (type && (type->isInteger() || type->isFloat() || type->getKind() == Kind::Char)) {
+            if (auto lit = std::dynamic_pointer_cast<Literal>(assignmentValue)) {
+                if (auto typedValue = std::dynamic_pointer_cast<TypedStatement>(assignmentValue)) {
+                    if (!typedValue->getType() || typedValue->getType()->isInvalid()) {
+                        typedValue->setType(type);
+                        typedValue->setRootType(type);
+                    }
+                }
+                (void)lit;
+            }
+        }
         valueExpr = assignmentValue->express(scope);
         if (!valueExpr) {
             std::string suggestion = "To resolve this:\n"

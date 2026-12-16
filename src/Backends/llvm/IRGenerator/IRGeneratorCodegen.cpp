@@ -609,7 +609,17 @@ llvm::Value* IRGenerator::codegenImpl(std::shared_ptr<Expression> value, SymbolT
             const bool fromIface = !fromName.empty() && isInterfaceName(fromName);
             const bool toIface = !toName.empty() && isInterfaceName(toName);
             if (toIface && !fromIface && !fromName.empty()) {
-                if (!typePromisesInterface(fromName, toName)) {
+                std::string toRawName = toName;
+                if (castExpr->type && castExpr->type->isPointer()) {
+                    if (auto tu = std::dynamic_pointer_cast<UserDefinedType>(castExpr->type->getPointeeType()))
+                        toRawName = tu->getName();
+                }
+                const bool promises =
+                    typePromisesInterface(fromName, toName) ||
+                    typePromisesInterface(canonicalInterfaceName(fromName), toName) ||
+                    typePromisesInterface(fromName, toRawName) ||
+                    typePromisesInterface(canonicalInterfaceName(fromName), toRawName);
+                if (!promises) {
                     console.reportError(Console::TYPE_ERROR,
                         "Type '" + fromName + "' does not promise interface '" + toName + "'",
                         "To resolve this:\n1. Add `" + fromName + " can " + toName + ";`\n2. Or cast to a type that does", castExpr->getSpan());
@@ -1036,6 +1046,9 @@ llvm::Value* IRGenerator::codegenImpl(std::shared_ptr<Expression> value, SymbolT
             }
 
             codegen(expr, scope);
+            // A void `return` has ended the block (a non-void one already returned above): whatever follows is
+            // unreachable, and emitting it after the `ret` would make the block invalid IR.
+            if (std::dynamic_pointer_cast<ReturnExpression>(expr)) break;
         }
 
         return nullptr;

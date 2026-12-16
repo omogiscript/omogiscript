@@ -854,7 +854,7 @@ std::shared_ptr<Expression> IndexAccess::processAssignment(SymbolTableType scope
     
     // Give an untyped numeric literal the element type BEFORE expressing it, as `let x: u8 = 300;` does.
     // Otherwise `arr[1] = 300;` on a u8[] is expressed as an Int32 and wraps to 44 without the "does not fit" warning.
-    if (type && (type->isInteger() || type->isFloat())) {
+    if (type && (type->isInteger() || type->isFloat() || type->getKind() == Kind::Char)) {
         if (auto lit = std::dynamic_pointer_cast<Literal>(assignmentValue)) {
             if (auto typedValue = std::dynamic_pointer_cast<TypedStatement>(assignmentValue)) {
                 if (!typedValue->getType() || typedValue->getType()->isInvalid()) {

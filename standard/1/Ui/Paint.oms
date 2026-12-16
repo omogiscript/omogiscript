@@ -89,6 +89,8 @@ struct Painter {
     dl: DisplayList* = nullptr; m: Metrics* = nullptr; tui: bool = false;
     pop: Popup* = nullptr;             // the open <select> list (Events.pop); painted last, above everything
     sel: Selection* = nullptr;         // page-text selection (Events.sel)
+    modal: Node* = nullptr;            // open modal dialog, set by Ui each frame
+    modalW: float = 0.0; modalH: float = 0.0;
     ctx: CtxMenu* = nullptr;           // right-click menu (Events.ctx)
 
     fill(x: float, y: float, w: float, h: float, color: u32) => void {
@@ -151,6 +153,7 @@ struct Painter {
     }
 
     skipChild(p: Node*, c: Node*) => bool {
+        if (c == this.modal) return true;                  // painted last, over the backdrop
         if (c.st.display == DP_NONE || c.kind == NK_HIDDEN) return true;
         if (p.row.spec == SP_DETAILS && !p.open && c.row.spec != SP_SUMMARY) return true;
         return false;
@@ -160,6 +163,10 @@ struct Painter {
         this.dl.clear();
         if (this.sel != nullptr) this.sel.walkStart();                    // selection is resolved in paint order (= document order)
         this.paintNode(root, 0.0, 0.0, 1.0);
+        if (this.modal != nullptr && this.modal.st.display != DP_NONE) {
+            this.fill(0.0, 0.0, this.modalW, this.modalH, 0x00000099);
+            this.paintNode(this.modal, 0.0, 0.0, 1.0);
+        }
         this.paintPopup();
         this.paintCtx();
     }
@@ -175,11 +182,11 @@ struct Painter {
         while (i < c.count) {
             let ry: float = c.y + 1.0 + (i as float) * c.rowH;
             let on: bool = true;
-            if (i == 0) on = this.sel != nullptr && this.sel.active();       // Copy needs a selection
+            if (i == 0 && !c.isApp) on = this.sel != nullptr && this.sel.active();       // Copy needs a selection
             if (i == c.hover && on) this.fill(c.x + 1.0, ry, c.w - 2.0, c.rowH, DEF_ACCENT);
             let col: u32 = DEF_TEXT;
             if (!on) col = DEF_DIM;
-            let lbl: char* = ctxLabel(i);
+            let lbl: char* = c.label(i);
             this.text(c.x + 10.0, ry + (c.rowH - this.m.lineH) * 0.5, lbl, 0, strLen(lbl), this.m.cellH, col, 0);
             i = i + 1;
         }

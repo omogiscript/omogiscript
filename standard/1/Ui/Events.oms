@@ -207,6 +207,8 @@ struct Events {
     pop: Popup;                        // the open <select> list (Popup.oms); closed when pop.owner == nullptr
     sel: Selection;                    // page-text selection (Selection.oms)
     ctx: CtxMenu;                      // right-click menu
+    ctxEnabled: bool = true;           // false: a right press never opens it (Ui.setContextMenu)
+    modal: Node* = nullptr;            // open modal dialog (Ui.showModal); nothing outside it gets input
     viewW: float = 0.0; viewH: float = 0.0;   // window size in pixels, set by Ui each frame (0 = unknown)
 
     init(win: C.Win*, pen: C.Pen2D*) => void {
@@ -215,6 +217,8 @@ struct Events {
         this.qHead = 0; this.qCount = 0;
         this.hot = nullptr; this.down = nullptr; this.focus = nullptr;
         this.pop.reset(); this.sel.reset(); this.ctx.reset();
+        this.ctxEnabled = true;
+        this.modal = nullptr;
     }
 
     handlerOf(n: Node*, kind: int) => Handler* {
@@ -456,7 +460,11 @@ struct Events {
         if (this.pop.isOpen()) this.popValidate(root);
         let popIn: bool = this.pop.contains(mx, my) || this.ctx.contains(mx, my);                 // the popup is on top: nothing underneath is hit
         let hit: Node* = nullptr;
-        if (!popIn) hit = hitNode(root, mx, my, 0.0, 0.0);
+        if (this.modal != nullptr && this.focus != nullptr && !treeHas(this.modal, this.focus)) this.setFocus(nullptr);
+        if (!popIn) {
+            if (this.modal != nullptr) hit = hitNode(this.modal, mx, my, 0.0, 0.0);
+            else hit = hitNode(root, mx, my, 0.0, 0.0);
+        }
         let target: Node* = elementOf(hit);
 
         // hover
@@ -477,7 +485,7 @@ struct Events {
         }
 
         if (this.pop.isOpen()) this.popMouse(mx, my, target, popIn);
-        else this.selMouse(root, mx, my, popIn);
+        else if (this.modal == nullptr || this.ctx.isOpen() || target != nullptr) this.selMouse(root, mx, my, popIn);
 
         // scrollbar: press on the thumb drags it, press on the track jumps there; the click does not reach what is underneath
         if (this.win.mousePressed()) {
@@ -523,7 +531,8 @@ struct Events {
                 let used: bool = false;
                 if (this.pop.isOpen()) { this.popKey(k); used = true; }       // an open popup takes every key
                 else if (this.popKeyClosed(k)) { used = true; }
-                else if (this.selKey(root, k)) { used = true; }
+                else if (this.modal != nullptr && !this.ctx.isOpen() && k == 256) { this.modal = nullptr; used = true; }   // Esc
+                else if ((this.modal == nullptr || this.ctx.isOpen()) && this.selKey(root, k)) { used = true; }
                 if (!used) {
                     let tgt: Node* = this.focus;
                     if (tgt == nullptr) tgt = root;
@@ -559,6 +568,11 @@ struct Events {
     ctxClose(root: Node*) => void { this.ctx.close(); root.markPaint(); }
 
     ctxRun(root: Node*, row: int) => void {
+        if (this.ctx.isApp) {
+            if (row < 0) return;
+            this.ctx.picked = row; this.ctxClose(root);
+            return;
+        }
         if (row == 0 && this.sel.active()) this.copySelection(root);
         else if (row == 1) selectAllText(root, &this.sel);
         else return;
@@ -595,7 +609,7 @@ struct Events {
             }
             if (c.isOpen()) return;                                       // the menu owns the mouse while it is open
         }
-        if (this.win.rightPressed()) {
+        if (this.ctxEnabled && this.win.rightPressed()) {
             c.show(mx, my, this.viewW, this.viewH);
             root.markPaint();
             return;

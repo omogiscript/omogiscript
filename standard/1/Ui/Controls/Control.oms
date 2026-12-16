@@ -439,6 +439,14 @@ function ctlGeom(n: Node*, ox: float, oy: float, x0: float, y0: float, x1: float
     }
 }
 
+// While a modal dialog is open: hide every widget that is not inside it (widgets draw above the backdrop).
+function ctlHideOutside(n: Node*, keep: Node*) => void {
+    if (n.kind == NK_TEXT || n == keep) return;
+    if (n.wd != nullptr) { let wd: C.Widget* = n.wd; wd.visible = false; }
+    let c: Node* = n.first;
+    while (c != nullptr) { ctlHideOutside(c, keep); c = c.next; }
+}
+
 // While a popup is open: hide every widget (except `keep`, the select itself) whose rectangle overlaps the popup rectangle,
 // because Pen2D widgets draw above the display list. Call after ctlGeom each frame the popup is open.
 function ctlHideUnder(n: Node*, keep: Node*, px: float, py: float, pw: float, ph: float) => void {

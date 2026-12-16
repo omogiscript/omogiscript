@@ -135,6 +135,10 @@ void renameTypeInPlace(std::shared_ptr<Type> type, const std::string& oldName, c
         }
         return;
     }
+    if (type->isArray()) {
+        renameTypeInPlace(type->getElementType(), oldName, newName, skip);
+        return;
+    }
 }
 } // namespace
 

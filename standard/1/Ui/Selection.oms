@@ -182,8 +182,9 @@ function selectAllText(root: Node*, s: Selection*) => void {
     s.dragging = false; s.moved = false;
 }
 
-// ---- right-click menu: Copy / Select all ----
+// ---- menu box: Ui's right-click Copy / Select all, or an app menu (Ui.openMenu) ----
 let CTX_COUNT: int = 2;
+let CTX_MAX: int = 16;                 // most rows in an app menu
 
 function ctxLabel(i: int) => char* {
     if (i == 0) return "Copy";
@@ -196,12 +197,33 @@ struct CtxMenu {
     rowH: float = 26.0; count: int = 2; hover: int = 0 - 1;
     grab: bool = false; lastX: float = 0.0; lastY: float = 0.0;
 
-    reset() => void { this.isOn = false; this.hover = 0 - 1; this.grab = false; this.count = CTX_COUNT; this.rowH = 26.0; }
+    isApp: bool = false;                   // true: rows are the app's, not Copy / Select all
+    picked: int = 0 - 1;                   // app row chosen and not yet read
+    items: char*[16];
+
+    label(i: int) => char* {
+        if (this.isApp) return this.items[i];
+        return ctxLabel(i);
+    }
+
+    reset() => void { this.isApp = false; this.picked = 0 - 1; this.isOn = false; this.hover = 0 - 1; this.grab = false; this.count = CTX_COUNT; this.rowH = 26.0; }
     isOpen() => bool { return this.isOn; }
 
     show(mx: float, my: float, vw: float, vh: float) => void {
-        this.isOn = true; this.count = CTX_COUNT; this.rowH = 26.0;
+        this.isApp = false; this.isOn = true; this.count = CTX_COUNT; this.rowH = 26.0;
         this.w = 128.0; this.h = (this.count as float) * this.rowH + 2.0;
+        this.x = mx; this.y = my;
+        if (vw > 0.0 && this.x + this.w > vw) this.x = maxF(0.0, vw - this.w);
+        if (vh > 0.0 && this.y + this.h > vh) this.y = maxF(0.0, vh - this.h);
+        this.hover = 0 - 1; this.grab = false; this.lastX = mx; this.lastY = my;
+    }
+
+    // app rows, width wide, kept inside the vw x vh window. The strings are borrowed, not copied.
+    showApp(mx: float, my: float, vw: float, vh: float, rows: char**, n: int, width: float) => void {
+        if (n > CTX_MAX) n = CTX_MAX;
+        for (let i: int = 0; i < n; i = i + 1) this.items[i] = rows[i];
+        this.isApp = true; this.isOn = true; this.count = n; this.rowH = 26.0; this.picked = 0 - 1;
+        this.w = width; this.h = (n as float) * this.rowH + 2.0;
         this.x = mx; this.y = my;
         if (vw > 0.0 && this.x + this.w > vw) this.x = maxF(0.0, vw - this.w);
         if (vh > 0.0 && this.y + this.h > vh) this.y = maxF(0.0, vh - this.h);

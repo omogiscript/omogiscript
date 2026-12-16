@@ -26,6 +26,10 @@ struct Ui {
     fillWindow: bool = true;
     themeFg: u32 = 0; themeBg: u32 = 0;
     ready: bool = false;
+    dlgs: Node*[8];                    // dialogs given to addModal / showModal; hidden unless open
+    dlgCount: int = 0;
+    shownModal: Node* = nullptr;       // the modal the last style pass was made for
+    overlayWasOpen: bool = false;      // a popup or menu was open when this frame started (wantsMouse)
     recordStyles: bool = false;        // inspector: the cascade fills node.styleNotes while this is on
 
     // ---- setup ----
@@ -40,6 +44,9 @@ struct Ui {
         this.base.fontPx = this.m.cellH;
         this.sheet.head = nullptr; this.sheet.seq = 0; this.sheet.usesPseudo = false;
         this.rootNode = createByTag("html");
+        this.overlayWasOpen = false;
+        this.dlgCount = 0; this.shownModal = nullptr;
+        this.painter.modal = nullptr;
         this.ready = true;
     }
 
@@ -97,6 +104,99 @@ struct Ui {
     focused() => Node* { return this.ev.focus; }
     hovered() => Node* { return this.ev.hot; }
 
+    // Turn Ui's right-click Copy / Select all menu on or off. Call after init(). Ctrl+C / Ctrl+A still work.
+    setContextMenu(on: bool) => void {
+        this.ev.ctxEnabled = on;
+        if (!on && this.ev.ctx.isOpen()) this.ev.ctxClose(this.rootNode);
+    }
+
+    // Your own popup menu at x, y (window pixels), up to 16 rows. Call after frame(). GUI only.
+    // Closes on Esc, on a press outside, or when a row is picked. The label strings must stay alive while it is open.
+    openMenu(x: float, y: float, items: char**, count: int) => void {
+        if (!this.ready || this.win == nullptr || count <= 0) return;
+        if (this.ev.pop.isOpen()) this.ev.popClose();
+        let width: float = 128.0;
+        for (let i: int = 0; i < count && i < CTX_MAX; i = i + 1)
+            width = maxF(width, (strLen(items[i]) as float) * this.m.cellW + 20.0);
+        this.ev.ctx.showApp(x, y, this.vw, this.vh, items, count, width);
+        this.rootNode.markPaint();
+    }
+
+    // The row picked from openMenu (0 = first), returned once; -1 when there is none.
+    menuPicked() => int {
+        let row: int = this.ev.ctx.picked;
+        this.ev.ctx.picked = 0 - 1;
+        return row;
+    }
+
+    // ---- modal dialogs (GUI only). Make the box with ui.root().dialog(): it must be a direct child of the root. ----
+    // Register a dialog so it stays hidden until showModal. At most 8.
+    addModal(d: Node*) => bool {
+        if (d == nullptr) return false;
+        for (let i: int = 0; i < this.dlgCount; i = i + 1)
+            if (this.dlgs[i] == d) return true;
+        if (this.dlgCount >= 8) return false;
+        this.dlgs[this.dlgCount] = d; this.dlgCount = this.dlgCount + 1;
+        d.markStyle();
+        return true;
+    }
+
+    // Show d centred over a dimmed backdrop. Nothing else gets the mouse or keys from Ui. Esc closes it.
+    showModal(d: Node*) => void {
+        if (!this.addModal(d)) return;
+        if (this.ev.pop.isOpen()) this.ev.popClose();
+        if (this.ev.ctx.isOpen()) this.ev.ctxClose(this.rootNode);
+        this.ev.modal = d;
+    }
+
+    closeModal() => void { this.ev.modal = nullptr; }
+    modalOpen() => bool { return this.ev.modal != nullptr; }
+
+    // drops destroyed dialogs, and restyles when the open one changed
+    syncModal(root: Node*) => void {
+        let kept: int = 0;
+        let found: bool = false;
+        for (let i: int = 0; i < this.dlgCount; i = i + 1) {
+            let d: Node* = this.dlgs[i];
+            if (treeHas(root, d)) {
+                this.dlgs[kept] = d; kept = kept + 1;
+                if (d == this.ev.modal) found = true;
+            }
+        }
+        this.dlgCount = kept;
+        if (!found) this.ev.modal = nullptr;
+        if (this.ev.modal != this.shownModal) {
+            this.shownModal = this.ev.modal;
+            for (let i: int = 0; i < this.dlgCount; i = i + 1) { this.dlgs[i].markStyle(); this.dlgs[i].markLayout(); }
+            root.markPaint();
+        }
+    }
+
+    // after the cascade: closed dialogs take no space, the open one is a centred fixed box
+    styleModals() => void {
+        for (let i: int = 0; i < this.dlgCount; i = i + 1) {
+            let d: Node* = this.dlgs[i];
+            if (d != this.ev.modal) d.st.display = DP_NONE;
+            else {
+                if (d.st.display == DP_NONE) d.st.display = DP_BLOCK;
+                d.st.position = PS_FIXED;
+                if ((d.st.bg & 0xFF) == 0) d.st.bg = 0x2A2A33FF;
+            }
+        }
+    }
+
+    // True when Ui is using the mouse, so the app should ignore it. Ask AFTER frame(). GUI only.
+    // The bare root does not count; any other node under the mouse does, even an invisible container.
+    wantsMouse() => bool {
+        if (!this.ready || this.win == nullptr) return false;
+        if (this.ev.modal != nullptr) return true;
+        if (this.overlayWasOpen) return true;                       // includes the click that closes a popup
+        if (this.ev.pop.isOpen() || this.ev.ctx.isOpen()) return true;
+        if (this.ev.sbN != nullptr) return true;                    // dragging a scrollbar
+        if (this.ev.down != nullptr && this.ev.down != this.rootNode) return true;   // drag that began on Ui
+        return this.ev.hot != nullptr && this.ev.hot != this.rootNode;
+    }
+
     // ---- the frame ----
     frame() => void {
         if (!this.ready) return;
@@ -111,11 +211,14 @@ struct Ui {
 
         if (this.backend == BK_GUI) {
             this.ev.viewW = w; this.ev.viewH = h;
+            this.overlayWasOpen = this.ev.pop.isOpen() || this.ev.ctx.isOpen() || this.ev.modal != nullptr;
+            this.syncModal(root);
             this.ev.begin(root);
             this.ev.scan(root);
             this.ev.update(root, this.sheet.usesPseudo);
             this.ev.dispatch();
             this.win.setCursor(this.ev.cursor);
+            this.syncModal(root);                                   // Esc or a handler may have closed it
         }
 
         if (root.dirtyStyle || root.subStyle) {
@@ -123,17 +226,21 @@ struct Ui {
             cascadeNode(root, &this.base, &this.sheet, &this.ctx, false);
             if ((root.st.bg & 0xFF) == 0) root.st.bg = this.themeBg;
             root.st.display = DP_BLOCK;
+            this.styleModals();
         }
         if (root.dirtyLayout) {
             this.lay.layoutRoot(root, w, h, this.fillWindow);
         }
         if (this.backend == BK_GUI) {
             ctlGeom(root, 0.0, 0.0, 0.0, 0.0, w, h, false);
+            if (this.ev.modal != nullptr) ctlHideOutside(root, this.ev.modal);
             if (this.ev.ctx.isOpen()) ctlHideUnder(root, nullptr, this.ev.ctx.x, this.ev.ctx.y, this.ev.ctx.w, this.ev.ctx.h);
             if (this.ev.pop.isOpen()) ctlHideUnder(root, this.ev.pop.owner, this.ev.pop.x, this.ev.pop.y, this.ev.pop.w, this.ev.pop.h);
         }
 
         if (root.dirtyPaint) {
+            this.painter.modal = this.ev.modal;
+            this.painter.modalW = w; this.painter.modalH = h;
             this.painter.paint(root);
             root.dirtyPaint = false;
         }

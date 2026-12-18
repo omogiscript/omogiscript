@@ -1,0 +1,12 @@
+// Platform probe (run on Windows, Linux and Android): Console and Core load and print.
+// On Android read the output with: adb logcat -s omogiscript
+module Test = import "standard/1/Test.oms";
+module Console = import "standard/1/Console.oms";
+
+function main() => int {
+    Console.println("p08 console ok");
+    Console.println(42);
+    Console.println(1.5, 2);
+    Test.check(true, "p08", "Console and Test load on this platform");
+    return Test.summary();
+}

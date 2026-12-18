@@ -1,0 +1,11 @@
+// NEGATIVE probe: implicit narrowing of a VARIABLE inside `safe` must be a compile error.
+module Test = import "standard/1/Test.oms";
+
+function main() => int {
+    let big: i64 = 70000;
+    safe {
+        let n: i16 = big;
+        Test.check(n != 0, "p04", "must not run");
+    }
+    return Test.summary();
+}

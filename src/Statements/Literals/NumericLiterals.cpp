@@ -206,6 +206,11 @@ std::shared_ptr<Literal> IntegerLiteral::castTo(std::shared_ptr<Type> targetType
         return std::make_shared<BoolLiteral>(value != 0);
 
     case Kind::Char:
+        // An int converts to an 8-bit `char` as a raw byte (its low 8 bits), like `u8` / `i8`: `let c: char = 233`
+        // holds 0xE9. It used to be read as a code point and only the first UTF-8 byte was kept (233 gave 0xC3).
+        // A value above U+10FFFF is what CharacterLiteral::express treats as a raw unit (isRawCharUnit).
+        return std::make_shared<CharacterLiteral>(
+            static_cast<char32_t>(0x110000u | (static_cast<uint64_t>(value) & 0xFFu)));
     case Kind::Char16:
     case Kind::Char32:
         return std::make_shared<CharacterLiteral>(static_cast<char32_t>(value));
@@ -384,7 +389,11 @@ std::shared_ptr<Literal> FloatLiteral::castTo(std::shared_ptr<Type> targetType) 
         return val;
     }
 
-    case Kind::Char:
+    case Kind::Char: {
+        // Same rule as IntegerLiteral::castTo: an 8-bit `char` takes the low byte, not the first UTF-8 byte.
+        auto val = static_cast<char32_t>(0x110000u | (static_cast<uint64_t>(static_cast<int64_t>(value)) & 0xFFu));
+        return std::make_shared<CharacterLiteral>(val);
+    }
     case Kind::Char16:
     case Kind::Char32: {
         auto val = static_cast<char32_t>(static_cast<int64_t>(value));

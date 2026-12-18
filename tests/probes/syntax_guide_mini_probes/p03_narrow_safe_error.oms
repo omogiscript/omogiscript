@@ -1,0 +1,10 @@
+// NEGATIVE probe: the same narrowing inside `safe` must be a compile error (exit code != 0, no "passed" line).
+module Test = import "standard/1/Test.oms";
+
+function main() => int {
+    safe {
+        let a: u8 = 300;
+        Test.check((a as int) == 44, "p03", "must not run");
+    }
+    return Test.summary();
+}

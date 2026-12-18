@@ -1,0 +1,12 @@
+// NEGATIVE probe: two functions that differ only by return type must be rejected (expected: compile error).
+// If this compiles and runs, the old behaviour (last declared wins) is still there.
+module Test = import "standard/1/Test.oms";
+
+function f() => int { return 1; }
+function f() => double { return 2.0; }
+
+function main() => int {
+    let x: int = f();
+    Test.check(x == 1, "p05", "must not run");
+    return Test.summary();
+}

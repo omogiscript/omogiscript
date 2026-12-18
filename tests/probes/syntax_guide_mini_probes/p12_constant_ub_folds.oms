@@ -1,0 +1,10 @@
+// DOCUMENTED (guide 4, S08): outside `safe`, constant `10 / 0` and `10 % 0` fold silently to 1.
+module Test = import "standard/1/Test.oms";
+
+function main() => int {
+    let a: int = 10 / 0;
+    let b: int = 10 % 0;
+    Test.check(a == 1, "p12", "10 / 0 folds to 1");
+    Test.check(b == 1, "p12", "10 % 0 folds to 1");
+    return Test.summary();
+}

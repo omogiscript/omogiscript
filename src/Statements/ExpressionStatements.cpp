@@ -501,7 +501,13 @@ std::shared_ptr<Expression> ASTBinaryExpression::express(SymbolTableType scope) 
         };
         const bool leftLit  = std::dynamic_pointer_cast<StringLiteral>(leftOrig)  != nullptr;
         const bool rightLit = std::dynamic_pointer_cast<StringLiteral>(rightOrig) != nullptr;
-        if ((leftLit && isNumber(rightType)) || (rightLit && isNumber(leftType))) {
+        // A bare numeric literal (`"n = " + 5`, `"x" + 1.5`) has no type yet at this point, so isNumber(type) misses it.
+        auto isNumberOperand = [&](const auto& orig, const std::shared_ptr<Type>& t) {
+            return isNumber(t) ||
+                   std::dynamic_pointer_cast<IntegerLiteral>(orig) != nullptr ||
+                   std::dynamic_pointer_cast<FloatLiteral>(orig) != nullptr;
+        };
+        if ((leftLit && isNumberOperand(rightOrig, rightType)) || (rightLit && isNumberOperand(leftOrig, leftType))) {
             const FileSpan at = getSpan();
             const std::string fix = FixSuggestions::templateFromConcatAt(at.start.filePath, at.start.line, at.start.col);
             console.reportError(Console::TYPE_ERROR,

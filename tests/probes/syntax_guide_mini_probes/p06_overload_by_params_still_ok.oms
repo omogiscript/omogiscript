@@ -1,0 +1,11 @@
+// POSITIVE companion to p05: overloads that differ by parameters keep working.
+module Test = import "standard/1/Test.oms";
+
+function g(a: int) => int { return a + 1; }
+function g(a: double) => double { return a * 2.0; }
+
+function main() => int {
+    Test.check(g(1) == 2, "p06", "g(int)");
+    Test.check(g(1.5) == 3.0, "p06", "g(double)");
+    return Test.summary();
+}

@@ -1,0 +1,24 @@
+// Probe: copying a struct that holds a List gives an independent list (the old bug shared the inner list).
+// ASSUMPTION: the List import path/alias below; check with `os --doc-search` and adjust if it differs.
+module Test = import "standard/1/Test.oms";
+module L = import "standard/1/List.oms";
+
+struct Bag {
+    items: L.List<int>;
+}
+
+function main() => int {
+    let bag: Bag;
+    bag.items.push(1);
+    bag.items.push(2);
+
+    let other = bag;                 // copy
+    other.items.push(3);
+
+    Test.check(bag.items.len as int == 2, "p07", "original list unchanged after push on the copy");
+    Test.check(other.items.len as int == 3, "p07", "copy has its own element");
+
+    bag.items.free();
+    other.items.free();              // must not double free
+    return Test.summary();
+}

@@ -1,0 +1,29 @@
+module Str = import "standard/1/String.oms";
+module Test = import "standard/1/Test.oms";
+
+function main() => int {
+    let a = Str.String("abcdefghij");
+    a.append(a.cstr());                    // forces the buffer to grow
+    Test.check(a == "abcdefghijabcdefghij", "string", "append self");
+
+    let b = Str.String("xy");
+    b.appendString(&b);
+    Test.check(b == "xyxy", "string", "appendString self");
+
+    b.set(b.cstr());
+    Test.check(b == "xyxy", "string", "set self");
+
+    b.clone(&b);
+    Test.check(b == "xyxy", "string", "clone self");
+
+    let c = Str.String("hello world");
+    c.substring(6, 5, &c);
+    Test.check(c == "world", "string", "substring into self");
+
+    let d = Str.String("hello");
+    let e: Str.String;
+    d.substring(1, 0xFFFFFFFFFFFFFFFF as u64, &e);
+    Test.check(e == "ello", "string", "substring huge count");
+
+    return Test.summary();
+}

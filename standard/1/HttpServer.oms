@@ -21,7 +21,8 @@
 //
 // Limits and behaviour: every response is "Connection: close" (no keep-alive, no pipelining); request bodies need
 // Content-Length (chunked uploads get 501); headers are capped at srv.maxHeader (64 KiB), bodies at srv.maxBody (8 MiB),
-// at most srv.maxConnections (512) live connections, and a socket read/write timeout of srv.timeoutMs (15 s).
+// at most srv.maxConnections (512) live connections, a socket read/write timeout of srv.timeoutMs (15 s), and
+// srv.requestTimeoutMs (30 s) to receive a whole request (checked between reads).
 // Plain HTTP only: put it behind a TLS terminator, or build on Tls.TlsServer yourself, for https.
 // No `return` inside loop bodies (compiler quirk noted in Canvas.oms).
 module Net = import "standard/1/Net.oms";
@@ -411,10 +412,14 @@ function parseRequest(srvp: void*, sock: Net.Socket*, req: Request*, status: int
     let buf: [4096]u8;
     let term: char* = nullptr;
     let alive: bool = true;
+    let deadline: u64 = CT.GetTickCount64() + (srv.requestTimeoutMs as u64);
     while (term == nullptr && alive) {
         term = CStr.strstr(raw.cstr(), "\r\n\r\n");
         if (term == nullptr) {
-            if (raw.len > srv.maxHeader) {
+            if (CT.GetTickCount64() > deadline) {
+                status[0] = 408;
+                alive = false;
+            } else if (raw.len > srv.maxHeader) {
                 status[0] = 431;
                 alive = false;
             } else {
@@ -514,9 +519,14 @@ function parseRequest(srvp: void*, sock: Net.Socket*, req: Request*, status: int
         while (ok && req.body.len < clen) {
             let want: u64 = clen - req.body.len;
             if (want > 4096) want = 4096;
-            let n: i64 = sock.recv(&buf as u8*, want);
-            if (n <= 0) { ok = false; *status = 0; }
-            else req.body.appendN(&buf as char*, n as u64);
+            if (CT.GetTickCount64() > deadline) {
+                ok = false;
+                *status = 408;
+            } else {
+                let n: i64 = sock.recv(&buf as u8*, want);
+                if (n <= 0) { ok = false; *status = 0; }
+                else req.body.appendN(&buf as char*, n as u64);
+            }
         }
     }
 
@@ -618,6 +628,7 @@ struct HttpServer {
     maxBody: u64 = 8388608;
     maxConnections: u64 = 512;
     timeoutMs: u32 = 15000;
+    requestTimeoutMs: u32 = 30000;
     notFound: fn(Request*, Response*) => void = nullptr;     // optional custom 404 handler
 
     routeUser(method: char*, pattern: char*, handler: fn(Request*, Response*) => void, user: void*) => bool {
@@ -660,10 +671,11 @@ struct HttpServer {
         if (this.maxBody == 0) this.maxBody = 8388608;
         if (this.maxConnections == 0) this.maxConnections = 512;
         if (this.timeoutMs == 0) this.timeoutMs = 15000;
+        if (this.requestTimeoutMs == 0) this.requestTimeoutMs = 30000;
         return Net.listenTcp(port, 128, &this.listener);
     }
 
-    // Accept loop: blocks until stop() is called, then waits (up to 5 s) for running requests to finish.
+    // Accept loop: blocks until stop() is called, then waits for running requests to finish.
     serve() => void {
         while (this.stopFlag.load() == 0) {
             let cs: Net.Socket;
@@ -681,7 +693,7 @@ struct HttpServer {
                         this.active.add(1);
                         let t: Th.Thread;
                         if (t.spawn(connMain, c as void*)) {
-                            CT.CloseHandle(t.h);               // detached: the connection thread cleans up after itself
+                            t.detach();                        // the connection thread cleans up after itself
                         } else {
                             let one: i64 = 1;
                             this.active.add(0 - one);
@@ -694,11 +706,8 @@ struct HttpServer {
                 if (this.stopFlag.load() == 0) Th.sleepMs(5);   // avoid a busy loop on a persistent accept error
             }
         }
-        let waited: u32 = 0;
-        while (this.active.load() > 0 && waited < 5000) {
-            Th.sleepMs(10);
-            waited = waited + 10;
-        }
+        // Connection threads use this server, so returning while one is alive would let free() pull it away.
+        while (this.active.load() > 0) Th.sleepMs(10);
     }
 
     // bind + serve in one call (blocks). False if the port could not be bound.

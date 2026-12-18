@@ -1,0 +1,19 @@
+// Helper for c09_module_classes.oms: classes declared in another module.
+class Shape {
+    public virtual area() => double { return 0.0; }
+}
+class Circle : Shape {
+    public r: double;
+    public constructor(r: double) { this.r = r; }
+    public override area() => double { return 3.0 * this.r * this.r; }
+}
+class Pair<T> {
+    public a: T;
+    public b: T;
+    public constructor(a: T, b: T) { this.a = a; this.b = b; }
+    public sum() => T { return this.a + this.b; }
+}
+class Cell<T> {
+    public v: T;
+    public get() => T { return this.v; }
+}

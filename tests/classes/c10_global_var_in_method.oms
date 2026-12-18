@@ -1,0 +1,16 @@
+// A global variable read and written from a class method.
+module Test = import "standard/1/Test.oms";
+
+let gCount: i64 = 0;
+
+class Counter {
+    public bump() => void { gCount = gCount + 1; }
+}
+
+function main() => int {
+    let c = Counter();
+    c.bump();
+    c.bump();
+    Test.eqI64(gCount, 2, "c10", "class method updates a global");
+    return Test.summary();
+}

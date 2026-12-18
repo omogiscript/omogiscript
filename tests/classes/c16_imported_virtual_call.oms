@@ -1,0 +1,11 @@
+// Virtual call through a pointer to an imported base class.
+module Test = import "standard/1/Test.oms";
+module M = import "shapes_mod.oms";
+
+function areaOf(s: M.Shape*) => double { return s.area(); }
+
+function main() => int {
+    let c = M.Circle(2.0);
+    Test.check(areaOf(&c) == 12.0, "c16", "virtual call through M.Shape*");
+    return Test.summary();
+}

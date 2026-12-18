@@ -1,0 +1,44 @@
+// Polymorphic arrays: the shape of a world loop (array of base pointers, virtual call per element).
+module Test = import "standard/1/Test.oms";
+
+function near(a: double, b: double) => bool {
+    let d: double = a - b;
+    if (d < 0.0) { d = -d; }
+    return d < 0.000001;
+}
+
+class Shape {
+    public virtual area() => double { return 0.0; }
+}
+class Circle : Shape {
+    public r: double = 1.0;
+    public override area() => double { return 3.0 * this.r * this.r; }
+}
+class Box : Shape {
+    public w: double = 2.0;
+    public override area() => double { return this.w * this.w; }
+}
+
+function main() => int {
+    let c = Circle();
+    let b = Box();
+    let s = Shape();
+    let all: Shape*[3];
+    all[0] = &c;
+    all[1] = &b;
+    all[2] = &s;
+
+    let total: double = 0.0;
+    for (let i: int = 0; i < 3; i = i + 1) { total = total + all[i].area(); }
+    Test.check(near(total, 7.0), "c07", "virtual dispatch over an array of base pointers");
+
+    // heap objects in the array
+    let heap: Shape*[2];
+    heap[0] = new Circle();
+    heap[1] = new Box();
+    Test.check(near(heap[0].area() + heap[1].area(), 7.0), "c07", "heap objects in array");
+    delete heap[0];
+    delete heap[1];
+
+    return Test.summary();
+}

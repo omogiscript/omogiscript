@@ -4,6 +4,10 @@
 #include <omogiscript/Expressions/Expression.h>
 
 namespace Omogiscript {
+// Defined in AccessStatements.cpp (wraps GenericInstantiator::ensureClassInstanceByCallee, which this header
+// cannot include): `M.Pair<int>` names member "Pair_int", an instance of a generic class template of module M.
+bool ensureModuleGenericClassInstance(const std::string& memberName, std::string& instanceName);
+
 struct AggregateExpression : public virtual Expression {
     ~AggregateExpression() = default;
     std::string toString() const override { return "Aggregate"; }
@@ -187,6 +191,18 @@ public AggregateExpression {
     std::shared_ptr<ModuleMemberExpression> getMember(const std::string& name) {
         if (auto member = findMember(name)) {
             return member;
+        }
+        // A generic class instance (`M.Pair<int>` -> "Pair_int"): the module only holds the template, so create
+        // the instance now and expose it as a public member.
+        std::string instanceName;
+        if (ensureModuleGenericClassInstance(name, instanceName)) {
+            if (auto member = findMember(instanceName)) return member;
+            if (auto member = findMember(name)) return member;
+            MemberModifiers mods;
+            mods.access = MemberModifiers::AccessModifier::Public;
+            auto placeholder = std::make_shared<ModuleMemberExpression>(instanceName, nullptr, mods);
+            members.push_back(placeholder);
+            return placeholder;
         }
         console.reportError(Console::SEMANTIC_ERROR, "Member '" + name + "' not found in module '" + this->getName() + "'.", FileSpan{});
         return nullptr;

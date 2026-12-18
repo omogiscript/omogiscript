@@ -167,6 +167,14 @@ struct List<T> {
 
     // ---- operators ----
 
+    // `xs[i]` and `xs[i] = v`. Both panic when out of range. `xs[i]` returns a copy of the element.
+    can [] (i: u64) => T { return this.at(i); }
+
+    can []= (i: u64, v: T) => bool {
+        if (!this.set(i, v)) Core.panic("List[]=: index out of range");
+        return true;
+    }
+
     can += (v: T) => void {
         if (!this.push(v)) Core.panic("List: out of memory");
     }

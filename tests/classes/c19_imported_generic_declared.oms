@@ -1,0 +1,10 @@
+// Imported generic class used as a declared type, with no constructor call syntax.
+module Test = import "standard/1/Test.oms";
+module M = import "shapes_mod.oms";
+
+function main() => int {
+    let c: M.Cell<int>;
+    c.v = 5;
+    Test.check(c.get() == 5, "c19", "M.Cell<int> declared, method call");
+    return Test.summary();
+}

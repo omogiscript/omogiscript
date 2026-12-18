@@ -1,0 +1,10 @@
+// Imported generic class created with new.
+module Test = import "standard/1/Test.oms";
+module M = import "shapes_mod.oms";
+
+function main() => int {
+    let p: M.Pair<int>* = new M.Pair<int>(3, 4);
+    Test.check(p.sum() == 7, "c20", "new M.Pair<int>(3, 4)");
+    delete p;
+    return Test.summary();
+}

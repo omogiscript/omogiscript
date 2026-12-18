@@ -1,0 +1,52 @@
+// Abstract classes and interfaces (the "plug in an integrator / force" pattern).
+module Test = import "standard/1/Test.oms";
+
+function near(a: double, b: double) => bool {
+    let d: double = a - b;
+    if (d < 0.0) { d = -d; }
+    return d < 0.000001;
+}
+
+abstract class Force {
+    public abstract apply(m: double) => double;
+    public twice(m: double) => double { return this.apply(m) * 2.0; }
+}
+
+class Gravity : Force {
+    public g: double = 10.0;
+    public override apply(m: double) => double { return m * this.g; }
+}
+
+class Drag : Force {
+    public k: double = 0.5;
+    public override apply(m: double) => double { return -this.k * m; }
+}
+
+function sumForce(f: Force*, m: double) => double { return f.apply(m); }
+
+interface Integrator { step(x: double, v: double, dt: double) => double; }
+
+class Euler can Integrator {
+    public step(x: double, v: double, dt: double) => double { return x + v * dt; }
+}
+
+class Midpoint can Integrator {
+    public step(x: double, v: double, dt: double) => double { return x + v * dt * 0.5; }
+}
+
+function advance(i: Integrator*, x: double) => double { return i.step(x, 2.0, 1.0); }
+
+function main() => int {
+    let g = Gravity();
+    let d = Drag();
+    Test.check(near(sumForce(&g, 3.0), 30.0), "c03", "abstract method, first subclass");
+    Test.check(near(sumForce(&d, 4.0), -2.0), "c03", "abstract method, second subclass");
+    Test.check(near(g.twice(3.0), 60.0), "c03", "concrete base method calls abstract");
+
+    let e = Euler();
+    let m = Midpoint();
+    Test.check(near(advance(&e, 1.0), 3.0), "c03", "interface call, type 1");
+    Test.check(near(advance(&m, 1.0), 2.0), "c03", "interface call, type 2");
+
+    return Test.summary();
+}

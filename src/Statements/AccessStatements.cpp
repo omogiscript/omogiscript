@@ -15,8 +15,16 @@
 #include <omogiscript/Core/utils.h>
 #include <omogiscript/omogiscript_pch.h>
 #include <omogiscript/Semantic/Symboltable.h>
+#include <omogiscript/Semantic/Genericinstantiator.h>
+
+#include <cstdio>
 
 namespace Omogiscript {
+
+bool ensureModuleGenericClassInstance(const std::string& memberName, std::string& instanceName) {
+    const bool ok = GenericInstantiator::ensureClassInstanceByCallee(memberName, instanceName); 
+    return ok;
+}
 
 void ContextAwareStatement::validateAccessiblity(std::string baseTypeName, std::string memberName, SymbolTableType scope) {
     auto aggregateExpr = std::dynamic_pointer_cast<AggregateExpression>(scope->get(baseTypeName));
@@ -61,6 +69,16 @@ void ContextAwareStatement::validateAccessiblity(std::string baseTypeName, std::
             member = moduleExpr->findMember(memberName);
             if (!member) {
                 member = moduleExpr->findMember(baseTypeName + "." + memberName);
+            }
+
+            // `M.Pair<int>` arrives as member "Pair_int": an instance of a generic class template that the
+            // module holds only as a template. Create the instance and accept the access (a type access has
+            // no member object to check visibility on).
+            if (!member) {
+                std::string classInstance;
+                if (GenericInstantiator::ensureClassInstanceByCallee(memberName, classInstance)) {
+                    return;
+                }
             }
             
             if (!member) {

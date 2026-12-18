@@ -245,16 +245,39 @@ struct String {
     // ---- building ----
 
     /// Replaces the contents with the C string `src`.
-    set(src: char*) => bool {
+    set(src: char*) => bool { return this.assignN(src, strlen(src)); }
+
+    /// `true` if `p` points into this string's own buffer.
+    owns(p: char*) => bool {
+        if (this.data == nullptr) return false;
+        let at: u64 = p as u64;
+        let base: u64 = this.data as u64;
+        return at >= base && at < base + this.cap;
+    }
+
+    /// Replaces the contents with `n` bytes from `src`, which may point into this string.
+    assignN(src: char*, n: u64) => bool {
+        if (this.owns(src)) {
+            memmove(this.data as void*, src as void*, n);
+            this.len = n;
+            this.data[n] = 0 as char;
+            return true;
+        }
         this.clear();
-        return this.append(src);
+        return this.appendN(src, n);
     }
 
     /// Appends the first `n` bytes of `src`.
     appendN(src: char*, n: u64) => bool {
+        // `src` may point into this buffer (`s.append(s.cstr())`), and `reserve` may move the buffer:
+        // remember the offset, not the address.
+        let own: bool = this.owns(src);
+        let off: u64 = 0;
+        if (own) off = (src as u64) - (this.data as u64);
         if (!this.reserve(this.len + n)) return false;
-        // FIX: parenthesize & before cast
-        memcpy((&this.data[this.len]) as void*, src as void*, n);
+        let from: char* = src;
+        if (own) from = &this.data[off];
+        memmove((&this.data[this.len]) as void*, from as void*, n);
         this.len = this.len + n;
         this.data[this.len] = 0 as char;
         return true;
@@ -295,8 +318,8 @@ struct String {
         let d: int = decimals;
         if (d < 0) d = 0;
         if (d > 30) d = 30;
-        let tmp: [128]char;
-        snprintf((&tmp) as char*, 128, "%.*f", d, v);
+        let tmp: [384]char;   // the largest f64 has 309 digits before the point
+        snprintf((&tmp) as char*, 384, "%.*f", d, v);
         return this.append((&tmp) as char*);
     }
 
@@ -307,10 +330,7 @@ struct String {
     }
 
     /// Copies this string into `out`, replacing its contents. Use this instead of `=`.
-    clone(out: String*) => bool {
-        out.clear();
-        return out.appendN(this.cstr(), this.len);
-    }
+    clone(out: String*) => bool { return out.assignN(this.cstr(), this.len); }
 
     /// Returns a new, independent copy: `let b = a.copy();`. Use this instead of `=`.
     copy() => String {
@@ -371,9 +391,9 @@ struct String {
     substring(start: u64, count: u64, out: String*) => bool {
         if (start > this.len) return false;
         let n: u64 = count;
-        if (start + n > this.len) n = this.len - start;
-        out.clear();
-        return out.appendN(&this.data[start], n);
+        if (n > this.len - start) n = this.len - start;   // `start + n` could overflow
+        let p: char* = this.cstr();
+        return out.assignN(&p[start], n);
     }
 
     /// Like `substring`, but returns the piece as a new `String`: `let first3 = s.substr(0, 3);`.

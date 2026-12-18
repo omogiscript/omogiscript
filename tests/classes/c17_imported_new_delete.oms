@@ -1,0 +1,10 @@
+// new / delete of an imported class, held by an imported base pointer.
+module Test = import "standard/1/Test.oms";
+module M = import "shapes_mod.oms";
+
+function main() => int {
+    let p: M.Shape* = new M.Circle(1.0);
+    Test.check(p.area() == 3.0, "c17", "new M.Circle via M.Shape*");
+    delete p;
+    return Test.summary();
+}

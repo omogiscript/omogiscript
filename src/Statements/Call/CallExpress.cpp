@@ -7,7 +7,18 @@ std::shared_ptr<Expression> Call::express(SymbolTableType scope) {
     DEBUG_LOG();
 
     if (auto memberAccess = std::dynamic_pointer_cast<MemberAccess>(expr)) {
-        return handleMemberAccessCall(memberAccess, scope);
+        // `M.Pair<int>(3, 4)` arrives as callee "Pair_int" behind a module-qualified access. If that names an
+        // instance of a generic class, build the instance and fall through to the plain constructor-call path.
+        std::string classInstance;
+        if (!scope->get(callee) && scope->getOverloads(callee).empty() &&
+            GenericInstantiator::ensureClassInstanceByCallee(callee, classInstance)) {
+            callee = classInstance;
+            auto self = std::make_shared<GetVariable>(classInstance);
+            self->setSpan(this->getSpan());
+            expr = self;
+        } else {
+            return handleMemberAccessCall(memberAccess, scope);
+        }
     }
 
     // NEW: call through an expression that yields a function pointer.

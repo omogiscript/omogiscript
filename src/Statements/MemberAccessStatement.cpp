@@ -413,6 +413,29 @@ std::shared_ptr<Expression> MemberAccess::express(SymbolTableType scope) {
                     break;
                 }
             }
+            // `M.Pair<int>(3, 4)` arrives as member "Pair_int": an instance of a generic class template of module M.
+            // None of the candidates above exists until the instance is created, so create it and look again.
+            if (!method) {
+                std::string classInstance;   // e.g. "M.Pair_i32"
+                if (GenericInstantiator::ensureClassInstanceByCallee(memberName, classInstance)) {
+                    std::vector<std::string> instanceCandidates = { classInstance };
+                    const std::string aliasForInstance = resolvedObjectName.empty() ? objectName : resolvedObjectName;
+                    if (!aliasForInstance.empty()) instanceCandidates.push_back(aliasForInstance + "." + classInstance);
+                    for (const auto& candidate : instanceCandidates) {
+                        DEBUG_LOG("[MemberAccess] Trying generic instance name: " + candidate);
+                        auto found = scope->get(candidate);
+                        if (!found) {
+                            auto moduleOverloads = scope->getOverloads(candidate);
+                            if (!moduleOverloads.empty()) found = moduleOverloads[0];
+                        }
+                        if (found) {
+                            method = found;
+                            moduleCallName = candidate;
+                            break;
+                        }
+                    }
+                }
+            }
         }
 
         // `OGL.glGenBuffers(1, &id)`: a call through a module-level function-pointer variable. It is stored
@@ -764,6 +787,13 @@ void MemberAccess::validateAccessChain(SymbolTableType scope) {
         // validateAccessiblity then reported "Member 'Console' not found in class 'A'".
         if (std::dynamic_pointer_cast<ModuleExpression>(scope->get(memberName)) ||
             std::dynamic_pointer_cast<ModuleExpression>(scope->get(baseName + "." + memberName))) continue;
+
+        // `M.Pair<int>(3, 4)` reaches here as the member `Pair_int` of module `M`, before anything has created that
+        // instance of the generic class: create it on demand (the same step a bare `Pair<int>(...)` call takes).
+        if (!scope->get(baseName + "." + memberName)) {
+            std::string instance;
+            if (GenericInstantiator::ensureClassInstanceByCallee(baseName + "." + memberName, instance)) continue;
+        }
 
         DEBUG_LOG("Validating access for '" + memberName + "' in '" + baseName + "'.");
         validateAccessiblity(baseName, memberName, scope);

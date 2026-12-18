@@ -761,6 +761,16 @@ std::shared_ptr<Expression> ConstructClassPrototype::express(SymbolTableType sco
             return nullptr;
         }
         std::string parentName = parentClasses.front();
+        // A class imported from a module is named "M.Circle" while its base is spelled "Shape" in the module's own
+        // source: look for the base under the same module prefix ("M.Shape"), longest prefix first.
+        if (!scope->getType(parentName)) {
+            size_t dot = name.rfind('.');
+            while (dot != std::string::npos) {
+                const std::string qualified = name.substr(0, dot + 1) + parentName;
+                if (scope->getType(qualified)) { parentName = qualified; break; }
+                dot = (dot == 0) ? std::string::npos : name.rfind('.', dot - 1);
+            }
+        }
         // `class E : Parent<int>`: the parser spells a generic base "Parent_int"; instantiate it on demand.
         if (!scope->getType(parentName)) {
             std::string baseInstance;

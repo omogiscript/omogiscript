@@ -1,0 +1,19 @@
+// A global const and a global function used inside a class method.
+module Test = import "standard/1/Test.oms";
+
+const GRAVITY: double = 10.0;
+
+function half(x: double) => double { return x * 0.5; }
+
+class Body {
+    public m: double = 2.0;
+    public weight() => double { return this.m * GRAVITY; }
+    public halfWeight() => double { return half(this.weight()); }
+}
+
+function main() => int {
+    let b = Body();
+    Test.check(b.weight() == 20.0, "c11", "global const inside a method");
+    Test.check(b.halfWeight() == 10.0, "c11", "global function inside a method");
+    return Test.summary();
+}

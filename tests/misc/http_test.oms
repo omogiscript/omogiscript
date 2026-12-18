@@ -1,0 +1,45 @@
+module H = import "standard/1/HttpServer.oms";
+module Http = import "standard/1/Http.oms";
+module Th = import "standard/1/Thread.oms";
+module Test = import "standard/1/Test.oms";
+
+function user(req: H.Request*, res: H.Response*) => void {
+    res.header("X-First", "one");
+    res.header("X-Second", "two");
+    let id: char* = req.param("id");
+    if (id != nullptr) res.text(id);
+}
+
+function serveMain(arg: void*) => u32 {
+    let s: H.HttpServer* = arg as H.HttpServer*;
+    s.serve();
+    return 0;
+}
+
+function main() => int {
+    let srv: H.HttpServer;
+    srv.get("/users/:id", user);
+    if (!srv.bind(18080 as u16)) {
+        Test.check(false, "http", "bind port 18080");
+        return Test.summary();
+    }
+    Http.init();
+    let t: Th.Thread;
+    Test.check(t.spawn(serveMain, &srv as void*), "http", "server thread");
+
+    let r: Http.Response;
+    Test.check(Http.get("http://127.0.0.1:18080/users/42", &r), "http", "first request");
+    Test.check(r.status == (200 as i64), "http", "status 200");
+    Test.check(r.body == "42", "http", "path param");
+    Test.check(r.headers.contains("X-First: one"), "http", "first header");
+    Test.check(r.headers.contains("X-Second: two"), "http", "second header");
+
+    Test.check(Http.get("http://127.0.0.1:18080/users/7", &r), "http", "second request");
+    Test.check(r.body == "7", "http", "reused response is reset");
+
+    r.free();
+    srv.stop();
+    t.join();
+    srv.free();
+    return Test.summary();
+}

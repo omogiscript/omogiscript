@@ -1,0 +1,47 @@
+// Generic classes, nested instantiation, generic class with a base.
+module Test = import "standard/1/Test.oms";
+
+function near(a: double, b: double) => bool {
+    let d: double = a - b;
+    if (d < 0.0) { d = -d; }
+    return d < 0.000001;
+}
+
+class Box<T> {
+    public v: T;
+    public constructor(x: T) { this.v = x; }
+    public get() => T { return this.v; }
+}
+
+class Anim {
+    public virtual legs() => int { return 4; }
+}
+
+class Pet<T> : Anim {
+    public tag: T;
+    public constructor(t: T) { this.tag = t; }
+    public override legs() => int { return 3; }
+}
+
+function legsOf(a: Anim*) => int { return a.legs(); }
+
+function main() => int {
+    let a = Box<int>(3);
+    let b = Box<double>(2.5);
+    Test.check(a.get() == 3, "c05", "Box<int>");
+    Test.check(near(b.get(), 2.5), "c05", "Box<double>");
+
+    let n = Box<Box<int>>(Box<int>(4));
+    Test.check(n.v.v == 4, "c05", "nested Box<Box<int>>");
+
+    let p: Box<int>* = new Box<int>(9);
+    Test.check(p.get() == 9, "c05", "new Box<int>");
+    delete p;
+
+    let pet = Pet<int>(8);
+    Test.check(pet.tag == 8, "c05", "generic class field");
+    Test.check(pet.legs() == 3, "c05", "generic class override");
+    Test.check(legsOf(&pet) == 3, "c05", "virtual via base pointer from generic class");
+
+    return Test.summary();
+}

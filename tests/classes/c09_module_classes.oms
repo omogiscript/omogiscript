@@ -1,0 +1,26 @@
+// Classes from another module: vtables and generics across modules (the guide lists these as untested).
+module Test = import "standard/1/Test.oms";
+module M = import "shapes_mod.oms";
+
+function near(a: double, b: double) => bool {
+    let d: double = a - b;
+    if (d < 0.0) { d = -d; }
+    return d < 0.000001;
+}
+
+function areaOf(s: M.Shape*) => double { return s.area(); }
+
+function main() => int {
+    let c = M.Circle(2.0);
+    Test.check(near(c.area(), 12.0), "c09", "imported class method");
+    Test.check(near(areaOf(&c), 12.0), "c09", "virtual call through imported base pointer");
+
+    let p: M.Shape* = new M.Circle(1.0);
+    Test.check(near(p.area(), 3.0), "c09", "new imported class via base pointer");
+    delete p;
+
+    let pr = M.Pair<int>(3, 4);
+    Test.check(pr.sum() == 7, "c09", "imported generic class");
+
+    return Test.summary();
+}

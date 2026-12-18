@@ -44,7 +44,15 @@ struct Response {
     headers: Str.String;        // raw header block, "Name: value\r\n" lines (all hops if redirected)
     finalUrl: char* = nullptr;  // URL after redirects (owned by curl until cleanup; copied below)
     error: char* = nullptr;
-    free() => void { this.body.free(); this.headers.free(); }
+    // Releases everything and resets the fields, so the Response can be reused.
+    free() => void {
+        this.body.free();
+        this.headers.free();
+        if (this.finalUrl != nullptr) CMem.free(this.finalUrl as void*);
+        this.finalUrl = nullptr;
+        this.error = nullptr;
+        this.status = 0;
+    }
 }
 
 // libcurl write callback: (data, size, nmemb, userdata)
@@ -56,10 +64,16 @@ function onWrite(p: char*, size: u64, n: u64, user: void*) => u64 {
 
 let inited: bool = false;
 
+// curl's global setup is not thread safe: call this once before starting threads that make requests.
+function init() => void {
+    if (!inited) { C.curl_global_init(3); inited = true; }
+}
+
 // method: "GET","POST","PUT","DELETE"...; headers: nullptr-terminated array or nullptr
 // bodyLen < 0 means "body is a NUL-terminated string".
 function requestEx(method: char*, url: char*, body: char*, bodyLen: i64, headers: char**, out: Response*) => bool {
-    if (!inited) { C.curl_global_init(3); inited = true; }
+    init();
+    out.free();   // drop whatever an earlier request left in `out`
     let c = C.curl_easy_init();
     if (c == nullptr) return false;
     C.curl_easy_setopt(c, CURLOPT_URL, url);
@@ -99,9 +113,11 @@ function requestEx(method: char*, url: char*, body: char*, bodyLen: i64, headers
             let n: u64 = 0;
             while ((eff[n] as int) != 0) { n = n + 1; }
             let d: char* = CMem.malloc(n + 1) as char*;
-            let k: u64 = 0;
-            while (k <= n) { d[k] = eff[k]; k = k + 1; }
-            out.finalUrl = d;
+            if (d != nullptr) {
+                let k: u64 = 0;
+                while (k <= n) { d[k] = eff[k]; k = k + 1; }
+                out.finalUrl = d;
+            }
         }
     } else out.error = C.curl_easy_strerror(rc);
     if (list != nullptr) C.curl_slist_free_all(list);

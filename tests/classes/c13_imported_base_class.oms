@@ -1,0 +1,9 @@
+// Smallest case of "derived class from another module": base and derived both live in shapes_mod.oms.
+module Test = import "standard/1/Test.oms";
+module M = import "shapes_mod.oms";
+
+function main() => int {
+    let c = M.Circle(2.0);
+    Test.check(c.area() == 12.0, "c13", "derived class from a module");
+    return Test.summary();
+}

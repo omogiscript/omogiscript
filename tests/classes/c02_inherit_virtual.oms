@@ -1,0 +1,58 @@
+// Inheritance, virtual dispatch, override, super, multi-level.
+module Test = import "standard/1/Test.oms";
+
+function near(a: double, b: double) => bool {
+    let d: double = a - b;
+    if (d < 0.0) { d = -d; }
+    return d < 0.000001;
+}
+
+class Shape {
+    public id: int = 0;
+    public virtual area() => double { return 0.0; }
+    public describe() => double { return this.area(); }      // virtual call through this
+}
+
+class Circle : Shape {
+    public r: double;
+    public constructor(r: double) { this.r = r; }
+    public override area() => double { return 3.0 * this.r * this.r; }
+}
+
+class Rect : Shape {
+    public w: double = 1.0;
+    public h: double = 1.0;
+    public override area() => double { return this.w * this.h; }
+}
+
+class Square : Rect {
+    public constructor(s: double) { this.w = s; this.h = s; }
+    public override area() => double { return super.area() + 1.0; }   // super + 3 levels
+}
+
+function areaOf(s: Shape*) => double { return s.area(); }
+
+function main() => int {
+    let c = Circle(2.0);
+    let s = Square(3.0);
+    c.id = 5;
+
+    Test.check(near(c.area(), 12.0), "c02", "derived method direct");
+    Test.check(near(s.area(), 10.0), "c02", "super.area() + own");
+    Test.check(c.id == 5, "c02", "inherited field");
+
+    Test.check(near(areaOf(&c), 12.0), "c02", "virtual via Shape* (1 level)");
+    Test.check(near(areaOf(&s), 10.0), "c02", "virtual via Shape* (2 levels)");
+
+    Test.check(near(c.describe(), 12.0), "c02", "base method calls virtual");
+    Test.check(near(s.describe(), 10.0), "c02", "base method calls virtual, 2 levels");
+
+    let p: Shape* = new Circle(1.0);
+    Test.check(near(p.area(), 3.0), "c02", "heap object via base pointer");
+    delete p;
+
+    let base = Shape();
+    Test.check(near(base.area(), 0.0), "c02", "base default implementation");
+
+    return Test.summary();
+}

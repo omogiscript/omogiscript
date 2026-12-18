@@ -1,0 +1,109 @@
+// standard/1/platform/linux/c/thread.oms
+// Linux overlay of standard/1/c/thread.oms: same names, implemented with pthreads.
+
+extern "C" fn malloc(size: u64) => void*;
+extern "C" fn free(p: void*) => void;
+extern "C" fn pthread_create(t: u64*, attr: void*, start: void*, arg: void*) => int;
+extern "C" fn pthread_join(t: u64, ret: void*) => int;
+extern "C" fn pthread_detach(t: u64) => int;
+extern "C" fn pthread_self() => u64;
+extern "C" fn pthread_mutexattr_init(a: void*) => int;
+extern "C" fn pthread_mutexattr_settype(a: void*, kind: int) => int;
+extern "C" fn pthread_mutexattr_destroy(a: void*) => int;
+extern "C" fn pthread_mutex_init(m: void*, attr: void*) => int;
+extern "C" fn pthread_mutex_lock(m: void*) => int;
+extern "C" fn pthread_mutex_trylock(m: void*) => int;
+extern "C" fn pthread_mutex_unlock(m: void*) => int;
+extern "C" fn pthread_mutex_destroy(m: void*) => int;
+extern "C" fn pthread_cond_init(c: void*, attr: void*) => int;
+extern "C" fn pthread_cond_wait(c: void*, m: void*) => int;
+extern "C" fn pthread_cond_timedwait(c: void*, m: void*, until: i64*) => int;
+extern "C" fn pthread_cond_signal(c: void*) => int;
+extern "C" fn pthread_cond_broadcast(c: void*) => int;
+extern "C" fn clock_gettime(clock: int, ts: i64*) => int;
+extern "C" fn nanosleep(req: i64*, rem: i64*) => int;
+extern "C" fn sched_yield() => int;
+extern "C" fn sysconf(name: int) => i64;
+
+// What a "handle" points to.
+struct ThreadBox { tid: u64; joined: bool; }
+
+function CreateThread(attr: void*, stack: u64, entry: void*, arg: void*, flags: u32, id: u32*) => void* {
+    let box: ThreadBox* = malloc(sizeof(ThreadBox)) as ThreadBox*;
+    if (box == nullptr) return nullptr;
+    box.joined = false;
+    if (pthread_create(&box.tid, nullptr, entry, arg) != 0) {
+        free(box as void*);
+        return nullptr;
+    }
+    return box as void*;
+}
+// Only an infinite wait is supported (the only one Thread.oms uses). Others report WAIT_TIMEOUT.
+function WaitForSingleObject(h: void*, ms: u32) => u32 {
+    if (ms != (0xFFFFFFFF as u32)) return 258;
+    let box: ThreadBox* = h as ThreadBox*;
+    if (pthread_join(box.tid, nullptr) != 0) return 0xFFFFFFFF as u32;
+    box.joined = true;
+    return 0;
+}
+function CloseHandle(h: void*) => int {
+    let box: ThreadBox* = h as ThreadBox*;
+    if (!box.joined) pthread_detach(box.tid);
+    free(h);
+    return 1;
+}
+
+function Sleep(ms: u32) => void {
+    let ts: [2]i64;                                  // timespec { sec, nsec }
+    ts[0] = (ms as i64) / 1000;
+    ts[1] = ((ms as i64) % 1000) * 1000000;
+    nanosleep(&ts as i64*, &ts as i64*);
+}
+function GetTickCount64() => u64 {
+    let ts: [2]i64;
+    clock_gettime(1, &ts as i64*);                   // CLOCK_MONOTONIC
+    return (ts[0] * 1000 + ts[1] / 1000000) as u64;
+}
+function GetCurrentThreadId() => u32 { return pthread_self() as u32; }
+
+// CRITICAL_SECTION is recursive, so the pthread mutex must be too.
+function InitializeCriticalSection(cs: void*) => void {
+    let attr: [2]u64;
+    pthread_mutexattr_init(&attr as void*);
+    pthread_mutexattr_settype(&attr as void*, 1);    // PTHREAD_MUTEX_RECURSIVE
+    pthread_mutex_init(cs, &attr as void*);
+    pthread_mutexattr_destroy(&attr as void*);
+}
+function EnterCriticalSection(cs: void*) => void { pthread_mutex_lock(cs); }
+function TryEnterCriticalSection(cs: void*) => int {
+    if (pthread_mutex_trylock(cs) == 0) return 1;
+    return 0;
+}
+function LeaveCriticalSection(cs: void*) => void { pthread_mutex_unlock(cs); }
+function DeleteCriticalSection(cs: void*) => void { pthread_mutex_destroy(cs); }
+
+function InitializeConditionVariable(cv: void*) => void { pthread_cond_init(cv, nullptr); }
+function SleepConditionVariableCS(cv: void*, cs: void*, ms: u32) => int {
+    if (ms == (0xFFFFFFFF as u32)) {
+        if (pthread_cond_wait(cv, cs) == 0) return 1;
+        return 0;
+    }
+    let ts: [2]i64;
+    clock_gettime(0, &ts as i64*);                   // CLOCK_REALTIME, what timedwait expects
+    let nsec: i64 = ts[1] + ((ms as i64) % 1000) * 1000000;
+    ts[0] = ts[0] + (ms as i64) / 1000 + nsec / 1000000000;
+    ts[1] = nsec % 1000000000;
+    if (pthread_cond_timedwait(cv, cs, &ts as i64*) == 0) return 1;
+    return 0;
+}
+function WakeConditionVariable(cv: void*) => void { pthread_cond_signal(cv); }
+function WakeAllConditionVariable(cv: void*) => void { pthread_cond_broadcast(cv); }
+
+function SwitchToThread() => int { return sched_yield(); }
+function GetActiveProcessorCount(group: u16) => u32 { return sysconf(84) as u32; }   // _SC_NPROCESSORS_ONLN
+
+intrinsic fn atomic_add_i64(p: i64*, v: i64) => i64;
+intrinsic fn atomic_xchg_i64(p: i64*, v: i64) => i64;
+intrinsic fn atomic_cmpxchg_i64(p: i64*, expected: i64, desired: i64) => i64;
+intrinsic fn atomic_load_i64(p: i64*) => i64;
+intrinsic fn atomic_store_i64(p: i64*, v: i64) => void;

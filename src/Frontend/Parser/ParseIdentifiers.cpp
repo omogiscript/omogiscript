@@ -288,7 +288,7 @@ std::shared_ptr<Statement> Parser::parseIdentifier() {
     // `<` Type (',' Type)* `>` immediately followed by `.` or `::`  ->  member access on a generic
     // type, e.g. `L.List<int>.new()`. Scans only type-ish tokens, so `a < b > .5` style
     // comparisons never match.
-    auto isGenericTypeThenMember = [&]() -> bool {
+    auto isGenericTypeThenMember = [&](bool allowCall) -> bool {
         if (currentToken.getType() != TokenTypes::LessThan) return false;
         int depth = 1;
         int i = 1;
@@ -315,13 +315,15 @@ std::shared_ptr<Statement> Parser::parseIdentifier() {
         // `List<int>{}` keeps its dedicated zero-initialising path (TypeDefaultValue).
         const bool fieldLiteral = after == TokenTypes::LeftBrace &&
                                   lexer.peekToken(i + 1).getType() != TokenTypes::RightBrace;
-        return depth == 0 && (after == TokenTypes::Dot || after == TokenTypes::ScopeResolution || fieldLiteral);
+        // allowCall: `M.Pair<int>(3, 4)`, a constructor call on a module's generic class (see the member branch).
+        const bool typeCall = allowCall && after == TokenTypes::LeftParen;
+        return depth == 0 && (after == TokenTypes::Dot || after == TokenTypes::ScopeResolution || fieldLiteral || typeCall);
     };
 
     // If `name` is followed by `<T...>` and then `.member`, consume the type arguments and rewrite
     // `name` to its specialised form (`List` + <int> -> `List_i32`), exactly as generic calls do.
-    auto specializeIfGenericType = [&](std::string& name) {
-        if (!isGenericTypeThenMember()) return;
+    auto specializeIfGenericType = [&](std::string& name, bool allowCall = false) {
+        if (!isGenericTypeThenMember(allowCall)) return;
         std::vector<std::string> typeParams = parseTypeParametersForCall();
         if (typeParams.empty()) {
             console.reportError(Console::SYNTAX_ERROR, "Invalid generic type parameters",
@@ -512,7 +514,10 @@ std::shared_ptr<Statement> Parser::parseIdentifier() {
                     errorSpanAtCurrentToken()
                 );
             });
-            specializeIfGenericType(nextMember);   // `L.List<int>.new()` -> member `List_i32`
+            // `M.Pair<int>(3, 4)` -> member `Pair_i32` called with (3, 4), the same shape as `M.Circle(2.0)`.
+            // Only for capitalised names (types): `M.f<int>(x)` keeps the generic-call path below.
+            const bool typeLikeName = !nextMember.empty() && nextMember[0] >= 'A' && nextMember[0] <= 'Z';
+            specializeIfGenericType(nextMember, typeLikeName);   // `L.List<int>.new()` -> member `List_i32`
             
             auto memberAccess = std::make_shared<MemberAccess>(expr, nextMember);
             memberAccess->setPosition(currentStartToken, previousToken);

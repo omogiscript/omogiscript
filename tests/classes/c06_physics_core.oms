@@ -1,0 +1,89 @@
+// What a physics engine leans on: Vec2 operators, rigid bodies as classes, pluggable force classes.
+module Test = import "standard/1/Test.oms";
+
+function near(a: double, b: double, tol: double) => bool {
+    let d: double = a - b;
+    if (d < 0.0) { d = -d; }
+    return d < tol;
+}
+
+struct Vec2 {
+    x: double;
+    y: double;
+    constructor(x: double, y: double) { this.x = x; this.y = y; }
+    can + (o: Vec2) => Vec2 { return Vec2(this.x + o.x, this.y + o.y); }
+    can - (o: Vec2) => Vec2 { return Vec2(this.x - o.x, this.y - o.y); }
+    can * (s: double) => Vec2 { return Vec2(this.x * s, this.y * s); }
+    dot(o: Vec2) => double { return this.x * o.x + this.y * o.y; }
+    len2() => double { return this.x * this.x + this.y * this.y; }
+}
+
+class RigidBody {
+    public pos: Vec2;
+    public vel: Vec2;
+    public force: Vec2;
+    public invMass: double;
+    public constructor(mass: double, p: Vec2) {
+        this.pos = p;
+        this.vel = Vec2(0.0, 0.0);
+        this.force = Vec2(0.0, 0.0);
+        this.invMass = 1.0 / mass;
+    }
+    public addForce(f: Vec2) => void { this.force = this.force + f; }
+    public integrate(dt: double) => void {                   // semi-implicit Euler
+        this.vel = this.vel + this.force * (dt * this.invMass);
+        this.pos = this.pos + this.vel * dt;
+        this.force = Vec2(0.0, 0.0);
+    }
+}
+
+abstract class ForceField {
+    public abstract at(b: RigidBody*) => Vec2;
+}
+
+class Gravity : ForceField {
+    public g: double = -10.0;
+    public override at(b: RigidBody*) => Vec2 { return Vec2(0.0, this.g / b.invMass); }   // F = m g
+}
+
+class LinearDrag : ForceField {
+    public k: double = 2.0;
+    public override at(b: RigidBody*) => Vec2 { return b.vel * (-this.k); }
+}
+
+function main() => int {
+    let a = Vec2(1.0, 2.0);
+    let b = Vec2(3.0, -1.0);
+    let s = a + b;
+    let t = a - b;
+    let u = a * 2.0;
+    Test.check(near(s.x, 4.0, 0.000001) && near(s.y, 1.0, 0.000001), "c06", "Vec2 +");
+    Test.check(near(t.x, -2.0, 0.000001) && near(t.y, 3.0, 0.000001), "c06", "Vec2 -");
+    Test.check(near(u.x, 2.0, 0.000001) && near(u.y, 4.0, 0.000001), "c06", "Vec2 * scalar");
+    Test.check(near(a.dot(b), 1.0, 0.000001), "c06", "Vec2 dot");
+
+    // free fall: 1000 steps of 1 ms, semi-implicit Euler => y = -5.005, vy = -10
+    let body = RigidBody(2.0, Vec2(0.0, 0.0));
+    let grav = Gravity();
+    let field: ForceField* = &grav;
+    for (let i: int = 0; i < 1000; i = i + 1) {
+        body.addForce(field.at(&body));
+        body.integrate(0.001);
+    }
+    Test.check(near(body.pos.y, -5.005, 0.000001), "c06", "free-fall position");
+    Test.check(near(body.vel.y, -10.0, 0.000001), "c06", "free-fall velocity");
+    Test.check(near(body.pos.x, 0.0, 0.000001), "c06", "no sideways drift");
+
+    // drag drives a moving body toward rest
+    let m = RigidBody(1.0, Vec2(0.0, 0.0));
+    m.vel = Vec2(10.0, 0.0);
+    let drag = LinearDrag();
+    let f2: ForceField* = &drag;
+    for (let i: int = 0; i < 5000; i = i + 1) {
+        m.addForce(f2.at(&m));
+        m.integrate(0.001);
+    }
+    Test.check(m.vel.x < 0.01 && m.vel.x > 0.0, "c06", "drag decays velocity");
+
+    return Test.summary();
+}

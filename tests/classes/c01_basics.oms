@@ -1,0 +1,52 @@
+// Classes: fields, defaults, constructors, methods, new/delete, chaining.
+module Test = import "standard/1/Test.oms";
+
+function near(a: double, b: double) => bool {
+    let d: double = a - b;
+    if (d < 0.0) { d = -d; }
+    return d < 0.000001;
+}
+
+class Body {
+    public mass: double = 1.0;
+    public x: double;
+    public v: double;
+    public constructor(m: double) { this.mass = m; this.x = 0.0; this.v = 0.0; }
+    public step(dt: double) => void { this.x = this.x + this.v * dt; }
+    public kinetic() => double { return 0.5 * this.mass * this.v * this.v; }
+    public setV(v: double) => Body* { this.v = v; return this; }
+}
+
+class Cfg {
+    public a: int = 7;
+    public g: double = 9.81;
+}
+
+function main() => int {
+    let b = Body(2.0);
+    b.v = 3.0;
+    b.step(0.5);
+    Test.check(near(b.x, 1.5), "c01", "method updates field");
+    Test.check(near(b.kinetic(), 9.0), "c01", "method returns double");
+
+    let p: Body* = new Body(4.0);
+    p.v = 2.0;
+    p.step(0.25);
+    Test.check(near(p.x, 0.5), "c01", "new + method through pointer");
+    Test.check(near(p.kinetic(), 8.0), "c01", "kinetic via pointer");
+    delete p;
+
+    let c: Cfg;
+    Test.check(c.a == 7, "c01", "field default int");
+    Test.check(near(c.g, 9.81), "c01", "field default double");
+
+    let d = Cfg { a: 3 };
+    Test.check(d.a == 3, "c01", "class literal sets field");
+    Test.check(near(d.g, 9.81), "c01", "class literal keeps other default");
+
+    let e = Body(1.0);
+    e.setV(2.0).setV(5.0);
+    Test.check(near(e.v, 5.0), "c01", "method chaining through this");
+
+    return Test.summary();
+}

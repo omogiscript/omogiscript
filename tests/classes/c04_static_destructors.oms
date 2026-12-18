@@ -1,0 +1,48 @@
+// Static members, destructor order, virtual destructors.
+// Uses only the bare static name inside class bodies; the qualified and global forms have their own tests (c10-c12).
+module Test = import "standard/1/Test.oms";
+
+class Tracked {
+    public id: int;
+    public static live: int = 0;
+    public static order: i64 = 0;
+    public static twice(x: int) => int { return x * 2; }
+    public constructor(id: int) { this.id = id; live = live + 1; }
+    public ~destructor() { live = live - 1; order = order * 10 + (this.id as i64); }
+}
+
+class Base {
+    public static log: i64 = 0;
+    public virtual ~destructor() { log = log * 10 + 1; }
+}
+
+class Der : Base {
+    public ~destructor() { log = log * 10 + 2; }
+}
+
+function main() => int {
+    Test.check(Tracked.live == 0, "c04", "static starts at 0");
+    Test.check(Tracked.twice(21) == 42, "c04", "static method");
+
+    {
+        let a = Tracked(1);
+        let b = Tracked(2);
+        Test.check(Tracked.live == 2, "c04", "static counts live objects");
+        Test.check(a.live == 2, "c04", "static readable through an instance");
+    }
+    Test.eqI64(Tracked.live as i64, 0, "c04", "all destroyed at scope exit");
+    Test.eqI64(Tracked.order, 21, "c04", "reverse destruction order");
+
+    Tracked.order = 0;
+    let p: Tracked* = new Tracked(7);
+    Test.check(Tracked.live == 1, "c04", "new counts");
+    delete p;
+    Test.check(Tracked.live == 0, "c04", "delete runs destructor");
+    Test.eqI64(Tracked.order, 7, "c04", "destructor ran once");
+
+    let q: Base* = new Der();
+    delete q;
+    Test.eqI64(Base.log, 21, "c04", "virtual destructor: derived then base");
+
+    return Test.summary();
+}

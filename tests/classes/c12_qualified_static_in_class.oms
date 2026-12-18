@@ -1,0 +1,15 @@
+// Class.field written inside the class's own methods (the guide says this form is allowed).
+module Test = import "standard/1/Test.oms";
+
+class Counter {
+    public static n: int = 0;
+    public bump() => void { Counter.n = Counter.n + 1; }
+}
+
+function main() => int {
+    let c = Counter();
+    c.bump();
+    c.bump();
+    Test.check(Counter.n == 2, "c12", "Counter.n inside a method");
+    return Test.summary();
+}

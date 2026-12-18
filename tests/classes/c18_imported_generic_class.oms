@@ -1,0 +1,9 @@
+// A generic class from another module.
+module Test = import "standard/1/Test.oms";
+module M = import "shapes_mod.oms";
+
+function main() => int {
+    let pr = M.Pair<int>(3, 4);
+    Test.check(pr.sum() == 7, "c18", "M.Pair<int>.sum()");
+    return Test.summary();
+}

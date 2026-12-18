@@ -1,0 +1,10 @@
+// DOCUMENTED (guide 16, S04c): `let o: int? = null;` types `o` as Int32, so it converts to int without an unwrap.
+// As documented this compiles and x is 0. If it stops compiling, or o becomes a real int?, the defect is fixed.
+module Test = import "standard/1/Test.oms";
+
+function main() => int {
+    let o: int? = null;
+    let x: int = o;
+    Test.check(x == 0, "p09", "null int? read as the int 0");
+    return Test.summary();
+}

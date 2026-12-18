@@ -1,0 +1,12 @@
+// A char* variable + a String used to fail; it now compiles. Check the result.
+module Test = import "standard/1/Test.oms";
+module Str = import "standard/1/String.oms";
+
+function main() => int {
+    let p: char* = "xy";
+    let a: Str.String;
+    a.set("ab");
+    let r = p + a;
+    Test.check(r == "xyab", "p22", "char* + String");
+    return Test.summary();
+}

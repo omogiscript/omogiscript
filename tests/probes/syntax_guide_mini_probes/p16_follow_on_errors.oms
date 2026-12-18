@@ -1,0 +1,7 @@
+// DOCUMENTED (guide 16): after the first error, follow-on errors appear. One bad argument, expect 2 or more errors.
+function add(a: int, b: int) => int { return a + b; }
+
+function main() => int {
+    let r: int = add(1, nope);
+    return r;
+}

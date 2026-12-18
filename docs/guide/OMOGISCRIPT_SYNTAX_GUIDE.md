@@ -1,7 +1,7 @@
 <!-- OMOGISCRIPT_SYNTAX_GUIDE.md -->
-# OmogiScript syntax guide (v0, compact; syntax frozen, compiler in beta)
+# OmogiScript syntax guide (v0, compact; stable syntax, compiler in beta)
 
-Status (2026-12-15: `List<T>` of structs with array or `List<char>` members verified 12 of 12, see §12; 2026-12-13; audited against the source on this date, engine not rebuilt or run; build output layout, `os pkg gitignore` and the Android APK path updated 2026-12-15 from the source, not run): compiler patches 1-23 verified; interfaces and `can as` (v1) verified on the 77 `conv` probes (JIT and AOT); everything here needs an engine rebuilt with the latest patches. The `safe` feature is partly built (§18). History is in `CHANGELOG.md`; bugs with repros are in `OMOGISCRIPT_BUGS_AND_LIMITATIONS.md` (BUG-/LIM- ids). Regression suite `run_regressions.ps1` last recorded 47 of 47 probes behaving as expected before the class work (§7); the author reported it OK on 2026-12-09 after the interface work (count not recorded).
+Status (2026-12-19): stable syntax, compiler in beta; the `safe` feature is partly built (§18). History is in `CHANGELOG.md`; bugs with repros are in `OMOGISCRIPT_BUGS_AND_LIMITATIONS.md`.
 
 Version: 0.0.1 (README, `Engine::VERSION` and the installer scripts agree as of 2026-12-13). Missing files [code]: `OMOGISCRIPT_OPEN_PROBES.md` and `run_regressions.ps1` are cited in this guide but are not in the repository, so `P<n>` ids cannot currently be looked up.
 
@@ -9,7 +9,7 @@ Packages: the package manager (`os pkg`, §19) is described from the author's `P
 
 **This file holds only what is verified or stated by the author.** Anything unverified lives in `OMOGISCRIPT_OPEN_PROBES.md` under a `P<n>` id; this guide points to it where it matters. Do not depend on a `P<n>` item until its probe has a recorded result. Safety work in progress (plan, open decisions, next steps) lives in `OMOGISCRIPT_SAFETY_CONTEXT.txt`, which points back to this guide for verified behaviour; probe ids `sNN` (e.g. `S04g`, `s15b`) are safety probes recorded there.
 
-Syntax is frozen: only new features and edge-case fixes, no breaking changes [author]. Class work (§7) is built [test, P25]. Interfaces and `can as` (v1) are built [test, conv probes, JIT and AOT] (§7).
+Stable syntax: only new features and edge-case fixes, no breaking changes [author]. Classes (§7) and interfaces with `can as` (v1, §7) are built.
 
 ## 0. What OmogiScript is
 
@@ -23,7 +23,7 @@ One language, one toolchain, from a script to bare metal:
 - **Speed** [author; Nov 2026 run, i7-1165G7, Windows 10]: geomean slowdown vs C is 1.20x (AOT) and 1.21x (JIT); Rust is 1.21x in the same run. Treat OmogiScript as comparable to Rust on this suite, not faster. Beats Rust on nbody and spectral; sieve and fannkuch are faster than C. `trees` is slower than the GC languages (malloc/free, expected). An earlier run also listed Go 1.28x, Java 1.16x, .NET 1.18x, Node 1.85x; its setup was not recorded (P1). Weak case: `fib` (call-heavy recursion) at about 2.2-2.45x C. Harness: `benchmarks/`, run `run_bench.ps1` (§12). Do not quote these figures without the setup.
 - Syntax is close to C++ and JavaScript, with C-like semantics: explicit types, pointers, manual memory with `defer`, `arena` and destructors.
 
-Not production-stable: narrowing wraps with a warning (§4), classes are being finished (§7), and several gaps below are open. Windows is the primary tested platform.
+Compiler in beta; the gaps in §16 are open. Windows is the primary tested platform; `Console`, `Core`, `Thread` and `Canvas` are also tested on Linux and Android [author, 2026-12-19]. The rest of the standard library is not (§16).
 
 ## Start here
 
@@ -108,7 +108,7 @@ function main() => int { return 0; }               // optional; runs automatical
 ```
 import "x.oms" as X;   import { foo, bar as baz } from "x.oms";   import * from "x.oms";   // * flattens
 ```
-- **Path resolution** [code: `ModuleResolver.cpp`, `ModuleAndImportStatements.cpp`; not run. BUG-014 probes X01-X05 for both forms matched]. `import "x.oms"` tries, in order: the path as given (relative to the launch folder; skipped for files inside a package), then the importing file's folder, then each parent folder of it (stopping at the package root inside a package). A path with no extension also tries `.oms`. First hit wins, so a file in the launch folder shadows one next to the importer. `include "x.oms"` tries the path as given, then the importing file's folder; it does not walk up. `standard/...` and `std/...` resolve under the toolchain root. Package imports are the exception: a bare name or `"owner/repo"` resolves through `omogi.json` (§19).
+- **Path resolution** [code: `ModuleResolver.cpp`, `ModuleAndImportStatements.cpp`; not run]. `import "x.oms"` tries, in order: the path as given (relative to the launch folder; skipped for files inside a package), then the importing file's folder, then each parent folder of it (stopping at the package root inside a package). A path with no extension also tries `.oms`. First hit wins, so a file in the launch folder shadows one next to the importer. `include "x.oms"` tries the path as given, then the importing file's folder; it does not walk up. `standard/...` and `std/...` resolve under the toolchain root. Package imports are the exception: a bare name or `"owner/repo"` resolves through `omogi.json` (§19).
 - Use string paths. Dotted `import std.console;` means the literal path "std.console". A bare `import json` is the package form [author] (§19); how it is told apart from a literal path is P26. `import "*.h"` alone silently becomes `include`; add `as` or a list to force an import.
 - Inside `module {}` bodies use `module X = import "..."` (plain `import` there: P5). Members may take `public`/`private`.
 - Package imports [author, P26]: `module Json = import "json";` (preferred), `import json`, or `module A = import "alice/chemistry";` when two packages share a name (§19).
@@ -116,11 +116,11 @@ import "x.oms" as X;   import { foo, bar as baz } from "x.oms";   import * from 
 
 ## 4. Types
 
-> **Literal and narrowing conversions wrap, and warn** [test; BUG-004/005/007]. The value is truncated as in C; the compiler prints a warning with file, line and a caret. Do not rely on wrapping. Declare narrow types with in-range values and cast explicitly when narrowing. Inside a `safe` region the covered cases are errors (§18); elsewhere they stay warnings (final policy outside `safe` undecided [author]).
+> **Literal and narrowing conversions wrap, and warn** [test]. The value is truncated as in C; the compiler prints a warning with file, line and a caret, and does not block the code. Do not rely on wrapping. Declare narrow types with in-range values and cast explicitly when narrowing. Inside a `safe` region and in safety mode (`--safety-check`, §18) the covered cases are errors.
 > - Out-of-range literals wrap: `i8` 200 gives -56, `u8` 300 gives 44, `i16` 40000 gives -25536, `u32` 5000000000 gives 705032704, `let x: i8 = 100 + 100` gives -56. Warning text [test]: `Integer literal 300 does not fit in 'UInt8' (range 0 to 255); it wraps to 44`. Confirmed to warn: `let x: u8 = 300` and `let c: i8 = 200`; other contexts (parameter, return, field, array element, ternary, hex, folded sum) wrap and are expected to warn (P6).
 > - Implicit narrowing of variables compiles, warns and truncates [test for `i64` to `i32`]: `Implicit narrowing of 'n' from 'Int64' to 'Int32' may lose data; write 'as Int32' if this is intended`. Also truncating: `double` to `float`, `u32` to `int`, float variable to `int` (3.7 gives 3), `int` 300 to `u8` gives 44 (warning text for these: P6).
 > - Only a float LITERAL into an `int` is an error (`The specified type is 'Int32' but value is a float`).
-> - `char` from an int LITERAL is treated as a code point and only the first UTF-8 byte is kept (`let c: char = 233` gives -61 [test]; BUG-007, undecided). From an int variable it truncates to 8 bits. Keep `char` literals in 0..127. `'A'` gives 65 and `let e: u8 = 233` gives 233.
+> - An int converts to `char` and a `char` to an int [author]. For text keep `char` values in 0..127. `'A'` gives 65 and `let e: u8 = 233` gives 233.
 
 - Ints: `int`=`i32`, `i8 i16 i64 i128 i256 i512 i1024`, `bigint`; unsigned `uint`=`u32`, `u8 u16 u64 u128..u1024`, `usize`=`size_t`.
 - Floats: `half f16`, `float f32`, `double f64`, `f80`, `f128`. Other: `bool void char char16 char32`.
@@ -213,7 +213,6 @@ intrinsic fn rsqrt(x: f32) => f32 { }
 - `<T extends ...>` goes **after** the function name. Multiple constrained params give a cartesian product. If any param is unconstrained, constraints are not enforced and instantiation is lazy. Uncalled generics are not type-checked.
 - Named args: `f(name: "x", count: 3)`; no positional after named; variadics cannot be named.
 - **Overloads** pick by param types: exact (`int`≡`i32`) beats compatible (widening, decay, nullptr, `T` to `T?`) beats coerced. Ties go to the caller's module, then first-registered. A typed variable matches exactly; a bare literal `show(5)` ties `int` and `i64` and picks `int`. Ranking is skipped with named args.
-  - **[bug] BUG-012** Return-type-only overloads are accepted: the LAST declared wins and the target type is ignored. Do not write them.
 - Function pointers: pass by name (the target `fn` type picks the overload); call via `arr[i](v)`, `p.fn(v)`, `(*fp)(v)`. Tables work as global, local, struct field and paren form. Module-qualified functions work as values (`apply(M.twice, 4)`). As an HTTP handler or with an overloaded name, use a local wrapper (P10).
 - **Lambdas** [test]:
   - Keyword form: `let add = function(x: int) => int { return x + 1; };` (needs `function` or `fn`, an explicit `=> R` and a `{ }` body).
@@ -274,10 +273,10 @@ let arr: Res* = new Res[2]("z");  delete[] arr;
 - Generic: `struct Box<T>`, `class Box<T> : Parent<T>`. Generic methods: `name<F>(v: T, x: F) => F`.
   - **Generic classes** [test, P25, 2026-12-08]: `class Box<T> { public v: T; public constructor(x: T) { this.v = x; } }`. Create with `Box<int>(3)` or `new Box<int>(3)` (`delete p;` works), nest as `Box<Box<int>>(Box<int>(4))`. A class may be generic with a plain base (`class D<T> : Animal`), non-generic with a generic base (`class E : Parent<int>`), or generic with a generic base (`class Child<T> : Parent<T>`, parent instantiated with the same arguments); virtual calls and overrides work through all three. Each distinct argument list is a separate instance (`Box_i32`).
   - **Generic class gaps**: a dotted generic base (`M.Parent<T>`) and several bases are not supported; pointer type arguments (`Box<int*>`) are not read in a call spelling; `Pair<int, int>()` with several arguments and static fields of a generic class are untested.
+  - **Classes from imported modules** [test, c09 c13 c16-c20, 2026-12-19]: with `module M = import "file.oms";` a class is used as `M.Circle(2.0)` or `new M.Circle(1.0)` (`delete p;` works), `M.Shape*` is a valid base-pointer type, and a virtual call through it runs the override. An imported class may be a base class. A generic class is instantiated from outside the module as `M.Pair<int>(3, 4)` or `new M.Pair<int>(3, 4)`, or declared as `M.Pair<int>`; the instance is created in the importing program on first use (`M.Pair_i32`) and its methods work (`pr.sum()`). A dotted generic base (`M.Parent<T>`) is still unsupported (see Generic class gaps).
 - **Struct vs class** [author]: only `class` has inheritance and access modifiers (`public private protected static const constexpr mutable thread_local extern virtual override final inline noexcept explicit = default` parse [parser]). A `struct` is a simple class with all-public members; `struct D : Base` and a modifier on a struct member are errors on purpose, not bugs. `class` members default private.
 - Class constructors, `new C()` and class literals `C { n: 1 }` work. Write `this.n` inside a class constructor (a bare field name is `not declared in scope`). `constructor() = default;` and `destructor() = default;` parse; `= delete` is a syntax error until P17 is probed.
-- BUG-011 (fixed, patch 23 [test]): `let x: T;` applies field defaults for a class and for a struct with a constructor.
-- **Inheritance** [test, probes P25, 2026-12-08]: single inheritance only, `class D : B { }`. BUG-010 (a class did not inherit base members, `d.n` gave `Type 'D' has no member 'n'`) is fixed by this work.
+- **Inheritance** [test, probes P25, 2026-12-08]: single inheritance only, `class D : B { }`.
   - Layout: the base is embedded as element 0 (`__base`), so a `D*` converts to `B*` implicitly with the same address. Members are found on the class first, then up the base chain; methods resolve by overload, own class first.
   - Constructors: a derived constructor calls the base constructor first (default ctor implicitly). An explicit parent call passes arguments to the base ctor. Destructors run derived first, then the embedded base.
   - Access: members are `private` unless marked `public`, `private` or `protected`. `protected` through a base pointer is deliberately not enforced.
@@ -314,14 +313,13 @@ class Counter {
     - brace literals and the implicit base ctor call;
     - function-pointer fields called as methods (unchecked);
     - destruction order of top-level objects at program end: verified under the JIT with no `main`; with `main` and under AOT not yet run;
-    - classes in imported modules (vtables, generics across modules).
 - `trait` does not parse today [test]; use `interface`. Smart pointer library types are planned, not built.
 
 **Operator overloading**: `can <op> (params) => ret { }` inside the struct or free-form (`Num can * (o: Num*) => int {}`; for generics spell `T` as declared). Ops: `+ - * / %` `== != < > <= >=` `& | ^ << >>` `! ~` `++ --` `+= -= *= /= %=` `[]` `[]=`. `!=` derives from `==`; unary vs binary is by param count. Pass operands as pointers (`a + &b`). `can []= (i: int, v: int)` supports `a[i] += v`. `a + b` with `b` a value needs a by-value overload `can + (o: T)`; with only `T*` overloads write `a + &b`.
 
 ### Interfaces and `can as` (v1 built 2026-12-09 [author]; verified by `conv` probes, JIT and AOT)
 
-Two additions to the `can` family, additive to the frozen syntax (§0). Probe ids (`c`, `e`, `i`, `f`, `g`, `h`, `j`, `m`, `n`) are in `tests\probes\conv`. A beginner's walkthrough is in `OMOGISCRIPT_INTERFACES_AND_CAN_AS_GUIDE.md`.
+Two additions to the `can` family, additive to the stable syntax (§0). Probe ids (`c`, `e`, `i`, `f`, `g`, `h`, `j`, `m`, `n`) are in `tests\probes\conv`. A beginner's walkthrough is in `OMOGISCRIPT_INTERFACES_AND_CAN_AS_GUIDE.md`.
 
 **`can as T`: user-defined conversion** [test, c01-c10, e01-e06]
 ```
@@ -379,6 +377,8 @@ s.cstr(); s.len; s.set("x"); s.clear(); s.truncate(n); s.startsWith(..); s.endsW
 More [author]: `toInt([fallback]) toLong toDouble parseInt(&v) parseDouble(&v) isInt isNumber trim toUpper toLower replace indexOf contains substr equalsIgnoreCase isEmpty copy() clone(&out)`, `s as i32`. Never assign a `String` with `=`. `+` returns a new String [test]: `s + "x"`, `s + t`, `"x" + s`. For 3 or more parts with no literal, or any number, use a template.
 
 ## 10. Console (`module Console = import "standard/1/Console.oms"`)
+
+`Console` and `Core` are tested on Windows, Linux and Android [author, 2026-12-19]. On Android output goes to logcat (§3).
 
 ```
 Console.println(x) / print(x) / log(x)   // char*, ints, f32/f64, bool, char, Str.String* (&s) or Str.String by value; println() = empty line
@@ -465,7 +465,7 @@ Import pattern: `module X = import "standard/1/<File>.oms";` then `X.Type`, `X.f
 - **List<T>**: `free()` releases the buffer, not element contents. Verified by `risk_list_struct.oms` (12 of 12 checks pass, 2026-12-15, author-run [test]; JIT assumed, AOT not recorded):
   - API used: `push(v)`, `len` (a field, cast `lines.len as i64` or `as int` for arithmetic), `ptr(i as u64)` (index is `u64`; returns `T*`, edit elements in place through it), `at(i)`, `insert(i, v)`, `removeAt(i)`, `free()`.
   - Elements that are structs with a fixed array member (`text: char[64]`) survive repeated growth (200 pushes), `insert` in the middle and `removeAt` with contents intact and the tail shifted correctly. `let copy = lines;` for such a list gives an independent buffer.
-  - Elements that own a `List<char>` survive growth of the OUTER list: the inner buffer pointers stay valid because the structs are moved bitwise. This is safe only because the element was pushed EMPTY (no buffer yet) and filled in place through `ptr()`. Pushing an element whose inner list already has a buffer copies the struct bitwise (two owners), and `let copy = lines;` of an owning list shares the inner lists (§16).
+  - Elements that own a `List<char>` survive growth of the OUTER list: the inner buffer pointers stay valid because the structs are moved bitwise. Fill such an element in place through `ptr()`.
   - `List` never destroys elements: loop and call `.free()` on each inner list before freeing the outer list. `insert` of an empty element and `removeAt` of it leak nothing.
   - Test helpers (`standard/1/Test.oms`, as used by the probe): `Test.check(ok: bool, suite, name)`, `Test.eqI64(a: i64, b: i64, suite, name)` (cast both sides to `i64`), `Test.summary() => int` (return it from `main` as the exit code).
 - **Thread**: entry must be `fn(void*) => u32` (local function). `Mutex` needs `init()` before use and `free()` after.
@@ -555,34 +555,26 @@ let w: u64 = asm { code: "mov $0, cr3"; out r: u64; };
 ## 15. Checks and caveats
 
 - Uncalled non-generic functions and methods are type-checked; uncalled generics are not (lazy instantiation) [test]. Decided but not implemented [author]: uncalled functions will stop being checked, so do not rely on this (P23).
-- `include` vs `import` path handling is not a bug (BUG-014 closed); import rules are in §3.
 - `new T(arg)` without a constructor initialises fields.
 - In PowerShell test runners, `RemoteException` is just PowerShell wrapping stderr, not a crash.
 - Probes that print need `module Console = import "standard/1/Console.oms";`.
 
 **Proven working: Game Boy core** (`examples/programs/gb/gb.oms`, `test_gb.oms` passes: loadRom, LD/LDH/ADD/CALL/RET, serial capture, frame loop reaching VBlank). It relies on: global fixed storage `let ROM: u8[2097152];` and `let HEXD: char* = "...";`; one struct with ~70 scalar fields and ~70 methods calling each other as `this.m(..)`; `let gb: Mod.GameBoy;` default-constructing from another file; `switch (int)` with hex cases; ternaries in bit expressions; `x as u8`; `!(a && b)`; `~`; `i64` fields; `char*` `==`. `import "gb.oms"` resolves from the launch folder first, then from the importing file's folder (§3).
 
-**Showcase** [author-reported, not reproduced here]: a grep clone; a browser that renders the godotengine.org homepage and runs some JS and extensive CSS through the CSS-based UI library; emulators (GB, GBC, GBA, PS1, N64); a UEFI "OS" with mouse, GUI, terminal, text editor, file explorer and window management (kernel work in progress). Only the Game Boy core above is reproduced and documented; the other projects should get entries like it (P22 covers recording how each avoids unbuilt features).
+**Showcase** [author]: all of these run. In the engine repository: a grep clone and a browser (renders the godotengine.org homepage and runs some JS and extensive CSS through the CSS-based UI library) under `examples/programs/`, and the UEFI "OS" (mouse, GUI, terminal, text editor, file explorer, window management) under `examples/systems/`. Emulators (GB, GBC, GBA, PS1, N64) also run; the Game Boy core above (`examples/programs/gb/`) is the one documented here in detail. `omogiscript/cerqts` on GitHub also runs on Android and is documented in its own repository.
 
 ## 16. Known bugs and gaps
 
-Bugs (details in `OMOGISCRIPT_BUGS_AND_LIMITATIONS.md`):
-- BUG-004/005: out-of-range literals and implicit narrowing WARN but still wrap (error vs warning undecided).
-- BUG-007: int literal into `char` keeps only the first UTF-8 byte (undecided).
-- BUG-010 (fixed [test, P25]): classes did not inherit base members. What is built and what remains is in §7.
-- BUG-012: return-only overloads accepted.
+Open limits and defects (details in `OMOGISCRIPT_BUGS_AND_LIMITATIONS.md`):
 - Open safety-related defects (no BUG ids yet; tracked in `OMOGISCRIPT_SAFETY_CONTEXT.txt`): `let o: int? = null;` types `o` as `Int32` [test, S04c]; `.value` on an empty `T?` returns 0 silently [test, S04g]; no escape check for pointers to locals (§4, S10); constant UB folds silently outside `safe` (§4, S08).
 - Interface diagnostics (no BUG ids yet): literal `%s` in the "Type mismatch" help text; follow-on errors after the first error (§7).
 - AOT exit codes (`main`'s return value, an uncaught throw) are not probed yet; under the JIT both reach the exit code (§5).
-- Linux [author, release handoff 2026-12-13]: `standard/1/c/console.oms` calls the Windows `__acrt_iob_func`, so Console (and anything that imports `Core`) fails on Linux today; `standard/1/platform/linux/console.oms` exists but is not picked up. Time, OS, Net, dialogs, Canvas and most native-library wrappers are Windows-only until Linux bindings are added under `platform/linux/`.
-- Owning values [author, release handoff 2026-12-13]: `let other = bag;` for a struct that holds a `List` shares the inner list (double free; generated copy constructors are not built); overwriting an owning field or element leaks the old value; `List<T>` does not destroy or deep-copy owning elements; a global initialised from another list is not copied.
+- Linux and Android [author, 2026-12-19]: `Console`, `Core`, `Thread` and `Canvas` work and are tested on both. Time, OS, Net, dialogs and most native-library wrappers are still Windows-only [author, release handoff 2026-12-13, not re-checked] until Linux bindings are added under `platform/linux/`.
 
 **In progress [author]** (these are being worked on; use the workaround meanwhile, and do not report them as new bugs):
 - Templates: `` `...` `` and every `"text" + x` work. A template stored with `let` or returned is now a heap block of exact size (no cut-off, no overwrite, never freed; §4). One used inline still lives in one of 8 rotating 512-byte buffers (longer text is cut off, and the result is overwritten after a few more templates). Workaround: print it at once, store it with `let`, or copy it into a `Str.String`. Planned: a stored template becomes an owned `String`.
 - Error messages: the first error is correct. Follow-on errors (`Argument count mismatch`, `Failed to generate code for argument`; 107 from three bad lines once) and the spelling `* Char` / `Int64` (source spelling is `char*` / `i64`) are known; the help text ``value.to_* Char()`` names a method that does not exist. Read the first error only. Planned: no follow-on errors for an argument that already failed; source spelling.
 - Text joining: `a + b`, `s + "x"`, `"x" + s` and `"a" + x + "b"` work. Not yet: `a + b + c` of three Strings with no literal (a method or operator cannot be called on a temporary, `Cannot take a reference to expression: Call`), a `char*` variable `+` a `String`, `"x" + 1.5` and `"ok: " + true` (these, and `"n = " + 5`, are now a compile error with a hint). Workaround: a template (`` `${a}${b}${c}` ``).
-
-Fixed (kept for reference): BUG-001, 002, 003, 006, 008, 009, 011, 013, 015.
 
 **Not yet built (packages, §19)**: `devDependencies` are read but not resolved; no sources other than GitHub tags, `--url` archives and local folders (no central registry, no plain `git` URLs); no solver across packages (you pick each of your own dependencies' versions, and a package sees only its own direct dependencies); no per-platform native manifest or build step; Git LFS files are not downloaded.
 

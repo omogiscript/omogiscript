@@ -1,0 +1,4 @@
+// `main`'s return value is the process exit code (JIT documented; AOT not probed before). Expected exit code: 7.
+function main() => int {
+    return 7;
+}

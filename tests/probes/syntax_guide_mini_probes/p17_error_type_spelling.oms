@@ -1,0 +1,5 @@
+// DOCUMENTED (guide 16): messages spell types as `Int64` / `* Char`, not the source spelling `i64` / `char*`.
+function main() => int {
+    let n: i64 = "abc";
+    return 0;
+}

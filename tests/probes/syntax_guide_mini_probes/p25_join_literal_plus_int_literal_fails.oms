@@ -1,0 +1,13 @@
+// NEGATIVE probe: "n = " + 5 is a compile error with a hint (documented). Must fail to compile.
+module Str = import "standard/1/String.oms";
+
+function main() => int {
+    let a: Str.String;
+    a.set("ab");
+    let b: Str.String;
+    b.set("cd");
+    let c: Str.String;
+    c.set("ef");
+    let r = "n = " + 5;
+    return 0;
+}

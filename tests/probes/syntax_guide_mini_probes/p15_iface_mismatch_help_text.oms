@@ -1,0 +1,10 @@
+// DOCUMENTED (guide 7 and 16): the interface "Type mismatch" help text prints a literal `%s`.
+// Must fail to compile; the runner looks for a literal %s in the output.
+interface Shape { area() => i64; }
+class Plain { public r: i64; }
+
+function main() => int {
+    let p: Plain;
+    let s: Shape* = &p;
+    return 0;
+}

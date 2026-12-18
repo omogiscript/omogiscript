@@ -1,0 +1,13 @@
+// NEGATIVE probe: a + b + c of three Strings with no literal is not supported (documented). Must fail to compile.
+module Str = import "standard/1/String.oms";
+
+function main() => int {
+    let a: Str.String;
+    a.set("ab");
+    let b: Str.String;
+    b.set("cd");
+    let c: Str.String;
+    c.set("ef");
+    let r = a + b + c;
+    return 0;
+}

@@ -1,0 +1,11 @@
+// DOCUMENTED (guide 16, S04g): `.value` on an empty T? returns 0 silently (no error, no trap).
+module Test = import "standard/1/Test.oms";
+
+function none() => int? { return null; }
+
+function main() => int {
+    let e = none();
+    Test.check(e == null, "p10", "none() is empty");
+    Test.check(e.value == 0, "p10", ".value of an empty int? is 0");
+    return Test.summary();
+}

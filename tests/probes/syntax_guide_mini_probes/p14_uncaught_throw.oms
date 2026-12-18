@@ -1,0 +1,5 @@
+// An uncaught throw ends with exit code 1 and "uncaught exception" on stderr (JIT documented; AOT not probed before).
+function main() => int {
+    throw "boom";
+    return 0;
+}

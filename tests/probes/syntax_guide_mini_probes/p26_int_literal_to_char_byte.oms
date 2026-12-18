@@ -1,0 +1,14 @@
+// An int literal into an 8-bit char is a raw byte (low 8 bits), like u8/i8. Before the fix 233 gave 0xC3 (-61).
+module Test = import "standard/1/Test.oms";
+
+function main() => int {
+    let a: char = 233;
+    Test.check(((a as int) & 255) == 233, "p26", "char 233 keeps the byte 0xE9");
+    let b: char = 200;
+    Test.check(((b as int) & 255) == 200, "p26", "char 200 keeps the byte 0xC8");
+    let c: char = 65;
+    Test.check(((c as int) & 255) == 65, "p26", "char 65 is still 'A'");
+    let d: char = 127;
+    Test.check(((d as int) & 255) == 127, "p26", "char 127 is unchanged");
+    return Test.summary();
+}

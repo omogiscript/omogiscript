@@ -1,0 +1,18 @@
+// DOCUMENTED (guide 16): these text joins work.
+module Test = import "standard/1/Test.oms";
+module Str = import "standard/1/String.oms";
+
+function main() => int {
+    let a: Str.String;
+    a.set("ab");
+    let b: Str.String;
+    b.set("cd");
+
+    let r1 = a + b;
+    Test.check(r1 == "abcd", "p20", "String + String");
+    let r2 = a + "x";
+    Test.check(r2 == "abx", "p20", "String + literal");
+    let r3 = "x" + a;
+    Test.check(r3 == "xab", "p20", "literal + String");
+    return Test.summary();
+}

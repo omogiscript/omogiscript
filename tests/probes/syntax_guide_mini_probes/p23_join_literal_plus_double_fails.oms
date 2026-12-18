@@ -1,0 +1,13 @@
+// NEGATIVE probe: "x" + 1.5 is a compile error (documented). Must fail to compile.
+module Str = import "standard/1/String.oms";
+
+function main() => int {
+    let a: Str.String;
+    a.set("ab");
+    let b: Str.String;
+    b.set("cd");
+    let c: Str.String;
+    c.set("ef");
+    let r = "x" + 1.5;
+    return 0;
+}

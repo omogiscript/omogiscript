@@ -1,0 +1,13 @@
+// DOCUMENTED (guide 4, S10): returning the address of a local compiles. The pointer is NOT dereferenced here.
+module Test = import "standard/1/Test.oms";
+
+function bad() => int* {
+    let x: int = 5;
+    return &x;
+}
+
+function main() => int {
+    let p: int* = bad();
+    Test.check(p != nullptr, "p11", "a pointer to a dead local compiles and is non-null");
+    return Test.summary();
+}

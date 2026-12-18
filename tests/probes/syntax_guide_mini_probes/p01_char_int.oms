@@ -1,0 +1,24 @@
+// Probe: ints convert to char and char to int [author claim, to be confirmed].
+module Test = import "standard/1/Test.oms";
+
+function main() => int {
+    let a: char = 65;
+    let n: int = a;
+    Test.check(n == 65, "p01", "int literal 65 into char, back to int");
+
+    let b: char = 'B';
+    let m: int = b + 1;
+    Test.check(m == 67, "p01", "char used as a small int in arithmetic");
+
+    let k: int = 67;
+    let c: char = k as char;
+    Test.check(c == 'C', "p01", "int variable to char with an explicit cast");
+
+    let d: char = k;   // implicit: may warn, must still compile and keep the low 8 bits
+    Test.check(d == 'C', "p01", "int variable to char, implicit");
+
+    let e: u8 = 233;
+    Test.check((e as int) == 233, "p01", "u8 keeps 233");
+
+    return Test.summary();
+}

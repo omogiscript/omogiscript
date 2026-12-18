@@ -1,0 +1,13 @@
+// NEGATIVE probe: "ok: " + true is a compile error (documented). Must fail to compile.
+module Str = import "standard/1/String.oms";
+
+function main() => int {
+    let a: Str.String;
+    a.set("ab");
+    let b: Str.String;
+    b.set("cd");
+    let c: Str.String;
+    c.set("ef");
+    let r = "ok: " + true;
+    return 0;
+}

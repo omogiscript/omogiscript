@@ -1,0 +1,21 @@
+// Probe: outside `safe`, out-of-range literals and implicit narrowing WARN and wrap, they do not block.
+// The runner also checks that stderr/stdout contains a narrowing warning.
+module Test = import "standard/1/Test.oms";
+
+function main() => int {
+    let a: u8 = 300;                 // literal does not fit: warns, wraps to 44
+    Test.check((a as int) == 44, "p02", "u8 300 wraps to 44");
+
+    let b: i8 = 200;                 // wraps to -56
+    Test.check((b as int) == -56, "p02", "i8 200 wraps to -56");
+
+    let big: i64 = 5000000000;
+    let n: int = big;                // implicit i64 -> i32: warns, truncates
+    Test.check(n == 705032704, "p02", "i64 5000000000 truncates to 705032704");
+
+    let f: double = 3.7;
+    let i: int = f as int;           // explicit cast: no warning, 3
+    Test.check(i == 3, "p02", "double 3.7 to int is 3");
+
+    return Test.summary();
+}

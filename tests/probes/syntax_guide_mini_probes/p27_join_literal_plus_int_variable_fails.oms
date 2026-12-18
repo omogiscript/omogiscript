@@ -1,0 +1,6 @@
+// NEGATIVE probe: `"a" + x` with an int variable is a compile error ("moves the pointer, it does not join"). Use a template.
+function main() => int {
+    let x: int = 5;
+    let r = "a" + x + "b";
+    return 0;
+}

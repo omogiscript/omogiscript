@@ -229,9 +229,20 @@ llvm::Value* IRGenerator::handleMemberAccess(
         return nullptr;
     }
 
+    // A struct returned BY VALUE (`world.getPosition(h).y`) arrives here as an SSA struct value, not an address, and a
+    // GEP needs an address. Spill it to a temporary and take the field from that. The alloca goes in the entry block
+    // so a use inside a loop does not grow the stack on every iteration.
+    if (!currentPtr->getType()->isPointerTy() && currentPtr->getType()->isStructTy()) {
+        llvm::Function* fn = Builder->GetInsertBlock()->getParent();
+        llvm::IRBuilder<> entryBuilder(&fn->getEntryBlock(), fn->getEntryBlock().begin());
+        llvm::AllocaInst* spill = entryBuilder.CreateAlloca(currentPtr->getType(), nullptr, "member.tmp");
+        Builder->CreateStore(currentPtr, spill);
+        currentPtr = spill;
+    }
+
     currentPtr = Builder->CreateStructGEP(structType, currentPtr, fieldIndex);
     currentType = structType->getElementType(fieldIndex);
-    
+
     if (expr->isSetter()) {
         llvm::Value* valueToStore = codegen(expr->assignmentValue, scope);
         if (!valueToStore) {

@@ -9,7 +9,7 @@ module Str = import "standard/1/String.oms";
 module Fs = import "standard/1/Fs.oms";
 module L = import "standard/1/List.oms";
 module Path = import "standard/1/Path.oms";
-module S = import "grep/search.oms";
+module S = import "search.oms";
 
 function isDots(name: char*) => bool {
     if ((name[0] as int) != 46) return false;                       // '.'

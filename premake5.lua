@@ -10,6 +10,18 @@ llvm_version = "23"
 -- Install with: pacman -S mingw-w64-ucrt-x86_64-llvm mingw-w64-ucrt-x86_64-gcc
 msys_root = os.getenv("MSYS2_ROOT") or "C:/msys64/ucrt64"
 
+-- Name of the engine executable (bin/<cfg>/<engine_name>.exe). "Osengine" keeps today's name; set "oms" to ship oms.exe.
+-- Before switching, update whatever launches it by name: .vscode tasks, the VS Code extension's engine lookup
+-- (bin/Release-*/Osengine) and the installer's command wrapper.
+engine_name = "Osengine"
+
+-- Extra tools shipped next to the engine. Each name is copied from its folder into bin/<cfg> when it exists
+-- (a warning is printed when it does not, and the build still succeeds). omsgrep is an OmogiScript program:
+-- rebuild it with  oms examples/programs/omsgrep/<source>.oms --make -o examples/programs/omsgrep/omsgrep.exe
+ship_tools = {
+    { file = "omsgrep.exe", from = "examples/programs/omsgrep" },
+}
+
 -- Release folder extras. Files in the repo root that are copied next to Osengine.exe,
 -- so the bin/<cfg> folder can be zipped and shipped as it is.
 release_files = { "LICENSE", "THIRD_PARTY.md", "README.md" }
@@ -154,6 +166,7 @@ project "Osengine"
     kind "ConsoleApp"
     language "C++"
     cppdialect "C++23"
+    targetname (engine_name)
     targetdir ("bin/" .. outputdir)
     objdir ("bin-int/" .. outputdir)
 
@@ -246,6 +259,14 @@ project "Osengine"
         for _, name in ipairs(release_files) do
             postbuildcommands {
                 "powershell -NoProfile -Command \"if (Test-Path '" .. name .. "') { Copy-Item '" .. name .. "' -Destination '" .. out_dir .. "' -Force } else { Write-Warning '" .. name .. " missing in repo root' }\""
+            }
+        end
+
+        -- Tools shipped next to the engine (omsgrep, ...): <from>/<file> -> bin/<cfg>
+        for _, tool in ipairs(ship_tools) do
+            local src_file = tool.from .. "/" .. tool.file
+            postbuildcommands {
+                "powershell -NoProfile -Command \"if (Test-Path '" .. src_file .. "') { Copy-Item '" .. src_file .. "' -Destination '" .. out_dir .. "' -Force } else { Write-Warning '" .. src_file .. " missing (build it first)' }\""
             }
         end
 

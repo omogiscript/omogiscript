@@ -76,6 +76,8 @@ examples/programs/gb/data/
 examples/programs/gb/roms/gb-test-roms/
 examples/programs/gb/roms/hhdb/
 examples/programs/gb/roms
+examples\programs\omsgrep\omsgrep.exe
+examples\programs\omsgrep\omsgrep.manifest.res
 # --- editor/CMake leftovers and scratch output that should not be committed ---
 /build/
 t6.ll

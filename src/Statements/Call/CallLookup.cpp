@@ -403,6 +403,10 @@ std::shared_ptr<Expression> Call::resolveOverload(
         }
     }
 
+    std::vector<Console::CapturedDiagnostic> firstFailure;
+    bool haveFirstFailure = false;
+    bool firstFailureWasEvaluation = false;
+
     for (auto& overload : ordered) {
         auto funcExpr = std::dynamic_pointer_cast<FunctionExpression>(overload);
         if (!funcExpr) {
@@ -488,61 +492,41 @@ std::shared_ptr<Expression> Call::resolveOverload(
             }
         };
 
+        // Try this candidate silently. Errors it raises (a literal that cannot take the parameter type, a bind
+        // mismatch) are held in `probe`: they only matter if no candidate wins.
+        Console::QuietScope probe;
         g_coerceScope = scope;
         coerceArgumentTypes(inputParams);
         g_coerceScope = nullptr;
         auto evaluatedArgs = evaluateArguments(scope);
-        if (evaluatedArgs.size() != args.size()) {
-            // An argument failed to evaluate (already reported). No overload can match.
-            DEBUG_LOG("[Call] Argument evaluation failed while resolving '" + callee + "'.");
-            return nullptr;
-        }
-        
-        // Quiet bind pre-check. matchArgumentsToParameters reports a hard error for every candidate that does
-        // not fit, even when a later overload would match (`cross(2.0, a)` against `cross(Vec2, Vec2)`). While
-        // another candidate remains, a scalar-vs-struct mismatch only skips this one. The last candidate still
-        // goes through matchArgumentsToParameters, so a call nothing matches reports its usual error.
-        if (overloads.size() > 1 && &overload != &ordered.back()) {
-            bool anyNamedArg = false;
-            for (const auto& a : args) {
-                if (std::dynamic_pointer_cast<ArgumentStatement>(a)) { anyNamedArg = true; break; }
-            }
-            bool hasThisParam = false;
-            for (const auto& ip : inputParams) if (ip->name == "this") hasThisParam = true;
-            if (!anyNamedArg && !hasThisParam) {
-                bool binds = true;
-                size_t ai = 0;
-                for (const auto& ip : inputParams) {
-                    if (ip->isVariadic || ai >= evaluatedArgs.size()) break;
-                    auto ev = evaluatedArgs[ai++];
-                    if (!ev || !ev->defaultValue) continue;
-                    auto at = (!ev->defaultValue->getRootType() || ev->defaultValue->getRootType()->isInvalid())
-                                  ? ev->defaultValue->getType() : ev->defaultValue->getRootType();
-                    auto pt = ip->getType();
-                    if (!at || !pt) continue;
-                    if (at->isPointer() && pt->isPointer()) continue;   // interface spellings: leave to the full check
-                    if (!bindsToReferenceReferent(at, pt) &&
-                        !isDerivedToBasePointerInScope(at, pt, scope) &&
-                        !isSameOrCastableToAliased(at, pt) &&
-                        !hasImplicitConversion(scope, at, pt)) { binds = false; break; }
-                }
-                if (!binds) {
-                    DEBUG_LOG("[Call] Overload '" + funcExpr->mangledName + "' skipped: argument types do not bind.");
-                    restoreArgTypes();
-                    continue;
-                }
-            }
-        }
-
-        if (matchArgumentsToParameters(evaluatedArgs, inputParams, scope)) {
+        const bool evaluated = evaluatedArgs.size() == args.size();
+        if (evaluated && matchArgumentsToParameters(evaluatedArgs, inputParams, scope)) {
             DEBUG_LOG("[Call] ✅ Matched overload: using mangled name '" + funcExpr->mangledName + "'");
+            probe.replay();   // warnings from the winning candidate (a wrapping literal, say) still show
             return funcExpr;
-        } else {
-            DEBUG_LOG("[Call] ❌ Overload '" + funcExpr->mangledName + "' did not match.");
-            if (overloads.size() > 1) restoreArgTypes();
+        }
+        DEBUG_LOG("[Call] ❌ Overload '" + funcExpr->mangledName + "' did not match.");
+        if (!haveFirstFailure) {
+            // The first candidate in ranking order is the best guess, so its errors are the ones to show.
+            firstFailure = probe.take();
+            firstFailureWasEvaluation = !evaluated;
+            haveFirstFailure = true;
+        }
+        restoreArgTypes();
+    }
+
+    if (haveFirstFailure) {
+        console.replay(firstFailure);
+        if (firstFailureWasEvaluation) {
+            // The first candidate could not even evaluate the arguments. If they evaluate fine untouched, the
+            // failure came from coercing a parameter type onto an argument (`bad(true, "no")`), so the call
+            // still needs the overload error below. If they do not, the argument itself is broken: it was
+            // already reported by the replay above, and no overload error goes on top of it.
+            Console::QuietScope plain;
+            if (evaluateArguments(scope).size() != args.size()) return nullptr;
         }
     }
-    
+
     std::string suggestion = Console::formatString(
         "To resolve this:\n"
         "1. Check function signature for '%s'\n"

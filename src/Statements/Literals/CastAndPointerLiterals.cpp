@@ -301,7 +301,7 @@ std::shared_ptr<Expression> ASTCast::express(SymbolTableType scope) {
                                fromType->getPointeeType()->isChar(8));
         if (fromText && inner && !inner->isPointer() && (inner->isInteger() || inner->isFloat() || inner->isBool())) {
             console.reportError(Console::TYPE_ERROR,
-                "Cannot cast text ('" + (fromType ? fromType->toString() : std::string("char*")) + "') to '" + targetType->toString() + "'",
+                "Cannot cast text ('" + (std::dynamic_pointer_cast<StringLiteral>(value) ? std::string("text literal") : (fromType ? fromType->toString() : std::string("char*"))) + "') to '" + targetType->toString() + "'",
                 "To resolve this:\n"
                 "1. Put the text in a `Str.String` and cast that: `let s: Str.String; s.set(text); let n = s as int?;`\n"
                 "2. Or use the String's own method, for example `s.parseInt(&v)` or `s.toInt(fallback)`\n"

@@ -288,6 +288,29 @@ std::shared_ptr<Expression> ASTCast::express(SymbolTableType scope) {
 
     auto valueResult = value->express(scope);
 
+    // Text (`char*` or a text literal) cast to a nullable number or bool. There is no conversion for it, and the
+    // wrapping below would only put the pointer itself inside the optional (`e == null` false, `e.valueOr(-1)`
+    // giving the text back, the value reading as the string's address). Reject it and point at a real conversion.
+    if (valueResult && targetType->isNullable()) {
+        auto nullableTarget = std::dynamic_pointer_cast<NullableType>(targetType);
+        auto inner = nullableTarget ? nullableTarget->innerType : nullptr;
+        auto fromType = valueResult->getType();
+        // A text literal is checked on the source node too: its expressed type is not always a plain `char*`.
+        const bool fromText = (std::dynamic_pointer_cast<StringLiteral>(value) != nullptr) ||
+                              (fromType && fromType->isPointer() && fromType->getPointeeType() &&
+                               fromType->getPointeeType()->isChar(8));
+        if (fromText && inner && !inner->isPointer() && (inner->isInteger() || inner->isFloat() || inner->isBool())) {
+            console.reportError(Console::TYPE_ERROR,
+                "Cannot cast text ('" + (fromType ? fromType->toString() : std::string("char*")) + "') to '" + targetType->toString() + "'",
+                "To resolve this:\n"
+                "1. Put the text in a `Str.String` and cast that: `let s: Str.String; s.set(text); let n = s as int?;`\n"
+                "2. Or use the String's own method, for example `s.parseInt(&v)` or `s.toInt(fallback)`\n"
+                "3. A `char*` has no `can as` conversion, so `as int?` cannot parse it",
+                getSpan());
+            return nullptr;
+        }
+    }
+
     // If casting to a nullable type
     if (targetType->isNullable()) {
         // If the result is already null or nullable, just return as NullableExpression

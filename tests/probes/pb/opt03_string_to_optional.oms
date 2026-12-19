@@ -1,0 +1,32 @@
+// opt03: same as opt02 but with a Str.String source.
+// Kept in its own file so a compile error here cannot hide opt02.
+module Console = import "standard/1/Console.oms";
+module Str = import "standard/1/String.oms";
+module Test = import "standard/1/Test.oms";
+
+function main() => int {
+    let bad: Str.String;
+    bad.set("abc");
+    let good: Str.String;
+    good.set("12");
+
+    let eb = bad as int?;
+    let eg = good as int?;
+
+    Console.println("bad  (abc): valueOr(-1), ?? 7:");
+    Console.println(eb.valueOr(-1));
+    Console.println(eb ?? 7);
+    Console.println("good (12): valueOr(-1), ?? 7:");
+    Console.println(eg.valueOr(-1));
+    Console.println(eg ?? 7);
+
+    Test.check(eb == null, "opt03", "String abc as int? is empty");
+    Test.eqI64(eb.valueOr(-1) as i64, -1 as i64, "opt03", "String abc valueOr(-1) is -1");
+    Test.eqI64((eb ?? 7) as i64, 7 as i64, "opt03", "String abc ?? 7 is 7");
+    Test.check(eg != null, "opt03", "String 12 as int? is not empty");
+    Test.eqI64(eg.valueOr(-1) as i64, 12 as i64, "opt03", "String 12 valueOr(-1) is 12");
+
+    bad.free();
+    good.free();
+    return Test.summary();
+}

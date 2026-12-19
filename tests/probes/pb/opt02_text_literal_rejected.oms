@@ -1,0 +1,6 @@
+// opt02: a text LITERAL cast `"0" as int?` must be a compile error too.
+// Expected: "Cannot cast text ... to 'int?'", exit 1, no crash.
+function main() => int {
+    let e = "0" as int?;
+    return 0;
+}

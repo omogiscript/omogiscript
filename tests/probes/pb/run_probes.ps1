@@ -12,8 +12,13 @@ param(
     [string]$Dir = $PSScriptRoot
 )
 
-$run  = @("al01_alias_assign.oms", "mn01_same_named_type.oms", "tpl01_inline_template.oms", "opt01_empty_value.oms", "lst01_list_no_destructor.oms")
-$lint = @("sc00_control_bounds.oms") + $run
+$run  = @("al01_alias_assign.oms", "mn01_same_named_type.oms", "tpl01_inline_template.oms", "opt01_empty_value.oms", "opt03_string_to_optional.oms", "lst01_list_no_destructor.oms")
+# Probes that MUST fail to compile: pass = exit code 1 (not a crash) and the expected message in the output.
+$expectErr = @(
+    @{ File = "opt02_text_var_rejected.oms";     Text = "Cannot cast text" },
+    @{ File = "opt02_text_literal_rejected.oms"; Text = "Cannot cast text" }
+)
+$lint = @("sc00_control_bounds.oms") + $run + ($expectErr | ForEach-Object { $_.File })
 
 Write-Host "=== Part 1: run ===" -ForegroundColor Cyan
 Push-Location $Dir      # probes import their helper modules (al_math.oms, mn_quat.oms) from their own folder
@@ -23,6 +28,17 @@ foreach ($f in $run) {
     $code = $LASTEXITCODE
     Write-Host $out.TrimEnd()
     if ($code -eq 0) { Write-Host "exit 0" -ForegroundColor Green } else { Write-Host "exit $code" -ForegroundColor Red }
+}
+
+foreach ($e in $expectErr) {
+    Write-Host "`n--- $($e.File) (must fail to compile)" -ForegroundColor Yellow
+    $out = & $Oms $e.File 2>&1 | Out-String
+    $code = $LASTEXITCODE
+    Write-Host $out.TrimEnd()
+    $hit = $out -match [regex]::Escape($e.Text)
+    if ($hit -and $code -eq 1) { Write-Host "expected error found, exit 1: PASS" -ForegroundColor Green }
+    elseif ($code -ne 0 -and $code -ne 1) { Write-Host "exit $code (crash): FAIL" -ForegroundColor Red }
+    else { Write-Host "exit ${code}, expected message found: ${hit} - FAIL" -ForegroundColor Red }
 }
 
 Write-Host "`n=== Part 2: --safety-check lint (dry, nothing is executed) ===" -ForegroundColor Cyan

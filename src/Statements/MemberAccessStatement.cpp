@@ -360,6 +360,32 @@ std::shared_ptr<Expression> MemberAccess::express(SymbolTableType scope) {
             }
         }
 
+        // A struct with the same name as its module (`Rot2` in Rot2.oms) registers its methods as "Rot2.<method>",
+        // but the type name can arrive module-qualified and doubled ("Rot2.Rot2"), which then finds nothing. Retry
+        // once with the trailing duplicate collapsed ("A.A" or "X.A.A" -> "A" / "X.A").
+        if (!method) {
+            const size_t dot = baseTypeName.rfind('.');
+            if (dot != std::string::npos) {
+                const std::string head = baseTypeName.substr(0, dot);
+                const std::string last = baseTypeName.substr(dot + 1);
+                const size_t hdot = head.rfind('.');
+                const std::string headLast = hdot == std::string::npos ? head : head.substr(hdot + 1);
+                if (!last.empty() && headLast == last) {
+                    const std::string collapsed = head + "." + memberName;
+                    auto alt = scope->get(collapsed);
+                    if (!alt) {
+                        auto altOverloads = scope->getOverloads(collapsed);
+                        if (!altOverloads.empty()) alt = altOverloads[0];
+                    }
+                    if (alt) {
+                        DEBUG_LOG("[MemberAccess] Same-named type: " + methodName + " -> " + collapsed);
+                        method = alt;
+                        methodName = collapsed;
+                    }
+                }
+            }
+        }
+
         // Step 2: a method that is not declared on this class may be inherited. The nearest base that declares it
         // wins; `this` is the same address (the base is embedded at element 0), typed as the base pointer.
         std::string methodOwner = baseTypeName;

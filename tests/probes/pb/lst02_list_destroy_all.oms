@@ -1,0 +1,51 @@
+// lst02: List<T>.destroyAll() runs every element's destructor, once, and empties the list.
+// lst01 shows what plain free() does (0 destructors); this shows what destroyAll() adds.
+module Console = import "standard/1/Console.oms";
+module Test = import "standard/1/Test.oms";
+module List = import "standard/1/List.oms";
+
+let destroyed: int = 0;
+
+struct Res {
+    id: int = 0;
+    constructor() { }
+    constructor(o: Res&) { this.id = o.id; }   // a struct with a destructor needs a copy constructor to be passed by value
+    ~destructor() { destroyed = destroyed + 1; }
+}
+
+// Each local Res is destroyed when the loop body ends (that counts), so the counter is reset after filling.
+function fill(xs: List.List<Res>*) => void {
+    let i = 0;
+    while (i < 3) {
+        let r: Res;
+        r.id = i + 1;
+        xs.push(r);
+        i = i + 1;
+    }
+}
+
+function main() => int {
+    let xs: List.List<Res>;
+    fill(&xs);
+    Test.eqI64(xs.len as i64, 3 as i64, "lst02", "three elements pushed");
+
+    destroyed = 0;
+    xs.destroyAll();
+    Console.println("destructors run by destroyAll():");
+    Console.println(destroyed);
+    Test.eqI64(destroyed as i64, 3 as i64, "lst02", "destroyAll runs 3 destructors");
+    Test.eqI64(xs.len as i64, 0 as i64, "lst02", "destroyAll empties the list");
+
+    xs.destroyAll();
+    Test.eqI64(destroyed as i64, 3 as i64, "lst02", "a second destroyAll runs none");
+    xs.free();
+    Test.eqI64(destroyed as i64, 3 as i64, "lst02", "free() after destroyAll runs none");
+
+    // T without a destructor: destroyAll is a no-op that still empties the list.
+    let ns: List.List<int>;
+    ns.push(1);
+    ns.push(2);
+    ns.destroyAll();
+    Test.eqI64(ns.len as i64, 0 as i64, "lst02", "destroyAll on List<int> just empties it");
+    return Test.summary();
+}

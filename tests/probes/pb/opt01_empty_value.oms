@@ -1,16 +1,8 @@
-// probes/opt01_empty_value.oms
-// Gotcha: `.value` on an EMPTY `T?` returns 0 silently (no error, no trap), so it cannot be told apart
-// from a real 0. `== null`, `.valueOr(d)` and `??` are the safe forms.
-// The optionals come from functions (`=> int?`): a first version used `text as int?` on a `char*`, which did NOT
-// make an optional at all (`.value` printed the text and `== null` was false). That is recorded in the guide.
-// Set EXPECT_FIXED to true once `.value` on an empty optional is rejected or traps; the probe then no longer
-// expects the silent 0 (it cannot observe a trap).
-// Not run when written: build it, run it, and report anything that does not compile.
-
+// opt01: reading an optional safely. An empty `int?` (from a function that returns null) must read as empty,
+// `valueOr` and `??` must give the fallback, and a real 0 (`some(0)`) must stay distinguishable from empty.
+// (Reading `.value` on an EMPTY optional aborts; that is probed by opt04.)
 module Console = import "standard/1/Console.oms";
 module Test = import "standard/1/Test.oms";
-
-const EXPECT_FIXED: bool = false;
 
 function none() => int? { return null; }
 function some(v: int) => int? { return v; }
@@ -18,24 +10,18 @@ function some(v: int) => int? { return v; }
 function main() => int {
     let empty = none();
     let zero = some(0);
+    let seven = some(7);
 
-    Console.println("empty.value reads (unchecked, the lint warns here):");
-    Console.println(empty.value);
-
-    // The safe forms must always be right.
-    Test.check(empty == null, "opt01", "empty optional == null");
-    Test.check(!(zero == null), "opt01", "optional holding 0 is not null");
-
-    // OBSERVED, not checked, so one rejected comparison cannot hide the rest. Expect -1, 0 and 7.
     Console.println("empty.valueOr(-1), zero.valueOr(-1), empty ?? 7:");
     Console.println(empty.valueOr(-1));
     Console.println(zero.valueOr(-1));
     Console.println(empty ?? 7);
 
-    // The gotcha: `.value` of the empty one is a silent 0, the same as the real 0.
-    if (!EXPECT_FIXED) {
-        Test.check(empty.value == zero.value, "opt01", "empty.value silently equals a real 0 (today)");
-    }
-
+    Test.check(empty == null, "opt01", "empty optional == null");
+    Test.check(zero != null, "opt01", "some(0) is not null");
+    Test.eqI64(empty.valueOr(-1) as i64, -1 as i64, "opt01", "empty.valueOr(-1) is -1");
+    Test.eqI64(zero.valueOr(-1) as i64, 0 as i64, "opt01", "some(0).valueOr(-1) is 0");
+    Test.eqI64((empty ?? 7) as i64, 7 as i64, "opt01", "empty ?? 7 is 7");
+    Test.eqI64(seven.value as i64, 7 as i64, "opt01", "some(7).value is 7");
     return Test.summary();
 }

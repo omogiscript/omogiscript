@@ -1,0 +1,103 @@
+// test_ownership.oms : checks the README "Ownership gaps" claims.
+//   oms test_ownership.oms A     list copy: is the buffer independent?
+//   oms test_ownership.oms B     does List<T> destroy its elements?
+//   oms test_ownership.oms C     struct holding a List, copied: double free?
+//   oms test_ownership.oms D     struct holding a List, overwritten: leak?  (watch memory)
+// Run each letter as its own process: a crash in C must not hide A and B.
+// If a call does not compile, get the real name with: oms --doc-show standard/1/List.oms
+// (the guide, section 12, lists push(v), len (a field), at(i), ptr(i as u64), insert, removeAt, free()).
+
+module Console = import "standard/1/Console.oms";
+module L = import "standard/1/List.oms";
+
+extern "kernel32.dll" { fn Sleep(ms: u32) => void; }
+
+let DTORS: int = 0;
+
+struct Res {
+    id: int = 0;
+    constructor(i: int) { this.id = i; }
+    constructor(o: Res&) { this.id = o.id; }     // copy constructor: required before Res can go into a List
+    ~destructor() { DTORS = DTORS + 1; }
+}
+
+struct Holder {
+    items: L.List<int>;
+}
+
+function same(a: char*, b: char*) => int {
+    let i: int = 0;
+    while (a[i] == b[i]) {
+        if (a[i] == 0) { return 1; }
+        i = i + 1;
+    }
+    return 0;
+}
+
+function testA() => void {
+    let a: L.List<int>;
+    a.push(1); a.push(2); a.push(3);
+    let b = a;                         // copy of the list value
+    b.push(4); b.push(5); b.push(6); b.push(7); b.push(8);   // force b to grow (reallocate)
+    Console.print("A: a.len="); Console.print(a.len as int);
+    Console.print("  b.len="); Console.println(b.len as int);
+    Console.print("A: a[0]="); Console.print(a.at(0));
+    Console.print("  a[2]="); Console.println(a.at(2));
+    // independent buffers: a.len=3, b.len=8, a[0]=1, a[2]=3
+    // shared buffer:       a[0]/a[2] may print garbage after b reallocated
+    b.free();
+    Console.println("A: done (a not freed on purpose)");
+}
+
+function testB() => void {
+    let before: int = DTORS;
+    {
+        let l: L.List<Res>;
+        l.push(Res(1));
+        l.push(Res(2));
+        l.push(Res(3));
+        Console.print("B: destructors run while building (temporaries/moves): ");
+        Console.println(DTORS - before);
+    }
+    Console.print("B: destructors run after the list went out of scope: ");
+    Console.println(DTORS - before);
+    // List destroys elements  => the count rises by 3 when the scope ends
+    // List never destroys     => the count stays the same when the scope ends
+}
+
+function testC() => void {
+    let h1: Holder;
+    h1.items.push(10);
+    h1.items.push(20);
+    let h2 = h1;                       // copy of a struct that holds a List
+    h2.items.push(30);
+    Console.print("C: h1.items.len="); Console.print(h1.items.len as int);
+    Console.print("  h2.items.len="); Console.println(h2.items.len as int);
+    Console.println("C: leaving scope, both structs are destroyed now...");
+}   // double free (crash or heap error) would happen here if the buffer is shared
+
+function testD() => void {
+    // each round builds a 4 KB list and overwrites the struct that owns the previous one.
+    // 100000 rounds: if the old buffer is leaked this is about 400 MB, easy to see in Task Manager.
+    let h: Holder;
+    for (let i: int = 0; i < 100000; i = i + 1) {
+        let fresh: Holder;
+        for (let k: int = 0; k < 1000; k = k + 1) { fresh.items.push(k); }
+        h = fresh;                     // overwrites an owning field: is the old buffer freed?
+    }
+    Console.println("D: loop done. Holding the process open for 20 s: read its memory now.");
+    Console.println("D: Task Manager > Details > Osengine.exe > Memory (private working set).");
+    Console.println("D: tens of MB = no leak. Hundreds of MB (about 400) = the old buffers leaked.");
+    Sleep(20000);
+}
+
+function main(argc: int, argv: char**) => int {
+    if (argc < 2) { Console.println("usage: test_ownership.oms A|B|C|D"); return 1; }
+    let t: char* = argv[1];
+    if (same(t, "A") == 1) { testA(); Console.println("A finished"); return 0; }
+    if (same(t, "B") == 1) { testB(); Console.println("B finished"); return 0; }
+    if (same(t, "C") == 1) { testC(); Console.println("C finished (no crash)"); return 0; }
+    if (same(t, "D") == 1) { testD(); Console.println("D finished"); return 0; }
+    Console.println("usage: test_ownership.oms A|B|C|D");
+    return 1;
+}

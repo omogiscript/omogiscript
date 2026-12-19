@@ -1,0 +1,32 @@
+// opt02: does `text as int?` on a char* VARIABLE give a real optional?
+// Expected by the guide: "abc" -> empty, "12" -> 12, literal "0" -> 0.
+// Values are printed before any check so one rejected comparison cannot hide the rest.
+module Console = import "standard/1/Console.oms";
+module Test = import "standard/1/Test.oms";
+
+function main() => int {
+    let bad: char* = "abc";
+    let good: char* = "12";
+
+    let eb = bad as int?;
+    let eg = good as int?;
+    let el = "0" as int?;
+
+    Console.println("bad  (abc): valueOr(-1), ?? 7:");
+    Console.println(eb.valueOr(-1));
+    Console.println(eb ?? 7);
+    Console.println("good (12): valueOr(-1), ?? 7:");
+    Console.println(eg.valueOr(-1));
+    Console.println(eg ?? 7);
+    Console.println("literal (0): valueOr(-1):");
+    Console.println(el.valueOr(-1));
+
+    Test.check(el != null, "opt02", "literal \"0\" as int? is not empty");
+    Test.eqI64(el.valueOr(-1) as i64, 0 as i64, "opt02", "literal \"0\" as int? is 0");
+    Test.check(eb == null, "opt02", "char* abc as int? is empty");
+    Test.eqI64(eb.valueOr(-1) as i64, -1 as i64, "opt02", "char* abc valueOr(-1) is -1");
+    Test.eqI64((eb ?? 7) as i64, 7 as i64, "opt02", "char* abc ?? 7 is 7");
+    Test.check(eg != null, "opt02", "char* 12 as int? is not empty");
+    Test.eqI64(eg.valueOr(-1) as i64, 12 as i64, "opt02", "char* 12 valueOr(-1) is 12");
+    return Test.summary();
+}

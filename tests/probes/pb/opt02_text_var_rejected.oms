@@ -1,0 +1,7 @@
+// opt02: `char* as int?` must be a compile error (it used to compile and silently return the text).
+// Expected: exactly this one error, "Cannot cast text ('char*') to 'int?'", exit 1, no crash.
+function main() => int {
+    let text: char* = "abc";
+    let e = text as int?;
+    return 0;
+}

@@ -4,6 +4,51 @@ namespace Omogiscript { std::string canonicalInterfaceName(const std::string& n)
 
 namespace Omogiscript {
 
+namespace {
+// `Rot.Rot2*` passed to `Rot2*` (a module alias spelling of the same struct). One side may be the registered
+// type object and the other a name placeholder, so compare the registered type, then canonical names, then
+// names that differ only by a module qualifier.
+bool pointeesSameTypeSpelling(const std::shared_ptr<Type>& from, const std::shared_ptr<Type>& to, SymbolTableType scope) {
+    if (!from || !to || !from->isPointer() || !to->isPointer()) return false;
+    auto fp = from->getPointeeType();
+    auto tp = to->getPointeeType();
+    if (!fp || !tp) return false;
+
+    auto resolve = [&](const std::shared_ptr<Type>& t) -> std::shared_ptr<Type> {
+        if (auto u = std::dynamic_pointer_cast<UserDefinedType>(t)) {
+            if (auto r = scope->getType(canonicalTypeName(u->name))) return r;
+            if (auto r = scope->getType(u->name)) return r;
+        }
+        return t;
+    };
+    auto nameOf = [](const std::shared_ptr<Type>& t) -> std::string {
+        if (!t) return std::string();
+        if (auto u = std::dynamic_pointer_cast<UserDefinedType>(t)) return u->name;
+        return t->toString();
+    };
+    auto last = [](const std::string& n) {
+        const size_t d = n.rfind('.');
+        return d == std::string::npos ? n : n.substr(d + 1);
+    };
+
+    auto fr = resolve(fp);
+    auto tr = resolve(tp);
+    if (fr && tr && fr == tr) return true;
+
+    const std::string a[] = { nameOf(fp), nameOf(fr) };
+    const std::string b[] = { nameOf(tp), nameOf(tr) };
+    for (const auto& x : a) {
+        for (const auto& y : b) {
+            if (x.empty() || y.empty()) continue;
+            if (x == y || canonicalTypeName(x) == canonicalTypeName(y)) return true;
+            const bool oneUnqualified = x.find('.') == std::string::npos || y.find('.') == std::string::npos;
+            if (oneUnqualified && last(x) == last(y)) return true;
+        }
+    }
+    return false;
+}
+} // namespace
+
 std::vector<std::shared_ptr<FunctionInputExpression>> Call::evaluateArguments(SymbolTableType scope) {
     std::vector<std::shared_ptr<FunctionInputExpression>> evaluatedArgs;
     
@@ -557,8 +602,15 @@ bool Call::processRegularPositionalArgument(
         }
     }
 
+    // Same struct under two spellings through a pointer (`Rot.Rot2*` vs `Rot2*`): not a mismatch.
+    const bool sameSpelling = !bindsToReferent && pointeesSameTypeSpelling(value->getType(), param->getType(), scope);
+    if (sameSpelling) {
+        DEBUG_LOG("[Call] Argument '" + value->getType()->toString() + "' accepted for parameter '" + param->name +
+                  "' as a spelling of '" + param->getType()->toString() + "'.");
+    }
+
     // Check type compatibility
-    if (!bindsToReferent && !isSameOrCastableToAliased(value->getType(), param->getType())) {
+    if (!bindsToReferent && !sameSpelling && !isSameOrCastableToAliased(value->getType(), param->getType())) {
         std::string suggestion = Console::formatString(
             "To resolve this:\n"
             "1. Check type requirements\n"

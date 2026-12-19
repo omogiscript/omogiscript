@@ -317,7 +317,56 @@ bool Call::matchArgumentsToParameters(
             sameIfaceSpelling = fu && tu && isInterfaceName(canonicalInterfaceName(tu->name)) &&
                                 canonicalInterfaceName(fu->name) == canonicalInterfaceName(tu->name);
         }
-        if (!sameIfaceSpelling &&
+        // Same type under two spellings through a pointer: `Rot.Rot2*` vs `Rot2*` (module alias), or `f32*` vs
+        // `Math.Real*` (`type Real = f32;` in a module). Resolve both pointees to the registered type first: the
+        // same type object, the same canonical user-type name, or the same primitive is not a mismatch.
+        bool sameTypeSpelling = false;
+        if (!sameIfaceSpelling && matchingArgType && matchingArgType->isPointer() &&
+            param->getType() && param->getType()->isPointer()) {
+            std::string canonicalTypeName(const std::string& name);
+            auto resolvePointee = [&](std::shared_ptr<Type> t) -> std::shared_ptr<Type> {
+                if (auto u = std::dynamic_pointer_cast<UserDefinedType>(t)) {
+                    if (auto r = scope->getType(canonicalTypeName(u->name))) return r;
+                    if (auto r = scope->getType(u->name)) return r;
+                }
+                return t;
+            };
+            auto fromT = resolvePointee(matchingArgType->getPointeeType());
+            auto toT = resolvePointee(param->getType()->getPointeeType());
+            if (fromT && toT) {
+                if (fromT == toT) {
+                    sameTypeSpelling = true;
+                } else {
+                    auto fu = std::dynamic_pointer_cast<UserDefinedType>(fromT);
+                    auto tu = std::dynamic_pointer_cast<UserDefinedType>(toT);
+                    if (fu && tu) sameTypeSpelling = canonicalTypeName(fu->name) == canonicalTypeName(tu->name);
+                    else if (!fu && !tu) sameTypeSpelling = fromT->toString() == toT->toString();
+                }
+            }
+            // Last resort: names differ only by a module qualifier (`Rot.Rot2` vs `Rot2`).
+            if (!sameTypeSpelling) {
+                auto rawName = [](std::shared_ptr<Type> t) -> std::string {
+                    if (!t) return std::string();
+                    if (auto u = std::dynamic_pointer_cast<UserDefinedType>(t)) return u->name;
+                    // Not a UserDefinedType (e.g. the registered struct type object): use its printed name.
+                    return t->toString();
+                };
+                const std::string an = rawName(matchingArgType->getPointeeType());
+                const std::string pn = rawName(param->getType()->getPointeeType());
+                DEBUG_LOG("[Call] Pointee spelling fallback: arg '" + an + "' vs param '" + pn + "' (kinds " +
+                          std::string(fromT ? fromT->kindName() : "null") + "/" +
+                          std::string(toT ? toT->kindName() : "null") + ")");
+                if (!an.empty() && !pn.empty() && an != pn) {
+                    auto last = [](const std::string& n) {
+                        const size_t d = n.rfind('.');
+                        return d == std::string::npos ? n : n.substr(d + 1);
+                    };
+                    const bool oneUnqualified = an.find('.') == std::string::npos || pn.find('.') == std::string::npos;
+                    if (oneUnqualified && last(an) == last(pn)) sameTypeSpelling = true;
+                }
+            }
+        }
+        if (!sameIfaceSpelling && !sameTypeSpelling &&
             !bindsToReferenceReferent(matchingArgType, param->getType()) &&
             !isDerivedToBasePointerInScope(matchingArgType, param->getType(), scope) &&
             !isSameOrCastableToAliased(matchingArgType, param->getType()) &&

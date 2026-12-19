@@ -746,6 +746,19 @@ std::shared_ptr<Type> resolveType(const std::vector<std::string>& dataTypes);   
 // are untouched.
 void resolveAliasType(std::shared_ptr<Type>& t, const SymbolTableType& scope) {   // shared with ExpressionStatements.cpp
     if (!t) return;
+    // `[4]Math.Real`: the alias sits in the element type. Follow it there and rebuild the array only if the element
+    // changed (nested arrays recurse). Without this the element stayed a `Math.Real` placeholder that code
+    // generation could not find ("User type 'Math.Real' is not registered in the active scope").
+    if (auto fixedArray = std::dynamic_pointer_cast<FixedArrayType>(t)) {
+        auto element = fixedArray->getElementType();
+        auto resolvedElement = element;
+        resolveAliasType(resolvedElement, scope);
+        if (resolvedElement && resolvedElement != element) {
+            DEBUG_LOG("[alias] array element '" + element->toString() + "' -> '" + resolvedElement->toString() + "'");
+            t = Type::createFixedArrayType(resolvedElement, fixedArray->size);
+        }
+        return;
+    }
     std::string key;
     if (t->isUnresolved()) {
         if (auto u = std::dynamic_pointer_cast<UnresolvedType>(t)) key = u->joinedTypeString;

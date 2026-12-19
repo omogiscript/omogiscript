@@ -5,7 +5,7 @@ Status (2026-12-19): stable syntax, compiler in beta; the `safe` feature is part
 
 Version: 0.0.1 (README, `Engine::VERSION` and the installer scripts agree as of 2026-12-13). Missing files [code]: `OMOGISCRIPT_OPEN_PROBES.md` and `run_regressions.ps1` are cited in this guide but are not in the repository, so `P<n>` ids cannot currently be looked up.
 
-Packages: the package manager (`os pkg`, §19) is described from the author's `PACKAGES.md` and tagged `[author]`; none of it has a probe result yet (P26).
+Packages: the package manager (`oms pkg`, §19) is described from the author's `PACKAGES.md` and tagged `[author]`; none of it has a probe result yet (P26).
 
 **This file holds only what is verified or stated by the author.** Anything unverified lives in `OMOGISCRIPT_OPEN_PROBES.md` under a `P<n>` id; this guide points to it where it matters. Do not depend on a `P<n>` item until its probe has a recorded result. Safety work in progress (plan, open decisions, next steps) lives in `OMOGISCRIPT_SAFETY_CONTEXT.txt`, which points back to this guide for verified behaviour; probe ids `sNN` (e.g. `S04g`, `s15b`) are safety probes recorded there.
 
@@ -14,12 +14,12 @@ Stable syntax: only new features and edge-case fixes, no breaking changes [autho
 ## 0. What OmogiScript is
 
 One language, one toolchain, from a script to bare metal:
-- **Script-like**: `os file.oms` runs through the JIT; `--watch` restarts on change. No build system needed.
-- **Native**: `os file.oms --make -o out.exe` builds AOT through LLVM (`-O 0..3`). Targets: windows, linux, macos, android, ios, wasm, uefi.
+- **Script-like**: `oms file.oms` runs through the JIT; `--watch` restarts on change. No build system needed.
+- **Native**: `oms file.oms --make -o out.exe` builds AOT through LLVM (`-O 0..3`). Targets: windows, linux, macos, android, ios, wasm, uefi.
 - **C interop**: import a C or C++ header and call the library directly (libclang-based, §11). The standard library is built this way over sqlite, libcurl, Vulkan, OpenGL, GLFW, OpenAL, OpenSSL, ffmpeg and others.
 - **Bare metal**: freestanding UEFI apps, inline `asm`, `interrupt`/`naked` functions, `packed`, `align`, `volatile` (§14).
 - **Single language**: tools, tests, build steps and helper scripts are plain `.oms` files run by the JIT. No `.py`, `.ps1` or Makefile layer.
-- **Packages** [author]: `os pkg` adds, locks and publishes libraries straight from GitHub tags; no separate package tool (§19).
+- **Packages** [author]: `oms pkg` adds, locks and publishes libraries straight from GitHub tags; no separate package tool (§19).
 - **Speed** [author; Nov 2026 run, i7-1165G7, Windows 10]: geomean slowdown vs C is 1.20x (AOT) and 1.21x (JIT); Rust is 1.21x in the same run. Treat OmogiScript as comparable to Rust on this suite, not faster. Beats Rust on nbody and spectral; sieve and fannkuch are faster than C. `trees` is slower than the GC languages (malloc/free, expected). An earlier run also listed Go 1.28x, Java 1.16x, .NET 1.18x, Node 1.85x; its setup was not recorded (P1). Weak case: `fib` (call-heavy recursion) at about 2.2-2.45x C. Harness: `benchmarks/`, run `run_bench.ps1` (§12). Do not quote these figures without the setup.
 - Syntax is close to C++ and JavaScript, with C-like semantics: explicit types, pointers, manual memory with `defer`, `arena` and destructors.
 
@@ -31,7 +31,7 @@ Compiler in beta; the gaps in §16 are open. Windows is the primary tested platf
 - Writing a server: §2 (`--watch`), §5, §12 (HttpServer).
 - Windows, drawing, GUI, terminal UI: `OMOGISCRIPT_UI_CANVAS_GUIDE.md` (Canvas, Ui, TitleBar, TUI).
 - Wrapping a C library: §11 (header form first).
-- Using or publishing a package (`os i`, `omogi.json`, `os pkg publish`): §19.
+- Using or publishing a package (`oms i`, `omogi.json`, `oms pkg publish`): §19.
 - Targeting bare metal: §14.
 - Using or checking `safe` blocks: §18.
 - Interfaces and `can as` conversions (built, v1): §7 and `OMOGISCRIPT_INTERFACES_AND_CAN_AS_GUIDE.md`.
@@ -49,7 +49,7 @@ Compiler in beta; the gaps in §16 are open. Windows is the primary tested platf
 - C libraries: import the C header with `extern "lib.h", "lib.dll" { }`. Hand-write `extern` declarations only when no header exists. Do not retype prototypes from documentation (§11).
 - `safe` blocks and functions exist but are only partly implemented (§18). Never tell the user that code inside `safe` is memory-safe; check the §18 lists before claiming a check exists.
 - Interfaces and `can as` v1 are built (§7). Use only the forms listed there. Interface inheritance is built (`interface B : A, C`, declared parents first) [test, `conv/p_iface_inherit`]: B has its parents' methods and `can B` also satisfies `A*`; converting a `B*` value to an `A*` is not built. Generic interfaces, statics, default bodies and generic bounds (`T can I`) are NOT built; say so instead of guessing. A downcast `I*` to `T*` is unchecked.
-- Packages (§19): use only the `os pkg` commands listed there. Do not invent package names, versions or registry URLs; ask the user for the `github:owner/repo` they mean. To learn a package's API, give the user the `--doc-show` command on its `src/mod.oms` (§13), do not guess. Tell the user to commit `omogi.json` and `omogi.lock.json` and to ignore `.omogi/`, `bin/` and `bin-int/` (`os pkg init` and project builds write a `.gitignore`; `os pkg gitignore` fills in missing entries).
+- Packages (§19): use only the `oms pkg` commands listed there. Do not invent package names, versions or registry URLs; ask the user for the `github:owner/repo` they mean. To learn a package's API, give the user the `--doc-show` command on its `src/mod.oms` (§13), do not guess. Tell the user to commit `omogi.json` and `omogi.lock.json` and to ignore `.omogi/`, `bin/` and `bin-int/` (`oms pkg init` and project builds write a `.gitignore`; `oms pkg gitignore` fills in missing entries).
 - Text and input: read with `Console.input` / `readInt` / `readDouble` / `readChar` / `readYesNo` (§10); join text with `"Hello " + name` or a backtick template (§4); print a `Str.String` with `.cstr()` or `&s`. Do not write buffers by hand or `let x: string`.
 - Closures: a nested function may use enclosing locals, and `closure(T) => R` is the callable type that carries them (§6) [test]. They capture by reference and cannot escape the creating function.
 
@@ -59,23 +59,24 @@ Compiler in beta; the gaps in §16 are open. Windows is the primary tested platf
 
 ## 2. Running the engine
 
-Engine: `.\bin\Release-windows-x86_64\Osengine.exe` (below: `os`; the Windows installer puts an `os.cmd` wrapper on PATH). Run from the project root. A path given on the command line is relative to the launch folder (a leading `/` means the drive root); how `import` and `include` paths inside source resolve is in §3.
+Engine: `.\bin\Release-windows-x86_64\Osengine.exe` (below: `oms`; the Windows installer puts an `oms.cmd` wrapper on PATH, and the old command name `os` is kept as an alias for now [author, 2026-12-19: command renamed from `os` to `oms`]). Run from the project root. A path given on the command line is relative to the launch folder (a leading `/` means the drive root); how `import` and `include` paths inside source resolve is in §3.
 ```
-os file.oms                      // run (JIT is the default)       os - < file.oms   // source from stdin
-os file.oms --watch              // restart on change (also imports); use for servers. --watch-interval <ms>, --watch-no-clear
-os file.oms --make -o out.exe    // AOT build.  --dry = compile only.  --entry <fn>.  -O 0..3.  --target windows|linux|macos|android|ios|wasm|uefi
-os file.oms --target uefi --make -o out.efi --run   // freestanding UEFI app, then boot in QEMU (§14)
-os a.oms b.oms                    // extra files are processed too
-os --help | --version | --list-targets
-os pkg <command> | os i github:user/repo[@tag]   // package manager, see §19 (`os pckg` = `os pkg`; `os i` = `os install`)
+oms file.oms                      // run (JIT is the default)       oms - < file.oms   // source from stdin
+oms file.oms --watch              // restart on change (also imports); use for servers. --watch-interval <ms>, --watch-no-clear
+oms file.oms --make -o out.exe    // AOT build.  --dry = compile only.  --entry <fn>.  -O 0..3.  --target windows|linux|macos|android|ios|wasm|uefi
+oms file.oms --target uefi --make -o out.efi --run   // freestanding UEFI app, then boot in QEMU (§14)
+oms a.oms b.oms                    // extra files are processed too
+oms --help | --version | --list-targets
+oms pkg <command> | oms i github:user/repo[@tag]   // package manager, see §19 (`oms pckg` = `oms pkg`; `oms i` = `oms install`)
 ```
 - Options go BEFORE the `.oms` file; everything after it is passed to the script (`main(argc, argv)`).
-- IR: `os --emit-ir -O 2 -o out.ll file.oms` writes LLVM IR to the `-o` file. Also `--emit-assembly`, `--emit-staticlib`, `--emit-sharedlib`, `--log-final-code`.
+- **omsgrep** [author, 2026-12-19]: a grep clone that ships next to the engine; use it to search source and the standard library (usage in §13).
+- IR: `oms --emit-ir -O 2 -o out.ll file.oms` writes LLVM IR to the `-o` file. Also `--emit-assembly`, `--emit-staticlib`, `--emit-sharedlib`, `--log-final-code`.
 - **Build output** [code: `ProjectLayout.cpp`, `EngineHelpers.cpp`; not run, changelog 2026-12-15]. Inside a project (a folder with `omogi.json`, found by walking up from the source file) `--make` writes the result to `bin/<Config>-<os>-<arch>/` (e.g. `bin/Release-windows-x86_64/`), copies the DLLs next to it, and puts temporary object files in `bin-int/<Config>-<os>-<arch>/`. `<Config>` is `Debug` for `-g` or `-O 0`, otherwise `Release`. A build in a project with no `.gitignore` creates one. A loose `.oms` file outside a project keeps the old layout: the output goes next to the source file (stdin: the current folder). `-o` overrides the output path.
 - Parse errors stop everything ("nothing was compiled or executed"). Misspelled options get a "Did you mean" hint.
-- `os --help` also lists `--target-os <os>`, `--target-arch <arch>` and `--target-triple <triple>` [test: seen in `--help`]. Use `--target`; whether `--target-os` behaves identically is P3.
+- `oms --help` also lists `--target-os <os>`, `--target-arch <arch>` and `--target-triple <triple>` [test: seen in `--help`]. Use `--target`; whether `--target-os` behaves identically is P3.
 - JIT needs host OS = target OS; AOT can cross-compile but may fail on platform-specific symbols (e.g. `CreateThread` on Linux) [old-doc].
-- **Android** [code: `--help` text and `src/Driver/Engine`; the install-and-start output is [test]]. `os --target android --run file.oms` builds an arm64 shared library, packs a signed debug APK, installs it with adb and starts it. Options go before the file: `--package <id>` (default `com.omogiscript.<file name>`), `--app-name <label>`, `--toolchain <NDK root>` (or set `ANDROID_NDK_HOME`). `os --setup android [--status] [--accept-licenses] [--android-sdk <dir>]` finds or installs the SDK and NDK pieces. Only arm64 is verified [author]; 32-bit ABIs are untested. APK location [code: `EngineParseArgs.cpp`]: inside a project `bin/<Config>-android-arm64/<name>.apk` with staging files in `bin-int/<Config>-android-arm64/staging`; for a loose file `<folder of file.oms>/build/android/<name>.apk`.
+- **Android** [code: `--help` text and `src/Driver/Engine`; the install-and-start output is [test]]. `oms --target android --run file.oms` builds an arm64 shared library, packs a signed debug APK, installs it with adb and starts it. Options go before the file: `--package <id>` (default `com.omogiscript.<file name>`), `--app-name <label>`, `--toolchain <NDK root>` (or set `ANDROID_NDK_HOME`). `oms --setup android [--status] [--accept-licenses] [--android-sdk <dir>]` finds or installs the SDK and NDK pieces. Only arm64 is verified [author]; 32-bit ABIs are untested. APK location [code: `EngineParseArgs.cpp`]: inside a project `bin/<Config>-android-arm64/<name>.apk` with staging files in `bin-int/<Config>-android-arm64/staging`; for a loose file `<folder of file.oms>/build/android/<name>.apk`.
   - The APK is a `NativeActivity` with `hasCode="false"` (no Java) and `debuggable="true"`, so `adb shell run-as <package>` works. The manifest requests `MANAGE_EXTERNAL_STORAGE` (plus the legacy read/write storage permissions up to API 32 / 29). That permission is not granted at install time: turn on "All files access" for the app in Android Settings, or for testing run `adb shell appops set <package> MANAGE_EXTERNAL_STORAGE allow`.
   - **API level** [code: `Toolchain.h`]: the library is compiled against, and the manifest requires, API 29 (Android 10) or newer: AAudio needs 26 and the engine's thread-local storage needs 29. `$ANDROID_API` overrides the compile level; below 26, a program that uses audio fails to link with `unable to find library -laaudio`. NDK libraries (`log android aaudio EGL GLESv2 vulkan mediandk camera2ndk OpenSLES` and others) are linked from the names of the functions you declare.
   - **Screen** [code: `EngineInternal.h`, `platform/android/Host.oms`]: the activity follows the sensor in all orientations (`fullSensor`), and `Win` sizes change on rotation, so lay out from the current size each frame. The window is drawn at half the screen resolution and stretched (`RENDER_SCALE = 2`), so widgets appear twice as large and touch positions are in the same half-size units.
@@ -95,7 +96,7 @@ module Console = import "standard/1/Console.oms";   // alias, names stay under C
 let LIMIT: int = 100;
 function main() => int { return 0; }               // optional; runs automatically after top-level statements
 ```
-- `main` returns `int` or `void`; params none or `(argc: int, argv: char**)`. `os file.oms` gives argc=1, argv[0]=script path; `os file.oms a b` gives argc=3 [test]. A file with no `main()` just runs its top-level code [test].
+- `main` returns `int` or `void`; params none or `(argc: int, argv: char**)`. `oms file.oms` gives argc=1, argv[0]=script path; `oms file.oms a b` gives argc=3 [test]. A file with no `main()` just runs its top-level code [test].
 - **No hoisting**: declare types, then functions, then calling code. A plain forward call is `Callable 'b' not found`; a bodiless prototype `function b() => int;` before the call makes it work [test].
 - Block `module Name { ... }` must be last in the file; the alias form `module X = import "..."` has no such limit. `include` is allowed in any block, including struct/class bodies.
 - Comments `//` and nestable `/* /* */ */`. `///` is a doc comment shown by the `--doc*` tools (leading `///` lines at file top describe the module). Bare `{ }` is a scope block (§5).
@@ -128,6 +129,14 @@ import "x.oms" as X;   import { foo, bar as baz } from "x.oms";   import * from 
 - Type suffixes in source order: `T*` `T**` `T&` `T?` `T[N]`. Postfix `T[N]` and prefix `[N]T` both work. `char*[4]` = array of 4 pointers; `char[4]*` = pointer to array; N>0. Parentheses work, also for globals: `let T: (fn(int) => int)[2];`. Depth caps: 10 ptr, 10 ref, 5 optional.
 - Fn pointer: `fn(int, char*) => void` (param names optional).
 - **Type aliases** [test, probes p32 p33 p34]: `type Real = f32;` gives a type another name. Use it wherever a type is written: `let x: Real = 1.5;`, `const N: Count = 7;`, a parameter `function f(x: Count) => int`, a cast `x as Real`. An alias declared in an imported module is used with the module alias, `Math.Real` after `module Math = import "math.oms";`. Verified with scalar targets (`int`, `float`); aliases of structs, classes and generic types such as `List<int>` are not probed.
+- **Float literals, aliases and the strict same-type rule** (how `2.0` gets its type; all in one place):
+  1. A bare float literal is `double` (`f64`) until something fixes its type. A bare int literal is `int` (§4).
+  2. A literal takes the type it is given **by context**: a declared variable (`let r: Math.Real = 1.5;`), a field, a function parameter (`Vec.vec2(1.0, 2.0)` into `x: Math.Real`, and `a * 2.0` into `can * (s: Math.Real)`), or an explicit cast (`1.5 as Math.Real`) [test, probe_vec2_real.oms, 14 passed].
+  3. An alias is the same type as its target: `Math.Real` is `f32` while `type Real = f32;` stays in Math.oms [test, probe_vec2_real.oms]. Error text may show the target under its internal name (`Half` for `f32` has been seen) [observed, not probed]; that is cosmetic.
+  4. **Strict same-type rule** [code: Math.oms and Vec.oms comments, not probed on its own]: inside Vec.oms and the `*R` helpers, binary operands must have identical types, and a bare literal there would be `f64`. So write `0.0 as Real` (as in `absR`, `signR`) or use a typed constant (`ZERO`, `RZERO`, `RONE`), not a bare `0.0`. This rule is about operands in an expression; a literal passed as an argument is typed by rule 2.
+  5. **Overloads and literals**: the argument is typed by the parameter of the candidate being tried. A scalar literal cannot take a struct type, so `cross(2.0, a)` skips `cross(Vec2, Vec2)` and binds to `cross(Real, Vec2)` (§6) [test, probe_vec2_real.oms].
+  6. **Naming helpers over a switchable alias**: use an `R` suffix (`absR`, `minR`, `sqrtR`), not overloads of the `double` names. Overloading `f32` versions onto `abs`/`min` collides as duplicate definitions when `Real` is switched to `f64` [code: Math.oms].
+  7. Not covered yet: `Real` switched to `f64` end to end, and aliases of structs or generics (see the alias bullet above).
 - Generics: `List<i64>`, `Map<string, List<i64*>>`; `int`≡`i32` (`List<int>` is `List<i32>`). `unique_ptr/shared_ptr/weak_ptr` parse only.
 - `nullptr` is for any pointer/ref/fnptr; `null` only for `T?` (`let p: T* = null` is an error). `T?` has `.value`, `.valueOr(d)`, `== null`, and `opt ?? fallback` (same as `.valueOr(fallback)`; the fallback is always evaluated; the left side must be a `T?`, anything else is a type error) [test 2026-12-11]. Text to number gives a `T?`: `let n = s as int?; let v = (s as int?) ?? 7;`. `.value` on an empty `T?` returns 0 silently [test, S04g]. **[gap, S04c]** `let o: int? = null;` types `o` as `Int32` (`Method '<null>.valueOr' not found`); an `int?` parameter or `let o: int? = 5;` works [test, S04e, S04f].
 - Implicit conversions: int to wider int, int to float, float to wider float, `char` as small int, `T[N]` to `T*`, `T` to `T?`. Narrowing is also accepted, with a warning (callout above).
@@ -212,8 +221,8 @@ intrinsic fn rsqrt(x: f32) => f32 { }
   - A type parameter no argument mentions needs `f<T>(..)`. Named arguments and method calls (`obj.m(..)`) are not inferred. Explicit `f<i32>(x)` always works.
 - Constrained generics infer too (`add(5, 6)`). With a module-qualified callee, or an `i64` variable mixed with a literal, write `add<i64>(..)` (P9).
 - `<T extends ...>` goes **after** the function name. Multiple constrained params give a cartesian product. If any param is unconstrained, constraints are not enforced and instantiation is lazy. Uncalled generics are not type-checked.
-- Named args: `f(name: "x", count: 3)`; no positional after named; variadics cannot be named.
-- **Overloads** pick by param types [test, probe p06]; two functions that differ only by return type are a compile error [test, probe p05]. Ranking: exact (`int`≡`i32`) beats compatible (widening, decay, nullptr, `T` to `T?`) beats coerced. Ties go to the caller's module, then first-registered. A typed variable matches exactly; a bare literal `show(5)` ties `int` and `i64` and picks `int`. Ranking is skipped with named args. **Scalar literal against a struct overload** [test, probe_vec2_real.oms, 14 passed 0 failed, 2026-12-19]: with overloads such as `cross(a: Vec2, b: Vec2)`, `cross(s: Real, v: Vec2)` and `cross(v: Vec2, s: Real)`, a call `cross(2.0, a)` must pick the one whose parameter takes the scalar. Before the fix the first candidate stamped `Vec2` onto the literal and the call failed with `The specified type is 'Vec.Vec2' but value is a float`, and after a first fix a rejected candidate still reported `Cannot bind argument of type 'Half' to parameter 'b'`. The engine now skips a struct-by-value parameter for a scalar argument and skips a non-binding candidate quietly while another remains; the last candidate still reports its error. Overloaded `cross(Vec2, Vec2)`, `cross(Real, Vec2)` and `cross(Vec2, Real)` now resolve correctly; the probe covers literal arguments in both positions.
+- Named args: `f(name = "x", count = 3)` [author, 2026-12-19: only `name = value` is accepted; `name: value` is a syntax error]; no positional after named; variadics cannot be named.
+- **Overloads** pick by param types [test, probe p06]; two functions that differ only by return type are a compile error [test, probe p05]. Ranking: exact (`int`≡`i32`) beats compatible (widening, decay, nullptr, `T` to `T?`) beats coerced. Ties go to the caller's module, then first-registered. A typed variable matches exactly; a bare literal `show(5)` ties `int` and `i64` and picks `int`. Ranking is skipped with named args. **Scalar literal against a struct overload** [test, probe_vec2_real.oms, 14 passed 0 failed, 2026-12-19]: with overloads such as `cross(a: Vec2, b: Vec2)`, `cross(s: Real, v: Vec2)` and `cross(v: Vec2, s: Real)`, a call `cross(2.0, a)` must pick the one whose parameter takes the scalar. Before the fix the first candidate stamped `Vec2` onto the literal and the call failed with `The specified type is 'Vec.Vec2' but value is a float`, and after a first fix a rejected candidate still reported `Cannot bind argument of type 'Half' to parameter 'b'`. The engine now skips a struct-by-value parameter for a scalar argument and skips a non-binding candidate quietly while another remains; the last candidate still reports its error. Overloaded `cross(Vec2, Vec2)`, `cross(Real, Vec2)` and `cross(Vec2, Real)` now resolve correctly; the probe covers literal arguments in both positions. Candidates are tried silently (`Console::QuietScope`); when none matches, only the first candidate's error is shown, followed by one `No matching overload found` error on the call [test, probe_overload_quiet.oms 16 passed; probe_overload_nomatch.oms output checked by eye, 2026-12-19].
 - Function pointers: pass by name (the target `fn` type picks the overload); call via `arr[i](v)`, `p.fn(v)`, `(*fp)(v)`. Tables work as global, local, struct field and paren form. Module-qualified functions work as values (`apply(M.twice, 4)`). As an HTTP handler or with an overloaded name, use a local wrapper (P10).
 - **Lambdas** [test]:
   - Keyword form: `let add = function(x: int) => int { return x + 1; };` (needs `function` or `fn`, an explicit `=> R` and a `{ }` body).
@@ -475,14 +484,33 @@ Import pattern: `module X = import "standard/1/<File>.oms";` then `X.Type`, `X.f
 ## 13. Discovering APIs
 
 ```
-os --doc-show standard/1/Console.oms [--kind method]          // everything in ONE file: signature, summary, line
-os --doc-search standard/1/std.oms mutex [--kind k] [--limit n]  // <ROOT file> then <query>: searches the whole library
-os --doc-list standard/1/std.oms [--kind function] [-o -]     // one-line-per-item index
-os --doc <module|file> [-o f.md] [--html]    os --doc-all standard/1/std.oms [--split] [--html] [-o out]
+oms --doc-show standard/1/Console.oms [--kind method]          // everything in ONE file: signature, summary, line
+oms --doc-search standard/1/std.oms mutex [--kind k] [--limit n]  // <ROOT file> then <query>: searches the whole library
+oms --doc-list standard/1/std.oms [--kind function] [-o -]     // one-line-per-item index
+oms --doc <module|file> [-o f.md] [--html]    oms --doc-all standard/1/std.oms [--split] [--html] [-o out]
 ```
 - `--kind`: module function method struct class enum field constant variable type(=struct/class/enum) member(=method/field). What `--all` does: P14.
 - Files without `///` comments print bare declarations. Signatures may use the file's aliases (`L.List`, `Str.String`). Paths are case-insensitive on Windows.
 - For the AI: to document a module, ask for `--doc-show standard/1/<File>.oms`; to check a name exists, ask for `--doc-search standard/1/std.oms <n>`.
+
+**omsgrep** [author, 2026-12-19; options from `omsgrep --help`; examples [test], 2026-12-19]: a grep clone written in OmogiScript (`examples/programs/omsgrep`) that ships in the same folder as `oms`. Use it for text the `--doc-*` commands do not cover: a call site, an error message, a constant, a struct field.
+```
+omsgrep [OPTIONS] PATTERN [FILE...]        omsgrep [OPTIONS] -e PATTERN ... [-f FILE ...] [FILE...]
+omsgrep -rn "Vec2" standard/1                          // recursive, with line numbers (no FILE = current directory)
+omsgrep -rn --include=*.oms -w "check" tests/probes    // whole word, only .oms files (glob matches the base name)
+omsgrep -rl "operator" src --exclude-dir=bin-int       // only the names of files that match
+omsgrep -E "function (min|max)R" standard/1/Math.oms   // regular expression
+omsgrep -rc -i "todo" src                              // count per file, ignoring case (files with 0 are listed too)
+```
+- **The pattern is literal text by default** (unlike GNU grep). `-E` makes it an extended regular expression, `-G` a POSIX basic one (no back-references), `-F` literal again. Several patterns: repeat `-e PATTERN` or read them with `-f FILE`.
+- Matching: `-i` / `-y` ignore case (ASCII only; `--no-ignore-case` cancels), `-w` whole words, `-x` whole lines, `-v` non-matching lines.
+- Which files match? Use `-rl`, not `-rc`: `-c` prints one line per file searched, including the files with a count of 0 [test]. Output paths use `/` as given on the command line, also on Windows [test].
+- Output: `-n` line numbers, `-b` byte offsets, `-H` / `-h` always / never show the file name, `-c` count per file, `-l` / `-L` names of files with / without a match, `-o` only the matched part, `-q` quiet (exit 0 at the first match), `-s` hide unreadable-file messages, `-m NUM` stop after NUM selected lines per file, `-T` tab after the prefix, `--label=NAME` name for standard input, `--line-buffered`.
+- Context: `-A NUM`, `-B NUM`, `-C NUM` or `-NUM` lines after / before / around a match. Groups are separated by `--` (`--group-separator=SEP`, `--no-group-separator`).
+- Files: `-r` / `-R` recurse; `--include=GLOB`, `--exclude=GLOB`, `--exclude-dir=GLOB` filter by base name; `--exclude-from=FILE` reads exclude globs from a file; `-d read|skip|recurse` handles directories.
+- Binary files (a NUL in the first 8 KB): a match prints `grep: FILE: binary file matches` on stderr. `-a` treats them as text, `-I` skips them silently, `--binary-files=binary|without-match|text` picks explicitly.
+- Scripting: `-Z` / `--null` prints NUL after file names (for `xargs -0`), `-z` / `--null-data` ends records at NUL instead of newline. `--color[=always|never|auto]` highlights matches; `auto` is off (it does not test for a terminal) and `GREP_COLORS` is honoured. Long forms exist for the common options (`--ignore-case`, `--line-number`, `--recursive`, `--files-with-matches`, ...).
+- Its usage text still says `grep`, not `omsgrep` [test: `--help`].
 
 **Dumping APIs to a text file** (PowerShell; `$mods` takes subpaths such as `'Canvas/Types'`):
 ```
@@ -501,7 +529,7 @@ $mods | ForEach-Object {
 
 Intended for kernels, firmware apps and drivers; x86 only where noted. Inside `safe` regions `asm` and `volatile` are errors and `packed` is not yet checked (§18); keep bare-metal code outside `safe`.
 
-**Build and boot** [test: boots in QEMU]. `os --target uefi --make -o out.efi file.oms --run` builds a PE32+ EFI application (entry via `--entry <fn>`, no C runtime, `/nodefaultlib`, no stack probes), writes `<folder of file.oms>/esp/EFI/BOOT/BOOTX64.EFI`, and with `--run` boots it in QEMU (auto-finds `C:\Program Files\qemu` and edk2 firmware; override with `--qemu <exe>` and `--ovmf <file.fd>`). `--target uefi` defaults to `-O 0`. Needs `lld-link` (`--toolchain <folder>`, `$OMOGISCRIPT_TOOLCHAIN/bin`, `<exe dir>/toolchain/bin`, `C:/Program Files/LLVM/bin`, or PATH).
+**Build and boot** [test: boots in QEMU]. `oms --target uefi --make -o out.efi file.oms --run` builds a PE32+ EFI application (entry via `--entry <fn>`, no C runtime, `/nodefaultlib`, no stack probes), writes `<folder of file.oms>/esp/EFI/BOOT/BOOTX64.EFI`, and with `--run` boots it in QEMU (auto-finds `C:\Program Files\qemu` and edk2 firmware; override with `--qemu <exe>` and `--ovmf <file.fd>`). `--target uefi` defaults to `-O 0`. Needs `lld-link` (`--toolchain <folder>`, `$OMOGISCRIPT_TOOLCHAIN/bin`, `<exe dir>/toolchain/bin`, `C:/Program Files/LLVM/bin`, or PATH).
 
 **Layout checks** [test]
 ```
@@ -589,7 +617,7 @@ One extension (plain JavaScript, `package.json` v0.6.0), language id `omogiscrip
 **Engine lookup**: setting `omogiscript.enginePath`, else walk up from the workspace for `bin/Release-*/Osengine(.exe)`, else PATH. Other settings: `engineRoot`, `stdlibRoot`, `lint` (`onSave`|`off`), `autoEntry`, `engineArgs`.
 
 **Language server** [author: tested in VS Code, works]
-- Diagnostics: instant local checks (unterminated strings/comments, bracket matching, `try`/`catch`/`match` shape, `struct D : Base`, a `match` expression without `_`, division by a literal 0, a constant index outside a fixed array) on every change; engine diagnostics on save via `os --dry -o <tmp> ...` (first error per line kept).
+- Diagnostics: instant local checks (unterminated strings/comments, bracket matching, `try`/`catch`/`match` shape, `struct D : Base`, a `match` expression without `_`, division by a literal 0, a constant index outside a fixed array) on every change; engine diagnostics on save via `oms --dry -o <tmp> ...` (first error per line kept).
 - Classes: `class D : B` and generic bases set the base class, so members are found up the chain; methods written without `function` (with `public static virtual override final abstract` modifiers) are indexed; `arena a { }` declares `a`; `for (i in a...b)` declares `i`; short lambdas `(x: int) => int { ... }` and `(x: int) => x + 1` are understood (closure when they capture, hover says by reference).
 - Hover (signature + `///` docs), signature help, completion (keywords, types, snippets, `Alias.` and `var.` members from the stdlib index and from source), go to definition, find references, rename (refused for stdlib/`standard/` targets and clashing names), document highlight, outline, workspace symbols (Ctrl+T), semantic tokens, ctrl+click on `import`/`include` paths.
 - Include fragments: a file that only works inside an entry file (e.g. `uefi.oms` in `main.oms`) is linted by compiling the single sibling `.oms` that `include`s it. Override with `// @entry <path>` in the fragment; pass flags with `// @lint-args --target uefi` in the entry file (first 40 lines).
@@ -599,15 +627,15 @@ One extension (plain JavaScript, `package.json` v0.6.0), language id `omogiscrip
 
 **Formatter** [author: built and in daily use for a long time, no breakage reported]
 ```
-os --format <files|dirs|-> [--check] [--write] [--no-parser] [--generics keep|leading|trailing] [--semicolons keep|add]
-os --format-all <root.oms>
+oms --format <files|dirs|-> [--check] [--write] [--no-parser] [--generics keep|leading|trailing] [--semicolons keep|add]
+oms --format-all <root.oms>
 ```
 - `-` reads stdin, writes stdout. `--check` reports only; `--write` rewrites files.
 - Token-based: comments are kept verbatim, line breaks are never moved by themselves. With the parser (default) it joins line breaks inside ONE statement; any parse error means nothing is joined (layout-only). `--semicolons add` appends a missing `;` to simple statements only; there is no `remove`.
 - In VS Code: Format Document (whole file, no range formatting). Settings `omogiscript.formatGenerics`, `formatUseParser` (default true), `formatSemicolons` (default keep).
 
 **Debugger** [author: verified in VS Code on `examples/programs/gb/emu.oms`]
-- F5, the Debug code lens, or commands `omogiscript.debugAot` / `debugJit` / `lensDebug`. Debug type `omogiscript`. It builds `os ... -g --make -o %TEMP%\omogiscript-debug\<n>.<ts>.exe`, then runs it under `lldb-dap` (shipped in `dependencies\toolchain\llvm-mingw\bin`; override with `omogiscript.debuggerPath`). The temp exe is deleted when the session ends.
+- F5, the Debug code lens, or commands `omogiscript.debugAot` / `debugJit` / `lensDebug`. Debug type `omogiscript`. It builds `oms ... -g --make -o %TEMP%\omogiscript-debug\<n>.<ts>.exe`, then runs it under `lldb-dap` (shipped in `dependencies\toolchain\llvm-mingw\bin`; override with `omogiscript.debuggerPath`). The temp exe is deleted when the session ends.
 - Works: breakpoints (also in `include`d files), step in/out/over, call stack, locals, `this`, globals, typed pointers, expandable structs, `Str.String` shown as text, Watch expressions, editing integer values.
 - "Debug (JIT)" is the same native `-g` build as AOT; there is no in-process JIT debugging.
 - Launch options: `program` (a path not ending in `.oms` is debugged as a ready exe), `args`, `cwd`, `console`, `stopOnEntry`, `env`, `sourceMap`, `toolchain`, `engineArgs`, `summaries` (default true).
@@ -655,37 +683,37 @@ Valid constant and variable indexes in `safe` produce no error [test, s13]. `CMe
 
 **Planned, not decided or built** (details in the context file): abort protocol for failed checks (flush stdout, message, nonzero exit); runtime bounds/null/divide/shift checks; a library `Slice<T>` with checked indexing; audit mode `--safe-audit` that treats all code as `safe`, logs would-be errors and would-be runtime-check sites as warnings, and changes no code generation.
 
-## 19. Packages (`os pkg`) [author; none probed yet: P26]
+## 19. Packages (`oms pkg`) [author; none probed yet: P26]
 
-GitHub tags are the registry. A package is a repository with `src/mod.oms`, the file other programs import. Shortcuts: `os pckg` = `os pkg`; `os i` / `os install` installs; `os i github:user/repo[@tag]` adds a dependency using the repo name as its alias.
+GitHub tags are the registry. A package is a repository with `src/mod.oms`, the file other programs import. Shortcuts: `oms pckg` = `oms pkg`; `oms i` / `oms install` installs; `oms i github:user/repo[@tag]` adds a dependency using the repo name as its alias.
 
 **Use a package**
 ```
-os pkg init app
-os pkg add json github:alice/json@v1.2.0     // leave out @tag for the newest
-os pkg install                               // download what is missing, write omogi.lock.json
+oms pkg init app
+oms pkg add json github:alice/json@v1.2.0     // leave out @tag for the newest
+oms pkg install                               // download what is missing, write omogi.lock.json
 ```
 ```
 module Json = import "json";                 // preferred
 import json                                  // also works
 ```
-- Commit `omogi.json` and `omogi.lock.json`; ignore `.omogi/`. `os pkg init` writes a `.gitignore` for programs and libraries (`bin/`, `bin-int/`, `build/`, `esp/`, `.oscache/`, `.omogiscript/`, `.omogi/`, `*.log`, `*.o`, `*.obj`, `*.pdb`, `*.apk` and more) unless one exists; `os pkg gitignore` appends whatever is missing and leaves existing lines alone.
+- Commit `omogi.json` and `omogi.lock.json`; ignore `.omogi/`. `oms pkg init` writes a `.gitignore` for programs and libraries (`bin/`, `bin-int/`, `build/`, `esp/`, `.oscache/`, `.omogiscript/`, `.omogi/`, `*.log`, `*.o`, `*.obj`, `*.pdb`, `*.apk` and more) unless one exists; `oms pkg gitignore` appends whatever is missing and leaves existing lines alone.
 - `add`, `remove` and `update` keep the lockfile in step and edit only the dependency entries that change (comments and layout in `omogi.json` stay). `install --locked` only checks that the lock matches (use it in CI).
-- Name clash: `os i github:alice/chemistry` and `os i bobchem github:bob/chemistry`, then `module A = import "alice/chemistry";` and `module B = import "bob/chemistry";`.
+- Name clash: `oms i github:alice/chemistry` and `oms i bobchem github:bob/chemistry`, then `module A = import "alice/chemistry";` and `module B = import "bob/chemistry";`.
 - Downloaded files are checked against the hash in `omogi.json`.
 
 **Write and publish a library**
 ```
-os pkg init greet --lib                      // creates src/mod.oms
+oms pkg init greet --lib                      // creates src/mod.oms
 function answer() => int { return 42; }      // in src/mod.oms
-os pkg publish 0.1.0                         // tags v0.1.0 and pushes to GitHub
+oms pkg publish 0.1.0                         // tags v0.1.0 and pushes to GitHub
 ```
-- Later: commit, then `os pkg publish` (patch), `publish minor`, `publish major` or `publish 2.0.0`. Users get it with `os pkg update greet`.
+- Later: commit, then `oms pkg publish` (patch), `publish minor`, `publish major` or `publish 2.0.0`. Users get it with `oms pkg update greet`.
 - `publish` asks before it creates the git repository, installs GitHub CLI (`gh`, via winget), signs you in or creates the public GitHub repository. `--dry-run` runs the checks and changes nothing (the repository must exist). Only publishing needs git.
 
-**Version ranges**: `os i "github:alice/json@^1.2"` (newest 1.x from 1.2.0), `"@~1.2.0"` (newest 1.2.x). `^0.1.2` stays below `0.2.0`. The range is saved in `omogi.json`; `install` keeps the chosen tag until `update`. `os pkg update` moves every ranged dependency; `os pkg update json "^2"` gives one a new range; `os pkg update json v1.4.0` (exact tag) removes the range. Ranges apply to your own dependencies only.
+**Version ranges**: `oms i "github:alice/json@^1.2"` (newest 1.x from 1.2.0), `"@~1.2.0"` (newest 1.2.x). `^0.1.2` stays below `0.2.0`. The range is saved in `omogi.json`; `install` keeps the chosen tag until `update`. `oms pkg update` moves every ranged dependency; `oms pkg update json "^2"` gives one a new range; `oms pkg update json v1.4.0` (exact tag) removes the range. Ranges apply to your own dependencies only.
 
-**Private repositories**: if GitHub answers "not found" for a repository you can see, `os` asks the GitHub CLI to fetch it with your sign-in. Install `gh`, run `gh auth login` once. `os` never reads or stores a token. In CI set `GH_TOKEN`.
+**Private repositories**: if GitHub answers "not found" for a repository you can see, `oms` asks the GitHub CLI to fetch it with your sign-in. Install `gh`, run `gh auth login` once. `oms` never reads or stores a token. In CI set `GH_TOKEN`.
 
 **Native headers and libraries**: see §11. Limits: 50 MB download, 200 MB unpacked. Commit the binaries (check `.gitignore`).
 

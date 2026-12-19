@@ -1,0 +1,93 @@
+// probe_overload_quiet.oms: run with  os probe_overload_quiet.oms        (expect: 17 passed, 0 failed)
+// Covers the silent overload probe (Console::QuietScope) and the stamping fixes in CallLookup.cpp:
+//  (1) scalar literal against struct overloads, both positions   (2) exact beats compatible
+//  (3) struct vs scalar, either declaration order                (4) arity
+//  (5) alias parameter vs struct                                  (6) the same call repeated in a loop
+//  (7) string literal vs int                                      (8) named arguments (`name = value`)
+// The no-match console output is checked by eye in probe_overload_nomatch.oms.
+module Test = import "standard/1/Test.oms";
+
+type R = f32;
+
+struct P {
+    x: f32 = 0.0;
+    y: f32 = 0.0;
+}
+function mk(x: f32, y: f32) => P { return P{ x: x, y: y }; }
+
+// (1) the cross shape: (struct, struct), (scalar, struct), (struct, scalar)
+function f(a: P, b: P) => int { return 1; }
+function f(s: f32, v: P) => int { return 2; }
+function f(v: P, s: f32) => int { return 3; }
+
+// (2) exact vs compatible
+function g(x: int) => int { return 1; }
+function g(x: i64) => int { return 2; }
+
+// (3) struct vs scalar, in both declaration orders
+function h(v: P) => int { return 1; }
+function h(s: f32) => int { return 2; }
+function k(s: f32) => int { return 2; }
+function k(v: P) => int { return 1; }
+
+// (4) arity
+function m(a: int) => int { return 1; }
+function m(a: int, b: int) => int { return 2; }
+
+// (5) alias parameter vs struct
+function n(x: R) => int { return 1; }
+function n(p: P) => int { return 2; }
+
+// (7) string literal vs int
+function t(x: char*) => int { return 1; }
+function t(x: int) => int { return 2; }
+
+// (8) named arguments pick by name
+function w(s: f32, v: P) => int { return 1; }
+function w(a: P, b: P) => int { return 2; }
+
+function main() => int {
+    let p = mk(1.0, 2.0);
+    let q = mk(3.0, 4.0);
+
+    // (1)
+    Test.check(f(p, q) == 1, "cross", "struct, struct");
+    Test.check(f(2.0, p) == 2, "cross", "literal, struct");
+    Test.check(f(p, 2.0) == 3, "cross", "struct, literal");
+    let sc: f32 = 2.0;
+    Test.check(f(sc, p) == 2, "cross", "f32 variable, struct");
+
+    // (2)
+    let big: i64 = 5;
+    Test.check(g(5) == 1, "rank", "bare literal picks int");
+    Test.check(g(big) == 2, "rank", "i64 variable picks i64");
+
+    // (3)
+    Test.check(h(p) == 1, "order", "h struct");
+    Test.check(h(1.5) == 2, "order", "h literal");
+    Test.check(k(p) == 1, "order", "k struct (scalar declared first)");
+    Test.check(k(1.5) == 2, "order", "k literal (scalar declared first)");
+
+    // (4)
+    Test.check(m(1) == 1 && m(1, 2) == 2, "arity", "one and two arguments");
+
+    // (5)
+    Test.check(n(1.5) == 1, "alias", "literal to alias parameter");
+    Test.check(n(p) == 2, "alias", "struct beside alias parameter");
+
+    // (6) the same call node evaluated again: no stamp may survive from an earlier pass
+    let ok = true;
+    for (let i: i32 = 0; i < 3; i++) {
+        if (f(2.0, p) != 2) ok = false;
+        if (f(p, 2.0) != 3) ok = false;
+    }
+    Test.check(ok, "repeat", "literal overloads stay correct in a loop");
+
+    // (7)
+    Test.check(t("hi") == 1 && t(3) == 2, "string", "char* vs int");
+
+    // (8)
+    Test.check(w(s = 2.0, v = p) == 1, "named", "named picks (f32, P)");
+
+    return Test.summary();
+}

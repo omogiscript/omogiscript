@@ -1,0 +1,20 @@
+// probe_overload_nomatch.oms: this file is MEANT to fail to compile. Run  os probe_overload_nomatch.oms
+// and check the console output by eye. Expected after the QuietScope change:
+//   - ONE error group from the first-ranked candidate (here "Cannot cast a char* to a P" at the "no" literal),
+//   - then exactly one "No matching overload found for 'bad'" on the call,
+//   - and NOT one block per candidate (the old behaviour: 3 candidates, 3 blocks).
+// Follow-on errors after that ("Symbol 'r' could not be resolved", "Failed to evaluate return value expression")
+// are the known follow-on errors of the first failing statement (guide §16) and are not part of this check.
+// Each error should point at the call below, not at line 1.
+struct P {
+    x: f32 = 0.0;
+    y: f32 = 0.0;
+}
+function bad(a: P, b: P) => int { return 1; }
+function bad(s: f32, v: P) => int { return 2; }
+function bad(v: P, s: f32) => int { return 3; }
+
+function main() => int {
+    let r = bad(true, "no");     // matches none of the three
+    return r;
+}

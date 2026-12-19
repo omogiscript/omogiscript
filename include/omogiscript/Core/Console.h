@@ -42,6 +42,47 @@ public:
     // Thrown instead of std::exit() for runtime/fatal/internal errors when setThrowOnFatal(true).
     struct FatalDiagnostic : std::runtime_error { using std::runtime_error::runtime_error; };
 
+    // A diagnostic held back while a QuietScope is open.
+    struct CapturedDiagnostic {
+        enum Kind { ERROR_MSG, WARNING_MSG };
+        Kind kind;
+        ErrorType type;
+        std::string message;
+        std::string suggestion;   // help text (errors) or the pending warning help (warnings)
+        FileSpan span;
+        CapturedDiagnostic(Kind k, ErrorType t, std::string m, std::string s, FileSpan sp)
+            : kind(k), type(t), message(std::move(m)), suggestion(std::move(s)), span(std::move(sp)) {}
+    };
+
+    // Silent probe: while a QuietScope is alive, non-fatal errors and warnings are held in the scope instead of
+    // being counted, printed or logged. Use it to try a candidate (an overload, a conversion) and look at the
+    // outcome without side effects:
+    //
+    //     Console::QuietScope probe;
+    //     bool ok = tryCandidate();
+    //     if (ok) probe.replay();                 // keep the warnings a winning candidate produced
+    //     else    saved = probe.take();           // keep the errors to report if nothing wins
+    //
+    // Leaving the scope discards whatever is still held. Scopes nest: replay() hands the diagnostics to the
+    // enclosing scope, or prints them when there is none. RUNTIME, FATAL and INTERNAL errors are never held.
+    class QuietScope {
+    public:
+        QuietScope();
+        ~QuietScope();
+        QuietScope(const QuietScope&) = delete;
+        QuietScope& operator=(const QuietScope&) = delete;
+        bool hadErrors() const;
+        size_t size() const { return held.size(); }
+        std::vector<CapturedDiagnostic> take();   // moves the held diagnostics out
+        void replay();                            // reports the held diagnostics, then clears them
+    private:
+        std::vector<CapturedDiagnostic> held;
+        std::vector<CapturedDiagnostic>* previous;
+    };
+
+    // Reports diagnostics that were taken from a QuietScope (inside an outer scope they are held there).
+    void replay(const std::vector<CapturedDiagnostic>& items);
+
     static Console& instance();
 
     void enableDebug(bool state = true);
@@ -119,6 +160,9 @@ private:
     void writeToLogFile(const std::string& content) const;
 
     bool shouldDisplay(const std::string& key, bool isError);
+    static bool isCapturable(ErrorType t) { return t != RUNTIME_ERROR && t != FATAL_ERROR && t != INTERNAL_ERROR; }
+    std::vector<CapturedDiagnostic>* captureSink = nullptr;   // the innermost open QuietScope's buffer
+    int heldErrorCount = 0;   // errors held by all open QuietScopes; getErrorCount() includes them
 
     bool debugEnabled;
     mutable std::ofstream debugFile;

@@ -1,0 +1,18 @@
+// probe_overload_cascade.oms: this file is MEANT to fail to compile. Run  os probe_overload_cascade.oms
+// Checks that an argument that fails on its own, inside an overloaded call, is reported once.
+// Expected: ONE located error about the private constructor of Q (the `new` message may be poor, see the guide, §7),
+// and NO trailing "Failed to create instance of 'Q'" and no "Invalid assignment value" / "Invalid inferred type".
+// The known follow-on errors for `r` (guide §16) may still appear after it.
+// Before the getErrorCount() change this printed the specific error AND a generic cascade error, because errors
+// held by a QuietScope did not move the count that PrototypeStatements.cpp (new T()) compares before and after.
+class Q {
+    private constructor() {}
+}
+
+function u(a: int) => int { return 1; }
+function u(a: f32) => int { return 2; }
+
+function main() => int {
+    let r = u(new Q());
+    return 0;
+}

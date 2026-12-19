@@ -11,10 +11,10 @@ module Str = import "standard/1/String.oms";
 module Sys = import "standard/1/Sys.oms";
 module Fs = import "standard/1/Fs.oms";
 module L = import "standard/1/List.oms";
-module M = import "grep/matcher.oms";
-module O = import "grep/output.oms";
-module S = import "grep/search.oms";
-module W = import "grep/walk.oms";
+module M = import "matcher.oms";
+module O = import "output.oms";
+module S = import "search.oms";
+module W = import "walk.oms";
 
 function eq(a: char*, b: char*) => bool {
     let i: u64 = 0;

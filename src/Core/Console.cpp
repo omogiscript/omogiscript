@@ -139,7 +139,9 @@ bool Console::isColorEnabled() const {
 }
 
 int Console::getErrorCount() const { 
-    return errorCount; 
+    // Errors held by an open QuietScope count too: callers compare the count before and after an expression
+    // to learn whether it already reported why it failed (so they do not add a generic cascade error).
+    return errorCount + heldErrorCount; 
 }
 
 int Console::getWarningCount() const { 
@@ -405,6 +407,11 @@ static std::string tidyDiagnosticText(const std::string& in) {
 }
 
 void Console::reportError(ErrorType errorType, const std::string& rawMessage, const FileSpan& span) {
+    if (captureSink && isCapturable(errorType)) {
+        captureSink->emplace_back(CapturedDiagnostic::ERROR_MSG, errorType, rawMessage, std::string(), span);
+        ++heldErrorCount;
+        return;
+    }
     errorCount++;
     const std::string message = tidyDiagnosticText(rawMessage);
 
@@ -441,6 +448,11 @@ void Console::reportError(ErrorType errorType, const std::string& rawMessage, co
 
 void Console::reportError(ErrorType errorType, const std::string& message,
                          const std::string& rawSuggestion, const FileSpan& span) {
+    if (captureSink && isCapturable(errorType)) {
+        captureSink->emplace_back(CapturedDiagnostic::ERROR_MSG, errorType, message, rawSuggestion, span);
+        ++heldErrorCount;
+        return;
+    }
     const std::string suggestion = tidyDiagnosticText(rawSuggestion);
     if (diagJson) { g_jsonHelp = suggestion; reportError(errorType, message, span); return; }
     reportError(errorType, message, span);
@@ -461,6 +473,11 @@ void Console::reportSafety(bool strict, const std::string& message, const std::s
 }
 
 void Console::reportWarning(const std::string& message, const FileSpan& rawSpan) {
+    if (captureSink) {
+        captureSink->emplace_back(CapturedDiagnostic::WARNING_MSG, TYPE_ERROR, message, std::move(warningHelp), rawSpan);
+        warningHelp.clear();
+        return;
+    }
     FileSpan span = normalized(rawSpan);
     if (isUsable(span)) {
         span.end.col = WarningRange::endColumn(span.start.filePath, span.start.line, span.start.col,
@@ -499,6 +516,52 @@ void Console::reportWarning(const std::string& message, const FileSpan& rawSpan)
         showSourceContext(span, 1);
     }
     if (!help.empty()) std::cout << getColorCode(HELP) << "help: " << "\033[0m" << help << std::endl;
+}
+
+static int countHeldErrors(const std::vector<Console::CapturedDiagnostic>& items) {
+    int n = 0;
+    for (const auto& d : items) if (d.kind == Console::CapturedDiagnostic::ERROR_MSG) ++n;
+    return n;
+}
+
+Console::QuietScope::QuietScope() : previous(console.captureSink) { console.captureSink = &held; }
+Console::QuietScope::~QuietScope() {
+    console.heldErrorCount -= countHeldErrors(held);   // discarded with the scope
+    console.captureSink = previous;
+}
+
+bool Console::QuietScope::hadErrors() const {
+    for (const auto& d : held) if (d.kind == CapturedDiagnostic::ERROR_MSG) return true;
+    return false;
+}
+
+std::vector<Console::CapturedDiagnostic> Console::QuietScope::take() {
+    std::vector<CapturedDiagnostic> out = std::move(held);
+    held.clear();
+    console.heldErrorCount -= countHeldErrors(out);
+    return out;
+}
+
+void Console::QuietScope::replay() {
+    std::vector<CapturedDiagnostic> items = std::move(held);
+    held.clear();
+    console.heldErrorCount -= countHeldErrors(items);   // re-added below if an enclosing scope holds them
+    console.captureSink = previous;        // report to the enclosing scope (or the terminal)
+    console.replay(items);
+    console.captureSink = &held;
+}
+
+void Console::replay(const std::vector<CapturedDiagnostic>& items) {
+    for (const auto& d : items) {
+        if (d.kind == CapturedDiagnostic::WARNING_MSG) {
+            warningHelp = d.suggestion;
+            reportWarning(d.message, d.span);
+        } else if (d.suggestion.empty()) {
+            reportError(d.type, d.message, d.span);
+        } else {
+            reportError(d.type, d.message, d.suggestion, d.span);
+        }
+    }
 }
 
 void Console::writeSafetyReport() {

@@ -350,7 +350,7 @@ std::shared_ptr<Expression> Call::resolveOverload(
                     return a == b || endsWith(a, "." + b) || endsWith(b, "." + a); // 'V.Json' vs 'Json'
                 };
 
-                struct Ranked { std::shared_ptr<Expression> fn; int tier; bool own; };
+                struct Ranked { std::shared_ptr<Expression> fn; int tier; bool own; bool bareExtern; };
                 std::vector<Ranked> ranked;
                 ranked.reserve(ordered.size());
                 for (const auto& o : ordered) {
@@ -381,11 +381,22 @@ std::shared_ptr<Expression> Call::resolveOverload(
                             if (sameModule(cm, candModule)) { own = true; break; }
                         }
                     }
-                    ranked.push_back({o, tier, own});
+                    // A bare call (`rename(a, b)`, no `Mod.` qualifier) can only reach another module's function by
+                    // accident of registration order. An extern has an unprefixed name and is the C symbol the caller
+                    // meant, so it wins the tie over a function qualified by a module the caller is not in (IO.oms's
+                    // `extern rename => int` was losing to fs.oms's `rename => bool`).
+                    bool bareExtern = false;
+                    if (accessContext.empty() && callee.find('.') == std::string::npos) {
+                        if (auto fe = std::dynamic_pointer_cast<FunctionExpression>(o)) {
+                            bareExtern = fe->isExtern && modulePrefix(fe->name).empty();
+                        }
+                    }
+                    ranked.push_back({o, tier, own, bareExtern});
                 }
                 std::stable_sort(ranked.begin(), ranked.end(), [](const Ranked& a, const Ranked& b) {
                     if (a.tier != b.tier) return a.tier < b.tier;
-                    return a.own && !b.own;
+                    if (a.own != b.own) return a.own;
+                    return a.bareExtern && !b.bareExtern;
                 });
                 for (size_t i = 0; i < ranked.size(); ++i) ordered[i] = ranked[i].fn;
             }

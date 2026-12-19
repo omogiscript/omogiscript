@@ -116,17 +116,18 @@ import "x.oms" as X;   import { foo, bar as baz } from "x.oms";   import * from 
 
 ## 4. Types
 
-> **Literal and narrowing conversions wrap, and warn** [test]. The value is truncated as in C; the compiler prints a warning with file, line and a caret, and does not block the code. Do not rely on wrapping. Declare narrow types with in-range values and cast explicitly when narrowing. Inside a `safe` region and in safety mode (`--safety-check`, §18) the covered cases are errors.
+> **Literal and narrowing conversions wrap, and warn** [test, probe p02]. The value is truncated as in C; the compiler prints a warning with file, line and a caret, and does not block the code. Do not rely on wrapping. Declare narrow types with in-range values and cast explicitly when narrowing. Inside a `safe` region the covered cases are errors [test, probes p03 p04]; safety mode (`--safety-check`, §18) also reports them [author].
 > - Out-of-range literals wrap: `i8` 200 gives -56, `u8` 300 gives 44, `i16` 40000 gives -25536, `u32` 5000000000 gives 705032704, `let x: i8 = 100 + 100` gives -56. Warning text [test]: `Integer literal 300 does not fit in 'UInt8' (range 0 to 255); it wraps to 44`. Confirmed to warn: `let x: u8 = 300` and `let c: i8 = 200`; other contexts (parameter, return, field, array element, ternary, hex, folded sum) wrap and are expected to warn (P6).
 > - Implicit narrowing of variables compiles, warns and truncates [test for `i64` to `i32`]: `Implicit narrowing of 'n' from 'Int64' to 'Int32' may lose data; write 'as Int32' if this is intended`. Also truncating: `double` to `float`, `u32` to `int`, float variable to `int` (3.7 gives 3), `int` 300 to `u8` gives 44 (warning text for these: P6).
 > - Only a float LITERAL into an `int` is an error (`The specified type is 'Int32' but value is a float`).
-> - An int converts to `char` and a `char` to an int [author]. For text keep `char` values in 0..127. `'A'` gives 65 and `let e: u8 = 233` gives 233.
+> - An int converts to `char` and a `char` to an int [test, probe p01]. For text keep `char` values in 0..127. `'A'` gives 65 and `let e: u8 = 233` gives 233.
 
 - Ints: `int`=`i32`, `i8 i16 i64 i128 i256 i512 i1024`, `bigint`; unsigned `uint`=`u32`, `u8 u16 u64 u128..u1024`, `usize`=`size_t`.
 - Floats: `half f16`, `float f32`, `double f64`, `f80`, `f128`. Other: `bool void char char16 char32`.
 - Strings: use `char*` and `Str.String`. `string/utf8/utf16/utf32` are scaffolding; avoid.
 - Type suffixes in source order: `T*` `T**` `T&` `T?` `T[N]`. Postfix `T[N]` and prefix `[N]T` both work. `char*[4]` = array of 4 pointers; `char[4]*` = pointer to array; N>0. Parentheses work, also for globals: `let T: (fn(int) => int)[2];`. Depth caps: 10 ptr, 10 ref, 5 optional.
 - Fn pointer: `fn(int, char*) => void` (param names optional).
+- **Type aliases** [test, probes p32 p33 p34]: `type Real = f32;` gives a type another name. Use it wherever a type is written: `let x: Real = 1.5;`, `const N: Count = 7;`, a parameter `function f(x: Count) => int`, a cast `x as Real`. An alias declared in an imported module is used with the module alias, `Math.Real` after `module Math = import "math.oms";`. Verified with scalar targets (`int`, `float`); aliases of structs, classes and generic types such as `List<int>` are not probed.
 - Generics: `List<i64>`, `Map<string, List<i64*>>`; `int`≡`i32` (`List<int>` is `List<i32>`). `unique_ptr/shared_ptr/weak_ptr` parse only.
 - `nullptr` is for any pointer/ref/fnptr; `null` only for `T?` (`let p: T* = null` is an error). `T?` has `.value`, `.valueOr(d)`, `== null`, and `opt ?? fallback` (same as `.valueOr(fallback)`; the fallback is always evaluated; the left side must be a `T?`, anything else is a type error) [test 2026-12-11]. Text to number gives a `T?`: `let n = s as int?; let v = (s as int?) ?? 7;`. `.value` on an empty `T?` returns 0 silently [test, S04g]. **[gap, S04c]** `let o: int? = null;` types `o` as `Int32` (`Method '<null>.valueOr' not found`); an `int?` parameter or `let o: int? = 5;` works [test, S04e, S04f].
 - Implicit conversions: int to wider int, int to float, float to wider float, `char` as small int, `T[N]` to `T*`, `T` to `T?`. Narrowing is also accepted, with a warning (callout above).
@@ -212,7 +213,7 @@ intrinsic fn rsqrt(x: f32) => f32 { }
 - Constrained generics infer too (`add(5, 6)`). With a module-qualified callee, or an `i64` variable mixed with a literal, write `add<i64>(..)` (P9).
 - `<T extends ...>` goes **after** the function name. Multiple constrained params give a cartesian product. If any param is unconstrained, constraints are not enforced and instantiation is lazy. Uncalled generics are not type-checked.
 - Named args: `f(name: "x", count: 3)`; no positional after named; variadics cannot be named.
-- **Overloads** pick by param types: exact (`int`≡`i32`) beats compatible (widening, decay, nullptr, `T` to `T?`) beats coerced. Ties go to the caller's module, then first-registered. A typed variable matches exactly; a bare literal `show(5)` ties `int` and `i64` and picks `int`. Ranking is skipped with named args.
+- **Overloads** pick by param types [test, probe p06]; two functions that differ only by return type are a compile error [test, probe p05]. Ranking: exact (`int`≡`i32`) beats compatible (widening, decay, nullptr, `T` to `T?`) beats coerced. Ties go to the caller's module, then first-registered. A typed variable matches exactly; a bare literal `show(5)` ties `int` and `i64` and picks `int`. Ranking is skipped with named args.
 - Function pointers: pass by name (the target `fn` type picks the overload); call via `arr[i](v)`, `p.fn(v)`, `(*fp)(v)`. Tables work as global, local, struct field and paren form. Module-qualified functions work as values (`apply(M.twice, 4)`). As an HTTP handler or with an overloaded name, use a local wrapper (P10).
 - **Lambdas** [test]:
   - Keyword form: `let add = function(x: int) => int { return x + 1; };` (needs `function` or `fn`, an explicit `=> R` and a `{ }` body).
@@ -356,7 +357,7 @@ class Sq : Base can A, B { ... }                  // base class plus several int
 - Two overloads that each need a conversion: the first is taken silently, no ambiguity error (e05).
 - Module-qualified and generic type names are not matched by the interface registry. Generic hooks and imported types were only recorded as running (e03, e04). Struct by-value parameters through `I*` are untested.
 - `return null;` compiles from `I*` functions (j01b) and from plain `T*` functions (author's probe, prints the expected `1`), although `null` is otherwise only for `T?` and `let p: T* = null` is an error (§4). So `return` does not apply the rule to any pointer; this is not specific to interfaces. Whether to reject `return null;` for pointers or leave it is undecided.
-- The "Type mismatch" help text prints literal `%s` (h03d, h07). After the first error, follow-on errors can appear (f05, h07, j04).
+- After the first error, follow-on errors can appear (f05, h07, j04; one bad call argument gave 3 errors [test, probe p16]).
 
 The older `override` check still matches only name and parameter count (above); the interface conformance check is stricter.
 
@@ -566,15 +567,14 @@ let w: u64 = asm { code: "mov $0, cr3"; out r: u64; };
 ## 16. Known bugs and gaps
 
 Open limits and defects (details in `OMOGISCRIPT_BUGS_AND_LIMITATIONS.md`):
-- Open safety-related defects (no BUG ids yet; tracked in `OMOGISCRIPT_SAFETY_CONTEXT.txt`): `let o: int? = null;` types `o` as `Int32` [test, S04c]; `.value` on an empty `T?` returns 0 silently [test, S04g]; no escape check for pointers to locals (§4, S10); constant UB folds silently outside `safe` (§4, S08).
-- Interface diagnostics (no BUG ids yet): literal `%s` in the "Type mismatch" help text; follow-on errors after the first error (§7).
-- AOT exit codes (`main`'s return value, an uncaught throw) are not probed yet; under the JIT both reach the exit code (§5).
+- Open safety-related defects (no BUG ids yet; tracked in `OMOGISCRIPT_SAFETY_CONTEXT.txt`): `.value` on an empty `T?` returns 0 silently [test, probes p28 p30 p31, S04g]; no escape check for pointers to locals (§4, S10, still true [test, probe p11]); constant UB folds silently outside `safe` (§4, S08, still true [test, probe p12]).
+- Interface diagnostics: follow-on errors after the first error (§7).
 - Linux and Android [author, 2026-12-19]: `Console`, `Core`, `Thread` and `Canvas` work and are tested on both. Time, OS, Net, dialogs and most native-library wrappers are still Windows-only [author, release handoff 2026-12-13, not re-checked] until Linux bindings are added under `platform/linux/`.
 
 **In progress [author]** (these are being worked on; use the workaround meanwhile, and do not report them as new bugs):
-- Templates: `` `...` `` and every `"text" + x` work. A template stored with `let` or returned is now a heap block of exact size (no cut-off, no overwrite, never freed; §4). One used inline still lives in one of 8 rotating 512-byte buffers (longer text is cut off, and the result is overwritten after a few more templates). Workaround: print it at once, store it with `let`, or copy it into a `Str.String`. Planned: a stored template becomes an owned `String`.
-- Error messages: the first error is correct. Follow-on errors (`Argument count mismatch`, `Failed to generate code for argument`; 107 from three bad lines once) and the spelling `* Char` / `Int64` (source spelling is `char*` / `i64`) are known; the help text ``value.to_* Char()`` names a method that does not exist. Read the first error only. Planned: no follow-on errors for an argument that already failed; source spelling.
-- Text joining: `a + b`, `s + "x"`, `"x" + s` and `"a" + x + "b"` work. Not yet: `a + b + c` of three Strings with no literal (a method or operator cannot be called on a temporary, `Cannot take a reference to expression: Call`), a `char*` variable `+` a `String`, `"x" + 1.5` and `"ok: " + true` (these, and `"n = " + 5`, are now a compile error with a hint). Workaround: a template (`` `${a}${b}${c}` ``).
+- Templates: a template stored with `let` or returned is a heap block of exact size (never freed; §4). One used inline still lives in one of 8 rotating 512-byte buffers (longer text is cut off, and the result is overwritten after a few more templates) [test, probe p19]. Workaround: print it at once, store it with `let`, or copy it into a `Str.String`. Planned: a stored template becomes an owned `String`.
+- Error messages: the first error is correct. Follow-on errors (`Argument count mismatch`, `Failed to generate code for argument`; 107 from three bad lines once; 3 from one bad argument [test, probe p16]) are known: read the first error only. Planned: no follow-on errors for an argument that already failed.
+- Text joining: a text literal plus a number is meant to be a compile error, because `"text" + 5` would move the pointer. A variable (`"a" + x`) and `true` are rejected, but `"n = " + 5` and `"x" + 1.5` currently compile with no error and no output [test, probes p23 p25]. Join numbers with a template (`` `n = ${n}` ``).
 
 **Not yet built (packages, §19)**: `devDependencies` are read but not resolved; no sources other than GitHub tags, `--url` archives and local folders (no central registry, no plain `git` URLs); no solver across packages (you pick each of your own dependencies' versions, and a package sees only its own direct dependencies); no per-platform native manifest or build step; Git LFS files are not downloaded.
 

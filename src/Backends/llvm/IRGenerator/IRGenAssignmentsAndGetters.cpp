@@ -796,6 +796,11 @@ llvm::Value* IRGenerator::assignVariable(
                 }
             }
 
+            // `let x: int = o;` with `o: int?`: read the value field. An empty optional is zero-initialised, so it reads as 0.
+            if (isNullableStruct(initValue->getType()) && !isNullableStruct(type)) {
+                initValue = Builder->CreateExtractValue(initValue, 1);
+            }
+
             if (initValue->getType() != type && !llvm::isa<llvm::AllocaInst>(initValue)) {
                 initValue = generateCast(initValue, type, isUnsignedSource(statement->getValue()));
                 if (!initValue) {

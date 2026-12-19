@@ -1,0 +1,9 @@
+// Probe: an alias from an imported module. Screenshot 2 showed: "The specified type is 'Math.Real' but value is a float".
+module Test = import "standard/1/Test.oms";
+module Math = import "p34_type_alias_helper_mod.oms";
+
+function main() => int {
+    let r: Math.Real = 1.5;
+    Test.check(r == 1.5 as Math.Real, "p34", "alias holds a value");
+    return Test.summary();
+}

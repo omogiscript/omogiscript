@@ -41,6 +41,7 @@
     }
 
     quad(x: float, y: float, w: float, hh: float, u0: float, v0: float, u1: float, v1: float, c: u32, tex: u32, prog: u32) => void {
+        if (this.cullBox(x, y, x + w, y + hh)) return;
         this.ensure(tex, prog, w, hh);
         let base: u32 = this.vcount;
         this.vert(x, y, u0, v0, c);

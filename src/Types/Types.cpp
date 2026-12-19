@@ -100,6 +100,35 @@ static std::string mangleTypeTokens(const std::vector<std::string>& tokens) {
     return out;
 }
 
+// `type Count = i32;` aliases. The parser records each declaration here (registerTypeAlias, called from
+// Parser::parseTypeDeclaration) and resolveType substitutes the aliased type wherever the alias name is used, so
+// `const N: Count = 7;`, `fn(x: Count)` and `x as Count` see the real type at parse time. Before this the name
+// stayed a UserDefinedType and later stages resolved it to the declaration's own "type" object, which gave
+// "The specified type is 'type' but '7' is an integer". The tokens are stored (not a Type) so every use
+// resolves to a fresh Type object.
+static std::unordered_map<std::string, std::vector<std::string>>& typeAliasTable() {
+    static std::unordered_map<std::string, std::vector<std::string>> table;
+    return table;
+}
+
+void registerTypeAlias(const std::string& name, const std::vector<std::string>& tokens) {
+    if (name.empty() || tokens.empty()) return;
+    typeAliasTable()[name] = tokens;
+}
+
+static const std::vector<std::string>* findTypeAlias(const std::string& name) {
+    auto& table = typeAliasTable();
+    auto it = table.find(name);
+    if (it == table.end()) {
+        // `Math.Real`: the alias was declared inside module `Math` under its bare name.
+        const size_t dot = name.rfind('.');
+        if (dot == std::string::npos) return nullptr;
+        it = table.find(name.substr(dot + 1));
+        if (it == table.end()) return nullptr;
+    }
+    return &it->second;
+}
+
 std::shared_ptr<Type> resolveType(const std::vector<std::string>& dataTypes) {
     if (dataTypes.empty()) {
         TYPE_ERROR("Empty type specification");
@@ -360,6 +389,18 @@ std::shared_ptr<Type> resolveType(const std::vector<std::string>& dataTypes) {
             return Type::createInvalid();
         }
         type = Type::createSmartPointerType(pointerKind, genericArgs[0]);
+    } else if (!hasGenericArgs && findTypeAlias(baseType)) {
+        // A `type X = ...;` alias: resolve to the aliased type. The depth guard stops `type A = A;` and cycles.
+        static thread_local int aliasDepth = 0;
+        if (aliasDepth >= 16) {
+            TYPE_ERROR("Type alias '" + baseType + "' refers to itself");
+            return Type::createInvalid();
+        }
+        const std::vector<std::string> aliasTokens = *findTypeAlias(baseType);   // copy: the table can change while resolving
+        ++aliasDepth;
+        type = resolveType(aliasTokens);
+        --aliasDepth;
+        if (!type || type->isInvalid()) return type;
     } else {
         std::string udtName = hasGenericArgs ? baseType + "_" + mangleTypeTokens(genericArgTokens) : baseType;
         type = Type::createUserDefinedType(udtName);

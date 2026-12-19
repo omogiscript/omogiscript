@@ -2,6 +2,55 @@
 
 namespace Omogiscript {
 
+std::shared_ptr<Type> resolveType(const std::vector<std::string>& dataTypes);   // Types.cpp
+
+// A declared type that is the NAME of an alias (`type Real = f32;` in an imported module, used as `Math.Real`) is
+// parsed before the import has run, so it stays an unresolved or user-defined placeholder. Follow it to the type it
+// stands for: first through the alias table (filled when the module file was parsed, which happens at import time,
+// before any body is expressed), then through the scope. Only a scalar result replaces it, so structs and classes
+// are untouched.
+static void resolveAliasType(std::shared_ptr<Type>& t, const SymbolTableType& scope) {
+    if (!t) return;
+    std::string key;
+    if (t->isUnresolved()) {
+        if (auto u = std::dynamic_pointer_cast<UnresolvedType>(t)) key = u->joinedTypeString;
+    } else if (auto udt = std::dynamic_pointer_cast<UserDefinedType>(t)) {
+        if (udt->templateName.empty()) key = udt->getName();
+    }
+    DEBUG_LOG("[alias] '" + t->toString() + "' kind=" + std::to_string(static_cast<int>(t->getKind())) +
+              " unresolved=" + std::string(t->isUnresolved() ? "1" : "0") + " key='" + key + "'");
+    if (key.empty()) return;
+
+    auto usable = [](const std::shared_ptr<Type>& r) {
+        // Scalars only (int, float, bool, char): an alias of a struct or class must never swap the type object.
+        return r && !r->isInvalid() && !r->isUnresolved() && !r->isNullable() && !r->isPointer() &&
+               (r->isInteger() || r->isFloat() || r->isBool() || r->isChar());
+    };
+
+    std::vector<std::string> tokens;
+    for (size_t start = 0; start <= key.size();) {
+        const size_t dot = key.find('.', start);
+        const std::string part = key.substr(start, dot == std::string::npos ? std::string::npos : dot - start);
+        if (!tokens.empty()) tokens.push_back(".");
+        tokens.push_back(part);
+        if (dot == std::string::npos) break;
+        start = dot + 1;
+    }
+    if (auto viaTable = resolveType(tokens); usable(viaTable)) {
+        DEBUG_LOG("[alias] '" + key + "' -> '" + viaTable->toString() + "' (alias table)");
+        t = viaTable;
+        return;
+    }
+    if (scope) {
+        auto target = scope->getType(key);
+        DEBUG_LOG("[alias] scope lookup of '" + key + "' -> " +
+                  (target ? "'" + target->toString() + "' kind=" + std::to_string(static_cast<int>(target->getKind())) +
+                            " unresolved=" + std::string(target->isUnresolved() ? "1" : "0")
+                          : std::string("<none>")));
+        if (usable(target)) t = target;
+    }
+}
+
 std::shared_ptr<Expression> ASTCast::express(SymbolTableType scope) {
     setSpanFromPosition(span.start.line, span.start.col, span.start.filePath);
     DEBUG_LOG("");
@@ -40,6 +89,13 @@ std::shared_ptr<Expression> ASTCast::express(SymbolTableType scope) {
     // expression (type and root type) carries the resolved name and overload matching sees one type.
     rebindUserTypeName(type, scope);
     if (targetType && targetType != type) rebindUserTypeName(targetType, scope);
+    // `1.5 as Math.Real`: follow an alias name to the type it stands for (see resolveAliasType).
+    {
+        const auto before = type;
+        resolveAliasType(type, scope);
+        if (type != before) { rootType = type; targetType = type; }
+        else if (targetType) resolveAliasType(targetType, scope);
+    }
 
     if (auto typed = std::dynamic_pointer_cast<TypedStatement>(value)) {
         if (typed->getRootType()) {
@@ -326,8 +382,11 @@ std::shared_ptr<Expression> Null::express(SymbolTableType scope) {
     if (type && type->isNullable()) {
         auto nullable = std::dynamic_pointer_cast<NullableType>(type);
         auto nullableExpr = std::make_shared<NullableExpression>();
-        nullableExpr->type = nullable->innerType ? nullable->innerType : Type::createPrimitiveType(Kind::Void);
-        nullableExpr->rootType = nullable->innerType ? nullable->innerType : Type::createPrimitiveType(Kind::Void);
+        // The expression's type is the declared `T?` (S04c). It used to be the inner type `T`, so `let b: int? = null;`
+        // registered `b` as a plain `int` and `b == null` failed ("Incompatible comparison types ... (int) vs Null")
+        // or crashed the engine. The IR generator accepts both conventions (see the NullableExpression case in codegen).
+        nullableExpr->type = type;
+        nullableExpr->rootType = type;
         result = nullableExpr;
     } else {
         result = make_expression<NullExpression>(

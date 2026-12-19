@@ -1,0 +1,13 @@
+// Diagnostic for p10: does `.value` on an empty int? fail at RUN time (the "before" line prints) or while compiling (nothing prints)?
+module Console = import "standard/1/Console.oms";
+
+function none() => int? { return null; }
+
+function main() => int {
+    Console.println("before");
+    let e = none();
+    let v: int = e.value;
+    Console.println("after");
+    Console.println(v);
+    return 0;
+}

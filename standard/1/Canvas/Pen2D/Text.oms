@@ -66,6 +66,11 @@
     textScaled(x: float, y: float, s: char*, c: u32, scale: float) => void {
         let gw: float = (F.GLYPH_W as float) * scale;
         let gh: float = (F.GLYPH_H as float) * scale;
+        // reject a string that is wholly off screen before decoding any of it. The box is a safe over-estimate: a
+        // glyph is at least one byte of input and folding turns 2 bytes into at most 3 characters, so 2 per byte is enough
+        let nbytes: int = 0; let nlines: int = 1;
+        while (s[nbytes] as int != 0) { if (s[nbytes] as int == 10) nlines = nlines + 1; nbytes = nbytes + 1; }
+        if (this.cullBox(x, y, x + (nbytes as float) * 2.0 * gw, y + (nlines as float) * gh)) return;
         let px: float = x; let py: float = y;
         let aw: float = F.ATLAS_W as float; let ah: float = F.ATLAS_H as float;
         let i: int = 0;

@@ -1,0 +1,11 @@
+// Isolates p10: `.value` stored with `let`, then compared (p28 did this and printed instead of using Test.check).
+module Test = import "standard/1/Test.oms";
+
+function none() => int? { return null; }
+
+function main() => int {
+    let e = none();
+    let v: int = e.value;
+    Test.check(v == 0, "p31", "stored .value of an empty int? is 0");
+    return Test.summary();
+}

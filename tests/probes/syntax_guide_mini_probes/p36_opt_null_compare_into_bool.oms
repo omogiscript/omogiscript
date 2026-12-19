@@ -1,0 +1,11 @@
+// Isolates p29: `== null` on the function-result optional, stored into a bool first (no call argument).
+module Test = import "standard/1/Test.oms";
+
+function none() => int? { return null; }
+
+function main() => int {
+    let e = none();
+    let empty: bool = e == null;
+    Test.check(empty, "p36", "none() == null stored in a bool");
+    return Test.summary();
+}

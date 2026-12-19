@@ -1,0 +1,2 @@
+// Helper for p34: an alias declared in another module.
+type Real = f32;

@@ -275,6 +275,15 @@ std::shared_ptr<Expression> ASTBinaryExpression::express(SymbolTableType scope) 
     extendContextOf(left);
     extendContextOf(right);
 
+    // A comparison yields bool whatever the context expects. `Test.check(e == null, ...)` and `let b: bool = x == y;`
+    // arrive with type = bool, which is the RESULT type, not the operands' type. With it set, the comparison operand
+    // handling below (it lives under `if (!type)`) was skipped, so `e == null` left the null literal untyped and
+    // crashed Null::express (p10, p29, p35, p36). Treat a bool context like the typeless one used by `if` and `while`
+    // conditions: the comparison sets type = bool itself.
+    if (type && type->isBool() && op.isComparisonOperator()) {
+        type = nullptr;
+    }
+
     // An operand with no type yet is expressed on a clone (temp scope) to learn its type, and then again for real
     // at the end of this function. For nested operands that doubles the work at every level: `a || b || c || ...`
     // with n terms costs 2^n. Remember the original nodes so the temp result can be reused (see leftValue below).
@@ -288,7 +297,9 @@ std::shared_ptr<Expression> ASTBinaryExpression::express(SymbolTableType scope) 
     auto rightTyped = std::dynamic_pointer_cast<TypedStatement>(right);
 
     if (auto leftLiteral = std::dynamic_pointer_cast<Literal>(left)) {
-        if (type) {
+        // A `null` literal keeps its own Null type even when the expression has an expected type (`let e: bool = x == null;`,
+        // `check(x == null)`): taking the expected type made `x == null` miss the nullable-vs-null rules below and crash.
+        if (type && !std::dynamic_pointer_cast<Null>(left)) {
             leftType = type;
         } else {
             leftType = leftLiteral->getRootType();
@@ -314,7 +325,7 @@ std::shared_ptr<Expression> ASTBinaryExpression::express(SymbolTableType scope) 
     }
 
     if (auto rightLiteral = std::dynamic_pointer_cast<Literal>(right)) {
-        if (type) {
+        if (type && !std::dynamic_pointer_cast<Null>(right)) {
             rightType = type;
         } else {
             rightType = rightLiteral->getRootType();
@@ -462,6 +473,18 @@ std::shared_ptr<Expression> ASTBinaryExpression::express(SymbolTableType scope) 
             if (auto gv = std::dynamic_pointer_cast<GetVariable>(s)) {
                 if (auto e = scope->get(gv->getName())) {
                     if (e->getType()) return e->getType();
+                }
+            }
+            // `x as Math.Real`: an unexpressed cast still carries the alias NAME as its type (a user-defined
+            // placeholder). ASTCast::express follows the alias to the real type, so learn that type on a clone.
+            if (cur && std::dynamic_pointer_cast<UserDefinedType>(cur) && !cur->isPointer()) {
+                if (auto cast = std::dynamic_pointer_cast<ASTCast>(s)) {
+                    auto tempScope = scope->createChildScope("temp");
+                    auto castClone = cast->clone();
+                    extendContextOf(castClone);
+                    if (auto r = castClone->express(tempScope); r && r->getType() && !r->getType()->isInvalid()) {
+                        return r->getType();
+                    }
                 }
             }
             return cur;

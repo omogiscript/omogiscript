@@ -1,0 +1,10 @@
+// Isolates p10: `.value` of an empty int? used inside a Test.check argument expression.
+module Test = import "standard/1/Test.oms";
+
+function none() => int? { return null; }
+
+function main() => int {
+    let e = none();
+    Test.check(e.value == 0, "p30", ".value of an empty int? is 0");
+    return Test.summary();
+}

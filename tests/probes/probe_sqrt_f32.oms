@@ -1,0 +1,22 @@
+// probe_sqrt_f32.oms: finds a native f32 sqrt so sqrtR can drop the f64 round trip.
+// Try each candidate one at a time (comment the others out). Then run
+//   os --emit-ir -O 3 -o sqrt.ll probe_sqrt_f32.oms
+// and look in sqrt.ll for `llvm.sqrt.f32` or `sqrtss`; `fpext` / `sqrt.f64` / `fptrunc` means the round trip is still there.
+module CMath = import "standard/1/c/math.oms";
+module Console = import "standard/1/Console.oms";
+
+// Candidate A: a C-math wrapper, if std/c/math.oms declares sqrtf.
+// function sqrtNative(x: f32) => f32 { return CMath.sqrtf(x); }
+
+// Candidate B: an intrinsic declaration like the one in the syntax guide (name must match the compiler's table).
+// intrinsic fn sqrt_f32(x: f32) => f32 { }
+// function sqrtNative(x: f32) => f32 { return sqrt_f32(x); }
+
+// Baseline (what sqrtR does today): LLVM may or may not fold the round trip.
+function sqrtNative(x: f32) => f32 { return CMath.sqrt(x as f64) as f32; }
+
+function main() => int {
+    let v: f32 = 2.0;
+    Console.println(sqrtNative(v));
+    return 0;
+}

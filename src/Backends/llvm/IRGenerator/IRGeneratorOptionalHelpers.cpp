@@ -1,4 +1,5 @@
 #include <omogiscript/Backends/LLVM/IRGenerator.h>
+#include <llvm/IR/Intrinsics.h>
 
 namespace Omogiscript {
 // Nullable<T> is lowered as an unnamed literal struct { i1 hasValue, T value } (see resolveLLVMType).
@@ -13,12 +14,38 @@ bool IRGenerator::isNullableStruct(llvm::Type* type) {
     return false;
 }
 
-// `opt.value`: the payload of a Nullable. No check: the caller tests `!= null` first (C-style freedom).
+// `opt.value`: the payload of a Nullable. An EMPTY optional aborts: the program flushes stdout, prints a message and
+// exits with code 1 (it used to read the payload slot and silently give 0). Read an optional that may be empty with
+// `valueOr(d)`, `??` or after an `!= null` check. A freestanding target (UEFI) has no C runtime to call, so it traps.
 llvm::Value* IRGenerator::createNullableValue(llvm::Value* opt) {
     if (!opt || !isNullableStruct(opt->getType())) {
         console.reportError(Console::TYPE_ERROR, ".value used on a non-optional value", FileSpan{});
         return nullptr;
     }
+    llvm::Value* has = Builder->CreateExtractValue(opt, {0}, "nullable_has");
+    llvm::Function* fn = Builder->GetInsertBlock()->getParent();
+    llvm::Module* mod = fn->getParent();
+    llvm::LLVMContext& ctx = Builder->getContext();
+    auto* okBB = llvm::BasicBlock::Create(ctx, "nullable_ok", fn);
+    auto* emptyBB = llvm::BasicBlock::Create(ctx, "nullable_empty", fn);
+    Builder->CreateCondBr(has, okBB, emptyBB);
+
+    Builder->SetInsertPoint(emptyBB);
+    if (mod->getTargetTriple().isUEFI()) {
+        Builder->CreateIntrinsic(llvm::Intrinsic::trap, llvm::ArrayRef<llvm::Value*>());
+    } else {
+        llvm::Type* ptrTy = Builder->getPtrTy();
+        llvm::Type* i32Ty = Builder->getInt32Ty();
+        auto flushFn = mod->getOrInsertFunction("fflush", llvm::FunctionType::get(i32Ty, {ptrTy}, false));
+        auto putsFn = mod->getOrInsertFunction("puts", llvm::FunctionType::get(i32Ty, {ptrTy}, false));
+        auto exitFn = mod->getOrInsertFunction("exit", llvm::FunctionType::get(Builder->getVoidTy(), {i32Ty}, false));
+        Builder->CreateCall(flushFn, {llvm::ConstantPointerNull::get(llvm::cast<llvm::PointerType>(ptrTy))});
+        Builder->CreateCall(putsFn, {Builder->CreateGlobalString("error: .value read on an empty optional (check != null, or use valueOr)", "nullable_empty_msg")});
+        Builder->CreateCall(exitFn, {Builder->getInt32(1)});
+    }
+    Builder->CreateUnreachable();
+
+    Builder->SetInsertPoint(okBB);
     return Builder->CreateExtractValue(opt, {1}, "nullable_value");
 }
 

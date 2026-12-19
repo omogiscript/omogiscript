@@ -12,11 +12,12 @@ param(
     [string]$Dir = $PSScriptRoot
 )
 
-$run  = @("al01_alias_assign.oms", "mn01_same_named_type.oms", "tpl01_inline_template.oms", "opt01_empty_value.oms", "opt03_string_to_optional.oms", "lst01_list_no_destructor.oms")
-# Probes that MUST fail to compile: pass = exit code 1 (not a crash) and the expected message in the output.
+$run  = @("al01_alias_assign.oms", "mn01_same_named_type.oms", "tpl01_inline_template.oms", "opt01_empty_value.oms", "opt03_string_to_optional.oms", "lst01_list_no_destructor.oms", "lst02_list_destroy_all.oms")
+# Probes that MUST fail: pass = exit code 1 (not a crash), the expected message in the output, and Absent (if set) NOT in it.
 $expectErr = @(
-    @{ File = "opt02_text_var_rejected.oms";     Text = "Cannot cast text" },
-    @{ File = "opt02_text_literal_rejected.oms"; Text = "Cannot cast text" }
+    @{ File = "opt02_text_var_rejected.oms";     Text = "Cannot cast text"; Absent = "" },
+    @{ File = "opt02_text_literal_rejected.oms"; Text = "Cannot cast text"; Absent = "" },
+    @{ File = "opt04_value_empty_aborts.oms";    Text = "empty optional";   Absent = "must not print" }
 )
 $lint = @("sc00_control_bounds.oms") + $run + ($expectErr | ForEach-Object { $_.File })
 
@@ -31,14 +32,15 @@ foreach ($f in $run) {
 }
 
 foreach ($e in $expectErr) {
-    Write-Host "`n--- $($e.File) (must fail to compile)" -ForegroundColor Yellow
+    Write-Host "`n--- $($e.File) (must fail)" -ForegroundColor Yellow
     $out = & $Oms $e.File 2>&1 | Out-String
     $code = $LASTEXITCODE
     Write-Host $out.TrimEnd()
     $hit = $out -match [regex]::Escape($e.Text)
-    if ($hit -and $code -eq 1) { Write-Host "expected error found, exit 1: PASS" -ForegroundColor Green }
-    elseif ($code -ne 0 -and $code -ne 1) { Write-Host "exit $code (crash): FAIL" -ForegroundColor Red }
-    else { Write-Host "exit ${code}, expected message found: ${hit} - FAIL" -ForegroundColor Red }
+    $leak = ($e.Absent -ne "") -and ($out -match [regex]::Escape($e.Absent))
+    if ($hit -and -not $leak -and $code -eq 1) { Write-Host "expected message found, exit 1: PASS" -ForegroundColor Green }
+    elseif ($code -ne 0 -and $code -ne 1) { Write-Host "exit ${code} (crash): FAIL" -ForegroundColor Red }
+    else { Write-Host "exit ${code}, message found: ${hit}, ran past the abort: ${leak} - FAIL" -ForegroundColor Red }
 }
 
 Write-Host "`n=== Part 2: --safety-check lint (dry, nothing is executed) ===" -ForegroundColor Cyan

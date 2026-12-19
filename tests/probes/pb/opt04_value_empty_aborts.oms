@@ -1,0 +1,12 @@
+// opt04: `.value` on an EMPTY optional must abort: print the message, exit code 1, and never reach the next line.
+module Console = import "standard/1/Console.oms";
+
+function none() => int? { return null; }
+
+function main() => int {
+    let e = none();
+    Console.println("before");
+    let v = e.value;
+    Console.println("must not print");
+    return 0;
+}

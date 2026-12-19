@@ -1,0 +1,93 @@
+// probe_destroy_at: why does destroy_at(&x as void*) run 0 destructors?
+// Each STEP is independent. Comment out steps from the bottom up (or one at a time) and run.
+// Every step prints "STEP n: <delta>" = destructors run by the destroy_at call ALONE
+// (the scope-exit destructor of the local is measured separately, so it never pollutes delta).
+// Expected if destroy_at works: delta 1. Expected if the type is lost at `as void*`: delta 0.
+
+module Console = import "standard/1/Console.oms";
+module L = import "standard/1/List.oms";
+
+intrinsic fn destroy_at(p: void*) => void;   // same declaration as List.oms (remove if it clashes)
+
+let D: int = 0;
+
+struct Res {
+    id: int = 0;
+    constructor() { }
+    constructor(o: Res&) { this.id = o.id; }
+    ~destructor() { D = D + 1; }
+}
+
+function report(label: char*, before: int) => void {
+    Console.println(label);
+    Console.println(D - before);
+}
+
+function main() => int {
+
+    // STEP 0 (control): a scoped Res runs its destructor once at scope exit. Expect 1.
+    {
+        let b: int = D;
+        { let r: Res; }
+        report("STEP 0 control scope exit, expect 1:", b);
+    }
+
+    // STEP 1: plain local, address cast to void*. Same form List.oms uses now. Expect 1 if OK.
+    {
+        let r: Res;
+        let b: int = D;
+        destroy_at(&r as void*);
+        report("STEP 1 destroy_at(&r as void*), expect 1:", b);
+    }
+
+    // STEP 2: through a typed pointer variable, then cast. Tells us whether the type is read from
+    // the variable (survives) or from the final expression type (lost).
+    {
+        let r: Res;
+        let p: Res* = &r;
+        let b: int = D;
+        destroy_at(p as void*);
+        report("STEP 2 destroy_at(p as void*), expect 1:", b);
+    }
+
+    // STEP 3: through a void* variable (type erased on purpose). Expect 0 = proves the type matters.
+    {
+        let r: Res;
+        let q: void* = &r as void*;
+        let b: int = D;
+        destroy_at(q);
+        report("STEP 3 destroy_at(void* var), expect 0 (control for 'type lost'):", b);
+    }
+
+    // STEP 4: no cast at all. Expect a type error (as in the first run). If it COMPILES, read its delta.
+    // Uncomment alone: it will stop the whole file from compiling if it errors.
+    // {
+    //     let r: Res;
+    //     let b: int = D;
+    //     destroy_at(&r);
+    //     report("STEP 4 destroy_at(&r) no cast:", b);
+    // }
+
+    // STEP 5: element address inside a List buffer, cast to void*. This is exactly what destroyAll() does.
+    {
+        let xs: L.List<Res>;
+        let t: Res;
+        xs.push(t);
+        let b: int = D;
+        destroy_at(&xs.data[0] as void*);
+        report("STEP 5 destroy_at(&xs.data[0] as void*), expect 1:", b);
+        xs.len = 0;
+    }
+
+    // STEP 6: the same through the List method. Expect 1.
+    {
+        let xs: L.List<Res>;
+        let t: Res;
+        xs.push(t);
+        let b: int = D;
+        xs.destroyAll();
+        report("STEP 6 xs.destroyAll(), expect 1:", b);
+    }
+
+    return 0;
+}

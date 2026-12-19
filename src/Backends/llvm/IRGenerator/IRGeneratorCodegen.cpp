@@ -81,6 +81,25 @@ static llvm::Function* defineAtomicIntrinsic(
         cb.CreateRetVoid();
         return fn;
     }
+    // `intrinsic fn destroy_at(p: void*) => void;` runs the destructor of the struct `p` points to, in place, without
+    // freeing anything (List.destroyAll uses it). The call itself is lowered in codegen (CallExpression), where the
+    // pointer's static type is known; this body only exists so the declaration has a function to bind to.
+    if (mod && intrinsicName == "destroy_at") {
+        if (paramTys.size() != 1 || !retTy->isVoidTy()) {
+            console.reportError(Console::SEMANTIC_ERROR,
+                "Intrinsic 'destroy_at' must be declared as (p: void*) => void", FileSpan{});
+            return nullptr;
+        }
+        llvm::Function* fn = mod->getFunction(mangledName);
+        if (fn && !fn->empty()) return fn;   // already defined
+        if (!fn) {
+            auto* fnTy = llvm::FunctionType::get(retTy, paramTys, false);
+            fn = llvm::Function::Create(fnTy, llvm::GlobalValue::InternalLinkage, mangledName, mod);
+        }
+        llvm::IRBuilder<> db(llvm::BasicBlock::Create(mod->getContext(), "entry", fn));
+        db.CreateRetVoid();
+        return fn;
+    }
     // `intrinsic fn volatile_load_u32(p: u32*) => u32;` / `intrinsic fn volatile_store_u32(p: u32*, v: u32) => void;`
     // A load or store the optimizer must keep, in order: memory-mapped hardware registers, framebuffers, ...
     // Like the atomics, the function is defined here with a one-block body that is always inlined.
@@ -1574,6 +1593,45 @@ llvm::Value* IRGenerator::codegenImpl(std::shared_ptr<Expression> value, SymbolT
         // VariableAssignment ran prepareType. Emit the instance (and, via its __base field, its parent) now,
         // before the constructor's default arguments / object creation need the LLVM struct types.
         if (!call->calleeExpr && !call->calleeName.empty()) emitInstanceNamed(call->calleeName);
+
+        // `destroy_at(p)`: run the destructor of the struct `p` points to, in place, no free. A type with no
+        // destructor (an int, a plain struct) makes it a no-op. Pointers are opaque `ptr`, so the destructor is found
+        // through the Omogiscript pointee type, the same way `delete` does it.
+        if (!call->calleeExpr && call->args.size() == 1) {
+            const std::string& cn = call->calleeName;
+            // Callee names carry their signature, e.g. "destroy_at(void*)" or "List.destroy_at(void*)": compare the part
+            // before the '(' only.
+            const std::string cnBase = cn.substr(0, cn.find('('));
+            const bool isDestroyAt = cnBase == "destroy_at" ||
+                (cnBase.size() > 11 && cnBase.compare(cnBase.size() - 11, 11, ".destroy_at") == 0);
+            if (isDestroyAt) {
+                llvm::Value* target = codegen(call->args[0], scope);
+                if (!target) return nullptr;
+                auto argType = call->args[0]->getType();
+                // `p as void*` erases the pointee type, and then there is no destructor to find. Look through
+                // casts to the original pointer expression and use its static type instead (List.destroyAll
+                // has to cast `&data[i]` to void* to satisfy the parameter type).
+                {
+                    std::shared_ptr<Expression> inner = call->args[0];
+                    while (auto ce = std::dynamic_pointer_cast<CastExpression>(inner)) {
+                        auto srcType = ce->targetExpr ? ce->targetExpr->getType() : nullptr;
+                        if (!srcType || !srcType->isPointer()) break;
+                        argType = srcType;
+                        inner = ce->targetExpr;
+                    }
+                }
+                if (argType && argType->isPointer()) {
+                    if (auto pointee = argType->getPointeeType()) {
+                        auto* st = llvm::dyn_cast_or_null<llvm::StructType>(resolveLLVMType(pointee));
+                        if (st && st->hasName()) {
+                            if (llvm::Function* dtor = findDestructor(st->getName().str()))
+                                Builder->CreateCall(dtor, { target });
+                        }
+                    }
+                }
+                return nullptr;   // void
+            }
+        }
 
         // NEW: call through an expression (function-pointer value).
         if (call->calleeExpr) {

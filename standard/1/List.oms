@@ -1,7 +1,7 @@
 // standard/1/List.oms
 // Tier 2: growable array List<T>. Frees its buffer automatically when it goes out of scope.
 // `let b = a;` makes a copy of the buffer. Elements are copied bit for bit and are NOT destroyed
-// by the list: if T itself owns memory (e.g. String), free the elements yourself.
+// by the list on free(): if T itself owns memory (e.g. String), call xs.destroyAll() first, then xs.free().
 //
 //   let xs: List.List<i32>;
 //   xs += 20;                 // append  (same as xs.append(20) / xs.push(20))
@@ -14,6 +14,9 @@
 
 module Core = import "standard/1/Core.oms";
 module CMem = import "standard/1/c/mem.oms";
+
+// Runs the destructor of the struct `p` points to, in place (a type with no destructor: nothing). Defined by the compiler.
+intrinsic fn destroy_at(p: void*) => void;
 
 // Cursor over a List's elements, for `for (x in xs.iter())`. Snapshot of data/len: do not push/free while iterating.
 struct ListIter<T> {
@@ -71,6 +74,17 @@ struct List<T> {
         this.cap = 0;
     }
 
+    // Runs the destructor of every element (nothing for a T without one) and empties the list. The buffer is kept:
+    // call free() after it. The list never does this by itself, because elements are copied bit for bit.
+    destroyAll() => void {
+        let i: u64 = 0;
+        while (i < this.len) {
+            destroy_at(&this.data[i] as void*);
+            i = i + 1;
+        }
+        this.len = 0;
+    }
+
     iter() => ListIter<T> {
         let it: ListIter<T>;
         it.data = this.data;
@@ -88,6 +102,16 @@ struct List<T> {
         this.data[this.len] = v;
         this.len = this.len + 1;
         return true;
+    }
+
+    // Grows the list by one slot and returns a pointer to it (nullptr when out of memory). The slot is NOT
+    // initialised: the caller fills it in place. Use this for a T with a destructor, because push(v) would copy
+    // v bit for bit and v's own destructor would then run a second time. Invalid after the next push/insert/free.
+    emplace() => T* {
+        if (!this.reserve(this.len + 1)) return nullptr;
+        let p: T* = &this.data[this.len];
+        this.len = this.len + 1;
+        return p;
     }
 
     pop(out: T*) => bool {

@@ -279,7 +279,7 @@ let arr: Res* = new Res[2]("z");  delete[] arr;
   - Without a type, every field needs a name. `{ 800, 600 }` works only where the type is already known (`let c: Config = { 800, 600 };`).
   - Declare a named `struct` when the type appears in a function signature or field, or needs methods.
   - It is not a dictionary. For keys known only at run time, use `Map` or `StrMap`.
-- Default ctor/dtor are inserted independently. Destructors run on all exits in reverse order, members after owner; `List<T>` destroys elements.
+- Default ctor/dtor are inserted independently. Destructors run on all exits in reverse order, members after owner; `List<T>` does NOT destroy its elements [test, test_ownership B, 2026-12-19] (free them yourself, §12).
 - Returning a local by value is a move. Copying a struct with a destructor needs `constructor(o: Buf&)`, else pass a pointer.
 - `arena a { let s: Str.String(a); let n: Res* = new(a) Res("x"); }` frees at block end.
   - The parser lowers `arena a { body }` to `let __arena_a: Arena; let a: Arena* = &__arena_a; defer __arena_a.destroy(); { body }` [parser]: `a` is an ordinary `Arena*`, there is no region type and no escape check (§7 destructor scopes, S05b). `new(a) T` takes zeroed memory from the arena (64 KB blocks) and records `T`'s destructor if it has one; `destroy()` runs recorded destructors newest-first, then frees the blocks. 50 000 allocations stay stable [test, S05c].

@@ -737,7 +737,7 @@ std::shared_ptr<Type> resolveType(const std::vector<std::string>& dataTypes);   
 // stands for: first through the alias table (filled when the module file was parsed, which happens at import time,
 // before any body is expressed), then through the scope. Only a scalar result replaces it, so structs and classes
 // are untouched.
-static void resolveAliasType(std::shared_ptr<Type>& t, const SymbolTableType& scope) {
+void resolveAliasType(std::shared_ptr<Type>& t, const SymbolTableType& scope) {   // shared with ExpressionStatements.cpp
     if (!t) return;
     std::string key;
     if (t->isUnresolved()) {
@@ -1107,6 +1107,14 @@ std::shared_ptr<Expression> AssignVariable::express(SymbolTableType scope) {
         // An inferred type (`let v = alloc(k);`) can carry the same unrenamed module placeholder that the
         // declared-type path rebinds (`JsonValue*` vs `Json.JsonValue*`); without this a later `v.s` cannot
         // resolve the pointee as a user-defined type.
+        // `let len = this.length();` where length() is declared `=> Math.Real`: the return type is an alias
+        // placeholder (the declaring file was parsed before the import registered the alias), so follow it to
+        // the scalar it stands for. Without this `len` is a user-defined 'Math.Real' that no float matches.
+        if (auto inferred = result->getType()) {
+            auto followed = inferred;
+            resolveAliasType(followed, scope);
+            if (followed != inferred) result->type = followed;
+        }
         rebindUserTypeName(result->getType(), scope);
         // An enum-typed value is its underlying integer: `let tmp = <enum var>` (the switch desugaring) must not
         // keep the enum's name as its type.

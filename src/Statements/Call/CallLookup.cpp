@@ -471,6 +471,23 @@ std::shared_ptr<Expression> Call::resolveOverload(
         }
 
         // Coerce argument types and evaluate
+        // Remember each argument's types so a rejected candidate leaves no stamp behind for the next one.
+        struct ArgTypeSnapshot { std::shared_ptr<TypedStatement> node; std::shared_ptr<Type> type; std::shared_ptr<Type> root; };
+        std::vector<ArgTypeSnapshot> snapshot;
+        for (const auto& a : args) {
+            std::shared_ptr<Statement> target = a;
+            if (auto na = std::dynamic_pointer_cast<ArgumentStatement>(a)) target = na->value;
+            if (auto ts = std::dynamic_pointer_cast<TypedStatement>(target)) {
+                snapshot.push_back({ts, ts->getType(), ts->getRootType()});
+            }
+        }
+        auto restoreArgTypes = [&]() {
+            for (auto& sn : snapshot) {
+                sn.node->setType(sn.type);
+                sn.node->setRootType(sn.root);
+            }
+        };
+
         g_coerceScope = scope;
         coerceArgumentTypes(inputParams);
         g_coerceScope = nullptr;
@@ -481,11 +498,48 @@ std::shared_ptr<Expression> Call::resolveOverload(
             return nullptr;
         }
         
+        // Quiet bind pre-check. matchArgumentsToParameters reports a hard error for every candidate that does
+        // not fit, even when a later overload would match (`cross(2.0, a)` against `cross(Vec2, Vec2)`). While
+        // another candidate remains, a scalar-vs-struct mismatch only skips this one. The last candidate still
+        // goes through matchArgumentsToParameters, so a call nothing matches reports its usual error.
+        if (overloads.size() > 1 && &overload != &ordered.back()) {
+            bool anyNamedArg = false;
+            for (const auto& a : args) {
+                if (std::dynamic_pointer_cast<ArgumentStatement>(a)) { anyNamedArg = true; break; }
+            }
+            bool hasThisParam = false;
+            for (const auto& ip : inputParams) if (ip->name == "this") hasThisParam = true;
+            if (!anyNamedArg && !hasThisParam) {
+                bool binds = true;
+                size_t ai = 0;
+                for (const auto& ip : inputParams) {
+                    if (ip->isVariadic || ai >= evaluatedArgs.size()) break;
+                    auto ev = evaluatedArgs[ai++];
+                    if (!ev || !ev->defaultValue) continue;
+                    auto at = (!ev->defaultValue->getRootType() || ev->defaultValue->getRootType()->isInvalid())
+                                  ? ev->defaultValue->getType() : ev->defaultValue->getRootType();
+                    auto pt = ip->getType();
+                    if (!at || !pt) continue;
+                    if (at->isPointer() && pt->isPointer()) continue;   // interface spellings: leave to the full check
+                    if (!bindsToReferenceReferent(at, pt) &&
+                        !isDerivedToBasePointerInScope(at, pt, scope) &&
+                        !isSameOrCastableToAliased(at, pt) &&
+                        !hasImplicitConversion(scope, at, pt)) { binds = false; break; }
+                }
+                if (!binds) {
+                    DEBUG_LOG("[Call] Overload '" + funcExpr->mangledName + "' skipped: argument types do not bind.");
+                    restoreArgTypes();
+                    continue;
+                }
+            }
+        }
+
         if (matchArgumentsToParameters(evaluatedArgs, inputParams, scope)) {
             DEBUG_LOG("[Call] ✅ Matched overload: using mangled name '" + funcExpr->mangledName + "'");
             return funcExpr;
         } else {
             DEBUG_LOG("[Call] ❌ Overload '" + funcExpr->mangledName + "' did not match.");
+            if (overloads.size() > 1) restoreArgTypes();
         }
     }
     
@@ -553,6 +607,19 @@ void Call::coerceArgumentTypes(const std::vector<std::shared_ptr<FunctionInputEx
             // expressions inside its body (`apply((x: int) => int { return x * 2; }, 4)`).
             if (auto typedArg = std::dynamic_pointer_cast<TypedStatement>(matchingArg);
                 typedArg && !std::dynamic_pointer_cast<FunctionDeclaration>(matchingArg)) {
+                // An overload candidate that wants a struct/class by value must not retype a scalar argument
+                // (`cross(2.0, a)` probing `cross(Vec2, Vec2)` stamped Vec2 on the literal 2.0, which then failed
+                // to express as a float and was reported as a hard error). Leave the argument alone: the bind
+                // check in matchArgumentsToParameters rejects this candidate and the next one is tried.
+                if (auto pUdt = std::dynamic_pointer_cast<UserDefinedType>(param->getType());
+                    pUdt && !param->getType()->isPointer()) {
+                    auto curT = typedArg->getType();
+                    if (curT && !curT->isPointer() && !std::dynamic_pointer_cast<UserDefinedType>(curT) &&
+                        curT->getKind() != Kind::Array) {
+                        DEBUG_LOG("[Call] Not stamping '" + param->getType()->toString() + "' on scalar argument for parameter '" + paramName + "'");
+                        continue;
+                    }
+                }
                 DEBUG_LOG("Coercing matching arg's type");
                 typedArg->setType(param->getType());
                 typedArg->setRootType(param->getType());

@@ -25,6 +25,9 @@
 
 namespace Omogiscript {
 
+// Follows an alias placeholder (`Math.Real`) to the scalar it stands for. Defined in AssignmentsAndGetterStatements.cpp.
+void resolveAliasType(std::shared_ptr<Type>& t, const SymbolTableType& scope);
+
 // Bit width of a fixed-size integer type, or 0 for anything else (floats, pointers, 128+ bit, unknown).
 static int fixedIntWidth(const std::shared_ptr<Type>& t) {
     if (!t || t->isPointer() || t->isNullable()) return 0;
@@ -491,6 +494,11 @@ std::shared_ptr<Expression> ASTBinaryExpression::express(SymbolTableType scope) 
         };
         leftType  = freshType(leftOrig,  leftType);
         rightType = freshType(rightOrig, rightType);
+        // Operand types and the expected type can still be an alias placeholder (`Math.Real`, from a method return
+        // type or a parameter type). Resolve them so `f32` and `Math.Real` compare as the same type.
+        resolveAliasType(leftType, scope);
+        resolveAliasType(rightType, scope);
+        if (type) resolveAliasType(type, scope);
     }
 
     // Null-coalescing `opt ?? fallback`: the payload of a `T?` when present, else the fallback. Same lowering as

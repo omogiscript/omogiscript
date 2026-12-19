@@ -33,6 +33,9 @@
 
 namespace Omogiscript {
 
+// Follows an alias placeholder (`Math.Real`) to the scalar it stands for. Defined in AssignmentsAndGetterStatements.cpp.
+void resolveAliasType(std::shared_ptr<Type>& t, const SymbolTableType& scope);
+
 // A `closure(T) => R` value is a { code, env } pair whose env points into the creator's stack frame, so it
 // cannot be stored in a field that outlives that frame. `fn(T) => R` fields (plain function pointers) are fine.
 static bool rejectClosureField(const std::shared_ptr<Expression>& fieldExpr, const std::string& owner,
@@ -87,6 +90,24 @@ std::shared_ptr<Expression> ParameterStatement::express(SymbolTableType scope) {
                 type = enumExpr->underlyingType;
                 rootType = type;
             }
+        }
+    }
+
+    // `x: Math.Real = 0.0;`: a field or parameter declared with an alias name from an imported module is still a
+    // placeholder here. Follow it to the scalar so the default value is typed as f32, not as the placeholder.
+    if (type) {
+        auto followed = type;
+        resolveAliasType(followed, scope);
+        if (followed != type) { type = followed; rootType = followed; }
+    }
+
+    // A default value parsed from source keeps its own position; one the compiler built has none, so give it
+    // the declaration's. Errors from it then point at the field instead of the first character of the file.
+    if (defaultValue) {
+        const auto defaultLine = defaultValue->getSpan().start.line;
+        // An unset span is line -1 (see Call::processRegularPositionalArgument) or, in some nodes, 0.
+        if (defaultLine == static_cast<decltype(defaultLine)>(-1) || defaultLine == 0) {
+            defaultValue->setSpan(this->getSpan());
         }
     }
 

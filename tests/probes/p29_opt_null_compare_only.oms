@@ -1,0 +1,10 @@
+// Isolates p10: only `e == null` on an empty int?. Run with the runner (show mode prints the exit code).
+module Test = import "standard/1/Test.oms";
+
+function none() => int? { return null; }
+
+function main() => int {
+    let e = none();
+    Test.check(e == null, "p29", "none() is empty");
+    return Test.summary();
+}

@@ -23,3 +23,21 @@
         this.clipDepth = this.clipDepth + 1;
     }
     popClip() => void { if (this.clipDepth > 0) this.clipDepth = this.clipDepth - 1; }
+
+    // True when the box (x0, y0)-(x1, y1) lies wholly outside what can be seen: the current clip, or the window when
+    // there is none. Draw calls use it to build no vertices for things off screen. Corners may be given in any order.
+    // Never culls before the window size is known.
+    cullBox(x0: float, y0: float, x1: float, y1: float) => bool {
+        let lx: float = x0; let hx: float = x1;
+        if (x1 < x0) { lx = x1; hx = x0; }
+        let ly: float = y0; let hy: float = y1;
+        if (y1 < y0) { ly = y1; hy = y0; }
+        let vx: float = 0.0; let vy: float = 0.0;
+        let vw: float = this.w as float; let vh: float = this.ht as float;
+        if (this.clipDepth > 0) {
+            vx = this.curClipX() as float; vy = this.curClipY() as float;
+            vw = this.curClipW() as float; vh = this.curClipH() as float;
+        }
+        else if (this.w <= 0 || this.ht <= 0) return false;
+        return hx < vx || lx > vx + vw || hy < vy || ly > vy + vh;
+    }

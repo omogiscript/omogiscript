@@ -723,24 +723,40 @@ llvm::Value* IRGenerator::codegenImpl(std::shared_ptr<Expression> value, SymbolT
             DEBUG_LOG("Nullable expression has null value");
             // Return a 'null' representation
             // Assuming you use `{ i1, T }` style struct, set `is_null = true` and `value = undef`
-            llvm::Type* innerType = resolveLLVMType(nullable->getType()); // Get full nullable type
-            llvm::StructType* nullableType = llvm::StructType::get(*Context, {
-                llvm::Type::getInt1Ty(*Context), // is_null
-                innerType
-            });
+            // The expression's type is either the inner type `T` (older nodes) or the full `T?` (a `null` literal
+            // declared as `let b: int? = null;`, S04c). `T?` lowers to the unnamed struct { i1, T }: use it as is
+            // instead of wrapping it a second time.
+            llvm::Type* innerType = resolveLLVMType(nullable->getType());
+            if (!innerType) {
+                // resolveLLVMType returns null for a missing or unresolvable type. dyn_cast on null asserts in a debug build
+                // (this was the `let e: int? = null;` crash), so report it instead.
+                console.reportError(Console::INTERNAL_ERROR,
+                    "A null literal has no resolvable type: " + nullable->toString(), FileSpan{});
+                return nullptr;
+            }
+            llvm::StructType* nullableType = nullptr;
+            if (auto* st = llvm::dyn_cast<llvm::StructType>(innerType)) {
+                if (!st->hasName() && st->getNumElements() == 2 && st->getElementType(0)->isIntegerTy(1)) {
+                    nullableType = st;
+                    innerType = st->getElementType(1);
+                }
+            }
+            if (!nullableType) {
+                nullableType = llvm::StructType::get(*Context, {
+                    llvm::Type::getInt1Ty(*Context), // is_null
+                    innerType
+                });
+            }
 
-            llvm::Value* undefVal = llvm::UndefValue::get(innerType);
-            llvm::Value* isNull = llvm::ConstantInt::getFalse(*Context);
-
-            llvm::Value* result = llvm::UndefValue::get(nullableType);
-            result = Builder->CreateInsertValue(result, isNull, {0});
-            result = Builder->CreateInsertValue(result, undefVal, {1});
-            return result;
+            // An empty optional is { false, 0 }: all zero, not an undef payload, so reading its value gives 0
+            // (`let x: int = o;` with an empty `o`, `o.value`) instead of garbage.
+            return llvm::Constant::getNullValue(nullableType);
         }
 
         // If value is not null
         // Generate the value
         llvm::Value* innerValue = codegen(nullable->inner, scope);
+        if (!innerValue) return nullptr;   // error already reported
 
         llvm::Type* innerType = innerValue->getType();
         llvm::StructType* nullableType = llvm::StructType::get(*Context, {

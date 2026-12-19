@@ -14,6 +14,9 @@
 
 namespace Omogiscript {
 
+// Defined in Types.cpp: records `type Name = <tokens>;` so resolveType can substitute the alias.
+void registerTypeAlias(const std::string& name, const std::vector<std::string>& tokens);
+
 bool Parser::tryParseTypeParametersLookahead(int& i) {
     // No span needed since this is a lookahead function
     if ((i == 0 ? currentToken.getType() : lexer.peekToken(i).getType()) != TokenTypes::LessThan)
@@ -999,6 +1002,7 @@ std::shared_ptr<Statement> Parser::parseTypeDeclaration() {
     });
 
     std::shared_ptr<Type> type = nullptr;
+    std::vector<std::string> aliasTokens;
     if (currentToken.getType() != TokenTypes::Semicolon) {
         eat(TokenTypes::Assign, [&]() {
             std::string suggestion = Console::formatString(
@@ -1028,6 +1032,7 @@ std::shared_ptr<Statement> Parser::parseTypeDeclaration() {
             return nullptr;
         }
         type = resolveType(typeString);
+        aliasTokens = typeString;
         if (!type) {
             console.reportError(
                 Console::SYNTAX_ERROR,
@@ -1069,6 +1074,11 @@ std::shared_ptr<Statement> Parser::parseTypeDeclaration() {
     span.end.line = previousToken.getLine();
     span.end.col = previousToken.getColumn();
     span.end.filePath = previousToken.getFilePath();
+
+    // Later uses of `typeName` (variables, parameters, casts) resolve to the aliased type at parse time.
+    if (type && !type->isInvalid() && !aliasTokens.empty()) {
+        registerTypeAlias(typeName, aliasTokens);
+    }
 
     auto typeDecl = std::make_shared<TypeDeclaration>(typeName, type);
     typeDecl->setPosition(startToken, currentToken);

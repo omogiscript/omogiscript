@@ -12,6 +12,7 @@
 #include <omogiscript/Statements/ClassConstructorStatement.h>
 #include <omogiscript/Statements/StructConstructorStatement.h>
 #include <omogiscript/Statements/AssignmentAndGetterStatements.h>
+#include <omogiscript/Statements/TypeStatements.h>
 
 #include <omogiscript/Core/Core.h>
 #include <omogiscript/Core/utils.h>
@@ -711,6 +712,12 @@ std::shared_ptr<Statement> CreateModule::reinterprateStatement(std::shared_ptr<S
         return classDeclr;
     }
 
+    // `type Real = f32;` in a module: the alias gets the module-qualified name, like a struct or class (`Math.Real`).
+    if (auto typeDecl = std::dynamic_pointer_cast<TypeDeclaration>(statement)) {
+        typeDecl->setName(makeName(typeDecl->getName()));
+        return typeDecl;
+    }
+
     console.reportError(
         Console::RUNTIME_ERROR,
         Console::formatString("Invalid statement type for reinterpretation: '%s'",
@@ -718,7 +725,7 @@ std::shared_ptr<Statement> CreateModule::reinterprateStatement(std::shared_ptr<S
         Console::formatString(
             "To resolve this:\n"
             "1. Ensure statement '%s' is a valid module member\n"
-            "2. Check for supported statement types (assignment, function, struct, class)\n"
+            "2. Check for supported statement types (assignment, function, struct, class, type alias)\n"
             "3. Verify statement syntax",
             statement->toString().c_str()),
         statement->getSpan()

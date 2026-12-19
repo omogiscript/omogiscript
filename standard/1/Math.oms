@@ -98,3 +98,48 @@ function clampF32(v: f32, lo: f32, hi: f32) => f32 {
 function dampF32(a: f32, b: f32, rate: f32, dt: f32) => f32 {
     return damp(a as f64, b as f64, rate as f64, dt as f64) as f32;
 }
+
+// ---------------------------------------------------------------- Real (simulation precision)
+// The ONE place the simulation precision is chosen. Switching the physics engine to f64 means changing
+// this line (and nothing else, provided all engine code is written against Real and the *R helpers).
+// The *R helpers are named with an R suffix on purpose: overloading f32 versions onto the existing double
+// names would collide as duplicate definitions when Real is switched to f64.
+type Real = f32;
+
+const PI_R: Real = 3.14159265358979323846;
+const TAU_R: Real = 6.28318530717958647692;
+const HALF_PI_R: Real = 1.57079632679489661923;
+// Machine epsilon for f32 (2^-23). Use named tolerances in the engine, not this directly.
+const EPS_R: Real = 0.00000011920929;
+
+function absR(x: Real) => Real { if (x < 0.0 as Real) return -x; return x; }
+function signR(x: Real) => Real {
+    if (x > 0.0 as Real) return 1.0 as Real;
+    if (x < 0.0 as Real) return -1.0 as Real;
+    return 0.0 as Real;
+}
+function minR(a: Real, b: Real) => Real { if (a < b) return a; return b; }
+function maxR(a: Real, b: Real) => Real { if (a > b) return a; return b; }
+function clampR(v: Real, lo: Real, hi: Real) => Real {
+    if (v < lo) return lo;
+    if (v > hi) return hi;
+    return v;
+}
+function lerpR(a: Real, b: Real, t: Real) => Real { return a + (b - a) * t; }
+
+// Probe P0.3: replace the f64 round trip with a native f32 sqrt once one is confirmed (see probe_sqrt_f32.oms).
+function sqrtR(x: Real) => Real { return sqrt(x as f64) as Real; }
+function sinR(x: Real) => Real { return sin(x as f64) as Real; }
+function cosR(x: Real) => Real { return cos(x as f64) as Real; }
+function atan2R(y: Real, x: Real) => Real { return atan2(y as f64, x as f64) as Real; }
+function acosR(x: Real) => Real { return acos(x as f64) as Real; }
+
+// x - x is 0 for every finite x and NaN for NaN or infinity, so this needs no INF constant.
+function isFiniteR(x: Real) => bool { return x - x == 0.0 as Real; }
+function approxEqR(a: Real, b: Real, eps: Real) => bool { return absR(a - b) <= eps; }
+
+// Wrap an angle to [-PI, PI). For joint limits, encoders and relative angles.
+function wrapAngleR(a: Real) => Real {
+    let k = floor((a + PI_R) as f64 / TAU) as Real;
+    return a - k * TAU_R;
+}

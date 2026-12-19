@@ -1,0 +1,14 @@
+// Isolates p29: `== null` and `!= null` used as an `if` condition, on a filled and an empty int?.
+module Test = import "standard/1/Test.oms";
+
+function main() => int {
+    let a: int? = 5;
+    let b: int? = null;
+    let okA: bool = false;
+    let okB: bool = false;
+    if (a != null) { okA = true; }
+    if (b == null) { okB = true; }
+    Test.check(okA, "p37", "filled int? != null");
+    Test.check(okB, "p37", "empty int? == null");
+    return Test.summary();
+}

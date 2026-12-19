@@ -1,0 +1,8 @@
+// Isolates p29: `== null` on an int? declared directly (not from a function call), as a call argument.
+module Test = import "standard/1/Test.oms";
+
+function main() => int {
+    let e: int? = null;
+    Test.check(e == null, "p35", "declared empty int? == null");
+    return Test.summary();
+}

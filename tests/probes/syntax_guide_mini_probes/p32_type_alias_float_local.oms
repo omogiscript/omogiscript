@@ -1,0 +1,17 @@
+// Probe: a local `type Real = f32;` used for float literals, `as` casts and arithmetic.
+// Screenshot 1 showed: "The specified type is 'type' but value is a float" on `const PI_R: Real = 3.14...;`.
+module Test = import "standard/1/Test.oms";
+
+type Real = f32;
+
+const HALF_R: Real = 0.5;
+
+function twice(x: Real) => Real { return x * 2.0 as Real; }
+
+function main() => int {
+    let a: Real = 1.5;
+    Test.check(a == 1.5 as Real, "p32", "let with an alias type and a float literal");
+    Test.check(HALF_R == 0.5 as Real, "p32", "const with an alias type and a float literal");
+    Test.check(twice(2.0 as Real) == 4.0 as Real, "p32", "alias as parameter and return type");
+    return Test.summary();
+}

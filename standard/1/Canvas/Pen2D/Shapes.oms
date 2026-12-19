@@ -8,6 +8,7 @@
     // The colours are per-vertex, which every backend (GL, Vulkan, software) already interpolates.
     fillGradient(x: float, y: float, w: float, hh: float, c0: u32, c1: u32, vertical: bool) => void {
         if (w <= 0.0 || hh <= 0.0) return;
+        if (this.cullBox(x, y, x + w, y + hh)) return;
         let u: float = this.whiteU(); let v: float = this.whiteV();
         this.ensure(this.atlas, 0, 0.0, 0.0);
         let base: u32 = this.vcount;
@@ -31,6 +32,10 @@
     }
 
     fillTriangle(x1: float, y1: float, x2: float, y2: float, x3: float, y3: float, c: u32) => void {
+        let tlx: float = x1; let thx: float = x1; let tly: float = y1; let thy: float = y1;
+        if (x2 < tlx) tlx = x2; if (x3 < tlx) tlx = x3; if (x2 > thx) thx = x2; if (x3 > thx) thx = x3;
+        if (y2 < tly) tly = y2; if (y3 < tly) tly = y3; if (y2 > thy) thy = y2; if (y3 > thy) thy = y3;
+        if (this.cullBox(tlx, tly, thx, thy)) return;
         let u: float = this.whiteU(); let v: float = this.whiteV();
         this.ensure(this.atlas, 0, 0.0, 0.0);
         let base: u32 = this.vcount;
@@ -43,6 +48,8 @@
         let dx: float = x2 - x1; let dy: float = y2 - y1;
         let l: float = msqrt(dx * dx + dy * dy);
         if (l == 0.0) return;
+        let hw: float = t * 0.5;                       // the quad reaches at most half the thickness past each end
+        if (this.cullBox(x1 - hw, y1 - hw, x2 + hw, y2 + hw)) return;
         let nx: float = (0.0 - dy) / l * t * 0.5;
         let ny: float = dx / l * t * 0.5;
         let u: float = this.whiteU(); let v: float = this.whiteV();
@@ -55,6 +62,7 @@
     }
 
     circle(cx: float, cy: float, r: float, c: u32) => void {
+        if (this.cullBox(cx - r, cy - r, cx + r, cy + r)) return;
         let segs: int = 32;
         let u: float = this.whiteU(); let v: float = this.whiteV();
         this.ensure(this.atlas, 0, 0.0, 0.0);
@@ -132,6 +140,7 @@
     // filled rounded rectangle; r is clamped to half the shorter side (a huge r gives a pill / circle)
     fillRoundRect(x: float, y: float, w: float, hh: float, r0: float, c: u32) => void {
         if (w <= 0.0 || hh <= 0.0) return;
+        if (this.cullBox(x, y, x + w, y + hh)) return;
         let r: float = r0;
         let m: float = w;
         if (hh < m) m = hh;
@@ -150,6 +159,7 @@
     // Radii are scaled down together when two neighbours do not fit a side (CSS rule). Same non-overlapping construction.
     fillRoundRect4(x: float, y: float, w: float, hh: float, tl0: float, tr0: float, br0: float, bl0: float, c: u32) => void {
         if (w <= 0.0 || hh <= 0.0) return;
+        if (this.cullBox(x, y, x + w, y + hh)) return;
         let tl: float = tl0; let tr: float = tr0; let br: float = br0; let bl: float = bl0;
         if (tl < 0.0) tl = 0.0; if (tr < 0.0) tr = 0.0; if (br < 0.0) br = 0.0; if (bl < 0.0) bl = 0.0;
         let f: float = 1.0;
@@ -177,6 +187,7 @@
     // rounded outline of uniform thickness t (the border box is x, y, w, hh)
     strokeRoundRect(x: float, y: float, w: float, hh: float, r0: float, t: float, c: u32) => void {
         if (w <= 0.0 || hh <= 0.0 || t <= 0.0) return;
+        if (this.cullBox(x, y, x + w, y + hh)) return;
         let r: float = r0;
         let m: float = w;
         if (hh < m) m = hh;

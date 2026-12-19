@@ -103,13 +103,17 @@ std::shared_ptr<Expression> TypeDeclaration::express(SymbolTableType scope) {
             scope->addType(name, typePointer);
             scope->addType("*" + name, type);
         } else {
-            auto typeDecl = std::make_shared<TypeDeclarationExpression>(name, type);
+            // `type Real = f32;`: `type` is the parser's UnresolvedType placeholder ("f32"), whose printed name is
+            // just "type". Registering it made every use of the alias (`let r: Real = 1.5`, `const PI: Real = ...`)
+            // fail with "The specified type is 'type' ...". An alias must name the type it stands for.
+            const std::shared_ptr<Type> declaredType = (isAliasingOtherType && originalType) ? originalType : type;
+            auto typeDecl = std::make_shared<TypeDeclarationExpression>(name, declaredType);
             if (isAliasingOtherType) {
                 typeDecl->setIsAliasing(originalTypeName);
             }
             typeDecl->setSpan(this->getSpan());
             typeDeclExpr = typeDecl;
-            scope->addType(name, type);
+            scope->addType(name, declaredType);
         }
     }
     DEBUG_LOG("Declared type: '" + (type ? type->toString() : std::string("<invalid>")) + "' in scope as '" + name + "'.");

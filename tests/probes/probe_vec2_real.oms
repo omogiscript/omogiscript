@@ -1,0 +1,51 @@
+// probe_vec2_real.oms: run with  os probe_vec2_real.oms
+// Checks, in order: (1) the Real alias and Math.Real as a field type, (2) by-value Vec2 operators,
+// (3) overloaded cross, (4) the *R helpers. If it fails to compile, the first error tells you which
+// assumption is wrong; the fallbacks are listed at the bottom.
+module Math = import "standard/1/Math.oms";
+module Vec = import "standard/1/Vec.oms";
+module Test = import "standard/1/Test.oms";
+
+function main() => int {
+    // (1) alias
+    let r: Math.Real = 1.5;
+    Test.check(r == 1.5 as Math.Real, "real", "alias holds a value");
+
+    // (2) operators
+    let a = Vec.vec2(1.0, 2.0);
+    let b = Vec.vec2(3.0, -1.0);
+    let s = a + b;
+    let d = a - b;
+    let m = a * 2.0;
+    let n = -a;
+    Test.check(s == Vec.vec2(4.0, 1.0), "ops", "a + b");
+    Test.check(d == Vec.vec2(-2.0, 3.0), "ops", "a - b");
+    Test.check(m == Vec.vec2(2.0, 4.0), "ops", "a * s");
+    Test.check(n == Vec.vec2(-1.0, -2.0), "ops", "-a");
+
+    // (3) cross overloads: a x b = 1*(-1) - 2*3 = -7
+    Test.check(Vec.cross(a, b) == -7.0, "cross", "vec x vec");
+    Test.check(Vec.cross(2.0, a) == Vec.vec2(-4.0, 2.0), "cross", "s x v");
+    Test.check(Vec.cross(a, 2.0) == Vec.vec2(4.0, -2.0), "cross", "v x s");
+
+    // (4) helpers
+    Test.check(Math.absR(-3.0) == 3.0, "math", "absR");
+    Test.check(Math.approxEqR(Math.wrapAngleR(7.0), 7.0 - 6.2831855, 0.0001), "math", "wrapAngleR 7");
+    Test.check(Math.approxEqR(Math.wrapAngleR(-4.0), -4.0 + 6.2831855, 0.0001), "math", "wrapAngleR -4");
+    Test.check(Vec.vec2(3.0, 4.0).length() == 5.0, "math", "length 3-4-5");
+    Test.check(Vec.vec2(1.0, 2.0).isFinite(), "math", "isFinite");
+
+    let len: Math.Real = 0.0;
+    let u = Vec.vec2(0.0, 5.0).normalizeWithLength(&len);
+    Test.check(len == 5.0 && u == Vec.vec2(0.0, 1.0), "vec2", "normalizeWithLength");
+
+    return Test.summary();
+}
+
+// If something fails to compile, in this order:
+//  - `type Real = f32;` rejected         -> use `float` instead of the alias name, or define the alias in each file.
+//  - `Math.Real` rejected in Vec.oms     -> put `type Real = f32;` at the top of Vec.oms too (temporary duplicate).
+//  - `as Math.Real` rejected             -> write `as f32` in the probe only.
+//  - `can - ()` unary vs binary clash    -> rename the unary one to negate() only (it is already there).
+//  - `a * 2.0` (f64 literal) rejected    -> the strict same-type rule applies; write `a * (2.0 as Math.Real)` and tell me.
+//  - overloaded free `cross` ambiguous   -> rename to cross2 / crossSV / crossVS.

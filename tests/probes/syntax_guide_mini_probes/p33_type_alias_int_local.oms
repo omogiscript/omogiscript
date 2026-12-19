@@ -1,0 +1,16 @@
+// Probe: same question for an integer alias. If this passes and p32 fails, only the float literal path ignores aliases.
+module Test = import "standard/1/Test.oms";
+
+type Count = i32;
+
+const N: Count = 7;
+
+function inc(x: Count) => Count { return x + 1 as Count; }
+
+function main() => int {
+    let a: Count = 3;
+    Test.check(a == 3, "p33", "let with an alias type and an int literal");
+    Test.check(N == 7, "p33", "const with an alias type and an int literal");
+    Test.check(inc(a) == 4, "p33", "alias as parameter and return type");
+    return Test.summary();
+}

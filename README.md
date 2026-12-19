@@ -139,7 +139,7 @@ Honest list, so nothing surprises you:
 - **`.value` on an empty `T?` returns 0 silently.**
 - **Text templates:** a backtick template used inline lives in one of 8 rotating 512-byte buffers, so it can be cut off or overwritten; print it at once or store it with `let`. A stored one is never freed.
 - **Ownership gaps:** copying a struct that holds a `List` shares the list (double free), overwriting an owning field leaks the old value, and `List<T>` does not destroy or deep-copy its elements.
-- **Not built yet:** traits, generic interfaces, interface-to-parent conversion, smart pointer library types, untyped lambda parameters.
+- **Not built yet:** generics, overloads, classes and interfaces (with inheritance) all work. What is missing is narrower: generic interfaces, interface default bodies and statics, generic bounds (`T can I`), converting a child interface pointer to its parent, `trait` (use `interface`), smart pointer library types, and untyped lambda parameters.
 - **Packages:** no solver across packages, no registry beyond GitHub tags, `devDependencies` are read but not resolved.
 - **Platforms:** JIT needs host OS = target OS. Windows is the main platform. Android (arm64, one phone) and Linux (x86_64) are experimental and cover only part of the standard library; macOS support has not been verified.
 

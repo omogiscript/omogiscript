@@ -1,7 +1,7 @@
 // docs/examples/bench/langs/bench.rs
 // Rust reference for the OmogiScript benchmark suite. Same algorithms, sizes and checks as bench.c.
 // Idiomatic safe Rust (bounds checks on). Build: rustc -C opt-level=3 -C target-cpu=native -o bench_rs.exe bench.rs
-// Run: bench_rs fib|sieve|nbody|spectral|fannkuch|trees [n]
+// Run: bench_rs fib|sieve|nbody|spectral|fannkuch|trees|mandelbrot|matmul|collatz|sort|hash|queens|editdist|crc32 [n]
 use std::env;
 
 fn fib(n: i32) -> i64 { if n < 2 { n as i64 } else { fib(n - 1) + fib(n - 2) } }
@@ -145,6 +145,104 @@ fn trees(maxd: i32) -> i64 {
     total
 }
 
+
+fn lcg(s: i64) -> i64 { (s * 1103515245 + 12345) & 0x7fffffff }
+const MODP: i64 = 1000000007;
+fn mandel(n: usize) -> i64 {
+    let mut cnt = 0i64;
+    for py in 0..n {
+        let ci = 2.0 * py as f64 / n as f64 - 1.0;
+        for px in 0..n {
+            let cr = 2.0 * px as f64 / n as f64 - 1.5;
+            let (mut zr, mut zi, mut k) = (0.0f64, 0.0f64, 0);
+            while k < 50 && zr * zr + zi * zi <= 4.0 { let t = zr * zr - zi * zi + cr; zi = 2.0 * zr * zi + ci; zr = t; k += 1; }
+            if k == 50 { cnt += 1; }
+        }
+    }
+    cnt
+}
+fn matmul(n: usize) -> f64 {
+    let mut a = vec![0.0f64; n * n]; let mut b = vec![0.0f64; n * n]; let mut c = vec![0.0f64; n * n];
+    for i in 0..n { for j in 0..n { a[i * n + j] = ((i * j) % 10) as f64 * 0.5; b[i * n + j] = ((i + j) % 10) as f64 * 0.5; } }
+    for i in 0..n { for k in 0..n { let aik = a[i * n + k]; for j in 0..n { c[i * n + j] += aik * b[k * n + j]; } } }
+    let mut s = 0.0f64; for v in &c { s += *v; }
+    s
+}
+fn collatz(lim: i64) -> (i64, i64) {
+    let (mut best, mut start) = (0i64, 1i64);
+    for s in 1..lim {
+        let (mut x, mut st) = (s, 0i64);
+        while x != 1 { x = if x & 1 == 1 { 3 * x + 1 } else { x / 2 }; st += 1; }
+        if st > best { best = st; start = s; }
+    }
+    (start, best)
+}
+fn qs(a: &mut [i32], mut lo: i64, mut hi: i64) {
+    while lo < hi {
+        let pivot = a[((lo + hi) / 2) as usize];
+        let (mut i, mut j) = (lo, hi);
+        while i <= j {
+            while a[i as usize] < pivot { i += 1; }
+            while a[j as usize] > pivot { j -= 1; }
+            if i <= j { a.swap(i as usize, j as usize); i += 1; j -= 1; }
+        }
+        if j - lo < hi - i { qs(a, lo, j); lo = i; } else { qs(a, i, hi); hi = j; }
+    }
+}
+fn sortb(n: usize) -> (i64, i32) {
+    let mut a = vec![0i32; n]; let mut s = 12345i64;
+    for i in 0..n { s = lcg(s); a[i] = s as i32; }
+    qs(&mut a, 0, n as i64 - 1);
+    let mut c = 0i64; let mut ok = 1;
+    for i in 0..n { c = (c + a[i] as i64 * (i as i64 % 7 + 1)) % MODP; if i > 0 && a[i - 1] > a[i] { ok = 0; } }
+    (c, ok)
+}
+fn hashb(n: usize) -> (i64, i64) {
+    let m = n as i64 * 3 / 4 + 1; let mut cap = 1usize; while cap < n * 2 { cap <<= 1; }
+    let mask = cap - 1; let mut t = vec![-1i32; cap]; let (mut d, mut hits) = (0i64, 0i64);
+    for i in 0..n as i64 {
+        let k = ((i * 7919 + 13) % m) as i32; let mut h = (((k as u32).wrapping_mul(2654435761)) >> 4) as usize & mask;
+        while t[h] != -1 && t[h] != k { h = (h + 1) & mask; }
+        if t[h] == -1 { t[h] = k; d += 1; }
+    }
+    for i in 0..n as i64 {
+        let k = ((i * 104729 + 5) % (2 * m)) as i32; let mut h = (((k as u32).wrapping_mul(2654435761)) >> 4) as usize & mask;
+        while t[h] != -1 && t[h] != k { h = (h + 1) & mask; }
+        if t[h] == k { hits += 1; }
+    }
+    (d, hits)
+}
+fn queens(n: i32, cols: i32, d1: i32, d2: i32) -> i64 {
+    let all = (1i32 << n) - 1; if cols == all { return 1; }
+    let mut c = 0i64; let mut avail = all & !(cols | d1 | d2);
+    while avail != 0 { let bit = avail & -avail; avail ^= bit; c += queens(n, cols | bit, ((d1 | bit) << 1) & all, (d2 | bit) >> 1); }
+    c
+}
+fn editdist(n: usize) -> i32 {
+    let mut a = vec![0u8; n]; let mut b = vec![0u8; n]; let mut s = 777i64;
+    for i in 0..n { s = lcg(s); a[i] = 97 + ((s >> 16) & 3) as u8; }
+    s = 999;
+    for i in 0..n { s = lcg(s); b[i] = 97 + ((s >> 16) & 3) as u8; }
+    let mut prev: Vec<i32> = (0..=n as i32).collect(); let mut cur = vec![0i32; n + 1];
+    for i in 1..=n {
+        cur[0] = i as i32;
+        for j in 1..=n {
+            let mut v = prev[j - 1] + if a[i - 1] == b[j - 1] { 0 } else { 1 };
+            let u = prev[j] + 1; let w = cur[j - 1] + 1;
+            if u < v { v = u; } if w < v { v = w; } cur[j] = v;
+        }
+        std::mem::swap(&mut prev, &mut cur);
+    }
+    prev[n]
+}
+fn crc32b(n: i64) -> u32 {
+    let mut tab = [0u32; 256];
+    for i in 0..256u32 { let mut c = i; for _ in 0..8 { c = if c & 1 == 1 { 0xEDB88320u32 ^ (c >> 1) } else { c >> 1 }; } tab[i as usize] = c; }
+    let mut crc = 0xFFFFFFFFu32; let mut s = 4242i64;
+    for _ in 0..n { s = lcg(s); let byte = ((s >> 16) & 255) as u32; crc = tab[((crc ^ byte) & 255) as usize] ^ (crc >> 8); }
+    crc ^ 0xFFFFFFFF
+}
+
 fn main() {
     let args: Vec<String> = env::args().collect();
     let b = args.get(1).map(|s| s.as_str()).unwrap_or("");
@@ -162,6 +260,14 @@ fn main() {
         "spectral" => println!("{:.9}", spectral(pick(5500) as usize)),
         "fannkuch" => { let nn = pick(11); let (c, f) = fannkuch(nn as usize); println!("{}\nPfannkuchen({}) = {}", c, nn, f); }
         "trees" => println!("{}", trees(pick(20) as i32)),
-        _ => { eprintln!("usage: bench_rs fib|sieve|nbody|spectral|fannkuch|trees [n]"); std::process::exit(1); }
+        "mandelbrot" => println!("{}", mandel(pick(4000) as usize)),
+        "matmul" => println!("{:.2}", matmul(pick(1000) as usize)),
+        "collatz" => { let (s, l) = collatz(pick(3_000_000)); println!("{}\n{}", s, l); }
+        "sort" => { let (c, ok) = sortb(pick(10_000_000) as usize); println!("{}\n{}", c, ok); }
+        "hash" => { let (d, h) = hashb(pick(4_000_000) as usize); println!("{}\n{}", d, h); }
+        "queens" => println!("{}", queens(pick(14) as i32, 0, 0, 0)),
+        "editdist" => println!("{}", editdist(pick(20000) as usize)),
+        "crc32" => println!("{}", crc32b(pick(100_000_000))),
+        _ => { eprintln!("usage: bench_rs fib|sieve|nbody|spectral|fannkuch|trees|mandelbrot|matmul|collatz|sort|hash|queens|editdist|crc32 [n]"); std::process::exit(1); }
     }
 }

@@ -1,6 +1,6 @@
 # docs/examples/bench/langs/bench.py
 # Python reference for the OmogiScript benchmark suite. Same algorithms, sizes and checks as bench.c.
-# Run: python bench.py fib|sieve|nbody|spectral|fannkuch|trees [n]
+# Run: python bench.py fib|sieve|nbody|spectral|fannkuch|trees|mandelbrot|matmul|collatz|sort|hash|queens|editdist|crc32 [n]
 # NOTE: CPython is 50-100x slower than C; the full sizes take many minutes (nbody: hours). Pass a smaller n to try it.
 import sys
 from math import sqrt
@@ -120,6 +120,103 @@ def trees(maxd):
         for _ in range(1 << (maxd - d + 4)): total += chk(mk(d))
     return total
 
+
+def lcg(s): return (s * 1103515245 + 12345) & 0x7fffffff
+MODP = 1000000007
+def mandel(n):
+    cnt = 0
+    for py in range(n):
+        ci = 2.0 * py / n - 1.0
+        for px in range(n):
+            cr = 2.0 * px / n - 1.5; zr = 0.0; zi = 0.0; k = 0
+            while k < 50 and zr * zr + zi * zi <= 4.0:
+                t = zr * zr - zi * zi + cr; zi = 2.0 * zr * zi + ci; zr = t; k += 1
+            if k == 50: cnt += 1
+    return cnt
+def matmul(n):
+    a = [((i * j) % 10) * 0.5 for i in range(n) for j in range(n)]
+    b = [((i + j) % 10) * 0.5 for i in range(n) for j in range(n)]
+    c = [0.0] * (n * n)
+    for i in range(n):
+        for k in range(n):
+            aik = a[i * n + k]
+            for j in range(n): c[i * n + j] += aik * b[k * n + j]
+    s = 0.0
+    for v in c: s += v
+    return s
+def collatz(lim):
+    best = 0; start = 1
+    for s in range(1, lim):
+        x = s; st = 0
+        while x != 1:
+            x = 3 * x + 1 if x & 1 else x // 2; st += 1
+        if st > best: best = st; start = s
+    return start, best
+def qs(a, lo, hi):
+    while lo < hi:
+        pivot = a[(lo + hi) // 2]; i = lo; j = hi
+        while i <= j:
+            while a[i] < pivot: i += 1
+            while a[j] > pivot: j -= 1
+            if i <= j: a[i], a[j] = a[j], a[i]; i += 1; j -= 1
+        if j - lo < hi - i: qs(a, lo, j); lo = i
+        else: qs(a, i, hi); hi = j
+def sortb(n):
+    a = [0] * n; s = 12345
+    for i in range(n): s = lcg(s); a[i] = s
+    qs(a, 0, n - 1)
+    c = 0; ok = 1
+    for i in range(n):
+        c = (c + a[i] * (i % 7 + 1)) % MODP
+        if i > 0 and a[i - 1] > a[i]: ok = 0
+    return c, ok
+def hashb(n):
+    m = n * 3 // 4 + 1; cap = 1
+    while cap < n * 2: cap <<= 1
+    mask = cap - 1; t = [-1] * cap; d = 0; hits = 0
+    for i in range(n):
+        k = (i * 7919 + 13) % m; h = (((k * 2654435761) & 0xFFFFFFFF) >> 4) & mask
+        while t[h] != -1 and t[h] != k: h = (h + 1) & mask
+        if t[h] == -1: t[h] = k; d += 1
+    for i in range(n):
+        k = (i * 104729 + 5) % (2 * m); h = (((k * 2654435761) & 0xFFFFFFFF) >> 4) & mask
+        while t[h] != -1 and t[h] != k: h = (h + 1) & mask
+        if t[h] == k: hits += 1
+    return d, hits
+def queens(n, cols, d1, d2):
+    full = (1 << n) - 1
+    if cols == full: return 1
+    c = 0; avail = full & ~(cols | d1 | d2)
+    while avail:
+        bit = avail & -avail; avail ^= bit
+        c += queens(n, cols | bit, ((d1 | bit) << 1) & full, (d2 | bit) >> 1)
+    return c
+def editdist(n):
+    a = [0] * n; b = [0] * n; s = 777
+    for i in range(n): s = lcg(s); a[i] = 97 + ((s >> 16) & 3)
+    s = 999
+    for i in range(n): s = lcg(s); b[i] = 97 + ((s >> 16) & 3)
+    prev = list(range(n + 1))
+    for i in range(1, n + 1):
+        cur = [i] + [0] * n
+        for j in range(1, n + 1):
+            v = prev[j - 1] + (0 if a[i - 1] == b[j - 1] else 1); u = prev[j] + 1; w = cur[j - 1] + 1
+            if u < v: v = u
+            if w < v: v = w
+            cur[j] = v
+        prev = cur
+    return prev[n]
+def crc32b(n):
+    tab = []
+    for i in range(256):
+        c = i
+        for _ in range(8): c = (0xEDB88320 ^ (c >> 1)) if c & 1 else c >> 1
+        tab.append(c)
+    crc = 0xFFFFFFFF; s = 4242
+    for _ in range(n):
+        s = lcg(s); crc = tab[(crc ^ ((s >> 16) & 255)) & 255] ^ (crc >> 8)
+    return crc ^ 0xFFFFFFFF
+
 b = sys.argv[1] if len(sys.argv) > 1 else ""
 n = int(sys.argv[2]) if len(sys.argv) > 2 else -1
 if b == "fib": print(fib(40 if n < 0 else n))
@@ -132,5 +229,13 @@ elif b == "spectral": print("%.9f" % spectral(5500 if n < 0 else n))
 elif b == "fannkuch":
     nn = 11 if n < 0 else n; c, f = fannkuch(nn); print("%d\nPfannkuchen(%d) = %d" % (c, nn, f))
 elif b == "trees": print(trees(20 if n < 0 else n))
+elif b == "mandelbrot": print(mandel(4000 if n < 0 else n))
+elif b == "matmul": print("%.2f" % matmul(1000 if n < 0 else n))
+elif b == "collatz": r = collatz(3000000 if n < 0 else n); print("%d\n%d" % r)
+elif b == "sort": r = sortb(10000000 if n < 0 else n); print("%d\n%d" % r)
+elif b == "hash": r = hashb(4000000 if n < 0 else n); print("%d\n%d" % r)
+elif b == "queens": print(queens(14 if n < 0 else n, 0, 0, 0))
+elif b == "editdist": print(editdist(20000 if n < 0 else n))
+elif b == "crc32": print(crc32b(100000000 if n < 0 else n))
 else:
-    sys.stderr.write("usage: python bench.py fib|sieve|nbody|spectral|fannkuch|trees [n]\n"); sys.exit(1)
+    sys.stderr.write("usage: python bench.py fib|sieve|nbody|spectral|fannkuch|trees|mandelbrot|matmul|collatz|sort|hash|queens|editdist|crc32 [n]\n"); sys.exit(1)

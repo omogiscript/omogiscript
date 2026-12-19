@@ -2,16 +2,19 @@
 
 One language, one toolchain, from a script to bare metal.
 
-- **Script-like:** `os file.oms` runs through the JIT. No build system needed.
-- **Native:** `os file.oms --make -o out.exe` builds ahead of time through LLVM.
-  Targets: windows, linux, macos, android, ios, wasm, uefi.
-- **C interop:** import a C or C++ header and call the library directly. The standard library is built this way over sqlite, libcurl, Vulkan, OpenGL, GLFW, OpenAL, OpenSSL, ffmpeg and others.
+OmogiScript is a systems language with a script-like workflow. The same source runs instantly through a JIT, builds native executables through LLVM, targets seven platforms, and goes all the way down to freestanding UEFI applications. It is already used to write real software: a web browser, an operating system, emulators, a code editor, and the tools that build and search it.
+
+- **Script-like:** `oms file.oms` runs through the JIT. No build system needed. `--watch` restarts on change.
+- **Native:** `oms file.oms --make -o out.exe` builds ahead of time through LLVM (`-O 0..3`). Targets: windows, linux, macos, android, ios, wasm, uefi.
+- **C interop:** import a C or C++ header and call the library directly. No binding code to write.
 - **Bare metal:** freestanding UEFI apps, inline `asm`, `interrupt`/`naked` functions, `packed`, `align`, `volatile`.
-- **Packages:** `os i github:user/repo` adds a library. GitHub tags are the registry.
+- **Packages:** `oms i github:user/repo` adds a library. GitHub tags are the registry.
+- **One language for everything:** tools, tests, build steps and helper scripts are plain `.oms` files. No Python, PowerShell or Makefile layer.
+- **Fast:** in the author's December 2026 run of 14 benchmarks (i7-1165G7, Windows, best of 3), geomean slowdown versus C was 1.28x (AOT) and 1.26x (JIT), level with Rust (1.28x) and ahead of Go (1.44x), Java and .NET (1.61x) and Node (2.59x) on the same suite. Setup and caveats are in the [benchmarks](benchmarks/) and the syntax guide.
 
-The syntax is close to C++ and JavaScript, with C-like semantics: explicit types, pointers, manual memory with `defer`, `arena` and destructors.
+The syntax is close to C++ and JavaScript, with C-like semantics: explicit types, pointers, manual memory with `defer`, `arena` and destructors, plus classes, interfaces, closures, generics, ranges and `match`.
 
-> **Status: 0.0.1 preview.** The syntax is frozen (new features and fixes only, no breaking changes), but the compiler is in beta. Windows is the primary tested platform. See [Known issues](#known-issues) before depending on it.
+> **Status: 0.0.1 preview.** The syntax is frozen (new features and fixes only, no breaking changes). The compiler is in beta. Windows is the primary tested platform. See [Known issues](#known-issues).
 
 ## Hello world
 
@@ -25,30 +28,53 @@ function main() => int {
 ```
 
 ```
-os hello.oms
+oms hello.oms
 ```
+
+## What has been built with it
+
+OmogiScript is proven by what is written in it.
+
+| Project | What it is | Where |
+|---|---|---|
+| **Web browser** | Own HTML parser, CSS engine, network loader and JavaScript engine, drawn through the standard UI library. Renders real pages such as the godotengine.org homepage. | `examples/graphics/osbrowser/` |
+| **Operating system** | A UEFI OS with a window manager and apps (terminal, text editor, file explorer, system monitor, settings, about). Boots in QEMU. | `examples/systems/mini_os/` |
+| **omsgrep** | A grep clone. Ships next to the engine and is used to search the standard library and source. | `examples/programs/omsgrep/` |
+| **Emulators** | Game Boy, Game Boy Color, Game Boy Advance, PS1 and N64 cores behind one front end. The Game Boy emulator also starts on Android. | `examples/programs/gb/` |
+| **[cerqts](https://github.com/omogiscript/cerqts)** | A circuit simulator for building your own Arduinos, CPUs and computers: draw a circuit, write a sketch and run both together. Includes an ATmega328P (AVR) core, analog parts, logic parts, a sketch editor and serial monitor, and chips you design yourself that nest at any depth. Examples include an 8-bit computer built from logic parts and a small game console. | separate repository |
+| **[textkit-oms](https://github.com/omogiscript/textkit-oms)** | Text editing for OmogiScript apps: a drop-in editor widget plus headless `Editor`, `Doc`, `Term` and `Highlighter` pieces. Installed as a package (`oms pkg add textkit_oms github:omogiscript/textkit-oms`); used by cerqts and omscode. | separate repository |
+| **[omscode](https://github.com/omogiscript/omscode)** | A code editor built on textkit-oms: custom title bar, selection, clipboard, undo/redo, find and a built-in terminal. | separate repository |
+| **[yaphe-engine](https://github.com/omogiscript/yaphe-engine)** | A 2D and 3D rigid-body physics engine with wheels, differential-drive robots and distance sensors. Built first for cerqts. v0.0.1 draft, not yet compiled. | separate repository |
+
+## What is written in OmogiScript, and what is not
+
+- **The compiler and engine** (`Osengine`, command `oms`) are C++ on LLVM.
+- **The standard library is OmogiScript.** Modules such as `Console`, `String`, `List`, `Map`, `Json`, `Http`, `HttpServer`, `Thread`, `Canvas`, `Ui`, `Gui` and `Fs` are `.oms` source files under `standard/1/`.
+- **Native libraries are used, not rewritten.** Where the library needs sqlite, libcurl, Vulkan, OpenGL, GLFW, OpenAL, OpenSSL, ffmpeg or similar, the wrapper is a header import (`extern "lib.h", "lib.dll" { }`) in a small `.oms` file under `standard/1/c/`. There are no hand-written C binding layers.
+- **The only C shims** are a few native helpers built per target (stb, miniaudio, glfw), listed in `deps.json`.
+- **Packages are plain OmogiScript source** fetched from GitHub tags. cerqts, textkit-oms, omscode and yaphe-engine contain no `extern` declarations at all: they are pure `.oms`, built on the standard library. (A package may bundle native headers and binaries under `native/`; none of these do.)
+- **Platform overlays:** per-platform files in `standard/1/platform/<name>/` replace the shared ones at build time (for example the Android window, input, audio and file code), all in OmogiScript.
 
 ## Install
 
-**Windows (x64).** Build the installer with `tools/installer/build-installer.ps1` (needs Inno Setup 6). Its "Add OmogiScript to PATH" option makes the `os` command available in any terminal. A prebuilt download is planned with the v0.0.1 release.
+**Windows (x64).** Build the installer with `tools/installer/build-installer.ps1` (needs Inno Setup 6). Its "Add OmogiScript to PATH" option makes the `oms` command available in any terminal. A prebuilt download is planned with the v0.0.1 release.
 
-To build the engine from source instead, follow [`docs/compiler/buildinstructions.md`](docs/compiler/buildinstructions.md). LLVM is not in the repository (`dependencies/llvm` is git-ignored), so you have to supply it. The engine is built as `Osengine.exe`; the docs call it `os`. Put `tools/installer/os.cmd` next to it and add that folder to your PATH.
+To build the engine from source instead, follow [`docs/compiler/buildinstructions.md`](docs/compiler/buildinstructions.md). LLVM is not in the repository (`dependencies/llvm` is git-ignored), so you have to supply it. The engine is built as `Osengine.exe`; the docs call it `oms`. Put `tools/installer/oms.cmd` next to it and add that folder to your PATH.
 
-Check it works with `os --version`.
+Check it works with `oms --version`.
 
-**Android (arm64).** `os --target android --run file.oms` builds a debug APK, installs it with adb and starts it; `os --setup android` finds or installs the SDK and NDK pieces. The standard library has Android overlays for windows, input, threads, files, audio and OpenGL ES, and `examples/programs/gb/emu.oms` (the Game Boy emulator) starts on a phone and shows its game library; playing games on a phone is still being tested. Only arm64 has been tried, on a single device. Details: [syntax guide, section 2](docs/guide/OMOGISCRIPT_SYNTAX_GUIDE.md).
+**Android (arm64).** `oms --target android --run file.oms` builds a debug APK, installs it with adb and starts it; `oms --setup android` finds or installs the SDK and NDK pieces. The standard library has Android overlays for windows, input, threads, files, audio and OpenGL ES. Only arm64 has been tried, on a single device. Details: [syntax guide, section 2](docs/guide/OMOGISCRIPT_SYNTAX_GUIDE.md).
 
-**Linux (experimental) and macOS.** The engine builds on x86_64 Linux with LLVM 23 ([build steps](docs/guide/BUILD_LINUX.md)) and console programs and file reading work. Much of the standard library is still Windows-only (threads, networking, audio and more), so larger programs such as the emulator do not build there yet. macOS has not been verified. See [Known issues](#known-issues).
+**Linux (experimental) and macOS.** The engine builds on x86_64 Linux with LLVM 23 ([build steps](docs/guide/BUILD_LINUX.md)). `Console`, `Core`, `Thread` and `Canvas` are tested on Linux and Android. Much of the rest of the standard library is still Windows-only until Linux bindings are added, so larger programs such as the emulators do not build there yet. macOS has not been verified.
 
 ## Quick tour
 
-Run, watch, and build:
-
 ```
-os file.oms                      # run (JIT)
-os file.oms --watch              # restart on change; use for servers
-os file.oms --make -o out.exe    # native build (-O 0..3)
-os file.oms --target linux --make -o out
+oms file.oms                      # run (JIT)
+oms file.oms --watch              # restart on change; use for servers
+oms file.oms --make -o out.exe    # native build (-O 0..3)
+oms file.oms --target linux --make -o out
+oms --target uefi --make -o out.efi file.oms --run   # build a UEFI app and boot it in QEMU
 ```
 
 Use a C library by importing its header:
@@ -60,8 +86,8 @@ extern "lib.h", "lib.dll" { }
 Use a package, or publish your own:
 
 ```
-os pkg init app
-os i github:alice/json
+oms pkg init app
+oms i github:alice/json
 ```
 
 ```
@@ -70,11 +96,11 @@ module Json = import "json";
 
 ## Documentation
 
-All guides live in [`docs/`](docs/).
+**Start with the [syntax guide](docs/guide/OMOGISCRIPT_SYNTAX_GUIDE.md).** It is the complete reference for the language, the toolchain, FFI, bare metal, packages and editor tooling, and it is written so an AI assistant can follow it too.
 
 | If you want to... | Read |
 |---|---|
-| Learn the language (also written for AI assistants) | [`OMOGISCRIPT_SYNTAX_GUIDE.md`](docs/guide/OMOGISCRIPT_SYNTAX_GUIDE.md) |
+| Learn and look up the language | [`OMOGISCRIPT_SYNTAX_GUIDE.md`](docs/guide/OMOGISCRIPT_SYNTAX_GUIDE.md) |
 | Use or publish packages | [`PACKAGES.md`](docs/guide/PACKAGES.md) |
 | Draw, build GUIs or terminal UIs | [`OMOGISCRIPT_UI_CANVAS_GUIDE.md`](docs/guide/OMOGISCRIPT_UI_CANVAS_GUIDE.md) |
 | Use interfaces and `can as` | [`OMOGISCRIPT_INTERFACES_AND_CAN_AS_GUIDE.md`](docs/guide/OMOGISCRIPT_INTERFACES_AND_CAN_AS_GUIDE.md) |
@@ -83,16 +109,17 @@ All guides live in [`docs/`](docs/).
 | See what is left to fix | [`OMOGISCRIPT_GAPS_AND_FIXES.md`](docs/internal/OMOGISCRIPT_GAPS_AND_FIXES.md) |
 | See what changed | [`CHANGELOG.md`](CHANGELOG.md) |
 
-Looking up the standard library: you don't need to memorise it. Ask the engine:
+You do not need to memorise the standard library. Ask the engine, or search it with `omsgrep`:
 
 ```
-os --doc-show standard/1/Console.oms
-os --doc-search standard/1/std.oms <name>
+oms --doc-show standard/1/Console.oms
+oms --doc-search standard/1/std.oms <name>
+omsgrep -rn "Vec2" standard/1
 ```
 
 ### Using an AI assistant
 
-The syntax guide is written so an AI can follow it. Give your assistant `OMOGISCRIPT_SYNTAX_GUIDE.md` and tell it to write complete, runnable `.oms` files. It should ask you for `--doc-show` output instead of guessing a module's API.
+Give your assistant `OMOGISCRIPT_SYNTAX_GUIDE.md` and tell it to write complete, runnable `.oms` files. It should ask you for `--doc-show` output instead of guessing a module's API. To give it the full picture, also point it at this README (for the project list and what is native versus OmogiScript) and at the `src/mod.oms` of any package you use.
 
 ## Editor support
 
@@ -100,7 +127,7 @@ A VS Code extension provides a language server, formatter and debugger (hover, c
 
 ## Examples
 
-Runnable examples are in [`examples/`](examples/), including a Game Boy core and a benchmark suite (`benchmarks/`).
+Runnable examples are in [`examples/`](examples/): programs (browser, omsgrep, emulators), systems (the UEFI OS), and a 14-benchmark suite in `benchmarks/`.
 
 ## Known issues
 
@@ -112,7 +139,7 @@ Honest list, so nothing surprises you:
 - **`.value` on an empty `T?` returns 0 silently.**
 - **Text templates:** a backtick template used inline lives in one of 8 rotating 512-byte buffers, so it can be cut off or overwritten; print it at once or store it with `let`. A stored one is never freed.
 - **Ownership gaps:** copying a struct that holds a `List` shares the list (double free), overwriting an owning field leaks the old value, and `List<T>` does not destroy or deep-copy its elements.
-- **Not built yet:** traits, interface inheritance and generics, smart pointer library types, untyped lambda parameters.
+- **Not built yet:** traits, generic interfaces, interface-to-parent conversion, smart pointer library types, untyped lambda parameters.
 - **Packages:** no solver across packages, no registry beyond GitHub tags, `devDependencies` are read but not resolved.
 - **Platforms:** JIT needs host OS = target OS. Windows is the main platform. Android (arm64, one phone) and Linux (x86_64) are experimental and cover only part of the standard library; macOS support has not been verified.
 
@@ -120,9 +147,9 @@ Full lists: `OMOGISCRIPT_BUGS_AND_LIMITATIONS.md`, `OMOGISCRIPT_GAPS_AND_FIXES.m
 
 ## Performance
 
-The benchmark suite is in [`benchmarks/`](benchmarks/) (fib, sieve, nbody, spectral, fannkuch, trees). `benchmarks/run_bench.ps1` runs OmogiScript (JIT and AOT) against a C reference built with gcc or clang at `-O3 -march=native`, and against whichever of Python, JavaScript, Go, Rust, C# and Java are installed.
+The benchmark suite is in [`benchmarks/`](benchmarks/): 14 benchmarks (fib, sieve, nbody, spectral, fannkuch, trees, mandelbrot, matmul, collatz, sort, hash, queens, editdist, crc32) in one OmogiScript program, `bench.oms`, taking the benchmark and size as arguments. Every run checks its own answer and prints PASS, FAIL or N/A. `benchmarks/run_bench.ps1` runs OmogiScript (JIT and AOT) against a C reference built with gcc or clang at `-O3 -march=native`, and against whichever of Python, JavaScript, Go, Rust, C# and Java are installed; each language's output must match C.
 
-Results depend on the machine, OS and compiler versions, so no figures are quoted here. Run it on yours. Any published figure will list its setup next to it.
+Results depend on the machine, OS and compiler versions. The author's December 2026 run (i7-1165G7, Windows) is quoted above and tabulated in [`benchmarks/BENCHMARKS.md`](benchmarks/BENCHMARKS.md); run the suite on your own machine to compare. OmogiScript is slower than C on call-heavy recursion (`fib`, about 3.3x AOT), allocation-heavy `trees` (about 3.2x) and `collatz` (about 2.2x), and faster than C on some benchmarks such as `matmul` and `fannkuch`.
 
 ## Contributing
 

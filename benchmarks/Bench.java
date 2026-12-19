@@ -1,6 +1,6 @@
 // docs/examples/bench/langs/Bench.java
 // Java reference for the OmogiScript benchmark suite. Same algorithms, sizes and checks as bench.c.
-// Build: javac -d out Bench.java        Run: java -cp out Bench fib|sieve|nbody|spectral|fannkuch|trees [n]
+// Build: javac -d out Bench.java        Run: java -cp out Bench fib|sieve|nbody|spectral|fannkuch|trees|mandelbrot|matmul|collatz|sort|hash|queens|editdist|crc32 [n]
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 
@@ -125,6 +125,94 @@ public class Bench {
         return total;
     }
 
+
+    static long lcg(long s) { return (s * 1103515245L + 12345L) & 0x7fffffffL; }
+    static final long MODP = 1000000007L;
+    static long mandel(int n) {
+        long cnt = 0;
+        for (int py = 0; py < n; py++) {
+            double ci = 2.0 * py / n - 1.0;
+            for (int px = 0; px < n; px++) {
+                double cr = 2.0 * px / n - 1.5, zr = 0, zi = 0; int k = 0;
+                while (k < 50 && zr * zr + zi * zi <= 4.0) { double t = zr * zr - zi * zi + cr; zi = 2.0 * zr * zi + ci; zr = t; k++; }
+                if (k == 50) cnt++;
+            }
+        }
+        return cnt;
+    }
+    static double matmul(int n) {
+        int N = n * n; double[] a = new double[N], b = new double[N], c = new double[N];
+        for (int i = 0; i < n; i++) for (int j = 0; j < n; j++) { a[i * n + j] = ((i * j) % 10) * 0.5; b[i * n + j] = ((i + j) % 10) * 0.5; }
+        for (int i = 0; i < n; i++) for (int k = 0; k < n; k++) { double aik = a[i * n + k]; for (int j = 0; j < n; j++) c[i * n + j] += aik * b[k * n + j]; }
+        double s = 0; for (int i = 0; i < N; i++) s += c[i];
+        return s;
+    }
+    static long[] collatz(long lim) {
+        long best = 0, start = 1;
+        for (long s = 1; s < lim; s++) { long x = s, st = 0; while (x != 1) { x = (x & 1) == 1 ? 3 * x + 1 : x / 2; st++; } if (st > best) { best = st; start = s; } }
+        return new long[]{start, best};
+    }
+    static void qs(int[] a, int lo, int hi) {
+        while (lo < hi) {
+            int pivot = a[(lo + hi) / 2], i = lo, j = hi;
+            while (i <= j) { while (a[i] < pivot) i++; while (a[j] > pivot) j--; if (i <= j) { int t = a[i]; a[i] = a[j]; a[j] = t; i++; j--; } }
+            if (j - lo < hi - i) { qs(a, lo, j); lo = i; } else { qs(a, i, hi); hi = j; }
+        }
+    }
+    static long[] sortb(int n) {
+        int[] a = new int[n]; long s = 12345;
+        for (int i = 0; i < n; i++) { s = lcg(s); a[i] = (int) s; }
+        qs(a, 0, n - 1);
+        long c = 0; int ok = 1;
+        for (int i = 0; i < n; i++) { c = (c + (long) a[i] * (i % 7 + 1)) % MODP; if (i > 0 && a[i - 1] > a[i]) ok = 0; }
+        return new long[]{c, ok};
+    }
+    static long[] hashb(int n) {
+        long m = (long) n * 3 / 4 + 1; int cap = 1; while (cap < n * 2) cap <<= 1;
+        int mask = cap - 1; int[] t = new int[cap]; java.util.Arrays.fill(t, -1); long d = 0, hits = 0;
+        for (long i = 0; i < n; i++) {
+            int k = (int) ((i * 7919 + 13) % m); int h = ((k * (int) 2654435761L) >>> 4) & mask;
+            while (t[h] != -1 && t[h] != k) h = (h + 1) & mask;
+            if (t[h] == -1) { t[h] = k; d++; }
+        }
+        for (long i = 0; i < n; i++) {
+            int k = (int) ((i * 104729 + 5) % (2 * m)); int h = ((k * (int) 2654435761L) >>> 4) & mask;
+            while (t[h] != -1 && t[h] != k) h = (h + 1) & mask;
+            if (t[h] == k) hits++;
+        }
+        return new long[]{d, hits};
+    }
+    static long queens(int n, int cols, int d1, int d2) {
+        int all = (1 << n) - 1; if (cols == all) return 1;
+        long c = 0; int avail = all & ~(cols | d1 | d2);
+        while (avail != 0) { int bit = avail & -avail; avail ^= bit; c += queens(n, cols | bit, ((d1 | bit) << 1) & all, (d2 | bit) >> 1); }
+        return c;
+    }
+    static int editdist(int n) {
+        byte[] a = new byte[n], b = new byte[n]; long s = 777;
+        for (int i = 0; i < n; i++) { s = lcg(s); a[i] = (byte) (97 + ((s >> 16) & 3)); }
+        s = 999;
+        for (int i = 0; i < n; i++) { s = lcg(s); b[i] = (byte) (97 + ((s >> 16) & 3)); }
+        int[] prev = new int[n + 1], cur = new int[n + 1];
+        for (int j = 0; j <= n; j++) prev[j] = j;
+        for (int i = 1; i <= n; i++) {
+            cur[0] = i;
+            for (int j = 1; j <= n; j++) {
+                int v = prev[j - 1] + (a[i - 1] == b[j - 1] ? 0 : 1), u = prev[j] + 1, w = cur[j - 1] + 1;
+                if (u < v) v = u; if (w < v) v = w; cur[j] = v;
+            }
+            int[] t = prev; prev = cur; cur = t;
+        }
+        return prev[n];
+    }
+    static long crc32b(long n) {
+        int[] tab = new int[256];
+        for (int i = 0; i < 256; i++) { int c = i; for (int k = 0; k < 8; k++) c = (c & 1) != 0 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; tab[i] = c; }
+        int crc = 0xFFFFFFFF; long s = 4242;
+        for (long i = 0; i < n; i++) { s = lcg(s); int byt = (int) ((s >> 16) & 255); crc = tab[(crc ^ byt) & 255] ^ (crc >>> 8); }
+        return (crc ^ 0xFFFFFFFF) & 0xFFFFFFFFL;
+    }
+
     // exact decimal rounding, like C's printf("%.9f")
     static String f9(double v) { return new BigDecimal(v).setScale(9, RoundingMode.HALF_EVEN).toPlainString(); }
 
@@ -149,7 +237,15 @@ public class Bench {
                 break;
             }
             case "trees": System.out.println(trees((int) (n < 0 ? 20 : n))); break;
-            default: System.err.println("usage: java Bench fib|sieve|nbody|spectral|fannkuch|trees [n]"); System.exit(1);
+            case "mandelbrot": System.out.println(mandel((int) (n < 0 ? 4000 : n))); break;
+            case "matmul": System.out.println(new BigDecimal(matmul((int) (n < 0 ? 1000 : n))).setScale(2, RoundingMode.HALF_EVEN).toPlainString()); break;
+            case "collatz": { long[] r = collatz(n < 0 ? 3000000L : n); System.out.println(r[0] + "\n" + r[1]); break; }
+            case "sort": { long[] r = sortb((int) (n < 0 ? 10000000 : n)); System.out.println(r[0] + "\n" + r[1]); break; }
+            case "hash": { long[] r = hashb((int) (n < 0 ? 4000000 : n)); System.out.println(r[0] + "\n" + r[1]); break; }
+            case "queens": System.out.println(queens((int) (n < 0 ? 14 : n), 0, 0, 0)); break;
+            case "editdist": System.out.println(editdist((int) (n < 0 ? 20000 : n))); break;
+            case "crc32": System.out.println(crc32b(n < 0 ? 100000000L : n)); break;
+            default: System.err.println("usage: java Bench fib|sieve|nbody|spectral|fannkuch|trees|mandelbrot|matmul|collatz|sort|hash|queens|editdist|crc32 [n]"); System.exit(1);
         }
     }
 }

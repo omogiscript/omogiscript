@@ -21,6 +21,9 @@
 
 namespace Omogiscript {
 
+// Follows an alias placeholder (`Math.Real`) to the scalar it stands for. Defined in AssignmentsAndGetterStatements.cpp.
+void resolveAliasType(std::shared_ptr<Type>& t, const SymbolTableType& scope);
+
 bool ensureModuleGenericClassInstance(const std::string& memberName, std::string& instanceName) {
     const bool ok = GenericInstantiator::ensureClassInstanceByCallee(memberName, instanceName); 
     return ok;
@@ -181,6 +184,9 @@ std::shared_ptr<Expression> Dereference::express(SymbolTableType scope) {
     // Member access handling
     // One level only: *(void**) yields void*, not void.
     auto baseType = pointerType->getPointeeType();
+    // `outLen: Math.Real*`: the pointee is still the alias placeholder, so `*outLen = len` (a Float) would be
+    // rejected. Follow the alias to the scalar it stands for.
+    resolveAliasType(baseType, scope);
     setType(baseType);
 
     // Plain *ptr (no member) is valid for ANY pointee type: *void_pp = nullptr, *int_p = 5.

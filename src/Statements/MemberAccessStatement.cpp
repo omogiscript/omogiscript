@@ -28,6 +28,9 @@
 
 namespace Omogiscript {
 
+// Follows an alias placeholder (`Math.Real`) to the scalar it stands for. Defined in AssignmentsAndGetterStatements.cpp.
+void resolveAliasType(std::shared_ptr<Type>& t, const SymbolTableType& scope);
+
 namespace {
 // `Stats?` has no members of its own: member lookups (fields and methods) go through the wrapped
 // type, otherwise the base type name comes out as "<null>" and `r.report()` is looked up as
@@ -687,9 +690,15 @@ std::shared_ptr<Expression> MemberAccess::express(SymbolTableType scope) {
 
     std::shared_ptr<Expression> accessBase = baseExpr;
     std::string accessBaseTypeName = baseTypeName;
+    // A field declared `x: Math.Real` is typed with the alias placeholder; the access must yield the scalar.
+    auto fieldTypeOf = [&](const std::shared_ptr<Type>& t) {
+        auto followed = t;
+        resolveAliasType(followed, scope);
+        return followed;
+    };
     int memberIndex = probeField(userType, memberName);
     if (memberIndex >= 0) {
-        setType(userType->paramTypes[memberIndex]);   // findMemberIndex did this for a direct member
+        setType(fieldTypeOf(userType->paramTypes[memberIndex]));   // findMemberIndex did this for a direct member
     }
     if (memberIndex < 0) {
         std::shared_ptr<UserDefinedType> current = userType;
@@ -711,7 +720,7 @@ std::shared_ptr<Expression> MemberAccess::express(SymbolTableType scope) {
             const int found = probeField(current, memberName);
             if (found >= 0) {
                 memberIndex = found;
-                setType(current->paramTypes[found]);   // what findMemberIndex does for a direct member
+                setType(fieldTypeOf(current->paramTypes[found]));   // what findMemberIndex does for a direct member
                 break;
             }
         }
@@ -724,6 +733,7 @@ std::shared_ptr<Expression> MemberAccess::express(SymbolTableType scope) {
         accessBase = baseExpr;                 // report against the type that was named, with its member list
         accessBaseTypeName = baseTypeName;
         memberIndex = findMemberIndex(userType);
+        if (memberIndex >= 0) setType(fieldTypeOf(userType->paramTypes[memberIndex]));   // follow an alias-typed field
     }
     if (memberIndex == -1) {
         return nullptr;

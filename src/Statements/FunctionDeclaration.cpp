@@ -27,6 +27,9 @@
 
 namespace Omogiscript {
 
+// Follows an alias placeholder (`Math.Real`) to the scalar it stands for. Defined in AssignmentsAndGetterStatements.cpp.
+void resolveAliasType(std::shared_ptr<Type>& t, const SymbolTableType& scope);
+
 void FunctionDeclaration::registerInScope(SymbolTableType scope) {
     if (isRegistered) {
         return;
@@ -92,6 +95,14 @@ void FunctionDeclaration::registerInScope(SymbolTableType scope) {
         returnType = type;
     }
     
+    // `=> Math.Real`: an alias declared in an imported module is still a placeholder here (this file was parsed
+    // before the import registered the alias). Follow it to the scalar so callers and the body agree.
+    if (type) {
+        auto followed = type;
+        resolveAliasType(followed, scope);
+        if (followed != type) { type = followed; returnType = followed; rootType = followed; }
+    }
+
     DEBUG_LOG("[Function] Setting the function's body's return type to " + type->toString());
     if (auto typed = std::dynamic_pointer_cast<TypedStatement>(body)) {
         typed->setType(returnType);
@@ -123,6 +134,12 @@ void FunctionDeclaration::registerInScope(SymbolTableType scope) {
                     return;
                 }
                 typed->setType(resolvedParam);
+            }
+            // Parameter declared with an alias name (`s: Math.Real`): follow it to the scalar it stands for.
+            if (auto current = typed->getType()) {
+                auto followed = current;
+                resolveAliasType(followed, localScope);
+                if (followed != current) { typed->setType(followed); typed->setRootType(followed); }
             }
         }
         auto result = param->express(localScope);

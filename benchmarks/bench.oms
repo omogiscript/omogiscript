@@ -1,0 +1,891 @@
+// benchmarks/bench.oms
+// One program, fourteen benchmarks. The benchmark and its size come from the command line, like bench.c:
+//
+//   oms benchmarks/bench.oms <fib|sieve|nbody|spectral|fannkuch|trees|mandelbrot|matmul|collatz|sort|hash|queens|editdist|crc32> [size]
+//   oms benchmarks/bench.oms fib 40
+//   oms benchmarks/bench.oms nbody 50000000
+//   oms benchmarks/bench.oms trees            (no size = the standard size below)
+//
+// Native build, one executable for everything:
+//   oms benchmarks/bench.oms --make -O 3 -o bench_oms.exe
+//   bench_oms.exe sieve 100000000
+//
+// Standard sizes (same as bench.c): fib 40, sieve 100000000, nbody 50000000, spectral 5500, fannkuch 11, trees 20,
+// mandelbrot 4000, matmul 1000, collatz 3000000, sort 10000000, hash 4000000, queens 14, editdist 20000, crc32 100000000.
+// Because the size is read from argv at run time, the compiler cannot fold the work away at compile time.
+//
+// Every run checks its own answer and prints one line starting with PASS, FAIL or N/A:
+//   PASS  = result matches a published or independently computed value
+//   N/A   = size has no known value (the run still happens; compare against bench.c output)
+//   FAIL  = wrong result (exit code 2)
+// Exit codes: 0 ok, 1 bad arguments, 2 FAIL.
+//
+// Known values: sort, hash, collatz, mandelbrot, matmul, editdist and crc32 are checked against values from bench.c (standard size
+// and one small size each); queens uses the known solution counts. fib is checked against an iterative computation for any size; sieve, nbody, spectral and fannkuch use
+// Computer Language Benchmarks Game values; trees uses a closed form.
+
+module CMem = import "standard/1/c/mem.oms";
+module Console = import "standard/1/Console.oms";
+
+extern "C" fn sqrt(x: f64) => f64;
+
+const TOL: f64 = 0.000000001;
+
+// ---------------------------------------------------------------- helpers
+
+function absf(v: f64) => f64 {
+    if (v < 0.0) { return 0.0 - v; }
+    return v;
+}
+
+// 1 if the two C strings are equal
+function same(a: char*, b: char*) => int {
+    let i: int = 0;
+    while (a[i] == b[i]) {
+        if (a[i] == 0) { return 1; }
+        i = i + 1;
+    }
+    return 0;
+}
+
+// non-negative decimal number, or -1 if the text is empty or has a non-digit
+function parseSize(s: char*) => i64 {
+    if (s[0] == 0) { return -1; }
+    let v: i64 = 0;
+    let i: int = 0;
+    while (s[i] != 0) {
+        let c: int = s[i];
+        if (c < 48 || c > 57) { return -1; }
+        v = v * 10 + ((c - 48) as i64);
+        i = i + 1;
+    }
+    return v;
+}
+
+// ---------------------------------------------------------------- fib
+
+function fib(n: int) => i64 {
+    if (n < 2) { return n as i64; }
+    return fib(n - 1) + fib(n - 2);
+}
+
+// independent check: iterative, exact for every n up to 90
+function fibIter(n: int) => i64 {
+    let a: i64 = 0;
+    let b: i64 = 1;
+    for (let i: int = 0; i < n; i = i + 1) {
+        let t: i64 = a + b;
+        a = b;
+        b = t;
+    }
+    return a;
+}
+
+function runFib(n: int) => int {
+    let got: i64 = fib(n);
+    let want: i64 = fibIter(n);
+    if (got == want) { Console.print("PASS  fib  result="); Console.println(got); return 0; }
+    Console.print("FAIL  fib  result="); Console.println(got);
+    return 2;
+}
+
+// ---------------------------------------------------------------- sieve
+
+function sieve(n: i64) => i64 {
+    let bytes: usize = (n + 1) as usize;
+    let s: u8* = CMem.malloc(bytes) as u8*;
+    let k: i64 = 0;
+    while (k <= n) { s[k] = 0; k = k + 1; }
+    let count: i64 = 0;
+    let i: i64 = 2;
+    while (i <= n) {
+        if (s[i] == 0) {
+            count = count + 1;
+            let j: i64 = i * i;
+            while (j <= n) { s[j] = 1; j = j + i; }
+        }
+        i = i + 1;
+    }
+    CMem.free(s as void*);
+    return count;
+}
+
+function sieveExpected(n: i64) => i64 {
+    if (n == 1000000) { return 78498; }
+    if (n == 10000000) { return 664579; }
+    if (n == 100000000) { return 5761455; }
+    if (n == 1000000000) { return 50847534; }
+    return -1;
+}
+
+function runSieve(n: i64) => int {
+    let got: i64 = sieve(n);
+    let want: i64 = sieveExpected(n);
+    if (want < 0) { Console.print("N/A   sieve  (no known value for this limit)  primes="); Console.println(got); return 0; }
+    if (got == want) { Console.print("PASS  sieve  primes="); Console.println(got); return 0; }
+    Console.print("FAIL  sieve  primes="); Console.println(got);
+    return 2;
+}
+
+// ---------------------------------------------------------------- nbody
+
+function nbSetup(x: f64*, y: f64*, z: f64*, vx: f64*, vy: f64*, vz: f64*, m: f64*) => void {
+    let pi: f64 = 3.141592653589793;
+    let solar: f64 = 4.0 * pi * pi;
+    x[0] = 0.0;
+    x[1] = 4.84143144246472090;
+    x[2] = 8.34336671824457987;
+    x[3] = 12.8943695621391310;
+    x[4] = 15.3796971148509165;
+    y[0] = 0.0;
+    y[1] = -1.16032004402742839;
+    y[2] = 4.12479856412430479;
+    y[3] = -15.1111514016986312;
+    y[4] = -25.9193146099879641;
+    z[0] = 0.0;
+    z[1] = -0.103622044471123109;
+    z[2] = -0.403523417114321381;
+    z[3] = -0.223307578892655734;
+    z[4] = 0.179258772950371181;
+    vx[0] = 0.0 * 365.24;
+    vx[1] = 0.00166007664274403694 * 365.24;
+    vx[2] = -0.00276742510726862411 * 365.24;
+    vx[3] = 0.00296460137564761618 * 365.24;
+    vx[4] = 0.00268067772490389322 * 365.24;
+    vy[0] = 0.0 * 365.24;
+    vy[1] = 0.00769901118419740425 * 365.24;
+    vy[2] = 0.00499852801234917238 * 365.24;
+    vy[3] = 0.00237847173959480950 * 365.24;
+    vy[4] = 0.00162824170038242295 * 365.24;
+    vz[0] = 0.0 * 365.24;
+    vz[1] = -0.0000690460016972063023 * 365.24;
+    vz[2] = 0.0000230417297573763929 * 365.24;
+    vz[3] = -0.0000296589568540237556 * 365.24;
+    vz[4] = -0.0000951592254519715870 * 365.24;
+    m[0] = 1.0 * solar;
+    m[1] = 0.000954791938424326609 * solar;
+    m[2] = 0.000285885980666130812 * solar;
+    m[3] = 0.0000436624404335156298 * solar;
+    m[4] = 0.0000515138902046611451 * solar;
+    let px: f64 = 0.0;
+    let py: f64 = 0.0;
+    let pz: f64 = 0.0;
+    for (let i: int = 0; i < 5; i = i + 1) {
+        px = px + vx[i] * m[i];
+        py = py + vy[i] * m[i];
+        pz = pz + vz[i] * m[i];
+    }
+    vx[0] = (0.0 - px) / solar;
+    vy[0] = (0.0 - py) / solar;
+    vz[0] = (0.0 - pz) / solar;
+}
+
+function nbEnergy(x: f64*, y: f64*, z: f64*, vx: f64*, vy: f64*, vz: f64*, m: f64*) => f64 {
+    let e: f64 = 0.0;
+    for (let i: int = 0; i < 5; i = i + 1) {
+        e = e + 0.5 * m[i] * (vx[i] * vx[i] + vy[i] * vy[i] + vz[i] * vz[i]);
+        for (let j: int = i + 1; j < 5; j = j + 1) {
+            let dx: f64 = x[i] - x[j];
+            let dy: f64 = y[i] - y[j];
+            let dz: f64 = z[i] - z[j];
+            e = e - (m[i] * m[j]) / sqrt(dx * dx + dy * dy + dz * dz);
+        }
+    }
+    return e;
+}
+
+function nbAdvance(dt: f64, x: f64*, y: f64*, z: f64*, vx: f64*, vy: f64*, vz: f64*, m: f64*) => void {
+    for (let i: int = 0; i < 5; i = i + 1) {
+        for (let j: int = i + 1; j < 5; j = j + 1) {
+            let dx: f64 = x[i] - x[j];
+            let dy: f64 = y[i] - y[j];
+            let dz: f64 = z[i] - z[j];
+            let d2: f64 = dx * dx + dy * dy + dz * dz;
+            let mag: f64 = dt / (d2 * sqrt(d2));
+            vx[i] = vx[i] - dx * m[j] * mag;
+            vy[i] = vy[i] - dy * m[j] * mag;
+            vz[i] = vz[i] - dz * m[j] * mag;
+            vx[j] = vx[j] + dx * m[i] * mag;
+            vy[j] = vy[j] + dy * m[i] * mag;
+            vz[j] = vz[j] + dz * m[i] * mag;
+        }
+    }
+    for (let i: int = 0; i < 5; i = i + 1) {
+        x[i] = x[i] + dt * vx[i];
+        y[i] = y[i] + dt * vy[i];
+        z[i] = z[i] + dt * vz[i];
+    }
+}
+
+function runNbody(steps: i64) => int {
+    let bytes: usize = 40;
+    let x: f64* = CMem.malloc(bytes) as f64*;
+    let y: f64* = CMem.malloc(bytes) as f64*;
+    let z: f64* = CMem.malloc(bytes) as f64*;
+    let vx: f64* = CMem.malloc(bytes) as f64*;
+    let vy: f64* = CMem.malloc(bytes) as f64*;
+    let vz: f64* = CMem.malloc(bytes) as f64*;
+    let m: f64* = CMem.malloc(bytes) as f64*;
+
+    nbSetup(x, y, z, vx, vy, vz, m);
+    let e0: f64 = nbEnergy(x, y, z, vx, vy, vz, m);
+    let s: i64 = 0;
+    while (s < steps) {
+        nbAdvance(0.01, x, y, z, vx, vy, vz, m);
+        s = s + 1;
+    }
+    let e1: f64 = nbEnergy(x, y, z, vx, vy, vz, m);
+
+    CMem.free(x as void*); CMem.free(y as void*); CMem.free(z as void*);
+    CMem.free(vx as void*); CMem.free(vy as void*); CMem.free(vz as void*); CMem.free(m as void*);
+
+    let want0: f64 = -0.169075164;
+    let want1: f64 = 0.0;
+    let known: int = 0;
+    if (steps == 1000) { want1 = -0.169087605; known = 1; }
+    if (steps == 50000000) { want1 = -0.169059907; known = 1; }
+
+    let status: int = 0;
+    if (known == 0) { Console.print("N/A   nbody  (no known value for this step count)  energy after="); }
+    else if (absf(e0 - want0) < TOL && absf(e1 - want1) < TOL) { Console.print("PASS  nbody  energy after="); }
+    else { Console.print("FAIL  nbody  energy after="); status = 2; }
+    Console.println(e1);
+    // println(f64) shows about 6 digits, so also print both energies in 1e-9 units
+    Console.print("  e0 (1e-9 units) = "); Console.println((e0 * 1000000000.0) as i64);
+    Console.print("  e1 (1e-9 units) = "); Console.println((e1 * 1000000000.0) as i64);
+    return status;
+}
+
+// ---------------------------------------------------------------- spectral
+
+function specA(i: int, j: int) => f64 {
+    let d: int = (i + j) * (i + j + 1) / 2 + i + 1;
+    return 1.0 / (d as f64);
+}
+
+function mulAv(n: int, v: f64*, av: f64*) => void {
+    for (let i: int = 0; i < n; i = i + 1) {
+        let s: f64 = 0.0;
+        for (let j: int = 0; j < n; j = j + 1) { s = s + specA(i, j) * v[j]; }
+        av[i] = s;
+    }
+}
+
+function mulAtv(n: int, v: f64*, atv: f64*) => void {
+    for (let i: int = 0; i < n; i = i + 1) {
+        let s: f64 = 0.0;
+        for (let j: int = 0; j < n; j = j + 1) { s = s + specA(j, i) * v[j]; }
+        atv[i] = s;
+    }
+}
+
+function spectral(n: int) => f64 {
+    let bytes: usize = (n as usize) * 8;
+    let u: f64* = CMem.malloc(bytes) as f64*;
+    let v: f64* = CMem.malloc(bytes) as f64*;
+    let t: f64* = CMem.malloc(bytes) as f64*;
+    for (let i: int = 0; i < n; i = i + 1) { u[i] = 1.0; }
+    for (let k: int = 0; k < 10; k = k + 1) {
+        mulAv(n, u, t); mulAtv(n, t, v);
+        mulAv(n, v, t); mulAtv(n, t, u);
+    }
+    let vbv: f64 = 0.0;
+    let vv: f64 = 0.0;
+    for (let i: int = 0; i < n; i = i + 1) {
+        vbv = vbv + u[i] * v[i];
+        vv = vv + v[i] * v[i];
+    }
+    CMem.free(u as void*); CMem.free(v as void*); CMem.free(t as void*);
+    return sqrt(vbv / vv);
+}
+
+function runSpectral(n: int) => int {
+    let got: f64 = spectral(n);
+    let want: f64 = 0.0;
+    let known: int = 0;
+    if (n == 100) { want = 1.274219991; known = 1; }
+    if (n == 5500) { want = 1.274224153; known = 1; }
+    if (known == 0) { Console.print("N/A   spectral  (no known value for this N)  norm="); Console.println(got); return 0; }
+    if (absf(got - want) < TOL) { Console.print("PASS  spectral  norm="); Console.println(got); return 0; }
+    Console.print("FAIL  spectral  norm="); Console.println(got);
+    return 2;
+}
+
+// ---------------------------------------------------------------- fannkuch
+
+// returns the max flip count; the checksum is stored in out[0]
+function fannkuch(n: int, out: i64*) => int {
+    let bytes: usize = 128;
+    let p: int* = CMem.malloc(bytes) as int*;
+    let q: int* = CMem.malloc(bytes) as int*;
+    let s: int* = CMem.malloc(bytes) as int*;
+    for (let i: int = 0; i < n; i = i + 1) { p[i] = i; q[i] = i; s[i] = i; }
+
+    let sign: int = 1;
+    let sum: i64 = 0;
+    let maxf: int = 0;
+    let running: int = 1;
+    while (running == 1) {
+        let q0: int = p[0];
+        if (q0 != 0) {
+            for (let i: int = 1; i < n; i = i + 1) { q[i] = p[i]; }
+            let flips: int = 1;
+            let inner: int = 1;
+            while (inner == 1) {
+                let qq: int = q[q0];
+                if (qq == 0) {
+                    sum = sum + ((sign * flips) as i64);
+                    if (flips > maxf) { maxf = flips; }
+                    inner = 0;
+                } else {
+                    q[q0] = q0;
+                    if (q0 >= 3) {
+                        let lo: int = 1;
+                        let hi: int = q0 - 1;
+                        while (lo < hi) {
+                            let t: int = q[lo];
+                            q[lo] = q[hi];
+                            q[hi] = t;
+                            lo = lo + 1;
+                            hi = hi - 1;
+                        }
+                    }
+                    q0 = qq;
+                    flips = flips + 1;
+                }
+            }
+        }
+
+        if (sign == 1) {
+            let t: int = p[1];
+            p[1] = p[0];
+            p[0] = t;
+            sign = -1;
+        } else {
+            let t: int = p[1];
+            p[1] = p[2];
+            p[2] = t;
+            sign = 1;
+            let i: int = 2;
+            let searching: int = 1;
+            while (searching == 1) {
+                let sx: int = s[i];
+                if (sx != 0) {
+                    s[i] = sx - 1;
+                    searching = 0;
+                } else {
+                    if (i == n - 1) {
+                        searching = 0;
+                        running = 0;
+                    } else {
+                        s[i] = i;
+                        let first: int = p[0];
+                        for (let k: int = 0; k <= i; k = k + 1) { p[k] = p[k + 1]; }
+                        p[i + 1] = first;
+                        i = i + 1;
+                    }
+                }
+            }
+        }
+    }
+    out[0] = sum;
+    CMem.free(p as void*); CMem.free(q as void*); CMem.free(s as void*);
+    return maxf;
+}
+
+function runFannkuch(n: int) => int {
+    let obytes: usize = 8;
+    let out: i64* = CMem.malloc(obytes) as i64*;
+    let flipsMax: int = fannkuch(n, out);
+    let checksum: i64 = out[0];
+    let flipsMax64: i64 = flipsMax as i64;
+    CMem.free(out as void*);
+
+    let wantSum: i64 = -1;
+    let wantFlips: i64 = -1;
+    if (n == 7)  { wantSum = 228;     wantFlips = 16; }
+    if (n == 9)  { wantSum = 8629;    wantFlips = 30; }
+    if (n == 10) { wantSum = 73196;   wantFlips = 38; }
+    if (n == 11) { wantSum = 556355;  wantFlips = 51; }
+    if (n == 12) { wantSum = 3968050; wantFlips = 65; }
+
+    let status: int = 0;
+    if (wantSum < 0) { Console.print("N/A   fannkuch  (no known value for this N)  checksum="); }
+    else if (checksum == wantSum && flipsMax64 == wantFlips) { Console.print("PASS  fannkuch  checksum="); }
+    else { Console.print("FAIL  fannkuch  checksum="); status = 2; }
+    Console.print(checksum);
+    Console.print("  maxflips=");
+    Console.println(flipsMax64);
+    return status;
+}
+
+// ---------------------------------------------------------------- trees
+
+struct Node {
+    left: Node*;
+    right: Node*;
+}
+
+function make(d: int) => Node* {
+    if (d == 0) { return new Node(nullptr, nullptr); }
+    return new Node(make(d - 1), make(d - 1));
+}
+
+function check(n: Node*) => i64 {
+    if (n.left == nullptr) { return 1; }
+    return 1 + check(n.left) + check(n.right);
+}
+
+function release(n: Node*) => void {
+    if (n.left != nullptr) {
+        release(n.left);
+        release(n.right);
+    }
+    delete n;
+}
+
+function trees(maxd: int) => i64 {
+    let total: i64 = 0;
+    let one: i64 = 1;
+    let d: int = 4;
+    while (d <= maxd) {
+        let shift: i64 = (maxd - d + 4) as i64;
+        let iters: i64 = one << shift;
+        let i: i64 = 0;
+        while (i < iters) {
+            let t: Node* = make(d);
+            total = total + check(t);
+            release(t);
+            i = i + 1;
+        }
+        d = d + 4;
+    }
+    return total;
+}
+
+// closed form: sum over d = 4, 8, 12, ... <= maxd of 2^(maxd - d + 4) * (2^(d+1) - 1)
+function treesExpected(maxd: int) => i64 {
+    let total: i64 = 0;
+    let one: i64 = 1;
+    let d: int = 4;
+    while (d <= maxd) {
+        let iters: i64 = one << ((maxd - d + 4) as i64);
+        let nodes: i64 = (one << ((d + 1) as i64)) - 1;
+        total = total + iters * nodes;
+        d = d + 4;
+    }
+    return total;
+}
+
+function runTrees(maxd: int) => int {
+    let got: i64 = trees(maxd);
+    let want: i64 = treesExpected(maxd);
+    if (got == want) { Console.print("PASS  trees  nodes="); Console.println(got); return 0; }
+    Console.print("FAIL  trees  nodes="); Console.println(got);
+    return 2;
+}
+
+// ---------------------------------------------------------------- shared helpers for the 8 extra benchmarks
+
+// one result line: PASS / FAIL / N/A; want < 0 means "no known value for this size"
+function report(name: char*, got: i64, want: i64) => int {
+    if (want < 0) { Console.print("N/A   "); Console.print(name); Console.print("  (no known value for this size)  result="); Console.println(got); return 0; }
+    if (got == want) { Console.print("PASS  "); Console.print(name); Console.print("  result="); Console.println(got); return 0; }
+    Console.print("FAIL  "); Console.print(name); Console.print("  result="); Console.println(got);
+    return 2;
+}
+
+// same generator as bench.c: 31-bit linear congruential
+function lcg(s: i64) => i64 {
+    return (s * 1103515245 + 12345) & 2147483647;
+}
+
+// ---------------------------------------------------------------- mandelbrot
+
+function mandel(n: int) => i64 {
+    let cnt: i64 = 0;
+    let nf: f64 = n as f64;
+    for (let py: int = 0; py < n; py = py + 1) {
+        let ci: f64 = 2.0 * (py as f64) / nf - 1.0;
+        for (let px: int = 0; px < n; px = px + 1) {
+            let cr: f64 = 2.0 * (px as f64) / nf - 1.5;
+            let zr: f64 = 0.0;
+            let zi: f64 = 0.0;
+            let k: int = 0;
+            while (k < 50 && zr * zr + zi * zi <= 4.0) {
+                let t: f64 = zr * zr - zi * zi + cr;
+                zi = 2.0 * zr * zi + ci;
+                zr = t;
+                k = k + 1;
+            }
+            if (k == 50) { cnt = cnt + 1; }
+        }
+    }
+    return cnt;
+}
+
+function runMandelbrot(n: int) => int {
+    let got: i64 = mandel(n);
+    let want: i64 = -1;
+    if (n == 1000) { want = 397380; }
+    if (n == 4000) { want = 6358035; }
+    return report("mandelbrot", got, want);
+}
+
+// ---------------------------------------------------------------- matmul
+
+function matmul(n: int) => f64 {
+    let cells: usize = (n as usize) * (n as usize);
+    let a: f64* = CMem.malloc(cells * 8) as f64*;
+    let b: f64* = CMem.malloc(cells * 8) as f64*;
+    let c: f64* = CMem.malloc(cells * 8) as f64*;
+    for (let i: int = 0; i < n; i = i + 1) {
+        for (let j: int = 0; j < n; j = j + 1) {
+            a[i * n + j] = (((i * j) % 10) as f64) * 0.5;
+            b[i * n + j] = (((i + j) % 10) as f64) * 0.5;
+            c[i * n + j] = 0.0;
+        }
+    }
+    for (let i: int = 0; i < n; i = i + 1) {
+        for (let k: int = 0; k < n; k = k + 1) {
+            let aik: f64 = a[i * n + k];
+            for (let j: int = 0; j < n; j = j + 1) { c[i * n + j] = c[i * n + j] + aik * b[k * n + j]; }
+        }
+    }
+    let s: f64 = 0.0;
+    for (let i: int = 0; i < n * n; i = i + 1) { s = s + c[i]; }
+    CMem.free(a as void*); CMem.free(b as void*); CMem.free(c as void*);
+    return s;
+}
+
+function runMatmul(n: int) => int {
+    let s: f64 = matmul(n);
+    let got4: i64 = (s * 4.0) as i64;       // every sum is a multiple of 0.25, so x4 is exact
+    let want4: i64 = -1;
+    if (n == 200) { want4 = 131400000; }
+    if (n == 1000) { want4 = 16425000000; }
+    return report("matmul (sum x 4)", got4, want4);
+}
+
+// ---------------------------------------------------------------- collatz
+
+// returns the longest chain length below lim; the start value goes to out[0]
+function collatz(lim: i64, out: i64*) => i64 {
+    let best: i64 = 0;
+    let start: i64 = 1;
+    let s: i64 = 1;
+    while (s < lim) {
+        let x: i64 = s;
+        let st: i64 = 0;
+        while (x != 1) {
+            if (x % 2 == 1) { x = 3 * x + 1; } else { x = x / 2; }
+            st = st + 1;
+        }
+        if (st > best) { best = st; start = s; }
+        s = s + 1;
+    }
+    out[0] = start;
+    return best;
+}
+
+function runCollatz(lim: i64) => int {
+    let out: i64* = CMem.malloc(8) as i64*;
+    let steps: i64 = collatz(lim, out);
+    let start: i64 = out[0];
+    CMem.free(out as void*);
+    Console.print("  start="); Console.print(start); Console.print("  steps="); Console.println(steps);
+    let want: i64 = -1;                      // start * 1000 + steps
+    if (lim == 100000) { want = 77031350; }
+    if (lim == 3000000) { want = 2298025559; }
+    return report("collatz (start*1000+steps)", start * 1000 + steps, want);
+}
+
+// ---------------------------------------------------------------- sort
+
+function qs(a: int*, lo0: int, hi0: int) => void {
+    let lo: int = lo0;
+    let hi: int = hi0;
+    while (lo < hi) {
+        let pivot: int = a[(lo + hi) / 2];
+        let i: int = lo;
+        let j: int = hi;
+        while (i <= j) {
+            while (a[i] < pivot) { i = i + 1; }
+            while (a[j] > pivot) { j = j - 1; }
+            if (i <= j) {
+                let t: int = a[i];
+                a[i] = a[j];
+                a[j] = t;
+                i = i + 1;
+                j = j - 1;
+            }
+        }
+        if (j - lo < hi - i) { qs(a, lo, j); lo = i; }
+        else { qs(a, i, hi); hi = j; }
+    }
+}
+
+// returns the checksum; ok[0] = 1 if the result is sorted
+function sortb(n: int, ok: int*) => i64 {
+    let a: int* = CMem.malloc((n as usize) * 4) as int*;
+    let s: i64 = 12345;
+    for (let i: int = 0; i < n; i = i + 1) { s = lcg(s); a[i] = s as int; }
+    qs(a, 0, n - 1);
+    let c: i64 = 0;
+    ok[0] = 1;
+    for (let i: int = 0; i < n; i = i + 1) {
+        c = (c + (a[i] as i64) * ((i % 7 + 1) as i64)) % 1000000007;
+        if (i > 0 && a[i - 1] > a[i]) { ok[0] = 0; }
+    }
+    CMem.free(a as void*);
+    return c;
+}
+
+function runSort(n: int) => int {
+    let ok: int* = CMem.malloc(4) as int*;
+    let c: i64 = sortb(n, ok);
+    let sorted: int = ok[0];
+    CMem.free(ok as void*);
+    if (sorted == 0) { Console.print("FAIL  sort  (output is not sorted)  checksum="); Console.println(c); return 2; }
+    let want: i64 = -1;
+    if (n == 1000000) { want = 956493106; }
+    if (n == 10000000) { want = 191898364; }
+    return report("sort (checksum, sorted ok)", c, want);
+}
+
+// ---------------------------------------------------------------- hash
+
+const HK: u32 = 2654435761;
+
+// returns distinct keys; out[0] = lookup hits
+function hashb(n: int, out: i64*) => i64 {
+    let n64: i64 = n as i64;
+    let m: i64 = n64 * 3 / 4 + 1;
+    let cap: i64 = 1;
+    while (cap < n64 * 2) { cap = cap * 2; }
+    let mask: u32 = (cap - 1) as u32;
+    let t: int* = CMem.malloc((cap as usize) * 4) as int*;
+    let q: i64 = 0;
+    while (q < cap) { t[q] = -1; q = q + 1; }
+    let d: i64 = 0;
+    let hits: i64 = 0;
+    let i: i64 = 0;
+    while (i < n64) {
+        let k: int = ((i * 7919 + 13) % m) as int;
+        let h: u32 = (((k as u32) * HK) >> 4) & mask;
+        while (t[h as i64] != -1 && t[h as i64] != k) { h = (h + 1) & mask; }
+        if (t[h as i64] == -1) { t[h as i64] = k; d = d + 1; }
+        i = i + 1;
+    }
+    i = 0;
+    while (i < n64) {
+        let k: int = ((i * 104729 + 5) % (2 * m)) as int;
+        let h: u32 = (((k as u32) * HK) >> 4) & mask;
+        while (t[h as i64] != -1 && t[h as i64] != k) { h = (h + 1) & mask; }
+        if (t[h as i64] == k) { hits = hits + 1; }
+        i = i + 1;
+    }
+    CMem.free(t as void*);
+    out[0] = hits;
+    return d;
+}
+
+function runHash(n: int) => int {
+    let out: i64* = CMem.malloc(8) as i64*;
+    let d: i64 = hashb(n, out);
+    let hits: i64 = out[0];
+    CMem.free(out as void*);
+    Console.print("  distinct="); Console.print(d); Console.print("  hits="); Console.println(hits);
+    let want: i64 = -1;                      // distinct * 100000000 + hits
+    if (n == 1000000) { want = 75000100500002; }
+    if (n == 4000000) { want = 300000102000003; }
+    return report("hash (distinct*1e8+hits)", d * 100000000 + hits, want);
+}
+
+// ---------------------------------------------------------------- queens
+
+function queens(n: int, cols: int, d1: int, d2: int) => i64 {
+    let all: int = (1 << n) - 1;
+    if (cols == all) { return 1; }
+    let c: i64 = 0;
+    let avail: int = all & ~(cols | d1 | d2);
+    while (avail != 0) {
+        let bit: int = avail & -avail;
+        avail = avail ^ bit;
+        c = c + queens(n, cols | bit, ((d1 | bit) << 1) & all, (d2 | bit) >> 1);
+    }
+    return c;
+}
+
+function runQueens(n: int) => int {
+    let got: i64 = queens(n, 0, 0, 0);
+    let want: i64 = -1;
+    if (n == 8) { want = 92; }
+    if (n == 10) { want = 724; }
+    if (n == 12) { want = 14200; }
+    if (n == 13) { want = 73712; }
+    if (n == 14) { want = 365596; }
+    if (n == 15) { want = 2279184; }
+    return report("queens (solutions)", got, want);
+}
+
+// ---------------------------------------------------------------- editdist
+
+function editdist(n: int) => int {
+    let a: u8* = CMem.malloc(n as usize) as u8*;
+    let b: u8* = CMem.malloc(n as usize) as u8*;
+    let s: i64 = 777;
+    for (let i: int = 0; i < n; i = i + 1) { s = lcg(s); a[i] = (97 + ((s >> 16) & 3)) as u8; }
+    s = 999;
+    for (let i: int = 0; i < n; i = i + 1) { s = lcg(s); b[i] = (97 + ((s >> 16) & 3)) as u8; }
+    let prev: int* = CMem.malloc(((n + 1) as usize) * 4) as int*;
+    let cur: int* = CMem.malloc(((n + 1) as usize) * 4) as int*;
+    for (let j: int = 0; j <= n; j = j + 1) { prev[j] = j; }
+    for (let i: int = 1; i <= n; i = i + 1) {
+        cur[0] = i;
+        for (let j: int = 1; j <= n; j = j + 1) {
+            let v: int = prev[j - 1];
+            if (a[i - 1] != b[j - 1]) { v = v + 1; }
+            let u: int = prev[j] + 1;
+            let w: int = cur[j - 1] + 1;
+            if (u < v) { v = u; }
+            if (w < v) { v = w; }
+            cur[j] = v;
+        }
+        let tmp: int* = prev;
+        prev = cur;
+        cur = tmp;
+    }
+    let r: int = prev[n];
+    CMem.free(a as void*); CMem.free(b as void*); CMem.free(prev as void*); CMem.free(cur as void*);
+    return r;
+}
+
+function runEditdist(n: int) => int {
+    let got: i64 = editdist(n) as i64;
+    let want: i64 = -1;
+    if (n == 2000) { want = 1050; }
+    if (n == 20000) { want = 10366; }
+    return report("editdist (distance)", got, want);
+}
+
+// ---------------------------------------------------------------- crc32
+
+const CRC_POLY: u32 = 3988292384;     // 0xEDB88320
+const CRC_ONES: u32 = 4294967295;     // 0xFFFFFFFF
+
+function crc32b(n: i64) => u32 {
+    let tab: u32* = CMem.malloc(1024) as u32*;
+    for (let i: int = 0; i < 256; i = i + 1) {
+        let c: u32 = i as u32;
+        for (let k: int = 0; k < 8; k = k + 1) {
+            if ((c & 1) == 1) { c = CRC_POLY ^ (c >> 1); } else { c = c >> 1; }
+        }
+        tab[i] = c;
+    }
+    let crc: u32 = CRC_ONES;
+    let s: i64 = 4242;
+    let p: i64 = 0;
+    while (p < n) {
+        s = lcg(s);
+        let bt: u32 = ((s >> 16) & 255) as u32;
+        crc = tab[((crc ^ bt) & 255) as i64] ^ (crc >> 8);
+        p = p + 1;
+    }
+    CMem.free(tab as void*);
+    return crc ^ CRC_ONES;
+}
+
+function runCrc32(n: i64) => int {
+    let got: i64 = crc32b(n) as i64;
+    let want: i64 = -1;
+    if (n == 1000000) { want = 3493359605; }
+    if (n == 100000000) { want = 195200621; }
+    return report("crc32", got, want);
+}
+
+// ---------------------------------------------------------------- main
+
+function usage() => int {
+    Console.println("usage: bench <fib|sieve|nbody|spectral|fannkuch|trees|mandelbrot|matmul|collatz|sort|hash|queens|editdist|crc32> [size]");
+    Console.println("  default sizes: fib 40, sieve 100000000, nbody 50000000, spectral 5500, fannkuch 11, trees 20,");
+    Console.println("    mandelbrot 4000, matmul 1000, collatz 3000000, sort 10000000, hash 4000000, queens 14, editdist 20000, crc32 100000000");
+    return 1;
+}
+
+function main(argc: int, argv: char**) => int {
+    // argv[0] is the script path; argv[1] the benchmark; argv[2] the optional size
+    if (argc < 2) { return usage(); }
+    let name: char* = argv[1];
+    let n: i64 = -1;
+    if (argc > 2) {
+        n = parseSize(argv[2]);
+        if (n < 0) { return usage(); }
+    }
+
+    if (same(name, "fib") == 1) {
+        if (n < 0) { n = 40; }
+        if (n > 90) { return usage(); }
+        return runFib(n as int);
+    }
+    if (same(name, "sieve") == 1) {
+        if (n < 0) { n = 100000000; }
+        return runSieve(n);
+    }
+    if (same(name, "nbody") == 1) {
+        if (n < 0) { n = 50000000; }
+        return runNbody(n);
+    }
+    if (same(name, "spectral") == 1) {
+        if (n < 0) { n = 5500; }
+        return runSpectral(n as int);
+    }
+    if (same(name, "fannkuch") == 1) {
+        if (n < 0) { n = 11; }
+        if (n < 4 || n > 20) { return usage(); }
+        return runFannkuch(n as int);
+    }
+    if (same(name, "trees") == 1) {
+        if (n < 0) { n = 20; }
+        return runTrees(n as int);
+    }
+    if (same(name, "mandelbrot") == 1) {
+        if (n < 0) { n = 4000; }
+        if (n < 1 || n > 100000) { return usage(); }
+        return runMandelbrot(n as int);
+    }
+    if (same(name, "matmul") == 1) {
+        if (n < 0) { n = 1000; }
+        if (n < 1 || n > 40000) { return usage(); }
+        return runMatmul(n as int);
+    }
+    if (same(name, "collatz") == 1) {
+        if (n < 0) { n = 3000000; }
+        return runCollatz(n);
+    }
+    if (same(name, "sort") == 1) {
+        if (n < 0) { n = 10000000; }
+        if (n < 1 || n > 1000000000) { return usage(); }
+        return runSort(n as int);
+    }
+    if (same(name, "hash") == 1) {
+        if (n < 0) { n = 4000000; }
+        if (n < 1 || n > 500000000) { return usage(); }
+        return runHash(n as int);
+    }
+    if (same(name, "queens") == 1) {
+        if (n < 0) { n = 14; }
+        if (n < 1 || n > 16) { return usage(); }
+        return runQueens(n as int);
+    }
+    if (same(name, "editdist") == 1) {
+        if (n < 0) { n = 20000; }
+        if (n < 1 || n > 1000000) { return usage(); }
+        return runEditdist(n as int);
+    }
+    if (same(name, "crc32") == 1) {
+        if (n < 0) { n = 100000000; }
+        return runCrc32(n);
+    }
+    return usage();
+}

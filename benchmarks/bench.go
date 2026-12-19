@@ -1,6 +1,6 @@
 // docs/examples/bench/langs/bench.go
 // Go reference for the OmogiScript benchmark suite. Same algorithms, sizes and checks as bench.c.
-// Build: go build -o bench_go.exe bench.go        Run: bench_go fib|sieve|nbody|spectral|fannkuch|trees [n]
+// Build: go build -o bench_go.exe bench.go        Run: bench_go fib|sieve|nbody|spectral|fannkuch|trees|mandelbrot|matmul|collatz|sort|hash|queens|editdist|crc32 [n]
 package main
 
 import (
@@ -228,6 +228,230 @@ func trees(maxd int) int64 {
 	return total
 }
 
+
+func lcg(s int64) int64 { return (s*1103515245 + 12345) & 0x7fffffff }
+
+const modP = 1000000007
+
+func mandel(n int) int64 {
+	var cnt int64
+	for py := 0; py < n; py++ {
+		ci := 2.0*float64(py)/float64(n) - 1.0
+		for px := 0; px < n; px++ {
+			cr := 2.0*float64(px)/float64(n) - 1.5
+			zr, zi, k := 0.0, 0.0, 0
+			for k < 50 && zr*zr+zi*zi <= 4.0 {
+				t := zr*zr - zi*zi + cr
+				zi = 2.0*zr*zi + ci
+				zr = t
+				k++
+			}
+			if k == 50 {
+				cnt++
+			}
+		}
+	}
+	return cnt
+}
+
+func matmul(n int) float64 {
+	N := n * n
+	a, b, c := make([]float64, N), make([]float64, N), make([]float64, N)
+	for i := 0; i < n; i++ {
+		for j := 0; j < n; j++ {
+			a[i*n+j] = float64((i*j)%10) * 0.5
+			b[i*n+j] = float64((i+j)%10) * 0.5
+		}
+	}
+	for i := 0; i < n; i++ {
+		for k := 0; k < n; k++ {
+			aik := a[i*n+k]
+			for j := 0; j < n; j++ {
+				c[i*n+j] += aik * b[k*n+j]
+			}
+		}
+	}
+	s := 0.0
+	for _, v := range c {
+		s += v
+	}
+	return s
+}
+
+func collatz(lim int64) (int64, int64) {
+	var best, start int64 = 0, 1
+	for s := int64(1); s < lim; s++ {
+		x, st := s, int64(0)
+		for x != 1 {
+			if x&1 == 1 {
+				x = 3*x + 1
+			} else {
+				x /= 2
+			}
+			st++
+		}
+		if st > best {
+			best, start = st, s
+		}
+	}
+	return start, best
+}
+
+func qs(a []int32, lo, hi int) {
+	for lo < hi {
+		pivot := a[(lo+hi)/2]
+		i, j := lo, hi
+		for i <= j {
+			for a[i] < pivot {
+				i++
+			}
+			for a[j] > pivot {
+				j--
+			}
+			if i <= j {
+				a[i], a[j] = a[j], a[i]
+				i++
+				j--
+			}
+		}
+		if j-lo < hi-i {
+			qs(a, lo, j)
+			lo = i
+		} else {
+			qs(a, i, hi)
+			hi = j
+		}
+	}
+}
+
+func sortb(n int) (int64, int) {
+	a := make([]int32, n)
+	s := int64(12345)
+	for i := range a {
+		s = lcg(s)
+		a[i] = int32(s)
+	}
+	qs(a, 0, n-1)
+	var c int64
+	ok := 1
+	for i := 0; i < n; i++ {
+		c = (c + int64(a[i])*int64(i%7+1)) % modP
+		if i > 0 && a[i-1] > a[i] {
+			ok = 0
+		}
+	}
+	return c, ok
+}
+
+func hashb(n int) (int64, int64) {
+	m := int64(n)*3/4 + 1
+	cap := 1
+	for cap < n*2 {
+		cap <<= 1
+	}
+	mask := cap - 1
+	t := make([]int32, cap)
+	for i := range t {
+		t[i] = -1
+	}
+	var d, hits int64
+	for i := int64(0); i < int64(n); i++ {
+		k := int32((i*7919 + 13) % m)
+		h := int(uint32(k)*2654435761>>4) & mask
+		for t[h] != -1 && t[h] != k {
+			h = (h + 1) & mask
+		}
+		if t[h] == -1 {
+			t[h] = k
+			d++
+		}
+	}
+	for i := int64(0); i < int64(n); i++ {
+		k := int32((i*104729 + 5) % (2 * m))
+		h := int(uint32(k)*2654435761>>4) & mask
+		for t[h] != -1 && t[h] != k {
+			h = (h + 1) & mask
+		}
+		if t[h] == k {
+			hits++
+		}
+	}
+	return d, hits
+}
+
+func queens(n, cols, d1, d2 int) int64 {
+	all := (1 << uint(n)) - 1
+	if cols == all {
+		return 1
+	}
+	var c int64
+	avail := all &^ (cols | d1 | d2)
+	for avail != 0 {
+		bit := avail & -avail
+		avail ^= bit
+		c += queens(n, cols|bit, ((d1|bit)<<1)&all, (d2|bit)>>1)
+	}
+	return c
+}
+
+func editdist(n int) int {
+	a, b := make([]byte, n), make([]byte, n)
+	s := int64(777)
+	for i := range a {
+		s = lcg(s)
+		a[i] = byte(97 + ((s >> 16) & 3))
+	}
+	s = 999
+	for i := range b {
+		s = lcg(s)
+		b[i] = byte(97 + ((s >> 16) & 3))
+	}
+	prev, cur := make([]int32, n+1), make([]int32, n+1)
+	for j := 0; j <= n; j++ {
+		prev[j] = int32(j)
+	}
+	for i := 1; i <= n; i++ {
+		cur[0] = int32(i)
+		for j := 1; j <= n; j++ {
+			v := prev[j-1]
+			if a[i-1] != b[j-1] {
+				v++
+			}
+			if u := prev[j] + 1; u < v {
+				v = u
+			}
+			if w := cur[j-1] + 1; w < v {
+				v = w
+			}
+			cur[j] = v
+		}
+		prev, cur = cur, prev
+	}
+	return int(prev[n])
+}
+
+func crc32b(n int64) uint32 {
+	var tab [256]uint32
+	for i := uint32(0); i < 256; i++ {
+		c := i
+		for k := 0; k < 8; k++ {
+			if c&1 == 1 {
+				c = 0xEDB88320 ^ (c >> 1)
+			} else {
+				c >>= 1
+			}
+		}
+		tab[i] = c
+	}
+	crc := uint32(0xFFFFFFFF)
+	s := int64(4242)
+	for i := int64(0); i < n; i++ {
+		s = lcg(s)
+		crc = tab[(crc^uint32((s>>16)&255))&255] ^ (crc >> 8)
+	}
+	return crc ^ 0xFFFFFFFF
+}
+
 func main() {
 	b := ""
 	if len(os.Args) > 1 {
@@ -263,8 +487,27 @@ func main() {
 		fmt.Printf("%d\nPfannkuchen(%d) = %d\n", c, nn, f)
 	case "trees":
 		fmt.Println(trees(pick(20)))
+	case "mandelbrot":
+		fmt.Println(mandel(pick(4000)))
+	case "matmul":
+		fmt.Printf("%.2f\n", matmul(pick(1000)))
+	case "collatz":
+		s, l := collatz(int64(pick(3000000)))
+		fmt.Printf("%d\n%d\n", s, l)
+	case "sort":
+		c, ok := sortb(pick(10000000))
+		fmt.Printf("%d\n%d\n", c, ok)
+	case "hash":
+		d, h := hashb(pick(4000000))
+		fmt.Printf("%d\n%d\n", d, h)
+	case "queens":
+		fmt.Println(queens(pick(14), 0, 0, 0))
+	case "editdist":
+		fmt.Println(editdist(pick(20000)))
+	case "crc32":
+		fmt.Println(crc32b(int64(pick(100000000))))
 	default:
-		fmt.Fprintln(os.Stderr, "usage: bench_go fib|sieve|nbody|spectral|fannkuch|trees [n]")
+		fmt.Fprintln(os.Stderr, "usage: bench_go fib|sieve|nbody|spectral|fannkuch|trees|mandelbrot|matmul|collatz|sort|hash|queens|editdist|crc32 [n]")
 		os.Exit(1)
 	}
 }

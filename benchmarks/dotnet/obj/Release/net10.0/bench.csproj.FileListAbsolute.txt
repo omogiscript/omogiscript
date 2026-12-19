@@ -1,0 +1,15 @@
+C:\dev\omogiscript\benchmarks\dotnet_out\bench_dotnet.exe
+C:\dev\omogiscript\benchmarks\dotnet_out\bench_dotnet.deps.json
+C:\dev\omogiscript\benchmarks\dotnet_out\bench_dotnet.runtimeconfig.json
+C:\dev\omogiscript\benchmarks\dotnet_out\bench_dotnet.dll
+C:\dev\omogiscript\benchmarks\dotnet_out\bench_dotnet.pdb
+C:\dev\omogiscript\benchmarks\dotnet\obj\Release\net10.0\bench.GeneratedMSBuildEditorConfig.editorconfig
+C:\dev\omogiscript\benchmarks\dotnet\obj\Release\net10.0\bench.AssemblyInfoInputs.cache
+C:\dev\omogiscript\benchmarks\dotnet\obj\Release\net10.0\bench.AssemblyInfo.cs
+C:\dev\omogiscript\benchmarks\dotnet\obj\Release\net10.0\bench.csproj.CoreCompileInputs.cache
+C:\dev\omogiscript\benchmarks\dotnet\obj\Release\net10.0\bench.sourcelink.json
+C:\dev\omogiscript\benchmarks\dotnet\obj\Release\net10.0\bench_dotnet.dll
+C:\dev\omogiscript\benchmarks\dotnet\obj\Release\net10.0\refint\bench_dotnet.dll
+C:\dev\omogiscript\benchmarks\dotnet\obj\Release\net10.0\bench_dotnet.pdb
+C:\dev\omogiscript\benchmarks\dotnet\obj\Release\net10.0\bench.genruntimeconfig.cache
+C:\dev\omogiscript\benchmarks\dotnet\obj\Release\net10.0\ref\bench_dotnet.dll

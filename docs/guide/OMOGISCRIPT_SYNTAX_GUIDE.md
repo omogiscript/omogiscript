@@ -3,24 +3,26 @@
 
 Status (2026-12-19): stable syntax, compiler in beta; the `safe` feature is partly built (§18). History is in `CHANGELOG.md`; bugs with repros are in `OMOGISCRIPT_BUGS_AND_LIMITATIONS.md`.
 
-Version: 0.0.1 (README, `Engine::VERSION` and the installer scripts agree as of 2026-12-13). Missing files [code]: `OMOGISCRIPT_OPEN_PROBES.md` and `run_regressions.ps1` are cited in this guide but are not in the repository, so `P<n>` ids cannot currently be looked up.
+Version: 0.0.1 (README, `Engine::VERSION` and the installer scripts agree as of 2026-12-13).
 
-Packages: the package manager (`oms pkg`, §19) is described from the author's `PACKAGES.md` and tagged `[author]`; none of it has a probe result yet (P26).
+The package manager (`oms pkg`, §19) is described from the author's `PACKAGES.md` and tagged `[author]`; it has not been tested end to end yet.
 
-**This file holds only what is verified or stated by the author.** Anything unverified lives in `OMOGISCRIPT_OPEN_PROBES.md` under a `P<n>` id; this guide points to it where it matters. Do not depend on a `P<n>` item until its probe has a recorded result. Safety work in progress (plan, open decisions, next steps) lives in `OMOGISCRIPT_SAFETY_CONTEXT.txt`, which points back to this guide for verified behaviour; probe ids `sNN` (e.g. `S04g`, `s15b`) are safety probes recorded there.
+**This file holds what is verified or stated by the author.** Tags show how each claim is known (see Tags in §1). Claims tagged `[code]` come from reading the source, not running it. Safety work in progress (plan, open decisions, next steps) lives in `OMOGISCRIPT_SAFETY_CONTEXT.txt`, which points back to this guide for verified behaviour; probe ids `sNN` (e.g. `S04g`, `s15b`) are safety probes recorded there.
 
 Stable syntax: only new features and edge-case fixes, no breaking changes [author]. Classes (§7) and interfaces with `can as` (v1, §7) are built.
 
 ## 0. What OmogiScript is
 
-One language, one toolchain, from a script to bare metal:
+One language, one toolchain, from a script to bare metal. It is a systems language with a script-like workflow, and it is already used for large real programs: a web browser with its own HTML, CSS and JavaScript engines, a UEFI operating system, emulators for the Game Boy, Game Boy Color, Game Boy Advance, PS1 and N64, a circuit simulator (cerqts), a text-editor library (textkit-oms) and editor (omscode), a physics engine (yaphe-engine), and its own tools such as a grep clone. §20 lists them. The standard library is written in OmogiScript, not in C shims (§12).
+
+What it gives you:
 - **Script-like**: `oms file.oms` runs through the JIT; `--watch` restarts on change. No build system needed.
 - **Native**: `oms file.oms --make -o out.exe` builds AOT through LLVM (`-O 0..3`). Targets: windows, linux, macos, android, ios, wasm, uefi.
 - **C interop**: import a C or C++ header and call the library directly (libclang-based, §11). The standard library is built this way over sqlite, libcurl, Vulkan, OpenGL, GLFW, OpenAL, OpenSSL, ffmpeg and others.
 - **Bare metal**: freestanding UEFI apps, inline `asm`, `interrupt`/`naked` functions, `packed`, `align`, `volatile` (§14).
 - **Single language**: tools, tests, build steps and helper scripts are plain `.oms` files run by the JIT. No `.py`, `.ps1` or Makefile layer.
 - **Packages** [author]: `oms pkg` adds, locks and publishes libraries straight from GitHub tags; no separate package tool (§19).
-- **Speed** [author; Nov 2026 run, i7-1165G7, Windows 10]: geomean slowdown vs C is 1.20x (AOT) and 1.21x (JIT); Rust is 1.21x in the same run. Treat OmogiScript as comparable to Rust on this suite, not faster. Beats Rust on nbody and spectral; sieve and fannkuch are faster than C. `trees` is slower than the GC languages (malloc/free, expected). An earlier run also listed Go 1.28x, Java 1.16x, .NET 1.18x, Node 1.85x; its setup was not recorded (P1). Weak case: `fib` (call-heavy recursion) at about 2.2-2.45x C. Harness: `benchmarks/`, run `run_bench.ps1` (§12). Do not quote these figures without the setup.
+- **Speed** [author; Dec 2026 run, i7-1165G7, Windows, 14 benchmarks, best of 3, whole-process wall time, gcc -O3 -march=native baseline]: geomean slowdown vs C is 1.28x (AOT) and 1.26x (JIT run); Rust is 1.28x, Go 1.44x, Java 1.61x, .NET 1.61x, Node 2.59x in the same run. Every benchmark printed PASS and the other languages' output matched C. Treat OmogiScript as comparable to Rust on this suite, not faster. Faster than Rust on sieve and nbody (AOT); faster than C on fannkuch, matmul, sort and editdist (gcc is unusually slow on editdist, so check against clang before quoting it); level with C on crc32 and hash. Slower than C: `fib` (call-heavy recursion) 3.3x AOT and 4.7x JIT (Rust 1.7x), `trees` 3.2x (Rust 3.3x; Java's GC is faster than C), `collatz` 2.2x (Rust 1.1x), `sieve` 1.7-1.8x. The run used 3 repetitions, below the 5 that `benchmarks/BENCHMARKS.md` asks for, and the OS version, gcc version and commit were not recorded. Harness: `benchmarks/`, run `run_bench.ps1` (§12). Do not quote these figures without the setup.
 - Syntax is close to C++ and JavaScript, with C-like semantics: explicit types, pointers, manual memory with `defer`, `arena` and destructors.
 
 Compiler in beta; the gaps in §16 are open. Windows is the primary tested platform; `Console`, `Core`, `Thread` and `Canvas` are also tested on Linux and Android [author, 2026-12-19]. The rest of the standard library is not (§16).
@@ -36,13 +38,14 @@ Compiler in beta; the gaps in §16 are open. Windows is the primary tested platf
 - Using or checking `safe` blocks: §18.
 - Interfaces and `can as` conversions (built, v1): §7 and `OMOGISCRIPT_INTERFACES_AND_CAN_AS_GUIDE.md`.
 - Editor setup, formatting, debugging in VS Code: §17.
-- You are an AI: §1, §13, then the section for the task.
+- Looking for existing code to read or reuse (editor, physics, UI, emulators, a browser): §20.
+- You are an AI: §1, §13, §20, then the section for the task.
 
 ## 1. Rules for the AI
 
 - Write complete, runnable `.oms` files. State assumptions in one line.
 - Use only syntax and APIs in this guide. For anything else (a module's functions, a constant) do NOT guess: give the user the exact `--doc-show` command (§13) and wait for the output.
-- Prefer the safe forms marked here. Do not rely on anything listed in `OMOGISCRIPT_OPEN_PROBES.md`; say so or ask for the probe. `[bug]` is a known compiler defect: avoid depending on it, use the stated workaround and name its id.
+- Prefer the safe forms marked here. Do not rely on behaviour this guide marks as untested or unverified; say so. `[bug]` is a known compiler defect: avoid depending on it, use the stated workaround and name its id.
 - If the user pastes a compiler error, fix from the error text; messages name the problem, file and line.
 - Unimplemented features give a compile error, never a silent skip. The author fixes the compiler, not the code: if valid-looking code fails, give a minimal repro and call it a compiler gap rather than contorting the code. When reporting a compiler bug, name the C++ source files the author should send. Workarounds here are temporary.
 - Tell the user how to run what you wrote (§2), including `--watch` for servers.
@@ -51,9 +54,10 @@ Compiler in beta; the gaps in §16 are open. Windows is the primary tested platf
 - Interfaces and `can as` v1 are built (§7). Use only the forms listed there. Interface inheritance is built (`interface B : A, C`, declared parents first) [test, `conv/p_iface_inherit`]: B has its parents' methods and `can B` also satisfies `A*`; converting a `B*` value to an `A*` is not built. Generic interfaces, statics, default bodies and generic bounds (`T can I`) are NOT built; say so instead of guessing. A downcast `I*` to `T*` is unchecked.
 - Packages (§19): use only the `oms pkg` commands listed there. Do not invent package names, versions or registry URLs; ask the user for the `github:owner/repo` they mean. To learn a package's API, give the user the `--doc-show` command on its `src/mod.oms` (§13), do not guess. Tell the user to commit `omogi.json` and `omogi.lock.json` and to ignore `.omogi/`, `bin/` and `bin-int/` (`oms pkg init` and project builds write a `.gitignore`; `oms pkg gitignore` fills in missing entries).
 - Text and input: read with `Console.input` / `readInt` / `readDouble` / `readChar` / `readYesNo` (§10); join text with `"Hello " + name` or a backtick template (§4); print a `Str.String` with `.cstr()` or `&s`. Do not write buffers by hand or `let x: string`.
+- Know the ecosystem (§20). Libraries and apps for text editing, physics, circuits, browsers and emulators already exist in OmogiScript. Before writing one from scratch, check §20 and ask the user for the package's `src/mod.oms` via `--doc-show` instead of guessing. Do not assume the standard library or these packages are C shims: they are OmogiScript source (§12, §20).
 - Closures: a nested function may use enclosing locals, and `closure(T) => R` is the callable type that carries them (§6) [test]. They capture by reference and cannot escape the creating function.
 
-**Tags**: `[test]` verified by a probe or demo run · `[author]` stated by the language author · `[parser]` read from parser source, not run · `[old-doc]` from the older FFI document, not re-verified · `[draft]` spelling sketched with the author, not final and not built · `[bug]` probe-confirmed compiler defect or silent footgun · `P<n>` unverified, see `OMOGISCRIPT_OPEN_PROBES.md`.
+**Tags**: `[test]` verified by a probe or demo run · `[author]` stated by the language author · `[parser]` read from parser source, not run · `[old-doc]` from the older FFI document, not re-verified · `[draft]` spelling sketched with the author, not final and not built · `[bug]` probe-confirmed compiler defect or silent footgun. Behaviour described as untested or not documented has not been checked yet.
 
 `[test]` means the behaviour was run and observed. If a claim is `[test]`, trust it over any doubt you have (on a build with patches 1-23).
 
@@ -74,7 +78,7 @@ oms pkg <command> | oms i github:user/repo[@tag]   // package manager, see §19 
 - IR: `oms --emit-ir -O 2 -o out.ll file.oms` writes LLVM IR to the `-o` file. Also `--emit-assembly`, `--emit-staticlib`, `--emit-sharedlib`, `--log-final-code`.
 - **Build output** [code: `ProjectLayout.cpp`, `EngineHelpers.cpp`; not run, changelog 2026-12-15]. Inside a project (a folder with `omogi.json`, found by walking up from the source file) `--make` writes the result to `bin/<Config>-<os>-<arch>/` (e.g. `bin/Release-windows-x86_64/`), copies the DLLs next to it, and puts temporary object files in `bin-int/<Config>-<os>-<arch>/`. `<Config>` is `Debug` for `-g` or `-O 0`, otherwise `Release`. A build in a project with no `.gitignore` creates one. A loose `.oms` file outside a project keeps the old layout: the output goes next to the source file (stdin: the current folder). `-o` overrides the output path.
 - Parse errors stop everything ("nothing was compiled or executed"). Misspelled options get a "Did you mean" hint.
-- `oms --help` also lists `--target-os <os>`, `--target-arch <arch>` and `--target-triple <triple>` [test: seen in `--help`]. Use `--target`; whether `--target-os` behaves identically is P3.
+- `oms --help` also lists `--target-os <os>`, `--target-arch <arch>` and `--target-triple <triple>` [test: seen in `--help`]. Use `--target`; whether `--target-os` behaves identically is untested.
 - JIT needs host OS = target OS; AOT can cross-compile but may fail on platform-specific symbols (e.g. `CreateThread` on Linux) [old-doc].
 - **Android** [code: `--help` text and `src/Driver/Engine`; the install-and-start output is [test]]. `oms --target android --run file.oms` builds an arm64 shared library, packs a signed debug APK, installs it with adb and starts it. Options go before the file: `--package <id>` (default `com.omogiscript.<file name>`), `--app-name <label>`, `--toolchain <NDK root>` (or set `ANDROID_NDK_HOME`). `oms --setup android [--status] [--accept-licenses] [--android-sdk <dir>]` finds or installs the SDK and NDK pieces. Only arm64 is verified [author]; 32-bit ABIs are untested. APK location [code: `EngineParseArgs.cpp`]: inside a project `bin/<Config>-android-arm64/<name>.apk` with staging files in `bin-int/<Config>-android-arm64/staging`; for a loose file `<folder of file.oms>/build/android/<name>.apk`.
   - The APK is a `NativeActivity` with `hasCode="false"` (no Java) and `debuggable="true"`, so `adb shell run-as <package>` works. The manifest requests `MANAGE_EXTERNAL_STORAGE` (plus the legacy read/write storage permissions up to API 32 / 29). That permission is not granted at install time: turn on "All files access" for the app in Android Settings, or for testing run `adb shell appops set <package> MANAGE_EXTERNAL_STORAGE allow`.
@@ -110,16 +114,16 @@ function main() => int { return 0; }               // optional; runs automatical
 import "x.oms" as X;   import { foo, bar as baz } from "x.oms";   import * from "x.oms";   // * flattens
 ```
 - **Path resolution** [code: `ModuleResolver.cpp`, `ModuleAndImportStatements.cpp`; not run]. `import "x.oms"` tries, in order: the path as given (relative to the launch folder; skipped for files inside a package), then the importing file's folder, then each parent folder of it (stopping at the package root inside a package). A path with no extension also tries `.oms`. First hit wins, so a file in the launch folder shadows one next to the importer. `include "x.oms"` tries the path as given, then the importing file's folder; it does not walk up. `standard/...` and `std/...` resolve under the toolchain root. Package imports are the exception: a bare name or `"owner/repo"` resolves through `omogi.json` (§19).
-- Use string paths. Dotted `import std.console;` means the literal path "std.console". A bare `import json` is the package form [author] (§19); how it is told apart from a literal path is P26. `import "*.h"` alone silently becomes `include`; add `as` or a list to force an import.
-- Inside `module {}` bodies use `module X = import "..."` (plain `import` there: P5). Members may take `public`/`private`.
-- Package imports [author, P26]: `module Json = import "json";` (preferred), `import json`, or `module A = import "alice/chemistry";` when two packages share a name (§19).
+- Use string paths. Dotted `import std.console;` means the literal path "std.console". A bare `import json` is the package form [author] (§19); how a bare name is told apart from a literal path is not documented yet. `import "*.h"` alone silently becomes `include`; add `as` or a list to force an import.
+- Inside `module {}` bodies use `module X = import "..."` (plain `import` there is untested). Members may take `public`/`private`.
+- Package imports [author]: `module Json = import "json";` (preferred), `import json`, or `module A = import "alice/chemistry";` when two packages share a name (§19).
 - `M.COUNTER` reads and writes a global, and imported functions see the write [test]. `include` exposes globals/functions unqualified over the same shared globals.
 
 ## 4. Types
 
 > **Literal and narrowing conversions wrap, and warn** [test, probe p02]. The value is truncated as in C; the compiler prints a warning with file, line and a caret, and does not block the code. Do not rely on wrapping. Declare narrow types with in-range values and cast explicitly when narrowing. Inside a `safe` region the covered cases are errors [test, probes p03 p04]; safety mode (`--safety-check`, §18) also reports them [author].
-> - Out-of-range literals wrap: `i8` 200 gives -56, `u8` 300 gives 44, `i16` 40000 gives -25536, `u32` 5000000000 gives 705032704, `let x: i8 = 100 + 100` gives -56. Warning text [test]: `Integer literal 300 does not fit in 'UInt8' (range 0 to 255); it wraps to 44`. Confirmed to warn: `let x: u8 = 300` and `let c: i8 = 200`; other contexts (parameter, return, field, array element, ternary, hex, folded sum) wrap and are expected to warn (P6).
-> - Implicit narrowing of variables compiles, warns and truncates [test for `i64` to `i32`]: `Implicit narrowing of 'n' from 'Int64' to 'Int32' may lose data; write 'as Int32' if this is intended`. Also truncating: `double` to `float`, `u32` to `int`, float variable to `int` (3.7 gives 3), `int` 300 to `u8` gives 44 (warning text for these: P6).
+> - Out-of-range literals wrap: `i8` 200 gives -56, `u8` 300 gives 44, `i16` 40000 gives -25536, `u32` 5000000000 gives 705032704, `let x: i8 = 100 + 100` gives -56. Warning text [test]: `Integer literal 300 does not fit in 'UInt8' (range 0 to 255); it wraps to 44`. Confirmed to warn: `let x: u8 = 300` and `let c: i8 = 200`; other contexts (parameter, return, field, array element, ternary, hex, folded sum) wrap and are expected to warn.
+> - Implicit narrowing of variables compiles, warns and truncates [test for `i64` to `i32`]: `Implicit narrowing of 'n' from 'Int64' to 'Int32' may lose data; write 'as Int32' if this is intended`. Also truncating: `double` to `float`, `u32` to `int`, float variable to `int` (3.7 gives 3), `int` 300 to `u8` gives 44 (exact warning text not recorded).
 > - Only a float LITERAL into an `int` is an error (`The specified type is 'Int32' but value is a float`).
 > - An int converts to `char` and a `char` to an int [test, probe p01]. For text keep `char` values in 0..127. `'A'` gives 65 and `let e: u8 = 233` gives 233.
 
@@ -155,7 +159,7 @@ import "x.oms" as X;   import { foo, bar as baz } from "x.oms";   import * from 
 **Verified C-style rules**
 - Unsigned widening zero-extends everywhere (`let x: u8 = 200; let v: i64 = x;` is 200).
 - Operands narrower than `int` promote to `int` before an operator (`u8` 250 + `u8` 10 is 260). Storing back into a narrow variable truncates.
-- Comparisons with literals use the literal's real value (`i8` 100 < 200 is true). For a narrow variable against a literal above `int` range, cast the variable first (`x as i64`; P7).
+- Comparisons with literals use the literal's real value (`i8` 100 < 200 is true). For a narrow variable against a literal above `int` range, cast the variable first (`x as i64`).
 - Shifts: a narrow non-literal left operand widens to a wider expected integer type (`let c: u32 = b << 24;` with `b: u8` keeps the byte). With no expected type, 8/16-bit operands promote to `int`. Inside a larger expression an `int` shift stays 32-bit, so write `(u as i64) << 24`; `i64 | ((u as int) << 24)` is wrong by design.
 
 ## 5. Statements and operators
@@ -170,8 +174,8 @@ Ops: `+ - * / %` `== != < <= > >=` `&& || !` `& | ^ << >> ~` `?:` `??` `+= -= *=
 > **Differs from C:** bitwise operators bind tighter than comparisons (as in Rust): `x & m == 0` is `(x & m) == 0`. Otherwise the same as C.
 
 Control flow: `if/else while for(let i: int = 0; i < n; i = i + 1) do{}while switch/case/default break continue return`. `return` inside loops works.
-- **`for-in`**: range loops are verified [test]: `for (i in a...b)` is inclusive, `for (i in a..<b)` exclusive; bounds may be expressions; empty ranges, nesting, `break` and `continue` work; `0..3` (two dots) is not valid. `for (x in collection)` over collections is supported [author, 2026-12-07]; accepted collection types and exact semantics are pending probe P24, so check the container's `--doc-show` output before using it. An empty or reversed range runs zero times (`5...1`, `5..<1`) [test, S07]. `0...(n-1)` with `uint` n = 0 runs zero times, but with `usize` n = 0 the subtraction wraps and the loop iterates a huge range; write `0..<n` [test, S07].
-- **`match` as an expression** [test]: `let m = match (v) { 1 => 10, 2 => 20, _ => 0 };`. It uses the same patterns as the statement form and the `_` arm is required (`A match expression needs a default arm`). The value must be a variable or a field, not a literal or a call: `match (2)` or `match (f(1))` gives a syntax error with the help text "store the value first". Identifier and enum patterns, and match as a call argument or inside a lambda: P8.
+- **`for-in`**: range loops are verified [test]: `for (i in a...b)` is inclusive, `for (i in a..<b)` exclusive; bounds may be expressions; empty ranges, nesting, `break` and `continue` work; `0..3` (two dots) is not valid. `for (x in collection)` over collections is supported [author, 2026-12-07]; accepted collection types and exact semantics are not fully documented yet, so check the container's `--doc-show` output before using it. An empty or reversed range runs zero times (`5...1`, `5..<1`) [test, S07]. `0...(n-1)` with `uint` n = 0 runs zero times, but with `usize` n = 0 the subtraction wraps and the loop iterates a huge range; write `0..<n` [test, S07].
+- **`match` as an expression** [test]: `let m = match (v) { 1 => 10, 2 => 20, _ => 0 };`. It uses the same patterns as the statement form and the `_` arm is required (`A match expression needs a default arm`). The value must be a variable or a field, not a literal or a call: `match (2)` or `match (f(1))` gives a syntax error with the help text "store the value first". Identifier and enum patterns, and match as a call argument or inside a lambda: untested.
 - **`match` (statement form)** [test]:
   ```
   match (n) {
@@ -181,24 +185,24 @@ Control flow: `if/else while for(let i: int = 0; i < n; i = i + 1) do{}while swi
       _ => Console.println("other")            // default; must be last
   }
   ```
-  `match` is a contextual keyword (only before `(`). The value is evaluated once. Unlike `switch`, a `break` or `continue` in an arm acts on the enclosing loop [test]. An arm is one statement or a `{ }` block; `break` and `continue` are allowed as arms. Errors: an arm after `_`, `_` mixed with other patterns, an empty match. A value matching no arm with no `_` does nothing (no exhaustiveness check outside `safe`, §18) [test, S09a/b]. Use literal patterns until P8 is probed.
+  `match` is a contextual keyword (only before `(`). The value is evaluated once. Unlike `switch`, a `break` or `continue` in an arm acts on the enclosing loop [test]. An arm is one statement or a `{ }` block; `break` and `continue` are allowed as arms. Errors: an arm after `_`, `_` mixed with other patterns, an empty match. A value matching no arm with no `_` does nothing (no exhaustiveness check outside `safe`, §18) [test, S09a/b]. Use literal patterns; identifier and enum patterns are untested.
 - **`try` / `catch` / `throw`** [test, experimental]:
   ```
   try { throw "boom"; } catch (e: char*) { Console.println(e); }
   try { f(); } catch (e: int) { } catch (e: Err) { } catch { }     // clauses are tried in order; `catch { }` last
   ```
-  - `throw <expr>;` throws any value. A catch clause matches when its declared type is the thrown value's type or, for a class, one of its base classes; a clause for a base class also catches a thrown derived class (`catch (e: Animal)` takes a thrown `Dog`; clauses are still tried in order, so put the derived clause first) [test, P25]. The caught variable is a copy of the base part only (sliced): no virtual dispatch to the derived type, and the thrown object's destructor does not run. Ancestors are matched up to 8 levels, by the spelled class name. `catch { }` catches anything and must be the last clause.
+  - `throw <expr>;` throws any value. A catch clause matches when its declared type is the thrown value's type or, for a class, one of its base classes; a clause for a base class also catches a thrown derived class (`catch (e: Animal)` takes a thrown `Dog`; clauses are still tried in order, so put the derived clause first) [test]. The caught variable is a copy of the base part only (sliced): no virtual dispatch to the derived type, and the thrown object's destructor does not run. Ancestors are matched up to 8 levels, by the spelled class name. `catch { }` catches anything and must be the last clause.
   - A throw may come from any depth of calls. With no matching clause the error goes to the next enclosing `try`, in the same function or in a caller.
   - A throw inside a catch block goes to the next `try` out. `defer` actions and destructors of the scopes it leaves run, in order (LIFO), on the way out. A thrown local is moved into the error, so its destructor does not run.
   - `try` and `throw` are contextual keywords: `throw = 1` and `throw[i]` stay ordinary names, and `try` is a keyword only before `{`.
-  - **Limits** [test]: the thrown value must fit in 64 bytes (larger is a compile error). Throw a typed variable or a string literal; `throw 42;` is caught as `int`. A string literal matches `catch (e: char*)`; `catch (e: string)` does NOT match a thrown string literal (it falls to the catch-all): write `char*`. A newer probe, `tests/probes/closures/try01_catch_string_type.oms`, expects `catch (e: string)` to take a thrown string literal, a `char*` and a `string` variable; it has not been run here, so treat this sentence as possibly outdated until it is. `catch (e)` with no type is a parse error; use `catch { }`. Probe coverage: 9 cases pass (string, struct and int payloads, clause order, catch-all, propagation through an unmatched inner `try`, a throw inside a catch, `defer` order on unwind). `try` inside threads and a throw across an `extern` callback: P18.
+  - **Limits** [test]: the thrown value must fit in 64 bytes (larger is a compile error). Throw a typed variable or a string literal; `throw 42;` is caught as `int`. A string literal matches `catch (e: char*)`; `catch (e: string)` does NOT match a thrown string literal (it falls to the catch-all): write `char*`. A newer probe, `tests/probes/closures/try01_catch_string_type.oms`, expects `catch (e: string)` to take a thrown string literal, a `char*` and a `string` variable; it has not been run here, so treat this sentence as possibly outdated until it is. `catch (e)` with no type is a parse error; use `catch { }`. Probe coverage: 9 cases pass (string, struct and int payloads, clause order, catch-all, propagation through an unmatched inner `try`, a throw inside a catch, `defer` order on unwind). `try` inside threads and a throw across an `extern` callback: untested.
   - **Uncaught throw**: a user `main` that lets a throw escape prints `error: uncaught exception (a throw had no matching catch)` to stderr, and the process exit code is 1 [test, S01b]. `main`'s return value is the exit code (`return 7;` gives exit code 7) [test, S01a]. A script with no `main` exits 0 [test, S01c]. All three observed under the JIT; AOT is not probed yet.
   - The error state (`__omogi_err_flag`, `_type`, `_buf`, `_chain`) is `thread_local` in native AOT builds (`--make`), so threads can use `try` independently there [code, untested]. Under the JIT, `--target uefi` and wasm it is one plain global and `try` is not thread-safe. A throw must be caught inside the thread entry function: one that escapes it is not reported. Every call to a non-intrinsic function checks the error flag afterwards (small cost).
   - Test script: `tests/misc/try_test.oms` (15 cases; expected output is in its comments).
 - `switch` works on `int`, `i64`, `u8`, enum values, `(o as int)`, and `char*` with string labels; const and hex labels work; bare enum labels (`case Run:`) work; stacked empty labels work; **no fall-through**. A `break` in a case leaves the switch; `continue` directly in a case is a compile error [parser].
 - `defer stmt;` runs at scope exit, LIFO.
 - **Bare blocks** `{ ... }` are a statement scope like an `if` body [test]: block locals are not visible after the block (`Symbol 'y' could not be resolved`), an inner `let x` shadows the outer `x`, and `defer` and destructors run at the closing brace. A statement-level `{` is never an object literal (object literals only appear in expressions).
-- **Redeclaration is an error** [test]: `let x = 1; let x = 2;` in one scope gives `Variable 'x' is already declared in this scope`. Shadowing in an inner scope, the same name in sibling scopes, repeated `for` loop variables and repeated `catch (e: T)` variables are all legal. A `let` that redeclares a parameter: P12.
+- **Redeclaration is an error** [test]: `let x = 1; let x = 2;` in one scope gives `Variable 'x' is already declared in this scope`. Shadowing in an inner scope, the same name in sibling scopes, repeated `for` loop variables and repeated `catch (e: T)` variables are all legal. A `let` that redeclares a parameter: untested.
 - Keywords are lowercase and case-sensitive (`FN`, `FZ` are valid names).
 - `xor` is a keyword: logical exclusive or, written between two operands (`a xor b`) [parser; precedence not probed]. `namespace` and `variant` are also reserved words with no working feature behind them: do not use them, as names or otherwise [parser: `parseNamespace` builds nothing].
 - **Parse errors** name file, line and column with a caret [test]. After a syntax error the parser recovers and keeps going, so one mistake gives one error, not a cascade. Nothing is compiled or run when any parse error was found.
@@ -219,11 +223,11 @@ intrinsic fn rsqrt(x: f32) => f32 { }
   - A bare numeric literal defaults to `int`/`double` and never overrides a type another argument fixed (`pick(a64, 5)` is `i64`).
   - Two different types for one `T` is a compile error (`'T' would be both Int32 and Int64`); cast one argument or write `pick<i64>(..)`.
   - A type parameter no argument mentions needs `f<T>(..)`. Named arguments and method calls (`obj.m(..)`) are not inferred. Explicit `f<i32>(x)` always works.
-- Constrained generics infer too (`add(5, 6)`). With a module-qualified callee, or an `i64` variable mixed with a literal, write `add<i64>(..)` (P9).
+- Constrained generics infer too (`add(5, 6)`). With a module-qualified callee, or an `i64` variable mixed with a literal, write `add<i64>(..)`.
 - `<T extends ...>` goes **after** the function name. Multiple constrained params give a cartesian product. If any param is unconstrained, constraints are not enforced and instantiation is lazy. Uncalled generics are not type-checked.
 - Named args: `f(name = "x", count = 3)` [author, 2026-12-19: only `name = value` is accepted; `name: value` is a syntax error]; no positional after named; variadics cannot be named.
 - **Overloads** pick by param types [test, probe p06]; two functions that differ only by return type are a compile error [test, probe p05]. Ranking: exact (`int`≡`i32`) beats compatible (widening, decay, nullptr, `T` to `T?`) beats coerced. Ties go to the caller's module, then first-registered. A typed variable matches exactly; a bare literal `show(5)` ties `int` and `i64` and picks `int`. Ranking is skipped with named args. **Scalar literal against a struct overload** [test, probe_vec2_real.oms, 14 passed 0 failed, 2026-12-19]: with overloads such as `cross(a: Vec2, b: Vec2)`, `cross(s: Real, v: Vec2)` and `cross(v: Vec2, s: Real)`, a call `cross(2.0, a)` must pick the one whose parameter takes the scalar. Before the fix the first candidate stamped `Vec2` onto the literal and the call failed with `The specified type is 'Vec.Vec2' but value is a float`, and after a first fix a rejected candidate still reported `Cannot bind argument of type 'Half' to parameter 'b'`. The engine now skips a struct-by-value parameter for a scalar argument and skips a non-binding candidate quietly while another remains; the last candidate still reports its error. Overloaded `cross(Vec2, Vec2)`, `cross(Real, Vec2)` and `cross(Vec2, Real)` now resolve correctly; the probe covers literal arguments in both positions. Candidates are tried silently (`Console::QuietScope`); when none matches, only the first candidate's error is shown, followed by one `No matching overload found` error on the call [test, probe_overload_quiet.oms 16 passed; probe_overload_nomatch.oms output checked by eye, 2026-12-19].
-- Function pointers: pass by name (the target `fn` type picks the overload); call via `arr[i](v)`, `p.fn(v)`, `(*fp)(v)`. Tables work as global, local, struct field and paren form. Module-qualified functions work as values (`apply(M.twice, 4)`). As an HTTP handler or with an overloaded name, use a local wrapper (P10).
+- Function pointers: pass by name (the target `fn` type picks the overload); call via `arr[i](v)`, `p.fn(v)`, `(*fp)(v)`. Tables work as global, local, struct field and paren form. Module-qualified functions work as values (`apply(M.twice, 4)`). As an HTTP handler or with an overloaded name, use a local wrapper.
 - **Lambdas** [test]:
   - Keyword form: `let add = function(x: int) => int { return x + 1; };` (needs `function` or `fn`, an explicit `=> R` and a `{ }` body).
   - Short block form: `let f = (x: int) => int { return x + 1; };` (no keyword, typed or empty parameters, explicit `=> R`, block body); also works as a call argument: `apply((x: int) => int { return x * 2; }, 4)`. `(1 + 2) * 3` and a match arm `(1) => ...` are unaffected.
@@ -281,12 +285,12 @@ let arr: Res* = new Res[2]("z");  delete[] arr;
   - The parser lowers `arena a { body }` to `let __arena_a: Arena; let a: Arena* = &__arena_a; defer __arena_a.destroy(); { body }` [parser]: `a` is an ordinary `Arena*`, there is no region type and no escape check (§7 destructor scopes, S05b). `new(a) T` takes zeroed memory from the arena (64 KB blocks) and records `T`'s destructor if it has one; `destroy()` runs recorded destructors newest-first, then frees the blocks. 50 000 allocations stay stable [test, S05c].
 - Raw: `CMem.malloc(sizeof(T)) as T*` (defaults do not run; the memory is not zeroed), `CMem.free(p as void*)`. Raw `malloc`/`free` are errors inside `safe` (§18).
 - Generic: `struct Box<T>`, `class Box<T> : Parent<T>`. Generic methods: `name<F>(v: T, x: F) => F`.
-  - **Generic classes** [test, P25, 2026-12-08]: `class Box<T> { public v: T; public constructor(x: T) { this.v = x; } }`. Create with `Box<int>(3)` or `new Box<int>(3)` (`delete p;` works), nest as `Box<Box<int>>(Box<int>(4))`. A class may be generic with a plain base (`class D<T> : Animal`), non-generic with a generic base (`class E : Parent<int>`), or generic with a generic base (`class Child<T> : Parent<T>`, parent instantiated with the same arguments); virtual calls and overrides work through all three. Each distinct argument list is a separate instance (`Box_i32`).
+  - **Generic classes** [test, 2026-12-08]: `class Box<T> { public v: T; public constructor(x: T) { this.v = x; } }`. Create with `Box<int>(3)` or `new Box<int>(3)` (`delete p;` works), nest as `Box<Box<int>>(Box<int>(4))`. A class may be generic with a plain base (`class D<T> : Animal`), non-generic with a generic base (`class E : Parent<int>`), or generic with a generic base (`class Child<T> : Parent<T>`, parent instantiated with the same arguments); virtual calls and overrides work through all three. Each distinct argument list is a separate instance (`Box_i32`).
   - **Generic class gaps**: a dotted generic base (`M.Parent<T>`) and several bases are not supported; pointer type arguments (`Box<int*>`) are not read in a call spelling; `Pair<int, int>()` with several arguments and static fields of a generic class are untested.
   - **Classes from imported modules** [test, c09 c13 c16-c20, 2026-12-19]: with `module M = import "file.oms";` a class is used as `M.Circle(2.0)` or `new M.Circle(1.0)` (`delete p;` works), `M.Shape*` is a valid base-pointer type, and a virtual call through it runs the override. An imported class may be a base class. A generic class is instantiated from outside the module as `M.Pair<int>(3, 4)` or `new M.Pair<int>(3, 4)`, or declared as `M.Pair<int>`; the instance is created in the importing program on first use (`M.Pair_i32`) and its methods work (`pr.sum()`). A dotted generic base (`M.Parent<T>`) is still unsupported (see Generic class gaps).
 - **Struct vs class** [author]: only `class` has inheritance and access modifiers (`public private protected static const constexpr mutable thread_local extern virtual override final inline noexcept explicit = default` parse [parser]). A `struct` is a simple class with all-public members; `struct D : Base` and a modifier on a struct member are errors on purpose, not bugs. `class` members default private.
-- Class constructors, `new C()` and class literals `C { n: 1 }` work. Write `this.n` inside a class constructor (a bare field name is `not declared in scope`). `constructor() = default;` and `destructor() = default;` parse; `= delete` is a syntax error until P17 is probed.
-- **Inheritance** [test, probes P25, 2026-12-08]: single inheritance only, `class D : B { }`.
+- Class constructors, `new C()` and class literals `C { n: 1 }` work. Write `this.n` inside a class constructor (a bare field name is `not declared in scope`). `constructor() = default;` and `destructor() = default;` parse; `= delete` is a syntax error today.
+- **Inheritance** [test, 2026-12-08]: single inheritance only, `class D : B { }`.
   - Layout: the base is embedded as element 0 (`__base`), so a `D*` converts to `B*` implicitly with the same address. Members are found on the class first, then up the base chain; methods resolve by overload, own class first.
   - Constructors: a derived constructor calls the base constructor first (default ctor implicitly). An explicit parent call passes arguments to the base ctor. Destructors run derived first, then the embedded base.
   - Access: members are `private` unless marked `public`, `private` or `protected`. `protected` through a base pointer is deliberately not enforced.
@@ -308,9 +312,9 @@ class Counter {
     public bump() { count = count + 1; }    // bare name, Counter.count, this.count and obj.count all reach it
 }
 ```
-  - **Virtual dispatch** [test, P25]: a call to a `virtual` method through `this`, a base pointer or a base reference runs the override of the object's real class (vtables; a hidden vptr is added to the first class that declares a virtual method). `delete` through a base pointer runs the derived destructor first when the base destructor is virtual (virtual destructors). A class with `virtual` methods is larger by one pointer.
-  - **Static members** [test, P25]: `static` before a method or a field. A static method is called `Class.method(args)` (no receiver, no `this`); calling an instance method that way is an error. A static field is one global shared by the class and its subclasses: read and write it as `Class.field`, `obj.field`, `this.field`, or the bare name inside the class's own methods; a local or parameter of the same name wins. `+=` works on it. A subclass reaches the base's static the same way; `private` and `protected` apply.
-  - **Semantic checks** [test, P25]: `override` needs a virtual method with the same name and parameter count in a base; a `final` base method cannot be redeclared; `abstract` only on methods and not with `final`; constructors cannot be `virtual`, `override`, `abstract` or `final`; a non-abstract class cannot declare an abstract method or leave an inherited abstract method unimplemented; virtual-ness propagates down the chain. Override matching ignores types (name and parameter count only). Redeclaring a virtual base method without `override` is allowed and counts as an override.
+  - **Virtual dispatch** [test]: a call to a `virtual` method through `this`, a base pointer or a base reference runs the override of the object's real class (vtables; a hidden vptr is added to the first class that declares a virtual method). `delete` through a base pointer runs the derived destructor first when the base destructor is virtual (virtual destructors). A class with `virtual` methods is larger by one pointer.
+  - **Static members** [test]: `static` before a method or a field. A static method is called `Class.method(args)` (no receiver, no `this`); calling an instance method that way is an error. A static field is one global shared by the class and its subclasses: read and write it as `Class.field`, `obj.field`, `this.field`, or the bare name inside the class's own methods; a local or parameter of the same name wins. `+=` works on it. A subclass reaches the base's static the same way; `private` and `protected` apply.
+  - **Semantic checks** [test]: `override` needs a virtual method with the same name and parameter count in a base; a `final` base method cannot be redeclared; `abstract` only on methods and not with `final`; constructors cannot be `virtual`, `override`, `abstract` or `final`; a non-abstract class cannot declare an abstract method or leave an inherited abstract method unimplemented; virtual-ness propagates down the chain. Override matching ignores types (name and parameter count only). Redeclaring a virtual base method without `override` is allowed and counts as an override.
   - `abstract` token [test, 6a probe printed 7]: bodyless `abstract area() => int;` parses. A class with abstract methods is declared `abstract class X`. Known warning: the empty body of an `abstract` method prints `warning: Non-void function missing return`; harmless.
   - Instantiating an abstract class (`S()`, `new S()`, `let x: S;`) is a compile error [test]. A `static` method does not implement an inherited abstract method [test].
   - **Destructor scopes** [test, S05e]: `{ let s = Res("A"); }` and the typed form `{ let s: Res = Res("B"); }` each run the destructor once, at the closing brace. Locals and `new(a)` objects inside an `arena a { }` block are destroyed at the end of the arena block (before its memory is freed), also on `return` or `continue` inside it. A pointer from `new(a)` kept in an outer variable is NOT rejected: reading it after the block returns stale data [test, S05b].
@@ -374,7 +378,7 @@ The older `override` check still matches only name and parameter count (above); 
 
 `enum Color { Red, Green }`, `enum class State { Idle }`. Enumerators are int32 and the enum type is an alias of int32; values must be integer literals (`A = 5`, `A = -1`, hex, negative auto-increment work; `1 << 2` and a `const` give "Enum values must be compile-time integers"). Auto-increment continues from the last explicit value.
 - Bare members of a plain `enum` resolve (`let x: int = Run;`); qualify (`Mode.Run`) if another symbol has the name. Two plain enums may share a member name: the first registered wins unqualified, the second is reachable qualified. `enum class` always needs qualification.
-- `==`, `!=`, `as int`, use as a parameter type, and `switch` all work. Enum methods: P13.
+- `==`, `!=`, `as int`, use as a parameter type, and `switch` all work. Enum methods: untested.
 
 ## 9. Strings
 
@@ -383,7 +387,7 @@ module Str = import "standard/1/String.oms";   let s: Str.String;
 s.append("abc"); s.appendChar(c); s.appendInt(n); s.appendString(&o); s.appendN(p, len);
 s.cstr(); s.len; s.set("x"); s.clear(); s.truncate(n); s.startsWith(..); s.endsWith(..); s.equalsC(..); s.free();
 ```
-`s += "x"`, `s == "x"`, `s[i]` work. `StrView` (`standard/1/StrView.oms`, no alloc): `SV.view(cstr)`, `.slice(a,b)`, `.trim()`, `.indexOf(..)`, `==`, `[]`. `res.html/text/json(char*)` copy their argument: pass `s.cstr()`, then free your own String. A backtick string is usable as `char*` [test]; its exact type name is P19.
+`s += "x"`, `s == "x"`, `s[i]` work. `StrView` (`standard/1/StrView.oms`, no alloc): `SV.view(cstr)`, `.slice(a,b)`, `.trim()`, `.indexOf(..)`, `==`, `[]`. `res.html/text/json(char*)` copy their argument: pass `s.cstr()`, then free your own String. A backtick string is usable as `char*` [test]; its exact type name is not documented.
 More [author]: `toInt([fallback]) toLong toDouble parseInt(&v) parseDouble(&v) isInt isNumber trim toUpper toLower replace indexOf contains substr equalsIgnoreCase isEmpty copy() clone(&out)`, `s as i32`. Never assign a `String` with `=`. `+` returns a new String [test]: `s + "x"`, `s + t`, `"x" + s`. For 3 or more parts with no literal, or any number, use a template.
 
 ## 10. Console (`module Console = import "standard/1/Console.oms"`)
@@ -444,13 +448,13 @@ extern "dependencies/glad/gl/bin/glad_gl.dll", "dependencies/glad/gl/bin/libglad
 - Non-system dynamic libraries that the program needs are copied beside the output; system libraries (`kernel32`, `user32`, `msvcrt`, `ntdll`, `/lib`, `/usr/lib`, `libc`, `libm`, `libpthread`) are not. A copy is deleted again if static resolution succeeded, or dynamic resolution or resolver creation failed.
 - A symbol table (globals, functions, aliases, with types and argument lists) is written to a file during AOT, which helps verify FFI declarations. Executable permissions are set on non-Windows.
 
-**Bundled dependencies** [code, checked against the repository 2026-12-13]: `dependencies/` holds glad, glfw, libcurl, lunasvg, miniaudio, openal-soft, quest, sqlite, stb, webp and zlib. `deps.json` lists only the native shims built per target (stb, miniaudio, glfw). `THIRD_PARTY.md` also names ffmpeg, llvm, omivideo, openssl, toolchain and vk, which are not in the repository: `llvm`, `ffmpeg`, `openssl`, `toolchain` and `vk` are git-ignored (`.gitignore`) and `omivideo` is simply absent. `THIRD_PARTY.md` does not list zlib. Std wrappers: glfw=`CGlfw`, glad/OpenGL=`COpenGL`, vk=`CVulkan`, libcurl=`CCurl`, sqlite=`CSqlite`, openssl=`CSsl`, openal=`COpenAL`, ffmpeg=`CFfmpeg`. Wrappers for stb, lunasvg, webp and miniaudio: P15.
+**Bundled dependencies** [code, checked against the repository 2026-12-13]: `dependencies/` holds glad, glfw, libcurl, lunasvg, miniaudio, openal-soft, quest, sqlite, stb, webp and zlib. `deps.json` lists only the native shims built per target (stb, miniaudio, glfw). `THIRD_PARTY.md` also names ffmpeg, llvm, omivideo, openssl, toolchain and vk, which are not in the repository: `llvm`, `ffmpeg`, `openssl`, `toolchain` and `vk` are git-ignored (`.gitignore`) and `omivideo` is simply absent. `THIRD_PARTY.md` does not list zlib. Std wrappers: glfw=`CGlfw`, glad/OpenGL=`COpenGL`, vk=`CVulkan`, libcurl=`CCurl`, sqlite=`CSqlite`, openssl=`CSsl`, openal=`COpenAL`, ffmpeg=`CFfmpeg`. For the wrappers around stb, lunasvg, webp and miniaudio use `--doc-search`.
 
-**C++ libraries**: templates and overloaded functions in imported C++ headers work [test]. Exceptions and non-trivial classes: P16; do not promise them until probed. A public list of libraries known to work is still to be written.
+**C++ libraries**: templates and overloaded functions in imported C++ headers work [test]. Exceptions and non-trivial classes are untested; do not promise them. A public list of libraries known to work is still to be written.
 
 **FFI is not an ecosystem by itself** [author]. Header import removes the per-library binding cost. It does not give C++ behavioural interop: headers give signatures, not semantics (vtables, exceptions, ownership across the boundary). Sharing code is the package manager's job (§19, GitHub tags; no central registry). `dependencies/` + `deps.json` is the engine's own bundled C libraries (vendoring, not resolution) and is unrelated to a project's `omogi.json`.
 
-**Native files in a package** [author, P26]: put headers and binaries under `native/` and write `extern` paths relative to the package root, e.g. `extern "native/include/mylib.h", "native/win64/mylib.dll", "native/linux64/libmylib.so" { }`. Inside a package a relative extern path is looked up next to the declaring file, then in the package root. One set of files per package: no per-platform manifest or build step. Details and size limits: §19.
+**Native files in a package** [author]: put headers and binaries under `native/` and write `extern` paths relative to the package root, e.g. `extern "native/include/mylib.h", "native/win64/mylib.dll", "native/linux64/libmylib.so" { }`. Inside a package a relative extern path is looked up next to the declaring file, then in the package root. One set of files per package: no per-platform manifest or build step. Details and size limits: §19.
 
 ## 12. Standard library (`standard/1/<File>.oms`)
 
@@ -489,7 +493,7 @@ oms --doc-search standard/1/std.oms mutex [--kind k] [--limit n]  // <ROOT file>
 oms --doc-list standard/1/std.oms [--kind function] [-o -]     // one-line-per-item index
 oms --doc <module|file> [-o f.md] [--html]    oms --doc-all standard/1/std.oms [--split] [--html] [-o out]
 ```
-- `--kind`: module function method struct class enum field constant variable type(=struct/class/enum) member(=method/field). What `--all` does: P14.
+- `--kind`: module function method struct class enum field constant variable type(=struct/class/enum) member(=method/field).
 - Files without `///` comments print bare declarations. Signatures may use the file's aliases (`L.List`, `Str.String`). Paths are case-insensitive on Windows.
 - For the AI: to document a module, ask for `--doc-show standard/1/<File>.oms`; to check a name exists, ask for `--doc-search standard/1/std.oms <n>`.
 
@@ -555,9 +559,9 @@ let VX: volatile u32 = 0;                        // plain variable: its own load
 - In a TYPE `volatile` is valid only on pointers (`volatile u32**` = pointer to pointer to volatile). On a `let`, `volatile T` marks the variable. In a parameter, return type or non-pointer field it is a type error. `volatile let x` also works.
 - Intrinsics `volatile_load_<t>(p)` / `volatile_store_<t>(p, v)` (`u8 u16 u32 u64`) must be declared first with a matching pointee: `intrinsic fn volatile_load_u32(p: u32*) => u32;` and `intrinsic fn volatile_store_u32(p: u32*, v: u32) => void;` (the `;` and `{ }` forms both work). Undeclared use gives `Callable not found`. They work on plain `u32*`.
 
-**Serial and port I/O**: `include "standard/1/Serial.oms";` gives `outb/inb/outw/inw/outl/inl`, `ioWait`, and a 16550 driver: `serialInit(COM1[, divisor])` (false = no UART), `serialWrite/serialWriteln(port, char*)`, `serialWriteByte`, `serialWriteHex(port, u64)`, `serialWriteDec(port, u64)`, `serialReadByte`, `serialTryRead(port, u8*)`. x86 and privileged code only. Not yet run on QEMU: P20.
+**Serial and port I/O**: `include "standard/1/Serial.oms";` gives `outb/inb/outw/inw/outl/inl`, `ioWait`, and a 16550 driver: `serialInit(COM1[, divisor])` (false = no UART), `serialWrite/serialWriteln(port, char*)`, `serialWriteByte`, `serialWriteHex(port, u64)`, `serialWriteDec(port, u64)`, `serialReadByte`, `serialTryRead(port, u8*)`. x86 and privileged code only. Not yet run on QEMU.
 
-**Interrupt and naked functions** (x86): compile, but the generated IR is unchecked (P20).
+**Interrupt and naked functions** (x86): compile, but the generated IR is unchecked.
 ```
 interrupt function isr(frame: void*) { }            // x86_intrcc, byval frame, no red zone
 interrupt function fault(frame: void*, code: u64) { }   // with an error code
@@ -579,18 +583,20 @@ let w: u64 = asm { code: "mov $0, cr3"; out r: u64; };
 - Always has side effects and clobbers memory. Integer inputs are zero-extended or truncated to the register width; pointers go to 64-bit registers. An unknown register, a struct input, a second output, or a block without `code:` is a compile error.
 - `asm` is a keyword only in the shapes `asm ( "..."`, `asm att|intel ( "..."` and `asm { code|in|out|clobber|dialect`; elsewhere it is an ordinary name.
 
-**Compiler failures**: after a fatal error (target machine, linker, output file, module verification) the engine is meant to print one message and exit with code 1 instead of aborting with `terminate called after throwing an instance of 'std::runtime_error'`; the code is written but not yet rebuilt (P21).
+**Compiler failures**: after a fatal error (target machine, linker, output file, module verification) the engine is meant to print one message and exit with code 1 instead of aborting with `terminate called after throwing an instance of 'std::runtime_error'`; the code is written but not yet rebuilt.
 
 ## 15. Checks and caveats
 
-- Uncalled non-generic functions and methods are type-checked; uncalled generics are not (lazy instantiation) [test]. Decided but not implemented [author]: uncalled functions will stop being checked, so do not rely on this (P23).
+- Uncalled non-generic functions and methods are type-checked; uncalled generics are not (lazy instantiation) [test]. Decided but not implemented [author]: uncalled functions will stop being checked, so do not rely on this.
 - `new T(arg)` without a constructor initialises fields.
 - In PowerShell test runners, `RemoteException` is just PowerShell wrapping stderr, not a crash.
 - Probes that print need `module Console = import "standard/1/Console.oms";`.
 
 **Proven working: Game Boy core** (`examples/programs/gb/gb.oms`, `test_gb.oms` passes: loadRom, LD/LDH/ADD/CALL/RET, serial capture, frame loop reaching VBlank). It relies on: global fixed storage `let ROM: u8[2097152];` and `let HEXD: char* = "...";`; one struct with ~70 scalar fields and ~70 methods calling each other as `this.m(..)`; `let gb: Mod.GameBoy;` default-constructing from another file; `switch (int)` with hex cases; ternaries in bit expressions; `x as u8`; `!(a && b)`; `~`; `i64` fields; `char*` `==`. `import "gb.oms"` resolves from the launch folder first, then from the importing file's folder (§3).
 
-**Showcase** [author]: all of these run. In the engine repository: a grep clone and a browser (renders the godotengine.org homepage and runs some JS and extensive CSS through the CSS-based UI library) under `examples/programs/`, and the UEFI "OS" (mouse, GUI, terminal, text editor, file explorer, window management) under `examples/systems/`. Emulators (GB, GBC, GBA, PS1, N64) also run; the Game Boy core above (`examples/programs/gb/`) is the one documented here in detail. `omogiscript/cerqts` on GitHub also runs on Android and is documented in its own repository.
+**Showcase** [author]: all of these run. Full list with locations in §20.
+- In the engine repository: a browser (renders the godotengine.org homepage, runs some JS and extensive CSS through the CSS-based UI library), a grep clone (`omsgrep`), a UEFI "OS" (mouse, GUI, terminal, text editor, file explorer, window management), and emulators for the Game Boy, Game Boy Color, Game Boy Advance, PS1 and N64 behind one front end (library, profiles, on-screen pad, save states, themes). The Game Boy core (`examples/programs/gb/`) is the one documented here in detail.
+- In separate repositories: cerqts (circuit simulator, also runs on Android), textkit-oms (text editing), omscode (editor), yaphe-engine (physics).
 
 ## 16. Known bugs and gaps
 
@@ -608,7 +614,6 @@ Open limits and defects (details in `OMOGISCRIPT_BUGS_AND_LIMITATIONS.md`):
 
 **Not yet built**: traits, interface inheritance / generics / statics / default bodies / generic bounds (§7; interfaces and `can as` v1 are built), smart pointer library types, untyped lambda parameters `(x) => ...`, `private`/`protected` inheritance (§7), runtime safety checks (bounds, null, divide, overflow) and most of the static `safe` rules (§18). `try/catch` is experimental (§5). Ranges, `match`, `for-in` and classes are built (§5, §7).
 
-Everything else that is unverified is in `OMOGISCRIPT_OPEN_PROBES.md`.
 
 ## 17. Editor tooling (VS Code extension: language server, formatter, debugger)
 
@@ -683,7 +688,7 @@ Valid constant and variable indexes in `safe` produce no error [test, s13]. `CMe
 
 **Planned, not decided or built** (details in the context file): abort protocol for failed checks (flush stdout, message, nonzero exit); runtime bounds/null/divide/shift checks; a library `Slice<T>` with checked indexing; audit mode `--safe-audit` that treats all code as `safe`, logs would-be errors and would-be runtime-check sites as warnings, and changes no code generation.
 
-## 19. Packages (`oms pkg`) [author; none probed yet: P26]
+## 19. Packages (`oms pkg`) [author; not yet tested end to end]
 
 GitHub tags are the registry. A package is a repository with `src/mod.oms`, the file other programs import. Shortcuts: `oms pckg` = `oms pkg`; `oms i` / `oms install` installs; `oms i github:user/repo[@tag]` adds a dependency using the repo name as its alias.
 
@@ -731,3 +736,31 @@ oms pkg publish 0.1.0                         // tags v0.1.0 and pushes to GitHu
 | `gitignore [--check]` | add missing build-output and cache patterns to `.gitignore`; `--check` only reports and exits 1 if something is missing |
 
 **Not supported yet**: see §16 (Not yet built, packages).
+
+## 20. Ecosystem: projects and libraries built with OmogiScript [author; repository contents checked 2026-12-19]
+
+Everything below is OmogiScript source (`.oms`). The compiler is C++ on LLVM; the standard library is `.oms` (§12); native libraries are used through header imports (§11), not hand-written C bindings. The four separate repositories below contain no `extern` declarations; they are pure `.oms` on top of the standard library.
+
+**In the engine repository (`omogiscript/omogiscript`)**
+
+| What | Where | Notes |
+|---|---|---|
+| Web browser | `examples/graphics/osbrowser/` | Own HTML parser, CSS engine, loader and JS engine on the standard `Ui` library. |
+| UEFI operating system | `examples/systems/mini_os/` | Window manager and apps: terminal, text editor, file explorer, system monitor, settings, about. Boots in QEMU (§14). |
+| omsgrep | `examples/programs/omsgrep/` | Grep clone, ships next to the engine (§13). |
+| Emulators | `examples/programs/gb/` | Game Boy, Game Boy Color (`gb.oms`), Game Boy Advance (`gba.oms`), PS1 (`ps1.oms`), N64 (`n64.oms`); front end `emu.oms`. The Game Boy front end starts on Android. |
+| Benchmarks | `benchmarks/` | 14 benchmarks: fib, sieve, nbody, spectral, fannkuch, trees, mandelbrot, matmul, collatz, sort, hash, queens, editdist, crc32 (§0, §12). |
+
+**Packages and apps in their own repositories**
+
+| Repo | What it is | Use |
+|---|---|---|
+| `omogiscript/textkit-oms` | Text editing: a drop-in `EditorView` widget plus headless `Editor`, `Doc`, `Term` and `Highlighter`. ASCII only for now; imports `Canvas`, so it needs a platform Canvas supports. | `oms pkg add textkit_oms github:omogiscript/textkit-oms`, then `module TK = import "textkit_oms";` |
+| `omogiscript/omscode` | Code editor on textkit-oms: custom title bar, selection, clipboard, undo/redo, find, built-in terminal. | Run `src/main.oms [file.oms]`. |
+| `omogiscript/cerqts` | Circuit simulator for building your own Arduinos, CPUs and computers: ATmega328P (AVR) core, analog and logic parts, sketch build and serial monitor, user-made chips nested at any depth. Uses textkit-oms for its code editor. Also runs on Android (sketch building is not available there). | Run `src/main.oms` from the repository root. Sketch builds need `arduino-cli`. |
+| `omogiscript/yaphe-engine` | 2D and 3D rigid-body physics: circle and box collision, solver, wheels, differential-drive robots, distance sensors, SI units, generation-checked `Handle`s. v0.0.1 draft, not yet compiled. First customer: cerqts. | Package with `src/mod.oms`; examples `car2d.oms`, `fall3d.oms`. |
+
+**Rules for an AI** [author]
+- These are real, working references for idiomatic OmogiScript (large `include` trees, structs with many methods, packages). Ask the user for a file from them rather than inventing patterns.
+- Do not promise yaphe-engine behaviour beyond its README; it is a draft.
+- A package's API is read with `oms --doc-show <package>/src/mod.oms` (§13), not guessed.

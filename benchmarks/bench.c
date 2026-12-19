@@ -1,6 +1,6 @@
 // C reference for the OmogiScript benchmark suite. Same algorithms, same sizes, same checks.
 // Build: gcc -O3 -march=native bench.c -o bench_c -lm      (or: clang -O3 -march=native ...)
-// Run:   bench_c fib|sieve|nbody|spectral|fannkuch|trees [n]
+// Run:   bench_c fib|sieve|nbody|spectral|fannkuch|trees|mandelbrot|matmul|collatz|sort|hash|queens|editdist|crc32 [n]
 #include <stdio.h>
 #include <stdlib.h>
 #include <math.h>
@@ -129,6 +129,96 @@ static long long trees(int maxd) {
     return total;
 }
 
+
+static long long lcg(long long s) { return (s * 1103515245LL + 12345LL) & 0x7fffffffLL; }
+#define MODP 1000000007LL
+static long long mandel(int n) {
+    long long cnt = 0;
+    for (int py = 0; py < n; py++) {
+        double ci = 2.0 * py / n - 1.0;
+        for (int px = 0; px < n; px++) {
+            double cr = 2.0 * px / n - 1.5, zr = 0, zi = 0; int k = 0;
+            while (k < 50 && zr * zr + zi * zi <= 4.0) { double t = zr * zr - zi * zi + cr; zi = 2.0 * zr * zi + ci; zr = t; k++; }
+            if (k == 50) cnt++;
+        }
+    }
+    return cnt;
+}
+static double matmul(int n) {
+    size_t N = (size_t)n * n;
+    double *a = malloc(N * 8), *b = malloc(N * 8), *c = calloc(N, 8);
+    for (int i = 0; i < n; i++) for (int j = 0; j < n; j++) { a[(size_t)i * n + j] = ((i * j) % 10) * 0.5; b[(size_t)i * n + j] = ((i + j) % 10) * 0.5; }
+    for (int i = 0; i < n; i++) for (int k = 0; k < n; k++) { double aik = a[(size_t)i * n + k]; for (int j = 0; j < n; j++) c[(size_t)i * n + j] += aik * b[(size_t)k * n + j]; }
+    double s = 0; for (size_t i = 0; i < N; i++) s += c[i];
+    free(a); free(b); free(c); return s;
+}
+static void collatz(long long lim, long long* bs, long long* bl) {
+    long long best = 0, start = 1;
+    for (long long s = 1; s < lim; s++) { long long x = s, st = 0; while (x != 1) { x = (x & 1) ? 3 * x + 1 : x / 2; st++; } if (st > best) { best = st; start = s; } }
+    *bs = start; *bl = best;
+}
+static void qs(int* a, int lo, int hi) {
+    while (lo < hi) {
+        int pivot = a[(lo + hi) / 2], i = lo, j = hi;
+        while (i <= j) { while (a[i] < pivot) i++; while (a[j] > pivot) j--; if (i <= j) { int t = a[i]; a[i] = a[j]; a[j] = t; i++; j--; } }
+        if (j - lo < hi - i) { qs(a, lo, j); lo = i; } else { qs(a, i, hi); hi = j; }
+    }
+}
+static void sortb(int n, long long* chk, int* ok) {
+    int* a = malloc((size_t)n * 4); long long s = 12345;
+    for (int i = 0; i < n; i++) { s = lcg(s); a[i] = (int)s; }
+    qs(a, 0, n - 1);
+    long long c = 0; int sorted = 1;
+    for (int i = 0; i < n; i++) { c = (c + (long long)a[i] * (i % 7 + 1)) % MODP; if (i > 0 && a[i - 1] > a[i]) sorted = 0; }
+    free(a); *chk = c; *ok = sorted;
+}
+static void hashb(int n, long long* distinct, long long* hits) {
+    long long m = (long long)n * 3 / 4 + 1; size_t cap = 1; while (cap < (size_t)n * 2) cap <<= 1;
+    unsigned mask = (unsigned)(cap - 1); int* t = malloc(cap * 4); memset(t, 0xff, cap * 4);
+    long long d = 0, h2 = 0;
+    for (long long i = 0; i < n; i++) {
+        int k = (int)((i * 7919 + 13) % m); unsigned h = (((unsigned)k * 2654435761u) >> 4) & mask;
+        while (t[h] != -1 && t[h] != k) h = (h + 1) & mask;
+        if (t[h] == -1) { t[h] = k; d++; }
+    }
+    for (long long i = 0; i < n; i++) {
+        int k = (int)((i * 104729 + 5) % (2 * m)); unsigned h = (((unsigned)k * 2654435761u) >> 4) & mask;
+        while (t[h] != -1 && t[h] != k) h = (h + 1) & mask;
+        if (t[h] == k) h2++;
+    }
+    free(t); *distinct = d; *hits = h2;
+}
+static long long queens(int n, int cols, int d1, int d2) {
+    int all = (1 << n) - 1; if (cols == all) return 1;
+    long long c = 0; int avail = all & ~(cols | d1 | d2);
+    while (avail) { int bit = avail & -avail; avail ^= bit; c += queens(n, cols | bit, ((d1 | bit) << 1) & all, (d2 | bit) >> 1); }
+    return c;
+}
+static int editdist(int n) {
+    unsigned char *a = malloc(n), *b = malloc(n); long long s = 777;
+    for (int i = 0; i < n; i++) { s = lcg(s); a[i] = (unsigned char)('a' + ((s >> 16) & 3)); }
+    s = 999;
+    for (int i = 0; i < n; i++) { s = lcg(s); b[i] = (unsigned char)('a' + ((s >> 16) & 3)); }
+    int *prev = malloc((n + 1) * 4), *cur = malloc((n + 1) * 4);
+    for (int j = 0; j <= n; j++) prev[j] = j;
+    for (int i = 1; i <= n; i++) {
+        cur[0] = i;
+        for (int j = 1; j <= n; j++) {
+            int cost = a[i - 1] == b[j - 1] ? 0 : 1, v = prev[j - 1] + cost, u = prev[j] + 1, w = cur[j - 1] + 1;
+            if (u < v) v = u; if (w < v) v = w; cur[j] = v;
+        }
+        int* t = prev; prev = cur; cur = t;
+    }
+    int r = prev[n]; free(a); free(b); free(prev); free(cur); return r;
+}
+static unsigned crc32b(long long n) {
+    unsigned tab[256];
+    for (unsigned i = 0; i < 256; i++) { unsigned c = i; for (int k = 0; k < 8; k++) c = (c & 1) ? 0xEDB88320u ^ (c >> 1) : c >> 1; tab[i] = c; }
+    unsigned crc = 0xFFFFFFFFu; long long s = 4242;
+    for (long long i = 0; i < n; i++) { s = lcg(s); unsigned char byte = (unsigned char)((s >> 16) & 255); crc = tab[(crc ^ byte) & 255] ^ (crc >> 8); }
+    return crc ^ 0xFFFFFFFFu;
+}
+
 int main(int argc, char** argv) {
     const char* b = argc > 1 ? argv[1] : "";
     long long n = argc > 2 ? atoll(argv[2]) : -1;
@@ -138,6 +228,14 @@ int main(int argc, char** argv) {
     else if (!strcmp(b, "spectral")) { printf("%.9f\n", spectral(n < 0 ? 5500 : (int)n)); }
     else if (!strcmp(b, "fannkuch")) { long long c, f; fannkuch(n < 0 ? 11 : (int)n, &c, &f); printf("%lld\nPfannkuchen(%d) = %lld\n", c, n < 0 ? 11 : (int)n, f); }
     else if (!strcmp(b, "trees")) { printf("%lld\n", trees(n < 0 ? 20 : (int)n)); }
-    else { fprintf(stderr, "usage: bench_c fib|sieve|nbody|spectral|fannkuch|trees [n]\n"); return 1; }
+    else if (!strcmp(b, "mandelbrot")) { printf("%lld\n", mandel(n < 0 ? 4000 : (int)n)); }
+    else if (!strcmp(b, "matmul")) { printf("%.2f\n", matmul(n < 0 ? 1000 : (int)n)); }
+    else if (!strcmp(b, "collatz")) { long long s, l; collatz(n < 0 ? 3000000LL : n, &s, &l); printf("%lld\n%lld\n", s, l); }
+    else if (!strcmp(b, "sort")) { long long c; int ok; sortb(n < 0 ? 10000000 : (int)n, &c, &ok); printf("%lld\n%d\n", c, ok); }
+    else if (!strcmp(b, "hash")) { long long d, h; hashb(n < 0 ? 4000000 : (int)n, &d, &h); printf("%lld\n%lld\n", d, h); }
+    else if (!strcmp(b, "queens")) { int q = n < 0 ? 14 : (int)n; printf("%lld\n", queens(q, 0, 0, 0)); }
+    else if (!strcmp(b, "editdist")) { printf("%d\n", editdist(n < 0 ? 20000 : (int)n)); }
+    else if (!strcmp(b, "crc32")) { printf("%u\n", crc32b(n < 0 ? 100000000LL : n)); }
+    else { fprintf(stderr, "usage: bench_c fib|sieve|nbody|spectral|fannkuch|trees|mandelbrot|matmul|collatz|sort|hash|queens|editdist|crc32 [n]\n"); return 1; }
     return 0;
 }

@@ -6,9 +6,9 @@
 #   powershell -ExecutionPolicy Bypass -File .\bench\run_bench.ps1 -Engine .\bin\Debug-windows-x86_64\Osengine.exe
 # For each benchmark it reports the best of -Reps runs for:
 #   C        gcc/clang -O3 -march=native reference (skipped if no compiler is on PATH)
-#   JIT      the whole `os file.oms` run, i.e. compile + run
+#   JIT      the whole `os bench.oms <bench>` run, i.e. compile + run (ONE program, bench.oms, for every benchmark)
 #   compile  `os file.oms --dry` (compile only); JIT-run = run_ms printed by the engine (OMOGISCRIPT_TIMINGS=1), else JIT - compile
-#   AOT      `os file.oms --make -o x.exe`, then the produced exe (run time only)
+#   AOT      `os --make -O 3 -o bench_oms.exe bench.oms` once, then `bench_oms.exe <bench>` (run time only)
 # A run only counts if the program printed PASS (its own correctness check against known values).
 #
 # Other languages (langs\ folder, or the bench folder itself if there is no langs\): node, go, rust, java, dotnet (python is opt-in: it takes minutes to hours at full size).
@@ -20,8 +20,9 @@
 #   -SkipOs skips the OmogiScript runs entirely (useful for only measuring the other languages).
 # Compile times: per bench, AOT_build_ms (`--make`, best of -Reps), JIT_compile_ms / JIT_codegen_ms (engine-reported with
 # OMOGISCRIPT_TIMINGS=1: compile_total_ms excludes lex/parse, codegen_ms is machine-code generation) and Compile_ms (`--dry`).
-# A build-time table (bench_build_<machine>.csv) also lists the other toolchains. Those build all benchmarks from ONE source file
-# once (single build, includes link / restore), while OS AOT builds one file per bench, so its figure there is the SUM over benches.
+# A build-time table (bench_build_<machine>.csv) also lists the other toolchains. Every tool builds all benchmarks from ONE source file once
+# (includes link / restore).
+# 14 benchmarks: fib sieve nbody spectral fannkuch trees mandelbrot matmul collatz sort hash queens editdist crc32.
 # Results are saved as bench_results_<machine>.csv and bench_langs_<machine>.csv so several devices can be compared.
 param(
     [string]$Engine = ".\bin\Release-windows-x86_64\Osengine.exe",
@@ -44,7 +45,7 @@ try {
     $fresh = [Environment]::GetEnvironmentVariable("Path", "Machine") + ";" + [Environment]::GetEnvironmentVariable("Path", "User")
     $env:Path = $env:Path + ";" + $fresh
 } catch {}
-$names = @("fib", "sieve", "nbody", "spectral", "fannkuch", "trees")
+$names = @("fib", "sieve", "nbody", "spectral", "fannkuch", "trees", "mandelbrot", "matmul", "collatz", "sort", "hash", "queens", "editdist", "crc32")
 if ($Only.Count -gt 0) { $names = $names | Where-Object { $Only -contains $_ } }
 
 if (-not $SkipOs -and -not (Test-Path $Engine)) { Write-Host "Engine not found: $Engine (use -Engine, or -SkipOs)" -ForegroundColor Red; exit 1 }
@@ -136,10 +137,10 @@ function Prepare-Lang([string]$lang, [string]$dir) {
             $t = Tool @("node"); if (-not $t) { return $null }
             return @{ Exe = $t; Pre = @((Join-Path $dir "bench.js")); Version = "node " + (First-Line (& $t --version)) }
         }
-        "python" {
-            $t = Tool @("python", "python3", "py"); if (-not $t) { return $null }
-            return @{ Exe = $t; Pre = @((Join-Path $dir "bench.py")); Version = First-Line (& $t --version 2>&1) }
-        }
+        # "python" {
+        #     $t = Tool @("python", "python3", "py"); if (-not $t) { return $null }
+        #     return @{ Exe = $t; Pre = @((Join-Path $dir "bench.py")); Version = First-Line (& $t --version 2>&1) }
+        # }
         "go" {
             $t = Tool @("go"); if (-not $t) { return $null }
             $exe = Join-Path $dir "bench_go.exe"
@@ -230,9 +231,33 @@ if (-not $SkipLangs) {
 }
 $cmpRows = @()
 
+# ---- OmogiScript: ONE program (bench.oms) for every benchmark; the benchmark name is a command-line argument ----
+# Options go BEFORE the file, everything after the file is passed to the program (syntax guide, section 2).
+$src = Join-Path $here "bench.oms"
+$osExe = Join-Path $here "bench_oms.exe"
+$osBuildOk = $false; $dryMs = $null
+if (-not $SkipOs) {
+    if (-not (Test-Path $src)) { Write-Host "bench.oms not found next to run_bench.ps1: $src" -ForegroundColor Red; exit 1 }
+    $d = Invoke-Timed $Engine @("--dry", $src)          # compile only (best effort)
+    if ($d.Code -eq 0) { $dryMs = [math]::Round($d.Ms) }
+    if (-not $SkipAot) {
+        if (Test-Path $osExe) { Remove-Item $osExe -Force }
+        $bestBuild = $null
+        for ($bi = 0; $bi -lt $Reps; $bi++) {
+            $b = Invoke-Timed $Engine @("--make", "-O", "3", "-o", $osExe, $src)
+            if ($b.Code -ne 0 -or -not (Test-Path $osExe)) {
+                Write-Host "OmogiScript AOT build failed (exit $($b.Code)); first lines of output:" -ForegroundColor Yellow
+                ($b.Out -split "`r?`n" | Select-Object -First 15) | ForEach-Object { Write-Host "     $_" }
+                $bestBuild = $null; break
+            }
+            if ($null -eq $bestBuild -or $b.Ms -lt $bestBuild) { $bestBuild = $b.Ms }
+        }
+        if ($null -ne $bestBuild) { $osBuildOk = $true; $buildTimes["OS AOT (--make -O 3, one exe for all benches)"] = [math]::Round($bestBuild) }
+    }
+}
+
 $rows = @()
 foreach ($n in $names) {
-    $src = Join-Path $here "bench_$n.oms"
     Write-Host "== $n" -ForegroundColor Cyan
     $row = [ordered]@{ Bench = $n; C_ms = $null; Compile_ms = $null; JIT_total_ms = $null; JIT_run_ms = $null; JIT_compile_ms = $null; JIT_codegen_ms = $null; AOT_build_ms = $null; AOT_ms = $null; JIT_vs_C = $null; AOT_vs_C = $null; Notes = "" }
 
@@ -246,11 +271,10 @@ foreach ($n in $names) {
 
     if (-not $SkipOs) {
     # compile only (best effort: if --dry is rejected the column stays empty)
-    $d = Invoke-Timed $Engine @($src, "--dry")
-    if ($d.Code -eq 0) { $row.Compile_ms = [math]::Round($d.Ms) }
+    $row.Compile_ms = $dryMs
 
     $env:OMOGISCRIPT_TIMINGS = "1"
-    $j = Best-Of $Engine @($src) $Reps $true
+    $j = Best-Of $Engine @($src, $n) $Reps $true
     Remove-Item Env:OMOGISCRIPT_TIMINGS -ErrorAction SilentlyContinue
     if ($j.Ms) {
         $row.JIT_total_ms = [math]::Round($j.Ms)
@@ -269,23 +293,10 @@ foreach ($n in $names) {
     }
 
     if (-not $SkipAot) {
-        $exe = Join-Path $here "bench_$n.exe"
-        if (Test-Path $exe) { Remove-Item $exe -Force }
-        $b = Invoke-Timed $Engine @("--make", $src, "-o", $exe)
-        $bestBuild = $b.Ms
-        if ($b.Code -eq 0 -and (Test-Path $exe)) {
-            for ($bi = 1; $bi -lt $Reps; $bi++) {
-                $b2 = Invoke-Timed $Engine @($src, "--make", "-o", $exe)
-                if ($b2.Code -eq 0 -and $b2.Ms -lt $bestBuild) { $bestBuild = $b2.Ms }
-            }
-            $row.AOT_build_ms = [math]::Round($bestBuild)
-            $a = Best-Of $exe @() $Reps $true
-            if ($a.Ms) { $row.AOT_ms = [math]::Round($a.Ms) } else { $row.Notes += "AOT:$($a.Status) " }
-        } else {
-            $row.Notes += "AOT:build-failed "
-            Write-Host "   AOT build failed (exit $($b.Code)); first lines of output:" -ForegroundColor Yellow
-            ($b.Out -split "`r?`n" | Select-Object -First 12) | ForEach-Object { Write-Host "     $_" }
-        }
+        if ($osBuildOk) {
+            $a = Best-Of $osExe @($n) $Reps $true
+            if ($a.Ms) { $row.AOT_ms = [math]::Round($a.Ms) } else { $row.Notes += "AOT:$($a.Status) "; Write-Host "   AOT problem ($($a.Status)): $(($a.Out -split "`r?`n" | Select-Object -First 3) -join ' | ')" -ForegroundColor Yellow }
+        } else { $row.Notes += "AOT:build-failed " }
     }
 
     } # end -SkipOs guard
@@ -333,14 +344,9 @@ $rows | Select-Object @{n="Machine";e={$machine}}, * | Export-Csv -NoTypeInforma
 Write-Host "Saved $csv"
 
 # ---- build / compile times ------------------------------------------------------
-$osBuild = @($rows | Where-Object { $_.AOT_build_ms } | ForEach-Object { $_.AOT_build_ms })
-if ($osBuild.Count -gt 0) {
-    $sum = ($osBuild | Measure-Object -Sum).Sum
-    $buildTimes["OS AOT (--make, sum of $($osBuild.Count) benches)"] = $sum
-}
 if ($buildTimes.Count -gt 0) {
     Write-Host ""
-    Write-Host "Build time in ms. Others: one build of all benchmarks (single run). OS AOT: best of $Reps per bench, summed. Not like-for-like (link step, runtime startup)." -ForegroundColor Cyan
+    Write-Host "Build time in ms: one build of all benchmarks per tool (OS AOT: best of $Reps). Not like-for-like (link step, runtime startup)." -ForegroundColor Cyan
     $buildRows = @($buildTimes.Keys | ForEach-Object { [pscustomobject]@{ Tool = $_; Build_ms = $buildTimes[$_] } })
     $buildRows | Format-Table -AutoSize
     $csv3 = Join-Path $here "bench_build_$machine.csv"

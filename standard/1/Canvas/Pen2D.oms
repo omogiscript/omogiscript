@@ -1,7 +1,7 @@
 struct Pen2D {
     h: void* = nullptr;                 // GLFW window (to make its context current)
-    verts: LF.ListF32;                  // x y u v r g b a  per vertex
-    idx: LU.ListU32;
+    verts: L.List<f32>;                  // x y u v r g b a  per vertex
+    idx: L.List<u32>;
     cmds: L.List<DrawCmd>;
     prog: OGL.Program;
     vao: u32 = 0; vbo: u32 = 0; ebo: u32 = 0;

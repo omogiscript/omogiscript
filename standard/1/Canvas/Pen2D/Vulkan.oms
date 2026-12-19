@@ -61,8 +61,10 @@
             let ibytes: u64 = this.idx.len * 4;
             okBuf = this.vkEnsure(slot, vbytes, ibytes);
             if (okBuf) {
-                vk.writeBuffer(&this.vkVb[slot], this.verts.data as void*, vbytes);
-                vk.writeBuffer(&this.vkIb[slot], this.idx.data as void*, ibytes);
+                let vdata: float* = this.verts.data;
+                let idata: u32* = this.idx.data;
+                vk.writeBuffer(&this.vkVb[slot], vdata as void*, vbytes);
+                vk.writeBuffer(&this.vkIb[slot], idata as void*, ibytes);
                 vk.bindVertexBuffer(&this.vkVb[slot]);
                 vk.bindIndexBuffer(&this.vkIb[slot], VK.VK_INDEX_U32);
                 let t: float = G.glfwGetTime() as float;

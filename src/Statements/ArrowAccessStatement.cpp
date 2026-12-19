@@ -17,6 +17,9 @@
 
 namespace Omogiscript {
 
+// Follows an alias placeholder (`Math.Real`) to the scalar it stands for. Defined in AssignmentsAndGetterStatements.cpp.
+void resolveAliasType(std::shared_ptr<Type>& t, const SymbolTableType& scope);
+
 ArrowAccess::ArrowAccess(std::shared_ptr<Statement> ptr, const std::string& member) 
     : pointer(ptr) {
     memberName = member;
@@ -199,6 +202,9 @@ std::shared_ptr<Expression> ArrowAccess::processAssignment(SymbolTableType scope
     }
     
     extendContextOf(assignmentValue);
+
+    // A member declared `Math.Real` still has the alias placeholder as its type; follow it to the scalar.
+    if (type) resolveAliasType(type, scope);
     
     if (auto constructor = std::dynamic_pointer_cast<ObjectConstructorStatement>(assignmentValue)) {
         constructor->setInstanceName(getName());
@@ -230,6 +236,11 @@ std::shared_ptr<Expression> ArrowAccess::processAssignment(SymbolTableType scope
         );
     }
     
+    if (assignmentExpr && assignmentExpr->getType()) {
+        auto followedValue = assignmentExpr->getType();
+        resolveAliasType(followedValue, scope);
+        if (followedValue != assignmentExpr->getType()) assignmentExpr->type = followedValue;
+    }
     if (assignmentExpr && type && !Type::isSameOrCastableTo(type, assignmentExpr->getType())) {
         std::string suggestion = Console::formatString(
             "To resolve this:\n"

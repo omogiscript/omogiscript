@@ -1,0 +1,13 @@
+// probes/sc00_control_bounds.oms
+// Control for the --safety-check runs in run_probes.ps1. The lint is documented to report a constant index
+// outside a fixed array (`Index 5 is out of bounds for an array of 4 elements`), so this file MUST produce
+// a diagnostic. It is only ever run with --dry (never executed: the write is out of bounds on purpose).
+// If this prints no diagnostic, the way the runner calls the lint is wrong, and the other lint results mean nothing.
+
+function bad() => int {
+    let a: int[4];
+    a[5] = 1;
+    return a[0];
+}
+
+function main() => int { return 0; }

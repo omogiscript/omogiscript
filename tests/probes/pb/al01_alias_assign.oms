@@ -1,0 +1,48 @@
+// probes/al01_alias_assign.oms
+// An alias type from an imported module (`AM.Real`) must behave exactly like its target (f32) wherever it appears:
+// a constant read, a `let` with the alias type, an element of an alias-typed array field, a plain alias field,
+// a member assigned through a pointer, a return value. Before the fix these gave
+//   Expected: 'Float'  Got: 'Math.Real'   and   Cannot assign 'Float' to 'Math.Real'.
+// Not run when written: build it, run it, and report the exact text of any error.
+
+module Console = import "standard/1/Console.oms";
+module Test = import "standard/1/Test.oms";
+module AM = import "al_math.oms";
+
+struct Box {
+    m: AM.Real[4];
+    k: AM.Real = 0.0;
+}
+
+function main() => int {
+    // constant read into a `let` of the alias type
+    let sum: AM.Real = AM.ZERO;
+    sum = sum + AM.ONE;
+    Test.check(sum == 1.0, "al01", "let sum: AM.Real = AM.ZERO; sum + AM.ONE");
+
+    // return value typed with the alias
+    let t: AM.Real = AM.twice(sum);
+    Test.check(t == 2.0, "al01", "function returning the alias");
+
+    // element of an alias-typed array: a Float, a constant and a literal
+    let b: Box;
+    b.m[0] = sum;
+    b.m[1] = AM.TWO;
+    b.m[2] = 3.0;
+    b.m[3] = b.m[0] + b.m[1];
+    Test.check(b.m[0] == 1.0, "al01", "b.m[0] = sum");
+    Test.check(b.m[1] == 2.0, "al01", "b.m[1] = AM.TWO");
+    Test.check(b.m[2] == 3.0, "al01", "b.m[2] = 3.0 (literal takes the element type)");
+    Test.check(b.m[3] == 3.0, "al01", "b.m[3] = b.m[0] + b.m[1]");
+
+    // plain alias field, directly and through a pointer (`p.k`: the language has no `->`)
+    b.k = AM.ONE;
+    Test.check(b.k == 1.0, "al01", "b.k = AM.ONE");
+    let p: Box* = &b;
+    p.k = AM.TWO;
+    Test.check(b.k == 2.0, "al01", "p.k = AM.TWO (member through a pointer)");
+    p.k = sum;
+    Test.check(b.k == 1.0, "al01", "p.k = sum");
+
+    return Test.summary();
+}

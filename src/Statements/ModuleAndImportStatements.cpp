@@ -1165,6 +1165,20 @@ std::shared_ptr<Expression> ImportModule::express(SymbolTableType scope) {
         const std::string q = createModule->qualifiedPrefix();   // e.g. "String."
         const bool same = q.size() > 1 && static_cast<bool>(scope->getType(q.substr(0, q.size() - 1)));
         loadedModules()[registryKey] = LoadedModuleInfo{createModule->getName(), q, false, same};
+        // `module Quat = import "Quat.oms"` where the file declares `struct Quat`: the struct is registered under its
+        // bare name only, so `Quat.Quat` (alias-qualified, as written in `q: Quat.Quat`) would never resolve.
+        // aliasLoadedModule creates that name only for a re-import under a DIFFERENT alias; do it here for this one.
+        if (same) {
+            const std::string bare = q.substr(0, q.size() - 1);
+            const std::string qualified = q + createModule->getName();
+            if (qualified != bare && !scope->getType(qualified)) {
+                if (auto bareType = scope->getType(bare)) {
+                    scope->addType(qualified, bareType, true);
+                    typeAliases()[qualified] = bare;
+                    DEBUG_LOG("[Import] same-named type " + bare + " -> " + qualified);
+                }
+            }
+        }
     }
     if (importAll || !importedAliases.empty()) {
         if (!bindImportedNames(scope, *this, createModule->getName(), createModule->qualifiedPrefix(), getSpan())) {

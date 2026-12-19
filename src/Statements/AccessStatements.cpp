@@ -270,6 +270,18 @@ std::shared_ptr<Expression> Dereference::express(SymbolTableType scope) {
             return nullptr;
         }
 
+        // `r.m[i] = sum;` with `m: Math.Real[9]` and `sum` a Float: either side can still hold the `Math.Real` alias
+        // placeholder (declared before the import registered the alias). Compare the scalars they stand for.
+        {
+            auto targetT = getType();
+            resolveAliasType(targetT, scope);
+            if (targetT != getType()) setType(targetT);
+            if (auto valT = valueExpr->getType()) {
+                auto followedVal = valT;
+                resolveAliasType(followedVal, scope);
+                if (followedVal != valT) valueExpr->type = followedVal;
+            }
+        }
         if (!Type::isSameOrCastableTo(getType(), valueExpr->getType())) {
             std::string suggestion = Console::formatString(
                 "To resolve this:\n"

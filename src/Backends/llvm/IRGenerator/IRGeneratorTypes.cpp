@@ -67,6 +67,20 @@ llvm::Type* IRGenerator::resolveLLVMType(std::shared_ptr<Type> type) {
             }
         }
         if (!userType) {
+            // `Quat.Quat` for `module Quat = import "Quat.oms"` whose struct is also called `Quat`: when the module was
+            // first loaded (or alias == module name) no `Alias.Type` name was registered, only the bare struct name.
+            // Try progressively shorter qualified suffixes, the same last resort canonicalInterfaceName uses.
+            for (size_t dot = userTypeName.find('.'); dot != std::string::npos && !userType; dot = userTypeName.find('.', dot + 1)) {
+                const std::string suffix = userTypeName.substr(dot + 1);
+                if (suffix.empty()) continue;
+                userType = activeScope->getType(suffix);
+                if (userType) {
+                    DEBUG_LOG("[resolveLLVMType] '" + userTypeName + "' resolved through its unqualified name '" + suffix + "'");
+                    activeScope->addType(userTypeName, userType);   // cache the alias
+                }
+            }
+        }
+        if (!userType) {
             DEBUG_LOG("[resolveLLVMType] '" + userTypeName + "' not found in activeScope '" +
                       activeScope->getName() + "'. Scope chain:");
             auto s = activeScope;

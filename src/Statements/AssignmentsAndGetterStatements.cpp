@@ -26,6 +26,9 @@
 
 namespace Omogiscript {
 
+// Defined below; used by the variable-read code before its definition.
+void resolveAliasType(std::shared_ptr<Type>& t, const SymbolTableType& scope);
+
 std::string findStaticFieldOwner(SymbolTableType scope, const std::string& member);   // PrototypeStatements.cpp
 bool checkClassMemberAccess(SymbolTableType scope, const std::string& ownerClass, const std::string& member, const FileSpan& span);
 
@@ -525,6 +528,10 @@ std::shared_ptr<Expression> GetVariable::express(SymbolTableType scope) {
     }
 
     std::shared_ptr<Type> symbolType = expr->getType();
+    // `const Z: Math.Real = 0.0;` is stored with the alias placeholder as its type (the declaring file was parsed
+    // before the import registered the alias). Follow it to the scalar it stands for, so a read of `Z` reports
+    // `Float` and matches every Float-typed use (`let sum: Math.Real = Z;`, `sum + Z`, arguments, returns).
+    resolveAliasType(symbolType, scope);
 
     // If the stored expression is the assignment node itself, use its declared (qualified) name.
     // The node's name can still be empty at this point (a module-level `let G: char* = ""` is stored as the
@@ -1019,6 +1026,14 @@ std::shared_ptr<Expression> AssignVariable::express(SymbolTableType scope) {
             // The initializer's type can carry the same unrenamed module placeholder (`JsonValue*`
             // from a generic's type argument) that the declared type already had rebound to
             // `Json.JsonValue*`; type equality is by name, so rebind it the same way.
+            // `let sum: Math.Real = Z;` where `Z` is itself declared `Math.Real`: the declared type was followed to
+            // `Float` above, but the initializer still carries the alias placeholder, so it never matches. Follow the
+            // initializer's alias the same way the inferred-type path below does.
+            if (auto initType = result->getType()) {
+                auto followedInit = initType;
+                resolveAliasType(followedInit, scope);
+                if (followedInit != initType) result->type = followedInit;
+            }
             rebindUserTypeName(result->getType(), scope);
 
             // C2b: `let s: Shape* = &c;` (Circle promises Shape) builds the fat pointer, like `&c as Shape*`;

@@ -1,0 +1,59 @@
+// probes/tpl01_inline_template.oms
+// Gotcha: a backtick template used INLINE (here: as a call argument) is written into one of 8 rotating
+// 512-byte buffers. Two symptoms: (A) the 9th template reuses the 1st buffer and overwrites it,
+// (B) text longer than the buffer is cut off. A template stored with `let` is a heap block of exact size.
+// Set EXPECT_FIXED to true once the compiler/runtime is fixed; the checks then expect the intended behaviour.
+// Not run when written: build it, run it, and report anything that does not compile.
+
+module Console = import "standard/1/Console.oms";
+module Test = import "standard/1/Test.oms";
+
+const EXPECT_FIXED: bool = false;
+
+function length(s: char*) => int { let n: int = 0; while (s[n] != 0) { n = n + 1; } return n; }
+function same(a: char*, b: char*) => bool {
+    let i: int = 0;
+    while (a[i] != 0 && b[i] != 0) { if (a[i] != b[i]) { return false; } i = i + 1; }
+    return a[i] == b[i];
+}
+function keep(p: char*) => char* { return p; }   // hands the inline template's buffer back to us
+
+function main() => int {
+    // (A) nine inline templates in a row: buffer 0 is reused by the ninth.
+    let p0: char* = keep(`t${0}`);
+    let p1: char* = keep(`t${1}`);
+    let p2: char* = keep(`t${2}`);
+    let p3: char* = keep(`t${3}`);
+    let p4: char* = keep(`t${4}`);
+    let p5: char* = keep(`t${5}`);
+    let p6: char* = keep(`t${6}`);
+    let p7: char* = keep(`t${7}`);
+    let p8: char* = keep(`t${8}`);
+
+    Console.println("p0 now reads:");
+    Console.println(p0);
+    Console.println("p1 now reads:");
+    Console.println(p1);
+
+    Test.check(same(p1, "t1"), "tpl01", "p1 (second template) is intact");
+    Test.check(same(p8, "t8"), "tpl01", "p8 (newest template) is intact");
+    let p0Intact: bool = same(p0, "t0");
+    Test.check(p0Intact == EXPECT_FIXED, "tpl01", "p0 overwritten by the 9th template (today) / intact (fixed)");
+
+    // (B) long text: 600 characters through an inline template.
+    let big: char[700];
+    for (let i: i32 = 0; i < 600; i++) { big[i] = 'x'; }   // counted loop: the lint tracks it, a while counter it does not
+    big[600] = 0;
+    let bp: char* = big;
+
+    let inlineLen: int = length(keep(`${bp}`));
+    Console.println("inline template length (600 expected if not cut off):");
+    Console.println(inlineLen);
+    Test.check((inlineLen == 600) == EXPECT_FIXED, "tpl01", "inline template cut off (today) / full length (fixed)");
+
+    // Control: a stored template is built in a heap block of exact size, so it must not be cut off.
+    let stored = `${bp}`;
+    Test.check(length(stored) == 600, "tpl01", "stored template keeps all 600 characters");
+
+    return Test.summary();
+}

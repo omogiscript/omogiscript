@@ -26,6 +26,9 @@
 
 namespace Omogiscript {
 
+// Follows an alias placeholder (`Math.Real`) to the scalar it stands for. Defined in AssignmentsAndGetterStatements.cpp.
+void resolveAliasType(std::shared_ptr<Type>& t, const SymbolTableType& scope);
+
 namespace {
 
 // Line `line` (1-based) of `path`, without its line ending; "" when unreadable.
@@ -847,6 +850,10 @@ std::shared_ptr<Expression> IndexAccess::processAssignment(SymbolTableType scope
     }
     
     extendContextOf(assignmentValue);
+
+    // `m: Math.Real[9]`: the element type is still the alias placeholder (declared before the import registered it),
+    // which is neither numeric nor equal to the Float the right-hand side resolves to. Follow it to the scalar.
+    if (type) resolveAliasType(type, scope);
     
     if (auto constructor = std::dynamic_pointer_cast<ObjectConstructorStatement>(assignmentValue)) {
         constructor->setInstanceName(getName());
@@ -886,6 +893,7 @@ std::shared_ptr<Expression> IndexAccess::processAssignment(SymbolTableType scope
         // Numeric literals/values convert implicitly to numeric element types
         // (e.g. `vertices[0] = -1.0;` where vertices is float[] and -1.0 is Double).
         auto srcType = assignmentExpr->getType();
+        resolveAliasType(srcType, scope);   // `sum` / `ONE` typed with the alias placeholder
         const bool bothNumeric =
             (srcType->isInteger() || srcType->isFloat()) &&
             (type->isInteger() || type->isFloat());

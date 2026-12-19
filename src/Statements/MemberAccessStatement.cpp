@@ -933,6 +933,20 @@ std::string MemberAccess::extractTypeName(std::shared_ptr<Type> type) {
 std::shared_ptr<UserDefinedType> 
 MemberAccess::getUserDefinedType(SymbolTableType scope, const std::string& typeName) {
     auto userType = std::dynamic_pointer_cast<UserDefinedType>(scope->getType(typeName));
+    // `Quat.Quat` for `module Quat = import "Quat.oms"` whose struct is also called `Quat`: only the bare struct name
+    // was registered (no `Alias.Type` name is created when alias == module name). Try progressively shorter
+    // qualified suffixes and register the qualified name so later lookups find it directly.
+    if (!userType && !scope->getType(typeName)) {
+        for (size_t dot = typeName.find('.'); dot != std::string::npos && !userType; dot = typeName.find('.', dot + 1)) {
+            const std::string suffix = typeName.substr(dot + 1);
+            if (suffix.empty()) continue;
+            userType = std::dynamic_pointer_cast<UserDefinedType>(scope->getType(suffix));
+            if (userType) {
+                DEBUG_LOG("[MemberAccess] '" + typeName + "' resolved through its unqualified name '" + suffix + "'");
+                scope->addType(typeName, userType, true);
+            }
+        }
+    }
     if (!userType) {
         if (auto type = scope->getType(typeName)) {
             DEBUG_LOG("Found type but not UDT: " + type->toString());

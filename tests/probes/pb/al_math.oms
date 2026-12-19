@@ -1,0 +1,10 @@
+// probes/al_math.oms
+// Module used by al01_alias_assign.oms: an alias type declared in an imported module, plus constants typed with it.
+
+type Real = f32;
+
+const ZERO: Real = 0.0;
+const ONE: Real = 1.0;
+const TWO: Real = 2.0;
+
+function twice(x: Real) => Real { return x * TWO; }

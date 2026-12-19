@@ -1,0 +1,49 @@
+// probes/lst01_list_no_destructor.oms
+// Gotcha: List<T> never runs destructors on its elements; `free()` releases only the buffer.
+// The counter below is bumped by Res's destructor. A plain scoped Res must bump it once (control);
+// freeing a List<Res> holding three elements must NOT bump it (today). When List starts destroying
+// its elements, set EXPECT_FIXED to true: freeing then bumps it by 3.
+// Not run when written. If `push(Res(...))` or `L.List<Res>` does not compile, report the error:
+// that is useful information about struct elements with destructors.
+
+module Console = import "standard/1/Console.oms";
+module Test = import "standard/1/Test.oms";
+module L = import "standard/1/List.oms";
+
+const EXPECT_FIXED: bool = false;
+
+let DTORS: int = 0;
+
+struct Res {
+    n: int = 0;
+    constructor(n: int) { this.n = n; }
+    constructor(o: Res&) { this.n = o.n; }     // a struct with a destructor needs a copy constructor to be copied
+    ~destructor() { DTORS = DTORS + 1; }
+}
+
+function main() => int {
+    // Control: the counter works, one destructor run per scoped object.
+    let base: int = DTORS;
+    { let r = Res(1); }
+    Test.check(DTORS == base + 1, "lst01", "control: a scoped Res runs its destructor once");
+
+    let xs: L.List<Res>;
+    xs.push(Res(10));
+    xs.push(Res(20));
+    xs.push(Res(30));
+    Test.check((xs.len as int) == 3, "lst01", "list holds 3 elements");
+
+    let before: int = DTORS;       // temporaries from push() may already have been counted; measure free() alone
+    xs.free();
+    let delta: int = DTORS - before;
+    Console.println("destructors run by free():");
+    Console.println(delta);
+
+    if (EXPECT_FIXED) {
+        Test.check(delta == 3, "lst01", "free() destroys each element (fixed)");
+    } else {
+        Test.check(delta == 0, "lst01", "free() destroys no element (today)");
+    }
+
+    return Test.summary();
+}

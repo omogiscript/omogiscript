@@ -1,0 +1,27 @@
+// probes/mn01_same_named_type.oms
+// `module Quat = import "mn_quat.oms";` where the file declares `struct Quat`: the type is written `Quat.Quat`.
+// Before the fix: `Type 'Quat.Quat' is not a user-defined type.` (member access) and
+// `User type 'Quat.Quat' is not registered in the active scope` (code generation).
+// Not run when written: build it, run it, and report the exact text of any error.
+
+module Test = import "standard/1/Test.oms";
+module Quat = import "mn_quat.oms";
+
+function wOf(q: Quat.Quat) => f32 { return q.w; }
+// There is no `->` in the language: `.` works on pointers too.
+function bump(q: Quat.Quat*) => void { q.x = 2.0; }
+
+function main() => int {
+    let q: Quat.Quat;                       // default-constructed: x y z = 0, w = 1
+    Test.check(q.w == 1.0, "mn01", "let q: Quat.Quat; q.w");
+    Test.check(wOf(q) == 1.0, "mn01", "parameter typed Quat.Quat");
+
+    bump(&q);
+    Test.check(q.x == 2.0, "mn01", "pointer parameter typed Quat.Quat*");
+    Test.check(q.sumAll() == 3.0, "mn01", "method call on a Quat.Quat");
+
+    let id = Quat.identity();               // module function returning the type
+    Test.check(id.w == 1.0, "mn01", "Quat.identity().w");
+
+    return Test.summary();
+}

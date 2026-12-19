@@ -35,6 +35,10 @@ ship_examples = false
 -- rebuilding (robocopy /MIR does not remove files that are already there), then test --make.
 slim_toolchain = true
 
+-- Full path to Windows PowerShell for the postbuild commands. make runs them through cmd.exe, which does not always
+-- see PowerShell on PATH ("'powershell' is not recognized"), so do not rely on PATH.
+ps_exe = path.translate((os.getenv("SystemRoot") or "C:/Windows") .. "/System32/WindowsPowerShell/v1.0/powershell.exe", "\\")
+
 -- Copies the needed LLVM files from MSYS2 into dependencies/llvm,
 -- but only the pieces that are missing. Runs when you run premake5.
 local function sync_llvm()
@@ -220,28 +224,28 @@ project "Osengine"
         -- UCRT, and naming both pulls two C runtimes into the exe.
 
         postbuildcommands {
-            "powershell -Command \"if (-not (Test-Path -Path 'bin/%{cfg.buildcfg}-%{cfg.system}-%{cfg.architecture}')) { New-Item -ItemType Directory -Force -Path 'bin/%{cfg.buildcfg}-%{cfg.system}-%{cfg.architecture}' }\"",
-            "powershell -Command \"Copy-Item 'dependencies/llvm/bin/*.dll' -Destination 'bin/%{cfg.buildcfg}-%{cfg.system}-%{cfg.architecture}' -Force\"",
+            ps_exe .. " -Command \"if (-not (Test-Path -Path 'bin/%{cfg.buildcfg}-%{cfg.system}-%{cfg.architecture}')) { New-Item -ItemType Directory -Force -Path 'bin/%{cfg.buildcfg}-%{cfg.system}-%{cfg.architecture}' }\"",
+            ps_exe .. " -Command \"Copy-Item 'dependencies/llvm/bin/*.dll' -Destination 'bin/%{cfg.buildcfg}-%{cfg.system}-%{cfg.architecture}' -Force\"",
             -- shaderc_shared.dll must sit next to the exe (shaderc.oms loads it by bare name)
-            "powershell -Command \"if (Test-Path 'dependencies/vk/shaderc_shared.dll') { Copy-Item 'dependencies/vk/shaderc_shared.dll' -Destination 'bin/%{cfg.buildcfg}-%{cfg.system}-%{cfg.architecture}' -Force } else { Write-Warning 'shaderc_shared.dll missing in dependencies/vk' }\"",
+            ps_exe .. " -Command \"if (Test-Path 'dependencies/vk/shaderc_shared.dll') { Copy-Item 'dependencies/vk/shaderc_shared.dll' -Destination 'bin/%{cfg.buildcfg}-%{cfg.system}-%{cfg.architecture}' -Force } else { Write-Warning 'shaderc_shared.dll missing in dependencies/vk' }\"",
             -- standard/ travels with the exe so findToolchainRoot() finds it at
             -- exe.parent_path()/standard wherever bin/ is moved. /MIR also deletes files
             -- removed from the source. robocopy exits 0-7 on success, 8+ on failure,
             -- so mask the low codes or every successful copy would fail the build.
             -- No "$" in the command: make would expand $LASTEXITCODE as its own variable.
-            "powershell -NoProfile -Command \"robocopy '" .. std_src .. "' 'bin/%{cfg.buildcfg}-%{cfg.system}-%{cfg.architecture}/standard' /MIR /NFL /NDL /NJH /NJS /NP; if ((Get-Variable LASTEXITCODE -ValueOnly) -ge 8) { exit 1 } else { exit 0 }\"",
+            ps_exe .. " -NoProfile -Command \"robocopy '" .. std_src .. "' 'bin/%{cfg.buildcfg}-%{cfg.system}-%{cfg.architecture}/standard' /MIR /NFL /NDL /NJH /NJS /NP; if ((Get-Variable LASTEXITCODE -ValueOnly) -ge 8) { exit 1 } else { exit 0 }\"",
             -- Runtime DLLs of dependencies/ (glfw, stb, libcurl, ...) keep their relative layout
             -- under bin/<cfg>/dependencies so extern paths like "dependencies/glfw/.../glfw3.dll"
             -- still resolve (relative to the toolchain root). Only *.dll are copied; headers,
             -- import libs, the (already flattened) llvm folder, dependencies/toolchain and the OpenAL
             -- settings GUI (alsoft-config, Qt5 DLLs) are skipped
             -- (llvm-mingw is copied separately below; jdk/android are downloaded by the engine on demand).
-            "powershell -NoProfile -Command \"robocopy '" .. dep_src .. "' 'bin/%{cfg.buildcfg}-%{cfg.system}-%{cfg.architecture}/dependencies' *.dll /S /XD llvm include toolchain alsoft-config /NFL /NDL /NJH /NJS /NP; if ((Get-Variable LASTEXITCODE -ValueOnly) -ge 8) { exit 1 } else { exit 0 }\"",
+            ps_exe .. " -NoProfile -Command \"robocopy '" .. dep_src .. "' 'bin/%{cfg.buildcfg}-%{cfg.system}-%{cfg.architecture}/dependencies' *.dll /S /XD llvm include toolchain alsoft-config /NFL /NDL /NJH /NJS /NP; if ((Get-Variable LASTEXITCODE -ValueOnly) -ge 8) { exit 1 } else { exit 0 }\"",
             -- Bundled linker toolchain (llvm-mingw) -> bin/<cfg>/toolchain, used by --make before PATH.
             -- Skipped when dependencies/toolchain/llvm-mingw is absent (PATH linkers still work).
-            "powershell -NoProfile -Command \"if (Test-Path '" .. tc_src .. "') { robocopy '" .. tc_src .. "' 'bin/%{cfg.buildcfg}-%{cfg.system}-%{cfg.architecture}/toolchain' /MIR" .. tc_slim .. " /NFL /NDL /NJH /NJS /NP; if ((Get-Variable LASTEXITCODE -ValueOnly) -ge 8) { exit 1 } else { exit 0 } }\"",
+            ps_exe .. " -NoProfile -Command \"if (Test-Path '" .. tc_src .. "') { robocopy '" .. tc_src .. "' 'bin/%{cfg.buildcfg}-%{cfg.system}-%{cfg.architecture}/toolchain' /MIR" .. tc_slim .. " /NFL /NDL /NJH /NJS /NP; if ((Get-Variable LASTEXITCODE -ValueOnly) -ge 8) { exit 1 } else { exit 0 } }\"",
             -- libcurl.dll must sit next to the exe
-            "powershell -NoProfile -Command \"Copy-Item 'dependencies/libcurl/lib/dll-release-x64/libcurl.dll' -Destination 'bin/%{cfg.buildcfg}-%{cfg.system}-%{cfg.architecture}' -Force\""
+            ps_exe .. " -NoProfile -Command \"Copy-Item 'dependencies/libcurl/lib/dll-release-x64/libcurl.dll' -Destination 'bin/%{cfg.buildcfg}-%{cfg.system}-%{cfg.architecture}' -Force\""
         }
 
         -- Docs, license and third-party notices for the release folder.
@@ -252,13 +256,13 @@ project "Osengine"
         -- docs/ -> bin/<cfg>/docs (/MIR keeps it in step; docs/internal is not shipped)
         local xd = " /XD internal"
         postbuildcommands {
-            "powershell -NoProfile -Command \"if (Test-Path '" .. docs_src .. "') { robocopy '" .. docs_src .. "' '" .. out_dir .. "/docs' /MIR" .. xd .. " /NFL /NDL /NJH /NJS /NP; if ((Get-Variable LASTEXITCODE -ValueOnly) -ge 8) { exit 1 } else { exit 0 } } else { Write-Warning 'docs folder missing' }\""
+            ps_exe .. " -NoProfile -Command \"if (Test-Path '" .. docs_src .. "') { robocopy '" .. docs_src .. "' '" .. out_dir .. "/docs' /MIR" .. xd .. " /NFL /NDL /NJH /NJS /NP; if ((Get-Variable LASTEXITCODE -ValueOnly) -ge 8) { exit 1 } else { exit 0 } } else { Write-Warning 'docs folder missing' }\""
         }
 
         -- LICENSE, THIRD_PARTY.md, README.md -> bin/<cfg>
         for _, name in ipairs(release_files) do
             postbuildcommands {
-                "powershell -NoProfile -Command \"if (Test-Path '" .. name .. "') { Copy-Item '" .. name .. "' -Destination '" .. out_dir .. "' -Force } else { Write-Warning '" .. name .. " missing in repo root' }\""
+                ps_exe .. " -NoProfile -Command \"if (Test-Path '" .. name .. "') { Copy-Item '" .. name .. "' -Destination '" .. out_dir .. "' -Force } else { Write-Warning '" .. name .. " missing in repo root' }\""
             }
         end
 
@@ -266,7 +270,7 @@ project "Osengine"
         for _, tool in ipairs(ship_tools) do
             local src_file = tool.from .. "/" .. tool.file
             postbuildcommands {
-                "powershell -NoProfile -Command \"if (Test-Path '" .. src_file .. "') { Copy-Item '" .. src_file .. "' -Destination '" .. out_dir .. "' -Force } else { Write-Warning '" .. src_file .. " missing (build it first)' }\""
+                ps_exe .. " -NoProfile -Command \"if (Test-Path '" .. src_file .. "') { Copy-Item '" .. src_file .. "' -Destination '" .. out_dir .. "' -Force } else { Write-Warning '" .. src_file .. " missing (build it first)' }\""
             }
         end
 

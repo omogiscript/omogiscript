@@ -18,6 +18,7 @@ struct Style {
     display: int = 0; position: int = 0;
     color: u32 = 0; bg: u32 = 0; borderColor: u32 = 0;
     fontPx: float = 16.0;
+    family: int = 0;                   // font family: 0 = proportional UI font (default), 1 = monospace bitmap font (CSS font-family: monospace / mono); inherited
     bold: bool = false; italic: bool = false; underline: bool = false; strike: bool = false;
     textAlign: int = 0; lineH: float = 0.0;      // lineH 0 = normal (fontPx * Metrics.lineH / cellH)
     whiteSpace: int = 0; hidden: bool = false;   // hidden = visibility:hidden
@@ -51,7 +52,7 @@ struct Style {
     reset() => void {
         this.display = DP_INLINE; this.position = PS_STATIC;
         this.color = DEF_TEXT; this.bg = 0; this.borderColor = DEF_RULE;
-        this.fontPx = 16.0;
+        this.fontPx = 16.0; this.family = 0;
         this.bold = false; this.italic = false; this.underline = false; this.strike = false;
         this.textAlign = TA_LEFT; this.lineH = 0.0; this.whiteSpace = WS_NORMAL; this.hidden = false;
         lenSet(&this.width, LU_AUTO, 0.0); lenSet(&this.height, LU_AUTO, 0.0);
@@ -82,7 +83,7 @@ struct Style {
 
     // CSS inherited properties
     inheritFrom(p: Style*) => void {
-        this.color = p.color; this.fontPx = p.fontPx;
+        this.color = p.color; this.fontPx = p.fontPx; this.family = p.family;
         this.bold = p.bold; this.italic = p.italic; this.underline = p.underline; this.strike = p.strike;
         this.textAlign = p.textAlign; this.lineH = p.lineH; this.whiteSpace = p.whiteSpace;
         this.tsOn = p.tsOn; this.tsX = p.tsX; this.tsY = p.tsY; this.tsBlur = p.tsBlur; this.tsColor = p.tsColor;
@@ -173,6 +174,7 @@ struct Cmd {
     color: u32 = 0; color2: u32 = 0;   // color2: far-end colour of a gradient fill (CM_FILL with flags 1 horizontal / 2 vertical)
     text: char* = nullptr; tfrom: int = 0; tlen: int = 0;     // CM_TEXT slice; CM_MARK: tfrom = list style, tlen = index; CM_IMAGE: tfrom = image id
     size: float = 16.0; flags: int = 0;
+    fam: int = 0;                      // CM_TEXT: font family (Style.family), chosen by the backend
     bt: float = 0.0; br: float = 0.0; bb: float = 0.0; bl: float = 0.0;
     radius: float = 0.0;               // CM_FILL / CM_BORDER corner radius (px); <= 0 is a plain rectangle
     rtl: float = 0.0; rtr: float = 0.0; rbr: float = 0.0; rbl: float = 0.0;   // CM_FILL with flags 4: per-corner radii (top-left, top-right, bottom-right, bottom-left)

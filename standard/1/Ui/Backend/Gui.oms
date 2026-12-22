@@ -2,7 +2,8 @@
 // Display list -> Pen2D. Uses only fillRect, fillRoundRect, strokeRoundRect, textScaled, pushClip/popClip and image. Called every frame
 // (Pen2D clears each frame); the display list itself is rebuilt only when something is dirty.
 // Text is drawn with the 8x16 bitmap font scaled by fontPx / cellH. Bold = drawn twice 1px apart, italic is ignored
-// (NEXT: Font variants), underline / strike are drawn as lines. Widgets (buttons, inputs...) are drawn by Pen2D
+// (NEXT: Font variants), underline / strike are drawn as lines. Cmd.fam 0 = the proportional TrueType UI font (Pen2D.textProp:
+// real bold, no scaling blur because sizes are baked), 1 = the bitmap monospace font; without the TTF files everything is bitmap. Widgets (buttons, inputs...) are drawn by Pen2D
 // after this, on top.
 
 struct GuiBackend {
@@ -58,10 +59,19 @@ struct GuiBackend {
                 let k: int = 0;
                 while (k < c.tlen) { this.buf[k] = c.text[c.tfrom + k]; k = k + 1; }
                 this.buf[c.tlen] = 0 as char;
-                let scale: float = c.size / m.cellH;
-                this.pen.textScaled(c.x, c.y, this.buf, c.color, scale);
-                if ((c.flags & TF_BOLD) != 0) this.pen.textScaled(c.x + 1.0, c.y, this.buf, c.color, scale);
-                let w: float = this.pen.textWidth(this.buf, scale);
+                let w: float = 0.0;
+                if (c.fam == 0 && this.pen.propReady()) {
+                    // proportional UI font: real regular / bold faces, same advances as Ui.Measure used for layout
+                    let isBold: bool = (c.flags & TF_BOLD) != 0;
+                    this.pen.textProp(c.x, c.y, this.buf, c.tlen, c.color, c.size, isBold);
+                    w = this.pen.textWidthProp(this.buf, 0, c.tlen, c.size, isBold);
+                } else {
+                    // monospace bitmap font (family 1, or the TTF could not be loaded)
+                    let scale: float = c.size / m.cellH;
+                    this.pen.textScaled(c.x, c.y, this.buf, c.color, scale);
+                    if ((c.flags & TF_BOLD) != 0) this.pen.textScaled(c.x + 1.0, c.y, this.buf, c.color, scale);
+                    w = this.pen.textWidth(this.buf, scale);
+                }
                 let th: float = 1.0;
                 if (c.size >= 24.0) th = 2.0;
                 if ((c.flags & TF_UNDERLINE) != 0) this.rect(c.x, c.y + c.size * 0.9, w, th, c.color);

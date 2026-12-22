@@ -25,7 +25,7 @@ struct DisplayList {
         let c: Cmd* = &this.cmds[this.n];
         this.n = this.n + 1;
         c.op = op; c.x = 0.0; c.y = 0.0; c.w = 0.0; c.h = 0.0; c.color = 0; c.color2 = 0;
-        c.text = nullptr; c.tfrom = 0; c.tlen = 0; c.size = 16.0; c.flags = 0;
+        c.text = nullptr; c.tfrom = 0; c.tlen = 0; c.size = 16.0; c.flags = 0; c.fam = 0;
         c.bt = 0.0; c.br = 0.0; c.bb = 0.0; c.bl = 0.0; c.radius = 0.0;
         c.rtl = 0.0; c.rtr = 0.0; c.rbr = 0.0; c.rbl = 0.0;
         return c;
@@ -92,6 +92,8 @@ struct Painter {
     modal: Node* = nullptr;            // open modal dialog, set by Ui each frame
     modalW: float = 0.0; modalH: float = 0.0;
     ctx: CtxMenu* = nullptr;           // right-click menu (Events.ctx)
+    meas: Measure* = nullptr;          // text widths for the caret / selection (set by Ui.init, same Measure the layout uses); nullptr = monospace estimate
+    fam: int = 0;                      // font family of the node being painted (Style.family); copied into every CM_TEXT
 
     fill(x: float, y: float, w: float, h: float, color: u32) => void {
         if ((color & 0xFF) == 0 || w <= 0.0 || h <= 0.0) return;
@@ -115,8 +117,16 @@ struct Painter {
         c.radius = maxF(maxF(tl, tr), maxF(br, bl));
     }
 
+    // width of s[from .. from + len) in the font of style st (what layout and the backend use)
+    txtW(s: char*, from: int, len: int, st: Style*) => float {
+        if (len <= 0) return 0.0;
+        if (this.meas != nullptr) return this.meas.width(s, from, len, st.fontPx, st.bold, st.family);
+        return (len as float) * this.m.cellW * st.fontPx / this.m.cellH;
+    }
+
     text(x: float, y: float, s: char*, from: int, len: int, size: float, color: u32, flags: int) => void {
         let c: Cmd* = this.dl.add(CM_TEXT);
+        c.fam = this.fam;
         c.x = x; c.y = y; c.text = s; c.tfrom = from; c.tlen = len; c.size = size; c.color = color; c.flags = flags;
         c.h = size * this.m.lineH / this.m.cellH;
     }
@@ -176,6 +186,7 @@ struct Painter {
         let c: CtxMenu* = this.ctx;
         if (c == nullptr || this.tui) return;
         if (!c.isOpen()) return;
+        this.fam = 1;                                  // menu rows are sized by Events with the monospace advance
         this.fill(c.x, c.y, c.w, c.h, 0x6A6A7AFF);
         this.fill(c.x + 1.0, c.y + 1.0, c.w - 2.0, c.h - 2.0, 0x2A2A33FF);
         let i: int = 0;
@@ -199,6 +210,7 @@ struct Painter {
         if (p == nullptr || this.tui) return;
         if (!p.isOpen()) return;
         let o: Node* = p.owner;
+        this.fam = o.st.family;
         let size: float = o.st.fontPx;
         let th: float = size * this.m.lineH / this.m.cellH;
         this.fill(p.x, p.y, p.w, p.h, 0x6A6A7AFF);                       // 1px border
@@ -241,8 +253,9 @@ struct Painter {
             if (lead < 0.0) lead = 0.0;
             if (pbg != 0) this.fill(f.x + ox, f.y + oy, f.w, f.h, fadeColor(pbg, op));
             if (this.sel != nullptr && f.len > 0 && this.sel.frag(n, f)) {
-                let cw: float = f.w / (f.len as float);
-                this.fill(f.x + ox + ((this.sel.lo - f.from) as float) * cw, f.y + oy, ((this.sel.hi - this.sel.lo) as float) * cw, f.h, SEL_COLOR);
+                let selX: float = this.txtW(n.ctext, f.from, this.sel.lo - f.from, st);
+                let selW: float = this.txtW(n.ctext, this.sel.lo, this.sel.hi - this.sel.lo, st);
+                this.fill(f.x + ox + selX, f.y + oy, selW, f.h, SEL_COLOR);
             }
             if (st.tsOn && (st.tsColor & 0xFF) != 0 && f.len > 0) {
                 let sf: int = flags & (TF_BOLD | TF_ITALIC);
@@ -290,15 +303,17 @@ struct Painter {
         let tx: float = x + b.bl + b.pl + inset;
         let tw: float = b.cw - inset * 2.0;
         if (tw <= 0.0) return;
-        let adv: float = this.m.cellW * st.fontPx / this.m.cellH;
         let ty: float = y + b.bt + b.pt + (b.ch - st.fontPx) * 0.5;
         let s: char* = n.text;
         if (s == nullptr) s = "";
         let len: int = strLen(s);
         let caret: int = n.caret;
         if (caret > len) caret = len;
+        let shown: char* = s;
+        if (len > 0 && n.itype == IT_PASSWORD) shown = niMask(n, len);
+        let cx: float = this.txtW(shown, 0, caret, st);              // caret offset from the start of the text
         let scroll: float = 0.0;
-        if (n.focus) scroll = maxF((caret as float) * adv + 2.0 - tw, 0.0);
+        if (n.focus) scroll = maxF(cx + 2.0 - tw, 0.0);
 
         let pc: Cmd* = this.dl.add(CM_PUSHCLIP);
         pc.x = tx; pc.y = y + b.bt; pc.w = tw; pc.h = b.h - b.bt - b.bb;
@@ -306,11 +321,9 @@ struct Painter {
             let hint: char* = n.getAttr("placeholder");
             if (hint != nullptr) this.text(tx, ty, hint, 0, strLen(hint), st.fontPx, fadeColor(DEF_DIM, op), 0);
         } else {
-            let shown: char* = s;
-            if (n.itype == IT_PASSWORD) shown = niMask(n, len);
             this.text(tx - scroll, ty, shown, 0, strLen(shown), st.fontPx, fadeColor(st.color, op), 0);
         }
-        if (n.focus) this.fill(tx - scroll + (caret as float) * adv, ty, 1.0, st.fontPx, fadeColor(st.color, op));
+        if (n.focus) this.fill(tx - scroll + cx, ty, 1.0, st.fontPx, fadeColor(st.color, op));
         this.dl.add(CM_POPCLIP);
     }
 
@@ -373,6 +386,7 @@ struct Painter {
         if (n.st.display == DP_NONE || n.kind == NK_HIDDEN) return;
         let st: Style* = &n.st;
         let op: float = op0 * st.opacity;
+        this.fam = st.family;
         if (n.kind == NK_TEXT) { this.paintText(n, ox, oy, op); return; }
         let b: Box* = &n.box;
         let x: float = b.x + ox; let y: float = b.y + oy;

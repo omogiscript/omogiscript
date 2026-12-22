@@ -1,15 +1,19 @@
 // standard/1/FontData.oms
 // Embedded monospace bitmap font (ASCII 32..126, DejaVu Sans Mono), anti-aliased, stored at 2x resolution (16x32 per glyph, 8-bit alpha)
 // so it can be drawn smoothly at any size with LINEAR filtering. Layout still uses the 8x16 logical cell (GLYPH_W / GLYPH_H).
-// Generated data; do not edit by hand. buildAtlas() returns a malloc'd 256x256 RGBA atlas:
+// Generated data (the hex chunks); do not edit by hand. buildAtlas() returns a malloc'd ATLAS_W x ATLAS_H (1024x1024) RGBA atlas;
+// the legacy glyphs and the white cell sit in the top-left 256x256 exactly as before, the proportional UI font is added below row 256 (see buildProp at the end):
 //   glyph i (char - 32) lives at column (i mod 16) * CELL_W, row (i div 16) * CELL_H (CELL_W x CELL_H texels);
 //   a solid white CELL_W x CELL_H cell sits at (WHITE_X, WHITE_Y) (used for rects, so everything batches on one texture).
 // GLYPH_W x GLYPH_H is the logical advance of one character at scale 1.0 (what layout and text widths use); CELL_* is the atlas cell.
 // No `return` inside loop bodies.
 module CMem = import "standard/1/c/mem.oms";
+module Fnt = import "standard/1/Font.oms";         // TrueType loading (stb_truetype) for the proportional UI font, see buildProp
+module FT = import "standard/1/c/font.oms";
+module TTF = import "standard/1/FontTtf.oms";           // the UI font itself, embedded as hex (generated: tools/gen_font_ttf.py)
 
-let ATLAS_W: int = 256;
-let ATLAS_H: int = 256;
+let ATLAS_W: int = 1024;
+let ATLAS_H: int = 1024;
 let GLYPH_W: int = 8;
 let GLYPH_H: int = 16;
 let CELL_W: int = 16;
@@ -193,4 +197,158 @@ function buildAtlas() => u8* {
         y = y + 1;
     }
     return px;
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Proportional UI font (TrueType through standard/1/Font.oms = stb_truetype). Rasterised once at start-up into the
+// part of the atlas BELOW the legacy bitmap glyphs (rows PROP_Y0 and down), so everything still batches on one texture
+// and no backend changes are needed: every backend already uploads whatever buildAtlas() returns.
+//   * PROP_NSIZES pixel sizes x 2 weights (regular, bold) = sets; a set is 95 glyphs (ASCII 32..126).
+//   * Sizes are EM sizes in pixels (CSS font-size): scale = size / PROP_UPEM. IBM Plex Sans has 1000 units per em.
+//   * The TrueType data is embedded in the library (FontTtf.oms): no font files, nothing depends on the working directory.
+//   * If stb.dll cannot be loaded or the data is rejected, t.ok stays false and everything falls back to the bitmap font.
+// No `return` inside loop bodies.
+
+let PROP_FIRST: int = 32;
+let PROP_COUNT: int = 95;
+let PROP_NSIZES: int = 8;
+let PROP_Y0: int = 256;          // first atlas row below the legacy glyph cells and the white cell (they end at row 224)
+let PROP_UPEM: float = 1000.0;   // font units per em of the UI font (IBM Plex Sans = 1000)
+let PROP_BASE: float = 0.80;     // baseline as a fraction of the font size below the top of the glyph box
+
+struct PropGlyph { x: int; y: int; w: int; h: int; xo: int; yo: int; adv: float; }
+
+struct PropTable {
+    ok: bool = false; nsets: int = 0;
+    size: int* = nullptr; bold: int* = nullptr;       // per set: em size in px, 0 regular / 1 bold
+    glyphs: PropGlyph* = nullptr;                     // nsets * PROP_COUNT entries, index set * PROP_COUNT + (cp - 32)
+}
+
+struct PropPack { x: int = 0; y: int = 0; rowH: int = 0; }
+
+function propSize(k: int) => int {
+    if (k == 0) return 12;
+    if (k == 1) return 13;
+    if (k == 2) return 14;
+    if (k == 3) return 16;
+    if (k == 4) return 18;
+    if (k == 5) return 20;
+    if (k == 6) return 24;
+    return 32;
+}
+
+function hexNib(c: int) => int {
+    if (c >= 48 && c <= 57) return c - 48;      // '0'..'9'
+    return c - 55;                              // 'A'..'F'
+}
+
+// decode the embedded TrueType file of a face (0 regular, 1 bold) into a malloc'd buffer that Font.free() releases
+function propLoad(f: Fnt.Font*, bold: int) => bool {
+    let n: int = TTF.size(bold);
+    let data: u8* = CMem.malloc(n as u64) as u8*;
+    let nch: int = TTF.nchunks(bold);
+    let k: int = 0;
+    while (k < nch) {
+        let hex: char* = TTF.chunk(bold, k);
+        let base: int = k * TTF.CHUNK_BYTES;
+        let cnt: int = n - base;
+        if (cnt > TTF.CHUNK_BYTES) cnt = TTF.CHUNK_BYTES;
+        let i: int = 0;
+        while (i < cnt) {
+            data[base + i] = (hexNib(hex[2 * i] as int) * 16 + hexNib(hex[2 * i + 1] as int)) as u8;
+            i = i + 1;
+        }
+        k = k + 1;
+    }
+    f.file = nullptr;
+    let ok: bool = f.loadMem(data, 16.0);
+    if (!ok) CMem.free(data as void*);
+    return ok;
+}
+
+// rasterise one face at every size into the atlas pixels (alpha channel) and fill the table
+function propBake(px: u8*, t: PropTable*, f: Fnt.Font*, bold: int, pk: PropPack*) => void {
+    let k: int = 0;
+    while (k < PROP_NSIZES) {
+        let size: int = propSize(k);
+        f.scale = (size as float) / PROP_UPEM;
+        let set: int = t.nsets;
+        t.size[set] = size; t.bold[set] = bold;
+        let i: int = 0;
+        while (i < PROP_COUNT) {
+            let cp: int = PROP_FIRST + i;
+            let e: PropGlyph* = &t.glyphs[set * PROP_COUNT + i];
+            let adv: int = 0; let lsb: int = 0;
+            FT.stbtt_GetCodepointHMetrics(&f.info as void*, cp, &adv, &lsb);
+            e.adv = (adv as float) * f.scale;
+            e.x = 0; e.y = 0; e.w = 0; e.h = 0; e.xo = 0; e.yo = 0;
+            let g: Fnt.Glyph;
+            g.bitmap = nullptr; g.w = 0; g.h = 0; g.xoff = 0; g.yoff = 0; g.advance = 0;
+            f.glyph(cp, &g);
+            if (g.bitmap != nullptr && g.w > 0 && g.h > 0) {
+                if (pk.x + g.w + 1 > ATLAS_W) { pk.x = 0; pk.y = pk.y + pk.rowH + 1; pk.rowH = 0; }
+                if (pk.y + g.h + 1 <= ATLAS_H) {
+                    let yy: int = 0;
+                    while (yy < g.h) {
+                        let xx: int = 0;
+                        while (xx < g.w) {
+                            px[((pk.y + yy) * ATLAS_W + pk.x + xx) * 4 + 3] = g.bitmap[yy * g.w + xx];
+                            xx = xx + 1;
+                        }
+                        yy = yy + 1;
+                    }
+                    e.x = pk.x; e.y = pk.y; e.w = g.w; e.h = g.h; e.xo = g.xoff; e.yo = g.yoff;
+                    pk.x = pk.x + g.w + 1;
+                    if (g.h > pk.rowH) pk.rowH = g.h;
+                }
+            }
+            f.freeGlyph(&g);
+            i = i + 1;
+        }
+        t.nsets = t.nsets + 1;
+        k = k + 1;
+    }
+}
+
+// Call right after buildAtlas() and BEFORE the pixels are uploaded. px = the buildAtlas() result.
+// Leaves t.ok = false (bitmap font only) when a face cannot be loaded.
+function buildProp(px: u8*, t: PropTable*) => void {
+    t.ok = false; t.nsets = 0; t.size = nullptr; t.bold = nullptr; t.glyphs = nullptr;
+    let reg: Fnt.Font;
+    let bol: Fnt.Font;
+    reg.file = nullptr; bol.file = nullptr;
+    let okR: bool = propLoad(&reg, 0);
+    let okB: bool = false;
+    if (okR) okB = propLoad(&bol, 1);
+    if (okR && okB) {
+        let nsets: int = PROP_NSIZES * 2;
+        t.size = CMem.malloc((nsets * 4) as u64) as int*;
+        t.bold = CMem.malloc((nsets * 4) as u64) as int*;
+        t.glyphs = CMem.malloc(((nsets * PROP_COUNT) as u64) * sizeof(PropGlyph)) as PropGlyph*;
+        let pk: PropPack;
+        pk.x = 0; pk.y = PROP_Y0; pk.rowH = 0;
+        propBake(px, t, &reg, 0, &pk);
+        propBake(px, t, &bol, 1, &pk);
+        t.ok = true;
+    }
+    if (okR) reg.free();
+    if (okB) bol.free();
+}
+
+// the set to use for a wanted size: nearest baked size of the right weight, preferring to scale DOWN (sharper)
+function propPick(t: PropTable*, px: float, bold: bool) => int {
+    let want: int = 0;
+    if (bold) want = 1;
+    let best: int = 0 - 1; let bestScore: float = 1000000.0;
+    let i: int = 0;
+    while (i < t.nsets) {
+        if (t.bold[i] == want) {
+            let d: float = (t.size[i] as float) - px;
+            let score: float = d;
+            if (d < 0.0) score = (0.0 - d) * 1.5;
+            if (score < bestScore) { bestScore = score; best = i; }
+        }
+        i = i + 1;
+    }
+    return best;
 }

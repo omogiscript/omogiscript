@@ -6,6 +6,7 @@ struct Pen2D {
     prog: OGL.Program;
     vao: u32 = 0; vbo: u32 = 0; ebo: u32 = 0;
     atlas: u32 = 0;
+    prop: F.PropTable;                  // proportional UI font (FontData.oms buildProp); prop.ok = false -> bitmap font only
     vcount: u32 = 0;
     w: int = 0; ht: int = 0;
     clipStack: int* = nullptr;          // 16 levels x 4 ints

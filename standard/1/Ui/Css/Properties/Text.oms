@@ -70,7 +70,12 @@ function applyPropText(st: Style*, name: char*, v: char*, ctx: CssCtx*, isFs: bo
         else res = AP_INVALID;
     }
     else if (inList(name, "text-rendering -webkit-font-smoothing -moz-osx-font-smoothing font-smooth text-size-adjust -webkit-text-size-adjust")) { }   // rendering hints: no visual effect here
-    else if (strEq(name, "font-family")) { }                                     // accepted: every glyph comes from the one built-in atlas font, so the family list cannot change anything
+    else if (strEq(name, "font-family")) {
+        // two fonts exist: the proportional UI font (0) and the monospace bitmap font (1). A list that names a monospace
+        // family (monospace, mono, ui-monospace, Consolas, Courier, Menlo) anywhere selects 1; anything else selects 0.
+        let mono: bool = containsStr(v, "mono") || containsStr(v, "Mono") || containsStr(v, "MONO") || containsStr(v, "onsolas") || containsStr(v, "ourier") || containsStr(v, "enlo");
+        if (mono) st.family = 1; else st.family = 0;
+    }
     else { hit = false; }
     if (!hit) res = AP_NOMATCH;
     return res;

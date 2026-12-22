@@ -7,6 +7,7 @@
 //   each frame, AFTER ui.frame():  bar.update();
 // Dragging: press on any part of the bar that is not a control. Mark other clickable nodes with the attribute
 // "data-nodrag". Double-click toggles maximize. The window edges resize.
+// guardClose / closeAsked: let the app intercept the close button (unsaved work). minW / minH: resize limits.
 // Limits: this does not provide the OS frame's snapping, shadow or system menu.
 
 let TB_MARGIN: int = 6;          // resize grab zone, screen units
@@ -20,6 +21,9 @@ struct TitleBar {
     minB: Node* = nullptr; maxB: Node* = nullptr; closeB: Node* = nullptr;
     moving: bool = false;
     mobile: bool = false;
+    guardClose: bool = false;                 // true: the close button only sets closeAsked, so the app can ask "save changes?" first
+    closeAsked: bool = false;                 // set for the app to read and clear
+    minW: int = 400; minH: int = 300;   // smallest window an edge drag can make
     edges: int = 0;                           // edges being resized (TB_* bits), 0 = none
     grabX: int = 0; grabY: int = 0;           // move: cursor inside the window at press
     startX: int = 0; startY: int = 0; startW: int = 0; startH: int = 0;   // resize: window rect at press
@@ -111,8 +115,8 @@ struct TitleBar {
         if ((this.edges & TB_LEFT) != 0) w = this.startW - dx;
         if ((this.edges & TB_BOTTOM) != 0) h = this.startH + dy;
         if ((this.edges & TB_TOP) != 0) h = this.startH - dy;
-        if (w < TB_MIN_W) w = TB_MIN_W;
-        if (h < TB_MIN_H) h = TB_MIN_H;
+        if (w < this.minW) w = this.minW;
+        if (h < this.minH) h = this.minH;
         if ((this.edges & TB_LEFT) != 0) x = this.startX + this.startW - w;     // keep the right edge still
         if ((this.edges & TB_TOP) != 0) y = this.startY + this.startH - h;      // keep the bottom edge still
         if (x != this.win.posX() || y != this.win.posY()) this.win.setPos(x, y);
@@ -123,7 +127,7 @@ struct TitleBar {
         if (this.mobile) return;
         if (this.minB.pressed) this.win.minimize();
         if (this.maxB.pressed) this.toggleMax();
-        if (this.closeB.pressed) this.win.close();
+        if (this.closeB.pressed) { if (this.guardClose) this.closeAsked = true; else this.win.close(); }
 
         let cx: int = 0; let cy: int = 0;
         this.win.cursorScreen(&cx, &cy);

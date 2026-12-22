@@ -111,7 +111,6 @@ module Json = import "json";
 | Draw, build GUIs or terminal UIs | [`OMOGISCRIPT_UI_CANVAS_GUIDE.md`](docs/guide/OMOGISCRIPT_UI_CANVAS_GUIDE.md) |
 | Use interfaces and `can as` | [`OMOGISCRIPT_INTERFACES_AND_CAN_AS_GUIDE.md`](docs/guide/OMOGISCRIPT_INTERFACES_AND_CAN_AS_GUIDE.md) |
 | Build the engine from source | [`buildinstructions.md`](docs/compiler/buildinstructions.md) |
-| See known bugs and limits | [`OMOGISCRIPT_BUGS_AND_LIMITATIONS.md`](docs/OMOGISCRIPT_BUGS_AND_LIMITATIONS.md) |
 | See what is left to fix | [`OMOGISCRIPT_GAPS_AND_FIXES.md`](docs/internal/OMOGISCRIPT_GAPS_AND_FIXES.md) |
 | See what changed | [`CHANGELOG.md`](CHANGELOG.md) |
 
@@ -151,7 +150,7 @@ Honest list, so nothing surprises you:
 - **Packages:** no solver across packages, no registry beyond GitHub tags, `devDependencies` are read but not resolved.
 - **Platforms:** JIT needs host OS = target OS. The author's programs run on Windows, Linux (x86_64) and Android (arm64, one phone). Standard library modules those programs do not use may still be missing on Linux or Android. macOS and iOS are untested.
 
-Full lists: `OMOGISCRIPT_BUGS_AND_LIMITATIONS.md`, `OMOGISCRIPT_GAPS_AND_FIXES.md` and section 16 of the syntax guide.
+Full lists: `OMOGISCRIPT_GAPS_AND_FIXES.md` and section 16 of the syntax guide.
 
 ## Performance
 

@@ -1,7 +1,7 @@
 <!-- OMOGISCRIPT_SYNTAX_GUIDE.md -->
 # OmogiScript syntax guide (v0, compact; stable syntax, compiler in beta)
 
-Status (2026-12-19): stable syntax, compiler in beta; the `safe` feature is partly built (§18). History is in `CHANGELOG.md`; bugs with repros are in `OMOGISCRIPT_BUGS_AND_LIMITATIONS.md`.
+Status (2026-12-19): stable syntax, compiler in beta; the `safe` feature is partly built (§18). History is in `CHANGELOG.md`.
 
 Version: 0.0.1 (README, `Engine::VERSION` and the installer scripts agree as of 2026-12-13).
 
@@ -606,7 +606,7 @@ let w: u64 = asm { code: "mov $0, cr3"; out r: u64; };
 
 ## 16. Known bugs and gaps
 
-Open limits and defects (details in `OMOGISCRIPT_BUGS_AND_LIMITATIONS.md`):
+Open limits and defects:
 - Open safety-related defects (no BUG ids yet; tracked in `OMOGISCRIPT_SAFETY_CONTEXT.txt`): `.value` on an empty `T?` returns 0 silently [test, probes p28 p30 p31, S04g]; no escape check for pointers to locals (§4, S10, still true [test, probe p11]); constant UB folds silently outside `safe` (§4, S08, still true [test, probe p12]).
 - Interface diagnostics: follow-on errors after the first error (§7).
 - `import * from` inside a module does not re-export through the importing alias (§3) [author, 2026-12-20]. Workaround: `include` in the facade file. Engine files to look at: `ModuleAndImportStatements.cpp`, `ModuleResolver.cpp`, and the file that emits `Member '...' not found in module`.

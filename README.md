@@ -1,24 +1,33 @@
 # OmogiScript
 
-One language, one toolchain, from a script to bare metal.
+**OmogiScript is a systems language that runs like a script.** A web browser, a web server, an operating system, game console emulators and a circuit simulator are all written in it.
 
-OmogiScript is a systems language with a script-like workflow. The same source runs instantly through a JIT, builds native executables through LLVM, targets seven platforms, and goes all the way down to freestanding UEFI applications. It is already used to write real software: a web browser, an operating system, emulators, a code editor, and the tools that build and search it.
+One language and one toolchain, from a script to bare metal.
 
-- **Script-like:** `oms file.oms` runs through the JIT. No build system needed. `--watch` restarts on change.
-- **Native:** `oms file.oms --make -o out.exe` builds ahead of time through LLVM (`-O 0..3`). Targets: windows, linux, macos, android, ios, wasm, uefi.
-- **C and C++ interop:** import a header and call the library directly, including templates and overloaded functions. No binding code to write. (C++ exceptions and non-trivial classes are untested.)
-- **App UIs with CSS:** the standard UI library has its own CSS subset engine with flexbox, a limited grid and `@media` queries that re-apply on resize.
-- **Android from one command:** builds a signed APK, installs it and launches it. The emulator suite and the cerqts circuit simulator run on Android.
-- **Bare metal:** freestanding UEFI apps, inline `asm`, `interrupt`/`naked` functions, `packed`, `align`, `volatile`.
-- **Packages:** push, install and update libraries, with GitHub tags as the registry. In real use: cerqts builds on yaphe-engine and textkit-oms, and omscode on textkit-oms.
-- **One language for everything:** tools, tests, build steps and helper scripts are plain `.oms` files. No Python, PowerShell or Makefile layer.
-- **Fast:** in the author's December 2026 run of 14 benchmarks (i7-1165G7, Windows, best of 3), geomean slowdown versus C was 1.28x (AOT) and 1.26x (JIT), level with Rust (1.28x) and ahead of Go (1.44x), Java and .NET (1.61x) and Node (2.59x) on the same suite. Setup and caveats are in the [benchmarks](benchmarks/) and the syntax guide.
+![A web browser written in OmogiScript rendering godotengine.org, with its inspector open](docs/media/browser.png)
 
-The syntax is close to C++ and JavaScript, with C-like semantics: explicit types, pointers, manual memory with `defer`, `arena` and destructors, plus classes, interfaces, closures, generics, ranges and `match`.
+![cerqts, a circuit simulator written in OmogiScript, running a game console CPU](docs/media/cerqts.png)
 
-> **Status: 0.0.1 preview.** The syntax is frozen (new features and fixes only, no breaking changes). The compiler is in beta. The author's programs run on Windows, Linux and Android; macOS and iOS are untested. See [Known issues](#known-issues).
+<!-- GIF: a console level running in cerqts, zooming into its CPU chip -> docs/media/console.gif -->
+<!-- GIF: the emulator suite on an Android phone -> docs/media/android.gif -->
 
-## Hello world
+## Built with OmogiScript
+
+OmogiScript is proven by what is written in it.
+
+| Project | What it is | Where |
+|---|---|---|
+| **Web browser** | Own HTML parser, CSS engine, network loader and JavaScript engine, drawn through the standard UI library. Renders real pages such as the godotengine.org homepage. | `examples/graphics/osbrowser/` |
+| **Operating system** | A UEFI OS with a window manager and apps (terminal, text editor, file explorer, system monitor, settings, about). Boots in QEMU. | `examples/systems/mini_os/` |
+| **omsgrep** | A grep clone. Ships next to the engine and is used to search the standard library and source. | `examples/programs/omsgrep/` |
+| **Web server and site** | A pharmacy stock and sales site with user roles, served by the standard `HttpServer` module and stored in SQLite. | `examples/programs/pharmacy/` |
+| **Emulators** | Game Boy, Game Boy Color, Game Boy Advance, PS1 and N64 cores behind one front end. The whole suite runs on Android. | `examples/programs/gb/` |
+| **[cerqts](https://github.com/omogiscript/cerqts)** | A circuit simulator for building your own Arduinos, CPUs and computers: draw a circuit, write a sketch and run both together. Includes an ATmega328P (AVR) core, analog parts, logic parts, a sketch editor and serial monitor, and chips you design yourself that nest at any depth. Also runs on Android. Examples include an 8-bit computer built from logic parts and a small game console. | separate repository |
+| **[textkit-oms](https://github.com/omogiscript/textkit-oms)** | Text editing for OmogiScript apps: a drop-in editor widget plus headless `Editor`, `Doc`, `Term` and `Highlighter` pieces. Installed as a package (`oms pkg add textkit_oms github:omogiscript/textkit-oms`); used by cerqts and omscode. | separate repository |
+| **[omscode](https://github.com/omogiscript/omscode)** | A code editor built on textkit-oms: custom title bar, selection, clipboard, undo/redo, find and a built-in terminal. | separate repository |
+| **[yaphe-engine](https://github.com/omogiscript/yaphe-engine)** | A 2D and 3D rigid-body physics engine with wheels, differential-drive robots and distance sensors. Built first for cerqts. v0.0.1 draft, used by cerqts. | separate repository |
+
+## Try it
 
 ```
 module Console = import "standard/1/Console.oms";
@@ -33,30 +42,6 @@ function main() => int {
 oms hello.oms
 ```
 
-## What has been built with it
-
-OmogiScript is proven by what is written in it.
-
-| Project | What it is | Where |
-|---|---|---|
-| **Web browser** | Own HTML parser, CSS engine, network loader and JavaScript engine, drawn through the standard UI library. Renders real pages such as the godotengine.org homepage. | `examples/graphics/osbrowser/` |
-| **Operating system** | A UEFI OS with a window manager and apps (terminal, text editor, file explorer, system monitor, settings, about). Boots in QEMU. | `examples/systems/mini_os/` |
-| **omsgrep** | A grep clone. Ships next to the engine and is used to search the standard library and source. | `examples/programs/omsgrep/` |
-| **Emulators** | Game Boy, Game Boy Color, Game Boy Advance, PS1 and N64 cores behind one front end. The whole suite runs on Android. | `examples/programs/gb/` |
-| **[cerqts](https://github.com/omogiscript/cerqts)** | A circuit simulator for building your own Arduinos, CPUs and computers: draw a circuit, write a sketch and run both together. Includes an ATmega328P (AVR) core, analog parts, logic parts, a sketch editor and serial monitor, and chips you design yourself that nest at any depth. Also runs on Android. Examples include an 8-bit computer built from logic parts and a small game console. | separate repository |
-| **[textkit-oms](https://github.com/omogiscript/textkit-oms)** | Text editing for OmogiScript apps: a drop-in editor widget plus headless `Editor`, `Doc`, `Term` and `Highlighter` pieces. Installed as a package (`oms pkg add textkit_oms github:omogiscript/textkit-oms`); used by cerqts and omscode. | separate repository |
-| **[omscode](https://github.com/omogiscript/omscode)** | A code editor built on textkit-oms: custom title bar, selection, clipboard, undo/redo, find and a built-in terminal. | separate repository |
-| **[yaphe-engine](https://github.com/omogiscript/yaphe-engine)** | A 2D and 3D rigid-body physics engine with wheels, differential-drive robots and distance sensors. Built first for cerqts. v0.0.1 draft, used by cerqts. | separate repository |
-
-## What is written in OmogiScript, and what is not
-
-- **The compiler and engine** (`Osengine`, command `oms`) are C++ on LLVM.
-- **The standard library is OmogiScript.** Modules such as `Console`, `String`, `List`, `Map`, `Json`, `Http`, `HttpServer`, `Thread`, `Canvas`, `Ui`, `Gui` and `Fs` are `.oms` source files under `standard/1/`.
-- **Native libraries are used, not rewritten.** Where the library needs sqlite, libcurl, Vulkan, OpenGL, GLFW, OpenAL, OpenSSL, ffmpeg or similar, the wrapper is a header import (`extern "lib.h", "lib.dll" { }`) in a small `.oms` file under `standard/1/c/`. There are no hand-written C binding layers.
-- **The only C shims** are a few native helpers built per target (stb, miniaudio, glfw), listed in `deps.json`.
-- **Packages are plain OmogiScript source** fetched from GitHub tags. cerqts, textkit-oms, omscode and yaphe-engine contain no `extern` declarations at all: they are pure `.oms`, built on the standard library. (A package may bundle native headers and binaries under `native/`; none of these do.)
-- **Platform overlays:** per-platform files in `standard/1/platform/<name>/` replace the shared ones at build time (for example the Android window, input, audio and file code), all in OmogiScript.
-
 ## Install
 
 **Windows (x64).** Build the installer with `tools/installer/build-installer.ps1` (needs Inno Setup 6). Its "Add OmogiScript to PATH" option makes the `oms` command available in any terminal. A prebuilt download is planned with the v0.0.1 release.
@@ -67,11 +52,11 @@ Check it works with `oms --version`.
 
 **Android (arm64).** `oms --target android --run file.oms` builds a debug APK, installs it with adb and starts it; `oms --setup android` finds or installs the SDK and NDK pieces. The standard library has Android overlays for windows, input, threads, files, audio and OpenGL ES. 
 
-Reported working by the author: the whole emulator suite, touch, rotation, the on-screen keyboard, storage, audio, threads, and 2D and 3D graphics. So far only arm64 on a single device has been tried.
+Working on Android: the whole emulator suite, touch, rotation, the on-screen keyboard, storage, audio, threads, and 2D and 3D graphics. So far only arm64 on a single device has been tried.
 
  Details: [syntax guide, section 2](docs/guide/OMOGISCRIPT_SYNTAX_GUIDE.md).
 
-**Linux and macOS.** The engine builds on x86_64 Linux with LLVM 23 ([build steps](docs/guide/BUILD_LINUX.md)). The author reports that all their programs, including the emulators, run on Linux. Not every standard library module is necessarily covered. macOS and iOS are untested.
+**Linux and macOS.** The engine builds on x86_64 Linux with LLVM 23 ([build steps](docs/guide/BUILD_LINUX.md)). The browser, emulators and other programs built so far run on Linux. Not every standard library module is necessarily covered. macOS and iOS are untested.
 
 ## Quick tour
 
@@ -100,6 +85,33 @@ oms i github:alice/json
 module Json = import "json";
 ```
 
+## Why OmogiScript
+
+- **Script-like:** `oms file.oms` runs through the JIT. No build system needed. `--watch` restarts on change.
+- **Native:** `oms file.oms --make -o out.exe` builds ahead of time through LLVM (`-O 0..3`). Targets: windows, linux, macos, android, ios, wasm, uefi.
+- **C and C++ interop:** import a header and call the library directly, including templates and overloaded functions. No binding code to write. (C++ exceptions and non-trivial classes are untested.)
+- **App UIs with CSS:** the standard UI library has its own CSS subset engine with flexbox, a limited grid and `@media` queries that re-apply on resize.
+- **Android from one command:** builds a signed APK, installs it and launches it. The emulator suite and the cerqts circuit simulator run on Android.
+- **Bare metal:** freestanding UEFI apps, inline `asm`, `interrupt`/`naked` functions, `packed`, `align`, `volatile`.
+- **Packages:** push, install and update libraries, with GitHub tags as the registry. In real use: cerqts builds on yaphe-engine and textkit-oms, and omscode on textkit-oms.
+- **One language for everything:** tools, tests, build steps and helper scripts are plain `.oms` files. No Python, PowerShell or Makefile layer.
+
+The syntax is close to C++ and JavaScript, with C-like semantics: explicit types, pointers, manual memory with `defer`, `arena` and destructors, plus classes, interfaces, closures, generics, ranges and `match`.
+
+## Performance
+
+**Fast:** in a December 2026 run of 14 benchmarks (i7-1165G7, Windows, best of 3), geomean slowdown versus C was 1.28x (AOT) and 1.26x (JIT), level with Rust (1.28x) and ahead of Go (1.44x), Java and .NET (1.61x) and Node (2.59x) on the same suite. Setup and caveats are in the [benchmarks](benchmarks/) and the syntax guide.
+
+The benchmark suite is in [`benchmarks/`](benchmarks/): 14 benchmarks (fib, sieve, nbody, spectral, fannkuch, trees, mandelbrot, matmul, collatz, sort, hash, queens, editdist, crc32) in one OmogiScript program, `bench.oms`, taking the benchmark and size as arguments. Every run checks its own answer and prints PASS, FAIL or N/A. `benchmarks/run_bench.ps1` runs OmogiScript (JIT and AOT) against a C reference built with gcc or clang at `-O3 -march=native`, and against whichever of Python, JavaScript, Go, Rust, C# and Java are installed; each language's output must match C.
+
+Results depend on the machine, OS and compiler versions. A December 2026 run (i7-1165G7, Windows) is quoted above and tabulated in [`benchmarks/BENCHMARKS.md`](benchmarks/BENCHMARKS.md); run the suite on your own machine to compare. OmogiScript is slower than C on call-heavy recursion (`fib`, about 3.3x AOT), allocation-heavy `trees` (about 3.2x) and `collatz` (about 2.2x), and faster than C on some benchmarks such as `matmul` and `fannkuch`.
+
+## Editor support
+
+A VS Code extension provides a language server, formatter and debugger (hover, completion, go to definition, rename, outline). See section 17 of the syntax guide for installation.
+
+Safety help is there when you want it: the extension shows safety hints by default (you can turn them off) and has a safety check action that runs `--safety-check`, and `safe` regions add stricter compile-time checks to the code you choose. These checks are partial, there are no runtime checks yet, and none of it guarantees memory safety.
+
 ## Documentation
 
 **Start with the [syntax guide](docs/guide/OMOGISCRIPT_SYNTAX_GUIDE.md).** It is the complete reference for the language, the toolchain, FFI, bare metal, packages and editor tooling, and it is written so an AI assistant can follow it too.
@@ -126,17 +138,22 @@ omsgrep -rn "Vec2" standard/1
 
 Give your assistant `OMOGISCRIPT_SYNTAX_GUIDE.md` and tell it to write complete, runnable `.oms` files. It should ask you for `--doc-show` output instead of guessing a module's API. To give it the full picture, also point it at this README (for the project list and what is native versus OmogiScript) and at the `src/mod.oms` of any package you use.
 
-## Editor support
-
-A VS Code extension provides a language server, formatter and debugger (hover, completion, go to definition, rename, outline). See section 17 of the syntax guide for installation.
-
-Safety help is there when you want it: the extension shows safety hints by default (you can turn them off) and has a safety check action that runs `--safety-check`, and `safe` regions add stricter compile-time checks to the code you choose. These checks are partial, there are no runtime checks yet, and none of it guarantees memory safety.
-
 ## Examples
 
 Runnable examples are in [`examples/`](examples/): programs (browser, omsgrep, emulators), systems (the UEFI OS), and a 14-benchmark suite in `benchmarks/`.
 
-## Known issues
+## What is written in OmogiScript, and what is not
+
+- **The compiler and engine** (`Osengine`, command `oms`) are C++ on LLVM.
+- **The standard library is OmogiScript.** Modules such as `Console`, `String`, `List`, `Map`, `Json`, `Http`, `HttpServer`, `Thread`, `Canvas`, `Ui`, `Gui` and `Fs` are `.oms` source files under `standard/1/`.
+- **Native libraries are used, not rewritten.** Where the library needs sqlite, libcurl, Vulkan, OpenGL, GLFW, OpenAL, OpenSSL, ffmpeg or similar, the wrapper is a header import (`extern "lib.h", "lib.dll" { }`) in a small `.oms` file under `standard/1/c/`. There are no hand-written C binding layers.
+- **The only C shims** are a few native helpers built per target (stb, miniaudio, glfw), listed in `deps.json`.
+- **Packages are plain OmogiScript source** fetched from GitHub tags. cerqts, textkit-oms, omscode and yaphe-engine contain no `extern` declarations at all: they are pure `.oms`, built on the standard library. (A package may bundle native headers and binaries under `native/`; none of these do.)
+- **Platform overlays:** per-platform files in `standard/1/platform/<name>/` replace the shared ones at build time (for example the Android window, input, audio and file code), all in OmogiScript.
+
+## Status and known issues
+
+> **Status: 0.0.1 preview.** The syntax is frozen and the compiler is in beta. Runs on Windows, Linux and Android; macOS and iOS are untested. Memory is managed manually and safety checks are partial. See [Status and known issues](#status-and-known-issues).
 
 Honest list, so nothing surprises you:
 
@@ -148,15 +165,9 @@ Honest list, so nothing surprises you:
 - **Ownership gaps:** `List<T>.free()` does not destroy its elements: call `destroyAll()` first to run their destructors (the element type needs a copy constructor). Overwriting a struct that owns a `List` frees the old buffer (100000 overwrites of a 4 KB list stayed at about 5 MB). Copying a list, or a struct that holds one, gives an independent buffer, and passing a struct with a destructor by value is a compile error unless it has a copy constructor.
 - **Not built yet:** generics, overloads, classes and interfaces (with inheritance) all work. What is missing is narrower: generic interfaces, interface default bodies and statics, generic bounds (`T can I`), converting a child interface pointer to its parent, `trait` (use `interface`), smart pointer library types, and untyped lambda parameters.
 - **Packages:** no solver across packages, no registry beyond GitHub tags, `devDependencies` are read but not resolved.
-- **Platforms:** JIT needs host OS = target OS. The author's programs run on Windows, Linux (x86_64) and Android (arm64, one phone). Standard library modules those programs do not use may still be missing on Linux or Android. macOS and iOS are untested.
+- **Platforms:** JIT needs host OS = target OS. Programs built so far run on Windows, Linux (x86_64) and Android (arm64, one phone). Standard library modules those programs do not use may still be missing on Linux or Android. macOS and iOS are untested.
 
 Full lists: `OMOGISCRIPT_GAPS_AND_FIXES.md` and section 16 of the syntax guide.
-
-## Performance
-
-The benchmark suite is in [`benchmarks/`](benchmarks/): 14 benchmarks (fib, sieve, nbody, spectral, fannkuch, trees, mandelbrot, matmul, collatz, sort, hash, queens, editdist, crc32) in one OmogiScript program, `bench.oms`, taking the benchmark and size as arguments. Every run checks its own answer and prints PASS, FAIL or N/A. `benchmarks/run_bench.ps1` runs OmogiScript (JIT and AOT) against a C reference built with gcc or clang at `-O3 -march=native`, and against whichever of Python, JavaScript, Go, Rust, C# and Java are installed; each language's output must match C.
-
-Results depend on the machine, OS and compiler versions. The author's December 2026 run (i7-1165G7, Windows) is quoted above and tabulated in [`benchmarks/BENCHMARKS.md`](benchmarks/BENCHMARKS.md); run the suite on your own machine to compare. OmogiScript is slower than C on call-heavy recursion (`fib`, about 3.3x AOT), allocation-heavy `trees` (about 3.2x) and `collatz` (about 2.2x), and faster than C on some benchmarks such as `matmul` and `fannkuch`.
 
 ## Contributing
 

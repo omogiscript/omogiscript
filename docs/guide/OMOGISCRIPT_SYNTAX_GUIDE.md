@@ -58,7 +58,7 @@ Compiler in beta; the gaps in §16 are open. The author's programs run on Window
 - Know the ecosystem (§20). Libraries and apps for text editing, physics, circuits, browsers and emulators already exist in OmogiScript. Before writing one from scratch, check §20 and ask the user for the package's `src/mod.oms` via `--doc-show` instead of guessing. Do not assume the standard library or these packages are C shims: they are OmogiScript source (§12, §20).
 - Closures: a nested function may use enclosing locals, and `closure(T) => R` is the callable type that carries them (§6) [test]. They capture by reference and cannot escape the creating function.
 
-**Tags**: `[test]` verified by a probe or demo run · `[author]` stated by the language author · `[parser]` read from parser source, not run · `[old-doc]` from the older FFI document, not re-verified · `[draft]` spelling sketched with the author, not final and not built · `[bug]` probe-confirmed compiler defect or silent footgun. Behaviour described as untested or not documented has not been checked yet.
+**Tags**: `[test]` verified by a probe or program run · `[author]` stated by the language author · `[parser]` read from parser source, not run · `[old-doc]` from the older FFI document, not re-verified · `[draft]` spelling sketched with the author, not final and not built · `[bug]` probe-confirmed compiler defect or silent footgun. Behaviour described as untested or not documented has not been checked yet.
 
 `[test]` means the behaviour was run and observed. If a claim is `[test]`, trust it over any doubt you have (on a build with patches 1-23).
 

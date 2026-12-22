@@ -71,6 +71,8 @@ struct Window {
     curVResize: void* = nullptr; curCross: void* = nullptr;
     wheelAccX: double = 0.0;         // horizontal wheel / touchpad notches (+ = content moves left)
     wheelAcc: double = 0.0;          // scroll-wheel notches since the last takeWheel() (+ = wheel rolled away from you = scroll up)
+    chars: char[32];                 // characters typed since the last takeChars()
+    nchars: int = 0;
 
 
     // opengl: true = GL 3.3 core context; false = no API (use for Vulkan)
@@ -182,6 +184,31 @@ struct Window {
         G.glfwSetCursor(this.h, c);
     }
 
+    // ---- typed text ----
+    // The OS applies the keyboard layout, Shift, AltGr and auto-repeat. Only ASCII 32..126 is kept:
+    // the font atlas and the text box cannot handle anything else yet.
+    addChar(cp: u32) => void {
+        if (cp >= 32 && cp <= 126 && this.nchars < 30) {
+            this.chars[this.nchars] = cp as char;
+            this.nchars = this.nchars + 1;
+        }
+    }
+    // copies the pending characters to out (room for 31), NUL-terminates, clears; returns how many
+    takeChars(out: char*) => int {
+        let n: int = this.nchars;
+        for (let i: int = 0; i < n; i = i + 1) { out[i] = this.chars[i]; }
+        out[n] = 0 as char;
+        this.nchars = 0;
+        return n;
+    }
+    // Registers the GLFW character callback for this window. Call after open().
+    hookChar() => void {
+        if (this.h == nullptr) return;
+        this.nchars = 0;
+        G.glfwSetWindowUserPointer(this.h, this as void*);
+        G.glfwSetCharCallback(this.h, onCharCb as void*);
+    }
+
     // ---- scroll wheel ----
     // GLFW has no polling call for the wheel, only glfwSetScrollCallback, so the wheel needs one callback that
     // calls addWheel(). takeWheel() hands the sum back and resets it (Win.pollInput calls it once per frame).
@@ -205,4 +232,12 @@ function onScrollCb(w: void*, dx: double, dy: double) => void {
     let win: Window* = g_wheelWin as Window*;
     win.addWheel(dy);
     win.addWheelX(dx);
+}
+
+// GLFW character callback: each window finds itself through its user pointer.
+function onCharCb(w: void*, cp: u32) => void {
+    let p: void* = G.glfwGetWindowUserPointer(w);
+    if (p == nullptr) return;
+    let win: Window* = p as Window*;
+    win.addChar(cp);
 }

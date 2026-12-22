@@ -29,6 +29,9 @@ extern "dependencies/glfw/glfw-3.4/bin/lib-mingw-w64/glfw3.dll", "libglfw.so.3" 
     fn glfwSetWindowRefreshCallback(w: void*, cb: void*) => void;      // cb: function(w: void*) => void
     fn glfwSetFramebufferSizeCallback(w: void*, cb: void*) => void;   // cb: function(w: void*, width: int, height: int) => void
     fn glfwSetScrollCallback(w: void*, cb: void*) => void;  // cb: function(w: void*, dx: double, dy: double) => void, passed as `fn as void*`
+    fn glfwSetCharCallback(w: void*, cb: void*) => void;    // cb: function(w: void*, codepoint: u32) => void
+    fn glfwSetWindowUserPointer(w: void*, p: void*) => void;
+    fn glfwGetWindowUserPointer(w: void*) => void*;
     fn glfwVulkanSupported() => int;
     fn glfwGetRequiredInstanceExtensions(n: u32*) => char**;
     fn glfwCreateWindowSurface(inst: void*, w: void*, alloc: void*, surf: u64*) => int;

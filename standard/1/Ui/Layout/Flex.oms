@@ -53,12 +53,12 @@
         let base: float = 0.0; let have: bool = false;
         c.flexMeasured = false;
         if (cs.basis.u == LU_PX) { base = cs.basis.v; have = true; if (cs.boxSizing == 0) base = base + padM; }
-        else if (cs.basis.u == LU_PCT && defMain) { base = cs.basis.v * mainAvail / 100.0; have = true; }
+        else if (cs.basis.u == LU_PCT && defMain) { base = cs.basis.v * mainAvail / 100.0 + cs.basis.off; have = true; }
         if (!have) {
             let ml: Len* = &cs.height;
             if (rowDir) ml = &cs.width;
             if (ml.u == LU_PX) { base = ml.v; if (cs.boxSizing == 0) base = base + padM; have = true; }
-            else if (ml.u == LU_PCT && rowDir) { base = ml.v * cw / 100.0; have = true; }
+            else if (ml.u == LU_PCT && rowDir) { base = ml.v * cw / 100.0 + ml.off; have = true; }
         }
         if (!have) {
             if (rowDir) { base = this.prefW(c) + hp; }

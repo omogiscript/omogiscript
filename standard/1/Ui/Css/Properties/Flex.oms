@@ -31,7 +31,7 @@ function applyPropFlex(st: Style*, name: char*, v: char*, ctx: CssCtx*, isFs: bo
     }
     else if (strEq(name, "flex-grow")) { st.grow = parseFloatStr(v, 0.0); }
     else if (strEq(name, "flex-shrink")) { st.shrink = parseFloatStr(v, 1.0); }
-    else if (strEq(name, "flex-basis")) { if (parseLen(v, ctx, &l)) { st.basis.u = l.u; st.basis.v = l.v; } else res = AP_INVALID; }
+    else if (strEq(name, "flex-basis")) { if (parseLen(v, ctx, &l)) { st.basis.u = l.u; st.basis.v = l.v; st.basis.off = l.off; } else res = AP_INVALID; }
     else if (strEq(name, "flex")) {
         if (strEqI(v, "none")) { st.grow = 0.0; st.shrink = 0.0; lenSet(&st.basis, LU_AUTO, 0.0); }
         else if (strEqI(v, "auto")) { st.grow = 1.0; st.shrink = 1.0; lenSet(&st.basis, LU_AUTO, 0.0); }
@@ -45,7 +45,7 @@ function applyPropFlex(st: Style*, name: char*, v: char*, ctx: CssCtx*, isFs: bo
                 if (t.ok && t.atEnd()) {
                     if (nums == 0) st.grow = x; else st.shrink = x;
                     nums = nums + 1;
-                } else if (parseLen(buf, ctx, &l)) { st.basis.u = l.u; st.basis.v = l.v; basisSet = true; }
+                } else if (parseLen(buf, ctx, &l)) { st.basis.u = l.u; st.basis.v = l.v; st.basis.off = l.off; basisSet = true; }
                 else res = AP_INVALID;
             }
             CMem.free(buf as void*);

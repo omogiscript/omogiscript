@@ -33,6 +33,15 @@ function matchCompound(n: Node*, c: Compound*) => bool {
         if ((c.pseudo & PSE_ROOT) != 0 && n.parent != nullptr && !strEq(n.tag, "html")) ok = false;
         if (ok && (c.pseudo & PSE_EXT_MASK) != 0) ok = matchPseudoExt(n, c.pseudo);
     }
+    if (ok && c.nth) {
+        let idx: int = 1; let s: Node* = n.prevEl();
+        while (s != nullptr) { idx = idx + 1; s = s.prevEl(); }
+        let d: int = idx - c.nthB;
+        if (c.nthA == 0) { if (d != 0) ok = false; }
+        else if (d % c.nthA != 0 || d / c.nthA < 0) ok = false;
+    }
+    let g: Compound* = c.neg;
+    while (ok && g != nullptr) { if (matchCompound(n, g)) ok = false; g = g.negNext; }
     return ok;
 }
 

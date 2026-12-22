@@ -46,7 +46,7 @@ function varAddCustom(decls: Attr*, l: AttrList*) => void {
 function varCollect(n: Node*, sheet: Sheet*, l: AttrList*) => void {
     let r: Rule* = sheet.head;
     while (r != nullptr) {
-        if (declsHaveCustom(r.decls) && matchChain(n, r.sel)) varAddCustom(r.decls, l);
+        if (r.on && declsHaveCustom(r.decls) && matchChain(n, r.sel)) varAddCustom(r.decls, l);
         r = r.next;
     }
     if (n.inlineCss != nullptr && containsStr(n.inlineCss, "--")) {

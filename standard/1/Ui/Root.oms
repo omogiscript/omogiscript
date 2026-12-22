@@ -42,7 +42,7 @@ struct Ui {
         this.base.reset();
         this.base.color = this.themeFg;
         this.base.fontPx = this.m.cellH;
-        this.sheet.head = nullptr; this.sheet.seq = 0; this.sheet.usesPseudo = false;
+        this.sheet.head = nullptr; this.sheet.seq = 0; this.sheet.usesPseudo = false; this.sheet.conds = nullptr;
         this.rootNode = createByTag("html");
         this.overlayWasOpen = false;
         this.dlgCount = 0; this.shownModal = nullptr;
@@ -83,7 +83,7 @@ struct Ui {
     // turn declaration recording on/off and restyle so every node's styleNotes are rebuilt
     setRecordStyles(on: bool) => void { this.recordStyles = on; this.rootNode.markStyle(); }
     addCss(css: char*) => void {
-        // media queries are evaluated at parse time: hand the sheet parser the real viewport and the dark scheme explicitly
+        // initial @media state; frame() re-checks it whenever the window size changes
         let mw: float = 1280.0; let mh: float = 800.0;
         if (this.backend == BK_GUI && this.win != nullptr) { mw = this.win.width() as float; mh = this.win.height() as float; }
         cssSetMedia(mw, mh, true);
@@ -223,6 +223,10 @@ struct Ui {
 
         if (root.dirtyStyle || root.subStyle) {
             cssSetRecord(this.recordStyles);
+            let mediaW: float = 1280.0; let mediaH: float = 800.0;
+            if (this.backend == BK_GUI) { mediaW = w; mediaH = h; }
+            cssSetMedia(mediaW, mediaH, true);
+            sheetUpdateMedia(&this.sheet);
             cascadeNode(root, &this.base, &this.sheet, &this.ctx, false);
             if ((root.st.bg & 0xFF) == 0) root.st.bg = this.themeBg;
             root.st.display = DP_BLOCK;

@@ -76,6 +76,7 @@ struct Win {
         CMem.memset(this.keyNext as void*, 0, (KEY_COUNT * 8) as u64);
         this.lastClickT = 0.0 - 1.0; this.dblClick = false;
         this.win.hookWheel();
+        this.win.hookChar();
         this.typed = CMem.malloc(32) as char*;
         this.typed[0] = 0 as char;
         this.isOpen = true;
@@ -153,7 +154,7 @@ struct Win {
     altDown() => bool { return this.keyNow[GK_LALT] != 0 || this.keyNow[GK_RALT] != 0; }
     // True on the frame the left button went down for the second time within DBLCLICK_TIME.
     doubleClicked() => bool { return this.dblClick; }
-    // Characters typed this frame, NUL-terminated (ASCII only; poll-based, no callback).
+    // Characters typed this frame, NUL-terminated (ASCII only; from the GLFW character callback).
     typedText() => char* { return this.typed; }
     // Mouse cursor shape (W.CURSOR_ARROW / IBEAM / HAND / ...). Cheap to call every frame: only a change reaches GLFW.
     setCursor(kind: int) => void {
@@ -184,18 +185,8 @@ struct Win {
             } else { this.keyNow[k] = 0 as u8; }
             k = k + 1;
         }
-        // printable keys (with auto-repeat); Ctrl/Alt chords are shortcuts, not text
-        let shift: bool = this.shiftDown();
-        let chord: bool = this.ctrlDown() || this.altDown();
-        k = 32;
-        while (k <= 96) {
-            if (!chord && this.keyEv[k] != 0 && this.ntyped < 30) {
-                let c: int = keyToChar(k, shift);
-                if (c != 0) { this.typed[this.ntyped] = c as char; this.ntyped = this.ntyped + 1; }
-            }
-            k = k + 1;
-        }
-        this.typed[this.ntyped] = 0 as char;
+        // text comes from the OS through the character callback, so it follows the keyboard layout
+        this.ntyped = this.win.takeChars(this.typed);
 
         this.lprev = this.ldown; this.rprev = this.rdown;
         this.ldown = this.win.mouseDown(W.MOUSE_LEFT);
@@ -209,6 +200,15 @@ struct Win {
         if (wh > 0) sy = (this.fbH as float) / (wh as float);
         this.mx = (cx as float) * sx;
         this.my = (cy as float) * sy;
+
+        // Covered by another window, or cursor outside: park the mouse so nothing hovers or scrolls.
+        // A button already held keeps the real position, so drags still work outside the window.
+        let over: bool = G.glfwGetWindowAttrib(this.win.h, 0x0002000B) != 0;   // GLFW_HOVERED
+        if (!over && !this.lprev && !this.rprev) {
+            this.mx = 0.0 - 10000.0; this.my = 0.0 - 10000.0;
+            this.ldown = false; this.rdown = false;
+            this.wheel = 0.0; this.wheelH = 0.0;
+        }
 
         // double click: two presses within DBLCLICK_TIME and a few pixels of each other
         this.dblClick = false;

@@ -50,11 +50,16 @@ function applyPropText(st: Style*, name: char*, v: char*, ctx: CssCtx*, isFs: bo
             if (lx.ok && lx.atEnd()) { st.lineH = m * st.fontPx; }                   // unitless: multiple of the font size
             else if (parseLen(v, ctx, &l)) {
                 if (l.u == LU_PX) st.lineH = l.v;
-                else if (l.u == LU_PCT) st.lineH = st.fontPx * l.v / 100.0;
+                else if (l.u == LU_PCT) st.lineH = st.fontPx * l.v / 100.0 + l.off;
                 else res = AP_INVALID;
             }
             else res = AP_INVALID;
         }
+    }
+    else if (strEq(name, "text-overflow")) {
+        if (strEqI(v, "ellipsis")) st.ellipsis = true;
+        else if (strEqI(v, "clip")) st.ellipsis = false;
+        else res = AP_UNSUPPORTED;
     }
     else if (strEq(name, "white-space")) {
         if (strEqI(v, "normal")) st.whiteSpace = WS_NORMAL;

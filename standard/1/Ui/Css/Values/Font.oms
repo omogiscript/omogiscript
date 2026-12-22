@@ -18,7 +18,7 @@ function parseFontSize(v: char*, ctx: CssCtx*, out: FsRes*) => void {
     else if (strEqI(v, "larger")) { px = ctx.curPx * 1.2; have = true; }
     else if (parseLen(v, ctx, &l)) {
         if (l.u == LU_PX) { px = l.v; have = true; }
-        else if (l.u == LU_PCT) { px = ctx.curPx * l.v / 100.0; have = true; }
+        else if (l.u == LU_PCT) { px = ctx.curPx * l.v / 100.0 + l.off; have = true; }
     }
     out.ok = have && px > 0.0;
     out.px = px;
@@ -86,7 +86,7 @@ function applyFontShorthand(st: Style*, v: char*, ctx: CssCtx*, pass: int) => in
             if (lx2.ok && lx2.atEnd()) st.lineH = m * st.fontPx;
             else if (parseLen(lhTok, ctx, &ll)) {
                 if (ll.u == LU_PX) st.lineH = ll.v;
-                else if (ll.u == LU_PCT) st.lineH = st.fontPx * ll.v / 100.0;
+                else if (ll.u == LU_PCT) st.lineH = st.fontPx * ll.v / 100.0 + ll.off;
             }
         }
     }

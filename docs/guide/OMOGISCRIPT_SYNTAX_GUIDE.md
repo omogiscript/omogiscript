@@ -25,7 +25,7 @@ What it gives you:
 - **Speed** [author; Dec 2026 run, i7-1165G7, Windows, 14 benchmarks, best of 3, whole-process wall time, gcc -O3 -march=native baseline]: geomean slowdown vs C is 1.28x (AOT) and 1.26x (JIT run); Rust is 1.28x, Go 1.44x, Java 1.61x, .NET 1.61x, Node 2.59x in the same run. Every benchmark printed PASS and the other languages' output matched C. Treat OmogiScript as comparable to Rust on this suite, not faster. Faster than Rust on sieve and nbody (AOT); faster than C on fannkuch, matmul, sort and editdist (gcc is unusually slow on editdist, so check against clang before quoting it); level with C on crc32 and hash. Slower than C: `fib` (call-heavy recursion) 3.3x AOT and 4.7x JIT (Rust 1.7x), `trees` 3.2x (Rust 3.3x; Java's GC is faster than C), `collatz` 2.2x (Rust 1.1x), `sieve` 1.7-1.8x. The run used 3 repetitions, below the 5 that `benchmarks/BENCHMARKS.md` asks for, and the OS version, gcc version and commit were not recorded. Harness: `benchmarks/`, run `run_bench.ps1` (§12). Do not quote these figures without the setup.
 - Syntax is close to C++ and JavaScript, with C-like semantics: explicit types, pointers, manual memory with `defer`, `arena` and destructors.
 
-Compiler in beta; the gaps in §16 are open. Windows is the primary tested platform; `Console`, `Core`, `Thread` and `Canvas` are also tested on Linux and Android [author, 2026-12-19]. The rest of the standard library is not (§16).
+Compiler in beta; the gaps in §16 are open. The author's programs run on Windows, Linux and Android [author, 2026-12-22]; macOS and iOS are untested. Modules those programs do not use may still be missing outside Windows (§16).
 
 ## Start here
 
@@ -611,7 +611,7 @@ Open limits and defects (details in `OMOGISCRIPT_BUGS_AND_LIMITATIONS.md`):
 - Interface diagnostics: follow-on errors after the first error (§7).
 - `import * from` inside a module does not re-export through the importing alias (§3) [author, 2026-12-20]. Workaround: `include` in the facade file. Engine files to look at: `ModuleAndImportStatements.cpp`, `ModuleResolver.cpp`, and the file that emits `Member '...' not found in module`.
 - Member access inside call arguments, e.g. `this.swTri(d.tex, this.idx.data[o], ...)` with `idx: L.List<u32>`, gave `runtime error: Failed to evaluate member access container expression` [author, Canvas/Pen2D, 2026-12-20]. Workaround: read the value into a local first and pass the local. Cause not isolated (member access in arguments vs a `u32` index); probe not run.
-- Linux and Android [author, 2026-12-19]: `Console`, `Core`, `Thread` and `Canvas` work and are tested on both. Time, OS, Net, dialogs and most native-library wrappers are still Windows-only [author, release handoff 2026-12-13, not re-checked] until Linux bindings are added under `platform/linux/`.
+- Linux and Android [author, 2026-12-22]: all of the author's programs, including the emulators, run on both (Android: arm64, one device). Standard library modules they do not use are not confirmed. macOS and iOS are untested.
 
 **In progress [author]** (these are being worked on; use the workaround meanwhile, and do not report them as new bugs):
 - Templates: a template stored with `let` or returned is a heap block of exact size (never freed; §4). One used inline still lives in one of 8 rotating 512-byte buffers (longer text is cut off, and the result is overwritten after a few more templates) [test, probe p19; `probes/tpl01_inline_template.oms` 5 of 5 pass, 2026-12-19: the 9th inline template overwrites the 1st, and a 600-character inline template comes back as 511]. Workaround: print it at once, store it with `let`, or copy it into a `Str.String`. Planned: a stored template becomes an owned `String`.
@@ -700,7 +700,7 @@ Valid constant and variable indexes in `safe` produce no error [test, s13]. `CMe
 
 **Planned, not decided or built** (details in the context file): abort protocol for failed checks (flush stdout, message, nonzero exit); runtime bounds/null/divide/shift checks; a library `Slice<T>` with checked indexing; audit mode `--safe-audit` that treats all code as `safe`, logs would-be errors and would-be runtime-check sites as warnings, and changes no code generation.
 
-## 19. Packages (`oms pkg`) [author; not yet tested end to end]
+## 19. Packages (`oms pkg`) [author; push, install and update tested end to end]
 
 GitHub tags are the registry. A package is a repository with `src/mod.oms`, the file other programs import. Shortcuts: `oms pckg` = `oms pkg`; `oms i` / `oms install` installs; `oms i github:user/repo[@tag]` adds a dependency using the repo name as its alias.
 
@@ -760,7 +760,7 @@ Everything below is OmogiScript source (`.oms`). The compiler is C++ on LLVM; th
 | Web browser | `examples/graphics/osbrowser/` | Own HTML parser, CSS engine, loader and JS engine on the standard `Ui` library. |
 | UEFI operating system | `examples/systems/mini_os/` | Window manager and apps: terminal, text editor, file explorer, system monitor, settings, about. Boots in QEMU (§14). |
 | omsgrep | `examples/programs/omsgrep/` | Grep clone, ships next to the engine (§13). |
-| Emulators | `examples/programs/gb/` | Game Boy, Game Boy Color (`gb.oms`), Game Boy Advance (`gba.oms`), PS1 (`ps1.oms`), N64 (`n64.oms`); front end `emu.oms`. The Game Boy front end starts on Android. |
+| Emulators | `examples/programs/gb/` | Game Boy, Game Boy Color (`gb.oms`), Game Boy Advance (`gba.oms`), PS1 (`ps1.oms`), N64 (`n64.oms`); front end `emu.oms`. The whole emulator suite runs on Android [author, 2026-12-22]. |
 | Benchmarks | `benchmarks/` | 14 benchmarks: fib, sieve, nbody, spectral, fannkuch, trees, mandelbrot, matmul, collatz, sort, hash, queens, editdist, crc32 (§0, §12). |
 
 **Packages and apps in their own repositories**
@@ -770,7 +770,7 @@ Everything below is OmogiScript source (`.oms`). The compiler is C++ on LLVM; th
 | `omogiscript/textkit-oms` | Text editing: a drop-in `EditorView` widget plus headless `Editor`, `Doc`, `Term` and `Highlighter`. ASCII only for now; imports `Canvas`, so it needs a platform Canvas supports. | `oms pkg add textkit_oms github:omogiscript/textkit-oms`, then `module TK = import "textkit_oms";` |
 | `omogiscript/omscode` | Code editor on textkit-oms: custom title bar, selection, clipboard, undo/redo, find, built-in terminal. | Run `src/main.oms [file.oms]`. |
 | `omogiscript/cerqts` | Circuit simulator for building your own Arduinos, CPUs and computers: ATmega328P (AVR) core, analog and logic parts, sketch build and serial monitor, user-made chips nested at any depth. Uses textkit-oms for its code editor. Also runs on Android (sketch building is not available there). | Run `src/main.oms` from the repository root. Sketch builds need `arduino-cli`. |
-| `omogiscript/yaphe-engine` | 2D and 3D rigid-body physics: circle and box collision, solver, wheels, differential-drive robots, distance sensors, SI units, generation-checked `Handle`s. v0.0.1 draft, not yet compiled. First customer: cerqts. | Package with `src/mod.oms`; examples `car2d.oms`, `fall3d.oms`. |
+| `omogiscript/yaphe-engine` | 2D and 3D rigid-body physics: circle and box collision, solver, wheels, differential-drive robots, distance sensors, SI units, generation-checked `Handle`s. v0.0.1 draft, used by cerqts. First customer: cerqts. | Package with `src/mod.oms`; examples `car2d.oms`, `fall3d.oms`. |
 
 **Rules for an AI** [author]
 - These are real, working references for idiomatic OmogiScript (large `include` trees, structs with many methods, packages). Ask the user for a file from them rather than inventing patterns.

@@ -1,7 +1,7 @@
 // standard/1/Ui/Css/Values/Length.oms
 // Lengths, border widths, 1-4 value shorthands.
 
-function copyLen(dst: Len*, src: Len*) => void { dst.u = src.u; dst.v = src.v; }
+function copyLen(dst: Len*, src: Len*) => void { dst.u = src.u; dst.v = src.v; dst.off = src.off; }
 
 // ---- lengths ----
 // px/em/rem/%/vw/vh/pt/in/cm/mm/auto/none/bare 0 -> Len in layout units (percent stays percent)
@@ -70,10 +70,10 @@ function side4(v: char*, ctx: CssCtx*, t: Len*, r: Len*, b: Len*, l: Len*) => bo
         if (n == 1) { bb = a; c = a; d = a; }
         else if (n == 2) { c = a; d = bb; }
         else if (n == 3) { d = bb; }
-        t.u = a.u; t.v = a.v;
-        r.u = bb.u; r.v = bb.v;
-        b.u = c.u; b.v = c.v;
-        l.u = d.u; l.v = d.v;
+        t.u = a.u; t.v = a.v; t.off = a.off;
+        r.u = bb.u; r.v = bb.v; r.off = bb.off;
+        b.u = c.u; b.v = c.v; b.off = c.off;
+        l.u = d.u; l.v = d.v; l.off = d.off;
     }
     return good && n > 0;
 }

@@ -6,15 +6,17 @@ OmogiScript is a systems language with a script-like workflow. The same source r
 
 - **Script-like:** `oms file.oms` runs through the JIT. No build system needed. `--watch` restarts on change.
 - **Native:** `oms file.oms --make -o out.exe` builds ahead of time through LLVM (`-O 0..3`). Targets: windows, linux, macos, android, ios, wasm, uefi.
-- **C interop:** import a C or C++ header and call the library directly. No binding code to write.
+- **C and C++ interop:** import a header and call the library directly, including templates and overloaded functions. No binding code to write. (C++ exceptions and non-trivial classes are untested.)
+- **App UIs with CSS:** the standard UI library has its own CSS subset engine with flexbox, a limited grid and `@media` queries that re-apply on resize.
+- **Android from one command:** builds a signed APK, installs it and launches it. The emulator suite and the cerqts circuit simulator run on Android.
 - **Bare metal:** freestanding UEFI apps, inline `asm`, `interrupt`/`naked` functions, `packed`, `align`, `volatile`.
-- **Packages:** `oms i github:user/repo` adds a library. GitHub tags are the registry.
+- **Packages:** push, install and update libraries, with GitHub tags as the registry. In real use: cerqts builds on yaphe-engine and textkit-oms, and omscode on textkit-oms.
 - **One language for everything:** tools, tests, build steps and helper scripts are plain `.oms` files. No Python, PowerShell or Makefile layer.
 - **Fast:** in the author's December 2026 run of 14 benchmarks (i7-1165G7, Windows, best of 3), geomean slowdown versus C was 1.28x (AOT) and 1.26x (JIT), level with Rust (1.28x) and ahead of Go (1.44x), Java and .NET (1.61x) and Node (2.59x) on the same suite. Setup and caveats are in the [benchmarks](benchmarks/) and the syntax guide.
 
 The syntax is close to C++ and JavaScript, with C-like semantics: explicit types, pointers, manual memory with `defer`, `arena` and destructors, plus classes, interfaces, closures, generics, ranges and `match`.
 
-> **Status: 0.0.1 preview.** The syntax is frozen (new features and fixes only, no breaking changes). The compiler is in beta. Windows is the primary tested platform. See [Known issues](#known-issues).
+> **Status: 0.0.1 preview.** The syntax is frozen (new features and fixes only, no breaking changes). The compiler is in beta. The author's programs run on Windows, Linux and Android; macOS and iOS are untested. See [Known issues](#known-issues).
 
 ## Hello world
 
@@ -40,11 +42,11 @@ OmogiScript is proven by what is written in it.
 | **Web browser** | Own HTML parser, CSS engine, network loader and JavaScript engine, drawn through the standard UI library. Renders real pages such as the godotengine.org homepage. | `examples/graphics/osbrowser/` |
 | **Operating system** | A UEFI OS with a window manager and apps (terminal, text editor, file explorer, system monitor, settings, about). Boots in QEMU. | `examples/systems/mini_os/` |
 | **omsgrep** | A grep clone. Ships next to the engine and is used to search the standard library and source. | `examples/programs/omsgrep/` |
-| **Emulators** | Game Boy, Game Boy Color, Game Boy Advance, PS1 and N64 cores behind one front end. The Game Boy emulator also starts on Android. | `examples/programs/gb/` |
-| **[cerqts](https://github.com/omogiscript/cerqts)** | A circuit simulator for building your own Arduinos, CPUs and computers: draw a circuit, write a sketch and run both together. Includes an ATmega328P (AVR) core, analog parts, logic parts, a sketch editor and serial monitor, and chips you design yourself that nest at any depth. Examples include an 8-bit computer built from logic parts and a small game console. | separate repository |
+| **Emulators** | Game Boy, Game Boy Color, Game Boy Advance, PS1 and N64 cores behind one front end. The whole suite runs on Android. | `examples/programs/gb/` |
+| **[cerqts](https://github.com/omogiscript/cerqts)** | A circuit simulator for building your own Arduinos, CPUs and computers: draw a circuit, write a sketch and run both together. Includes an ATmega328P (AVR) core, analog parts, logic parts, a sketch editor and serial monitor, and chips you design yourself that nest at any depth. Also runs on Android. Examples include an 8-bit computer built from logic parts and a small game console. | separate repository |
 | **[textkit-oms](https://github.com/omogiscript/textkit-oms)** | Text editing for OmogiScript apps: a drop-in editor widget plus headless `Editor`, `Doc`, `Term` and `Highlighter` pieces. Installed as a package (`oms pkg add textkit_oms github:omogiscript/textkit-oms`); used by cerqts and omscode. | separate repository |
 | **[omscode](https://github.com/omogiscript/omscode)** | A code editor built on textkit-oms: custom title bar, selection, clipboard, undo/redo, find and a built-in terminal. | separate repository |
-| **[yaphe-engine](https://github.com/omogiscript/yaphe-engine)** | A 2D and 3D rigid-body physics engine with wheels, differential-drive robots and distance sensors. Built first for cerqts. v0.0.1 draft, not yet compiled. | separate repository |
+| **[yaphe-engine](https://github.com/omogiscript/yaphe-engine)** | A 2D and 3D rigid-body physics engine with wheels, differential-drive robots and distance sensors. Built first for cerqts. v0.0.1 draft, used by cerqts. | separate repository |
 
 ## What is written in OmogiScript, and what is not
 
@@ -63,9 +65,13 @@ To build the engine from source instead, follow [`docs/compiler/buildinstruction
 
 Check it works with `oms --version`.
 
-**Android (arm64).** `oms --target android --run file.oms` builds a debug APK, installs it with adb and starts it; `oms --setup android` finds or installs the SDK and NDK pieces. The standard library has Android overlays for windows, input, threads, files, audio and OpenGL ES. Only arm64 has been tried, on a single device. Details: [syntax guide, section 2](docs/guide/OMOGISCRIPT_SYNTAX_GUIDE.md).
+**Android (arm64).** `oms --target android --run file.oms` builds a debug APK, installs it with adb and starts it; `oms --setup android` finds or installs the SDK and NDK pieces. The standard library has Android overlays for windows, input, threads, files, audio and OpenGL ES. 
 
-**Linux (experimental) and macOS.** The engine builds on x86_64 Linux with LLVM 23 ([build steps](docs/guide/BUILD_LINUX.md)). `Console`, `Core`, `Thread` and `Canvas` are tested on Linux and Android. Much of the rest of the standard library is still Windows-only until Linux bindings are added, so larger programs such as the emulators do not build there yet. macOS has not been verified.
+Reported working by the author: the whole emulator suite, touch, rotation, the on-screen keyboard, storage, audio, threads, and 2D and 3D graphics. So far only arm64 on a single device has been tried.
+
+ Details: [syntax guide, section 2](docs/guide/OMOGISCRIPT_SYNTAX_GUIDE.md).
+
+**Linux and macOS.** The engine builds on x86_64 Linux with LLVM 23 ([build steps](docs/guide/BUILD_LINUX.md)). The author reports that all their programs, including the emulators, run on Linux. Not every standard library module is necessarily covered. macOS and iOS are untested.
 
 ## Quick tour
 
@@ -141,7 +147,7 @@ Honest list, so nothing surprises you:
 - **Ownership gaps:** `List<T>.free()` does not destroy its elements: call `destroyAll()` first to run their destructors (the element type needs a copy constructor). Overwriting a struct that owns a `List` frees the old buffer (100000 overwrites of a 4 KB list stayed at about 5 MB). Copying a list, or a struct that holds one, gives an independent buffer, and passing a struct with a destructor by value is a compile error unless it has a copy constructor.
 - **Not built yet:** generics, overloads, classes and interfaces (with inheritance) all work. What is missing is narrower: generic interfaces, interface default bodies and statics, generic bounds (`T can I`), converting a child interface pointer to its parent, `trait` (use `interface`), smart pointer library types, and untyped lambda parameters.
 - **Packages:** no solver across packages, no registry beyond GitHub tags, `devDependencies` are read but not resolved.
-- **Platforms:** JIT needs host OS = target OS. Windows is the main platform. Android (arm64, one phone) and Linux (x86_64) are experimental and cover only part of the standard library; macOS support has not been verified.
+- **Platforms:** JIT needs host OS = target OS. The author's programs run on Windows, Linux (x86_64) and Android (arm64, one phone). Standard library modules those programs do not use may still be missing on Linux or Android. macOS and iOS are untested.
 
 Full lists: `OMOGISCRIPT_BUGS_AND_LIMITATIONS.md`, `OMOGISCRIPT_GAPS_AND_FIXES.md` and section 16 of the syntax guide.
 

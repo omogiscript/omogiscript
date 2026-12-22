@@ -89,7 +89,7 @@ function gridParseTracks(v: char*, ctx: CssCtx*, st: Style*) => bool {
             else if (strEqI(tok, "auto") || strEqI(tok, "min-content") || strEqI(tok, "max-content")) { gridPush(st, LU_AUTO, 1.0); }
             else {
                 let gl: Len; lenSet(&gl, LU_AUTO, 0.0);
-                if (parseLen(tok, ctx, &gl) && (gl.u == LU_PX || gl.u == LU_PCT)) gridPush(st, gl.u, gl.v);
+                if (parseLen(tok, ctx, &gl) && (gl.u == LU_PX || gl.u == LU_PCT) && gl.off == 0.0) gridPush(st, gl.u, gl.v);
                 else ok = false;
             }
             strFree(tok);

@@ -30,6 +30,10 @@ struct Layout {
 
     // ---- small helpers ----
     adv(px: float) => float { return this.meas.advance(px); }
+    // text widths go through Measure so the proportional UI font and the monospace font both lay out exactly as they are drawn
+    wid(st: Style*, s: char*, from: int, len: int) => float { return this.meas.width(s, from, len, st.fontPx, st.bold, st.family); }
+    spw(st: Style*) => float { return this.meas.space(st.fontPx, st.bold, st.family); }
+    avg(st: Style*) => float { return this.meas.avg(st.fontPx, st.bold, st.family); }
     lh(st: Style*) => float {
         if (st.lineH > 0.0) return st.lineH;
         return this.meas.lineHeight(st.fontPx);
@@ -120,14 +124,15 @@ struct Layout {
     // ---- intrinsic sizes (controls, replaced elements) -> this.iw / this.ih ----
     intrinsic(n: Node*) => void {
         let m: Metrics* = this.m;
-        let adv: float = this.adv(n.st.fontPx); let lh: float = this.lh(&n.st); let u: float = m.unit;
+        let adv: float = this.avg(&n.st); let lh: float = this.lh(&n.st); let u: float = m.unit;     // adv = typical character width (size= / cols= attributes, select arrow)
         let w: float = 0.0; let h: float = 0.0; let ctl: int = n.ctl;
         let padX: float = m.cellW * 3.0; let padY: float = m.cellH * 0.75; let padT: float = m.cellW * 1.5;
         if (m.unit < 0.5) { padX = 2.0 * m.cellW; padY = 0.0; padT = 0.0; }     // terminal: whole cells
         if (n.kind == NK_CONTROL) {
             if (ctl == CK_BUTTON || ctl == CK_SELECT) {
                 if (ctl == CK_SELECT) selectSync(n);
-                w = (strLen(ctlCaption(n)) as float) * adv + padX;
+                let cap: char* = ctlCaption(n);
+                w = this.wid(&n.st, cap, 0, strLen(cap)) + padX;
                 if (ctl == CK_SELECT) w = w + adv * 2.0;
                 h = lh + padY;
             }
@@ -170,25 +175,34 @@ struct Layout {
     textPref(n: Node*) => float {
         this.prepText(n);
         if (n.ctext == nullptr) return 0.0;
-        let best: int = 0; let cur: int = 0; let i: int = 0;
-        while (n.ctext[i] as int != 0) {
-            if (n.ctext[i] as int == 10) { cur = 0; } else { cur = cur + 1; if (cur > best) best = cur; }
+        let best: float = 0.0; let start: int = 0; let i: int = 0; let go: bool = true;
+        while (go) {
+            let ch: int = n.ctext[i] as int;
+            if (ch == 10 || ch == 0) {
+                best = maxF(best, this.wid(&n.st, n.ctext, start, i - start));      // widest line
+                start = i + 1;
+                if (ch == 0) go = false;
+            }
             i = i + 1;
         }
-        return (best as float) * this.adv(n.st.fontPx);
+        return best;
     }
 
     // ---- min-content width (longest unbreakable word), used by `width: min-content` ----
     textMin(n: Node*) => float {
         this.prepText(n);
         if (n.ctext == nullptr) return 0.0;
-        let best: int = 0; let cur: int = 0; let i: int = 0;
-        while (n.ctext[i] as int != 0) {
+        let best: float = 0.0; let start: int = 0; let i: int = 0; let go: bool = true;
+        while (go) {
             let ch: int = n.ctext[i] as int;
-            if (ch == 32 || ch == 10 || ch == 9 || ch == 13) { cur = 0; } else { cur = cur + 1; if (cur > best) best = cur; }
+            if (ch == 32 || ch == 10 || ch == 9 || ch == 13 || ch == 0) {
+                best = maxF(best, this.wid(&n.st, n.ctext, start, i - start));      // longest unbreakable word
+                start = i + 1;
+                if (ch == 0) go = false;
+            }
             i = i + 1;
         }
-        return (best as float) * this.adv(n.st.fontPx);
+        return best;
     }
 
     prefW(n: Node*) => float {
@@ -463,7 +477,7 @@ struct Layout {
         if (n.ctext == nullptr) return;
         let s: char* = n.ctext; let len: int = strLen(s);
         let st: Style* = &n.st;
-        let adv: float = this.adv(st.fontPx); let th: float = this.lh(st);
+        let adv: float = this.spw(st); let th: float = this.lh(st);       // adv = width of one space
         let pre: bool = st.whiteSpace == WS_PRE || st.whiteSpace == WS_PREWRAP;
         let wrap: bool = st.whiteSpace == WS_NORMAL || st.whiteSpace == WS_PREWRAP || st.whiteSpace == WS_PRELINE;
         let cur: Frag* = nullptr; let ntail: Frag* = nullptr;
@@ -478,7 +492,7 @@ struct Layout {
             else {
                 let j: int = i;
                 while (j < len && s[j] as int != 10 && (pre || s[j] as int != 32)) j = j + 1;
-                let ww: float = ((j - i) as float) * adv;
+                let ww: float = this.wid(st, s, i, j - i);
                 if (wrap && lc.count > 0 && lc.x + ww > lc.x0 + lc.cw + 0.01) { this.endLine(lc, false); cur = nullptr; }
                 if (cur == nullptr || cur.line != lc.lineNo) {
                     cur = this.newFrag();

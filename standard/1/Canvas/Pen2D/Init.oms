@@ -19,6 +19,7 @@
         OGL.glBindVertexArray(0);
 
         let px: u8* = F.buildAtlas();
+        F.buildProp(px, &this.prop);
         let t: OGL.Texture;
         t.fromRGBA(px, F.ATLAS_W, F.ATLAS_H, false);
         GL.glTexParameteri(OGL.TEXTURE_2D, OGL.TEXTURE_MAG_FILTER, OGL.LINEAR);     // the atlas is anti-aliased at 2x: LINEAR gives smooth text at every size
@@ -51,6 +52,7 @@
         this.backend = API_SOFTWARE;
         this.initTables();
         this.imgPx[0] = F.buildAtlas();
+        F.buildProp(this.imgPx[0], &this.prop);
         this.imgW[0] = F.ATLAS_W; this.imgH[0] = F.ATLAS_H;
         this.swResize(w, hh);
         this.ready = true;
@@ -114,6 +116,7 @@
         CMem.memset(this.vkShaders as void*, 0, 16 * sizeof(VK.Pipeline));
         this.vkPc = CMem.malloc(20) as float*;
         let px: u8* = F.buildAtlas();
+        F.buildProp(px, &this.prop);
         let good: bool = target.createTexture(&this.vkTex[0], px, F.ATLAS_W, F.ATLAS_H);
         CMem.free(px as void*);
         if (!good) return false;

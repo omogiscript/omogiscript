@@ -30,6 +30,14 @@ struct Font {
         this.setSize(pixelHeight);
         return true;
     }
+    // Load from a buffer already in memory (an embedded font). The Font takes ownership: data must come from CMem.malloc
+    // and is released by free(). On failure the Font keeps no pointer to it, so the caller frees it.
+    loadMem(data: u8*, pixelHeight: float) => bool {
+        if (T.stbtt_InitFont(&this.info as void*, data, 0) == 0) return false;
+        this.file = data;
+        this.setSize(pixelHeight);
+        return true;
+    }
     free() => void { if (this.file != nullptr) { CMem.free(this.file as void*); this.file = nullptr; } }
 
     setSize(px: float) => void {

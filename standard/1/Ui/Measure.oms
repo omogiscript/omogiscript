@@ -1,13 +1,22 @@
 // standard/1/Ui/Measure.oms
-// One place that knows glyph sizes. GUI: backed by pen.textWidth (8x16 bitmap font scaled by size / cellH).
-// TUI / headless without a pen: Metrics.cellW per glyph. Later: Font.glyph().advance for proportional fonts,
-// which only changes advance() and textWidth(); layout asks for widths through here.
+// One place that knows glyph sizes. Two fonts:
+//   family 0 (default) = the proportional UI font (Pen2D.textWidthProp, TrueType baked into the atlas),
+//   family 1           = the 8x16 bitmap monospace font (pen.textWidth, scaled by size / cellH).
+// When the proportional font could not be loaded (pen.propReady() is false) or there is no pen (TUI / headless),
+// every family measures as monospace: Metrics.cellW per glyph. Layout and the painter both ask for widths through here,
+// so what is measured is exactly what Gui.oms draws.
 
 struct Measure {
     pen: C.Pen2D* = nullptr;
     m: Metrics* = nullptr;
 
-    // width of one glyph at font size px (layout units)
+    // is the proportional font available for family fam?
+    prop(fam: int) => bool {
+        if (fam != 0 || this.pen == nullptr) return false;
+        return this.pen.propReady();
+    }
+
+    // width of one monospace glyph at font size px (layout units)
     advance(px: float) => float {
         let scale: float = px / this.m.cellH;
         if (this.pen != nullptr) return this.pen.textWidth("M", scale);
@@ -16,6 +25,25 @@ struct Measure {
 
     // width of n glyphs of a monospace run
     runWidth(n: int, px: float) => float { return (n as float) * this.advance(px); }
+
+    // width of s[from .. from + len) in the given family / weight (bytes, not code points, for the monospace case)
+    width(s: char*, from: int, len: int, px: float, bold: bool, fam: int) => float {
+        if (len <= 0) return 0.0;
+        if (this.prop(fam)) return this.pen.textWidthProp(s, from, len, px, bold);
+        return (len as float) * this.advance(px);
+    }
+
+    // width of a space
+    space(px: float, bold: bool, fam: int) => float {
+        if (this.prop(fam)) return this.pen.textWidthProp(" ", 0, 1, px, bold);
+        return this.advance(px);
+    }
+
+    // typical character width, for `size` / `cols` attributes and select arrows (the width of "0")
+    avg(px: float, bold: bool, fam: int) => float {
+        if (this.prop(fam)) return this.pen.textWidthProp("0", 0, 1, px, bold);
+        return this.advance(px);
+    }
 
     textWidth(s: char*, px: float) => float {
         let scale: float = px / this.m.cellH;

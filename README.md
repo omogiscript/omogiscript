@@ -131,6 +131,8 @@ Give your assistant `OMOGISCRIPT_SYNTAX_GUIDE.md` and tell it to write complete,
 
 A VS Code extension provides a language server, formatter and debugger (hover, completion, go to definition, rename, outline). See section 17 of the syntax guide for installation.
 
+Safety help is there when you want it: the extension shows safety hints by default (you can turn them off) and has a safety check action that runs `--safety-check`, and `safe` regions add stricter compile-time checks to the code you choose. These checks are partial, there are no runtime checks yet, and none of it guarantees memory safety.
+
 ## Examples
 
 Runnable examples are in [`examples/`](examples/): programs (browser, omsgrep, emulators), systems (the UEFI OS), and a 14-benchmark suite in `benchmarks/`.

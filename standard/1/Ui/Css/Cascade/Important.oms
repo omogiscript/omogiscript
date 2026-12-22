@@ -7,7 +7,7 @@ function cascadeImportant(n: Node*, sheet: Sheet*, ctx: CssCtx*, parentPx: float
     gImportantPass = true;
     let r: Rule* = sheet.head;
     while (r != nullptr) {
-        if (matchChain(n, r.sel)) {
+        if (r.on && matchChain(n, r.sel)) {
             ctx.curPx = parentPx; applyDeclsRec(&n.st, r.decls, ctx, 0, nn, SRC_AUTHOR, r.selText);
             ctx.curPx = n.st.fontPx; applyDeclsRec(&n.st, r.decls, ctx, 1, nn, SRC_AUTHOR, r.selText);
         }

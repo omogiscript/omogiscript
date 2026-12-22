@@ -40,7 +40,7 @@ struct Layout {
     }
     resolve(l: Len*, base: float, fb: float) => float {
         if (l.u == LU_PX) return l.v;
-        if (l.u == LU_PCT) return l.v * base / 100.0;
+        if (l.u == LU_PCT) return l.v * base / 100.0 + l.off;
         return fb;
     }
     attrNum(n: Node*, name: char*, def: float) => float {
@@ -338,6 +338,7 @@ struct Layout {
         else if (st.height.u == LU_PCT && n.parent != nullptr && n.parent.box.ch >= 0.0) {   // % of a definite parent height
             defH = this.resolve(&st.height, n.parent.box.ch, 0.0);
             if (st.boxSizing == 0) defH = defH + vpad;
+            defH = maxF(defH, 0.0);
         }
         // aspect-ratio: an auto height follows the width (replaced elements and controls keep their intrinsic size)
         if (defH < 0.0 && st.aspect > 0.0 && n.forceH < 0.0 && st.height.u != LU_PX && n.kind != NK_CONTROL && n.kind != NK_REPLACED) {

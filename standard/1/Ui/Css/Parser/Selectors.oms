@@ -1,6 +1,39 @@
 // standard/1/Ui/Css/Parser/Selectors.oms
 // Selector text -> right-most Compound with a `left` chain; specificity.
 
+// "odd" "even" "3" "2n+1" "-n+3" up to the ')' -> c.nthA / c.nthB; false when it does not parse
+function parseNth(lx: Lex*, c: Compound*) => bool {
+    let a: int = 0; let b: int = 0; let ok: bool = true;
+    lx.skipWs();
+    if (isNameC(lx.peek()) && (lx.peek() == 111 || lx.peek() == 101)) {       // odd / even
+        let w: char* = readIdent(lx);
+        if (strEqI(w, "odd")) { a = 2; b = 1; } else if (strEqI(w, "even")) { a = 2; } else { ok = false; }
+        strFree(w);
+    } else {
+        let sign: int = 1; let num: int = 0; let digits: bool = false;
+        if (lx.peek() == 43) { lx.i = lx.i + 1; } else if (lx.peek() == 45) { sign = 0 - 1; lx.i = lx.i + 1; }
+        while (lx.peek() >= 48 && lx.peek() <= 57) { num = num * 10 + lx.peek() - 48; digits = true; lx.i = lx.i + 1; }
+        if (lx.peek() == 110 || lx.peek() == 78) {                            // n
+            lx.i = lx.i + 1;
+            if (!digits) num = 1;
+            a = sign * num;
+            lx.skipWs();
+            if (lx.peek() == 43 || lx.peek() == 45) {
+                let s2: int = 1; if (lx.peek() == 45) s2 = 0 - 1;
+                lx.i = lx.i + 1; lx.skipWs();
+                let n2: int = 0; let d2: bool = false;
+                while (lx.peek() >= 48 && lx.peek() <= 57) { n2 = n2 * 10 + lx.peek() - 48; d2 = true; lx.i = lx.i + 1; }
+                b = s2 * n2;
+                if (!d2) ok = false;
+            }
+        } else { b = sign * num; if (!digits) ok = false; }
+    }
+    lx.skipWs();
+    if (lx.peek() != 41) ok = false;
+    c.nthA = a; c.nthB = b;
+    return ok;
+}
+
 // one compound selector; nullptr when nothing could be read
 function parseCompound(lx: Lex*, sheet: Sheet*) => Compound* {
     let c: Compound* = CMem.malloc(sizeof(Compound)) as Compound*;
@@ -55,7 +88,23 @@ function parseCompound(lx: Lex*, sheet: Sheet*) => Compound* {
             lx.i = lx.i + 1;
             if (lx.peek() == 58) { lx.i = lx.i + 1; c.never = true; }                 // ::before etc.  NEXT
             let pn: char* = readIdent(lx);
-            if (lx.peek() == 40) { skipBalanced(lx); c.never = true; }                 // :not() :nth-child()  NEXT
+            if (lx.peek() == 40) {
+                let open: int = lx.i; let good: bool = false;
+                lx.i = lx.i + 1; lx.skipWs();
+                if (strEqI(pn, "not")) {                                             // one compound; chain :not(a):not(b) for more
+                    let arg: Compound* = parseCompound(lx, sheet);
+                    if (arg != nullptr) {
+                        lx.skipWs();
+                        if (lx.peek() == 41 && !arg.never) { good = true; arg.negNext = c.neg; c.neg = arg; }
+                        else { freeCompound(arg); }
+                    }
+                } else if (strEqI(pn, "nth-child") && !c.nth) {
+                    good = parseNth(lx, c);
+                    c.nth = good;
+                }
+                if (good) { lx.i = lx.i + 1; }
+                else { lx.i = open; skipBalanced(lx); c.never = true; }
+            }
             else if (strEqI(pn, "hover")) { c.pseudo = c.pseudo | PSE_HOVER; sheet.usesPseudo = true; }
             else if (strEqI(pn, "focus") || strEqI(pn, "focus-visible")) { c.pseudo = c.pseudo | PSE_FOCUS; sheet.usesPseudo = true; }
             else if (strEqI(pn, "active")) { c.pseudo = c.pseudo | PSE_ACTIVE; sheet.usesPseudo = true; }
@@ -122,6 +171,9 @@ function specOf(c0: Compound*) => int {
         if (c.attr != nullptr) s = s + 100;
         if (c.pseudo != 0) s = s + 100;
         if (c.tag != nullptr) s = s + 1;
+        if (c.nth) s = s + 100;
+        let g: Compound* = c.neg;
+        while (g != nullptr) { s = s + specOf(g); g = g.negNext; }   // :not() counts as its argument
         c = c.left;
     }
     return s;
@@ -132,6 +184,8 @@ function freeCompound(c0: Compound*) => void {
     let c: Compound* = c0;
     while (c != nullptr) {
         let nx: Compound* = c.left;
+        let g: Compound* = c.neg;
+        while (g != nullptr) { let gn: Compound* = g.negNext; freeCompound(g); g = gn; }
         strFree(c.tag); strFree(c.id); strFree(c.cls); strFree(c.attr); strFree(c.attrVal);
         CMem.free(c as void*);
         c = nx;

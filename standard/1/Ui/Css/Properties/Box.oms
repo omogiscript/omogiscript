@@ -41,27 +41,27 @@ function applyPropBox(st: Style*, name: char*, v: char*, ctx: CssCtx*, isFs: boo
     let hit: bool = true;
     if (strEq(name, "width")) {
         st.wkw = 0;
-        if (strEqI(v, "min-content")) { st.width.u = LU_AUTO; st.width.v = 0.0; st.wkw = 1; }          // sized in Block.placeBlock (minPref)
-        else if (strEqI(v, "max-content")) { st.width.u = LU_AUTO; st.width.v = 0.0; st.wkw = 2; }
-        else if (strEqI(v, "fit-content")) { st.width.u = LU_AUTO; st.width.v = 0.0; st.wkw = 3; }
-        else if (parseLen(v, ctx, &l) && l.u != LU_NONE) { st.width.u = l.u; st.width.v = l.v; }
+        if (strEqI(v, "min-content")) { st.width.u = LU_AUTO; st.width.v = 0.0; st.width.off = 0.0; st.wkw = 1; }          // sized in Block.placeBlock (minPref)
+        else if (strEqI(v, "max-content")) { st.width.u = LU_AUTO; st.width.v = 0.0; st.width.off = 0.0; st.wkw = 2; }
+        else if (strEqI(v, "fit-content")) { st.width.u = LU_AUTO; st.width.v = 0.0; st.width.off = 0.0; st.wkw = 3; }
+        else if (parseLen(v, ctx, &l) && l.u != LU_NONE) { st.width.u = l.u; st.width.v = l.v; st.width.off = l.off; }
         else res = AP_INVALID;
     }
-    else if (strEq(name, "height")) { if (parseLen(v, ctx, &l) && l.u != LU_NONE) { st.height.u = l.u; st.height.v = l.v; } else res = AP_INVALID; }
-    else if (strEq(name, "min-width")) { if (parseLen(v, ctx, &l)) { st.minW.u = l.u; st.minW.v = l.v; } else res = AP_INVALID; }
-    else if (strEq(name, "max-width")) { if (parseLen(v, ctx, &l)) { st.maxW.u = l.u; st.maxW.v = l.v; } else res = AP_INVALID; }
-    else if (strEq(name, "min-height")) { if (parseLen(v, ctx, &l)) { st.minH.u = l.u; st.minH.v = l.v; } else res = AP_INVALID; }
-    else if (strEq(name, "max-height")) { if (parseLen(v, ctx, &l)) { st.maxH.u = l.u; st.maxH.v = l.v; } else res = AP_INVALID; }
+    else if (strEq(name, "height")) { if (parseLen(v, ctx, &l) && l.u != LU_NONE) { st.height.u = l.u; st.height.v = l.v; st.height.off = l.off; } else res = AP_INVALID; }
+    else if (strEq(name, "min-width")) { if (parseLen(v, ctx, &l)) { st.minW.u = l.u; st.minW.v = l.v; st.minW.off = l.off; } else res = AP_INVALID; }
+    else if (strEq(name, "max-width")) { if (parseLen(v, ctx, &l)) { st.maxW.u = l.u; st.maxW.v = l.v; st.maxW.off = l.off; } else res = AP_INVALID; }
+    else if (strEq(name, "min-height")) { if (parseLen(v, ctx, &l)) { st.minH.u = l.u; st.minH.v = l.v; st.minH.off = l.off; } else res = AP_INVALID; }
+    else if (strEq(name, "max-height")) { if (parseLen(v, ctx, &l)) { st.maxH.u = l.u; st.maxH.v = l.v; st.maxH.off = l.off; } else res = AP_INVALID; }
     else if (strEq(name, "margin")) { if (!side4(v, ctx, &st.mt, &st.mr, &st.mb, &st.ml)) res = AP_INVALID; }
-    else if (strEq(name, "margin-top")) { if (parseLen(v, ctx, &l)) { st.mt.u = l.u; st.mt.v = l.v; } else res = AP_INVALID; }
-    else if (strEq(name, "margin-right")) { if (parseLen(v, ctx, &l)) { st.mr.u = l.u; st.mr.v = l.v; } else res = AP_INVALID; }
-    else if (strEq(name, "margin-bottom")) { if (parseLen(v, ctx, &l)) { st.mb.u = l.u; st.mb.v = l.v; } else res = AP_INVALID; }
-    else if (strEq(name, "margin-left")) { if (parseLen(v, ctx, &l)) { st.ml.u = l.u; st.ml.v = l.v; } else res = AP_INVALID; }
+    else if (strEq(name, "margin-top")) { if (parseLen(v, ctx, &l)) { st.mt.u = l.u; st.mt.v = l.v; st.mt.off = l.off; } else res = AP_INVALID; }
+    else if (strEq(name, "margin-right")) { if (parseLen(v, ctx, &l)) { st.mr.u = l.u; st.mr.v = l.v; st.mr.off = l.off; } else res = AP_INVALID; }
+    else if (strEq(name, "margin-bottom")) { if (parseLen(v, ctx, &l)) { st.mb.u = l.u; st.mb.v = l.v; st.mb.off = l.off; } else res = AP_INVALID; }
+    else if (strEq(name, "margin-left")) { if (parseLen(v, ctx, &l)) { st.ml.u = l.u; st.ml.v = l.v; st.ml.off = l.off; } else res = AP_INVALID; }
     else if (strEq(name, "padding")) { if (!side4(v, ctx, &st.pt, &st.pr, &st.pb, &st.pl)) res = AP_INVALID; }
-    else if (strEq(name, "padding-top")) { if (parseLen(v, ctx, &l)) { st.pt.u = l.u; st.pt.v = l.v; } else res = AP_INVALID; }
-    else if (strEq(name, "padding-right")) { if (parseLen(v, ctx, &l)) { st.pr.u = l.u; st.pr.v = l.v; } else res = AP_INVALID; }
-    else if (strEq(name, "padding-bottom")) { if (parseLen(v, ctx, &l)) { st.pb.u = l.u; st.pb.v = l.v; } else res = AP_INVALID; }
-    else if (strEq(name, "padding-left")) { if (parseLen(v, ctx, &l)) { st.pl.u = l.u; st.pl.v = l.v; } else res = AP_INVALID; }
+    else if (strEq(name, "padding-top")) { if (parseLen(v, ctx, &l)) { st.pt.u = l.u; st.pt.v = l.v; st.pt.off = l.off; } else res = AP_INVALID; }
+    else if (strEq(name, "padding-right")) { if (parseLen(v, ctx, &l)) { st.pr.u = l.u; st.pr.v = l.v; st.pr.off = l.off; } else res = AP_INVALID; }
+    else if (strEq(name, "padding-bottom")) { if (parseLen(v, ctx, &l)) { st.pb.u = l.u; st.pb.v = l.v; st.pb.off = l.off; } else res = AP_INVALID; }
+    else if (strEq(name, "padding-left")) { if (parseLen(v, ctx, &l)) { st.pl.u = l.u; st.pl.v = l.v; st.pl.off = l.off; } else res = AP_INVALID; }
     else if (inList(name, "margin-inline margin-block padding-inline padding-block")) {      // LTR, horizontal writing mode
         let a1: Len; let a2: Len; let a3: Len; let a4: Len;
         lenSet(&a1, LU_PX, 0.0); lenSet(&a2, LU_PX, 0.0); lenSet(&a3, LU_PX, 0.0); lenSet(&a4, LU_PX, 0.0);

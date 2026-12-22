@@ -1,0 +1,161 @@
+# OmogiScript UI guide
+
+For people and AI assistants writing screens with `standard/1/Ui`. Written from the library source on 22 December 2026; the examples have not been compiled.
+
+## Rules for AI assistants
+
+1. It is a CSS **subset**. Use only what this guide lists, and check the source before using anything else.
+2. Put looks in CSS (`ui.addCss` or `theme.oms`), not in `node.width`, `node.gap` or `node.padding`. Those fields override CSS.
+3. Put `* { box-sizing: border-box; }` in the theme.
+4. Lay out with flex, `gap` and `flex-grow`. Do not calculate positions or widths by hand.
+5. Reuse theme classes before adding new ones.
+6. No `return` inside loop bodies (compiler quirk).
+
+## Start a screen
+
+```
+module UI = import "standard/1/Ui.oms";
+module Th = import "app/theme.oms";
+
+ui.init(win);
+ui.setTheme(0xE8ECF8FF, 0x0E1016FF);      // text, background
+bar.init(&ui, win, ui.root(), "cerqts");  // first, so it stays on top
+Th.apply(&ui);                            // after the bar, to override its styles
+
+let page = ui.root().box();
+page.setAttr("class", "page");
+let ok = page.button("OK");
+ok.setAttr("class", "btn accent");
+
+// every frame
+ui.frame();
+bar.update();
+if (ok.pressed) { /* act */ }
+```
+
+## Building the tree
+
+Every method returns the new node.
+
+| Need | Methods |
+| --- | --- |
+| Containers | `box()`, `row()`, `column()`, `panel()`, `tagged("ul")` |
+| Text | `label(s)`, `paragraph(s)`, `heading(level, s)`, `link(s, href)` |
+| Controls | `button(s)`, `input()`, `password()`, `checkbox(s)`, `radio(group, s)`, `range(lo, hi)`, `select("A\|B\|C")` |
+| Other | `image(id, w, h)`, `progress(v)`, `meter(lo, hi, v)`, `details(s)`, `dialog()`, `separator()`, `spacer(grow)` |
+| Change | `setAttr`, `setText`, `setValue`, `getValue`, `setChecked`, `setDisabled`, `remove`, `destroy` |
+
+**Inline style trap.** `row()`, `column()` and `panel()` set `display: flex` as inline style, which beats your class rules. A class cannot hide them or change their direction. `style()` adds inline CSS and `setStyle()` replaces all of it, so `setStyle("")` turns a row back into a plain block. For anything you restyle or hide, use `box()` with a class that sets `display: flex`.
+
+## Events
+
+After `ui.frame()`, read the flags `pressed`, `clicked`, `changed` and `submitted`. They last one frame; `clicked` also bubbles to parents. You can instead loop on `ui.poll(&ev)` or attach `node.on(EV_CLICK, fn, user)`. Call `ui.wantsMouse()` before your canvas uses the mouse.
+
+## CSS that works
+
+**Selectors:** tag, `.class`, `#id`, `*`, attributes, comma lists, descendant, `>`, `+`, `~`. Pseudo-classes: `:hover`, `:focus`, `:active`, `:checked`, `:disabled`, `:enabled`, `:first-child`, `:last-child`, `:only-child`, `:empty`, `:first-of-type`, `:last-of-type`, `:link`, `:root`.
+
+**Order:** tag defaults, then rules by specificity and source order, then inline style, then `!important`, then node fields set in code.
+
+| Area | Supported |
+| --- | --- |
+| Box | `width`, `height`, min and max sizes, `margin`, `padding`, `border`, `border-radius`, `box-sizing`, `aspect-ratio`, `overflow` |
+| Flex | `flex`, `flex-direction`, `flex-wrap` (rows only), `flex-grow`, `flex-shrink`, `flex-basis`, `gap`, `justify-content`, `align-items`, `align-self`, auto margins |
+| Grid | `grid-template-columns` (px, %, fr, auto), `gap`, `grid-column` |
+| Position | `relative`, `absolute`, `fixed`, offsets, `z-index` |
+| Text | `color`, `font-size`, `font-weight` (normal or bold), `font-style`, `text-align`, `text-decoration`, `line-height`, `white-space`, `font-family` |
+| Paint | `background-color`, `linear-gradient`, background images, `box-shadow`, `text-shadow`, `opacity`, `visibility`, `cursor` |
+| Values | px, %, em, rem, vw, vh, pt; hex, `rgb()`, `hsl()`, named colors; `var()`, `calc()`, `min()`, `max()`, `clamp()` |
+
+## What does not work
+
+| Do not use | Do this instead |
+| --- | --- |
+| `:not()`, `:nth-child()`, `::before`, `::after` | Add a class or a real node |
+| `calc(100% - 48px)` (mixing % and px) | Flex with `flex-grow`, or `calc(100vh - 48px)` |
+| Transitions, animations, `transform` | Style each state directly |
+| `text-overflow: ellipsis` | `overflow: hidden; white-space: nowrap` (clips) |
+| `letter-spacing`, `text-transform` | Type the text as it should look |
+| `float` | Flex or grid |
+| `position: sticky` | Keep the header outside the scrolling box |
+| `filter` blur, `backdrop-filter` | A solid or translucent background |
+| Grid rows, named areas | Nested flex boxes |
+
+Also note:
+
+- `@media` queries are re-evaluated when the window is resized.
+- A percentage height needs a parent with a definite height.
+- A rounded diagonal gradient is not exact: it follows the nearest axis and ignores `border-radius`.
+- `textarea` is not multi-line yet, and file, color and date inputs are placeholders.
+
+## Design rules
+
+cerqts is a tool, so app screens should feel like Godot or Blender: dense, calm and predictable. For a gallery such as Examples, borrow the card layout and breathing room of the Unreal Engine news section and Airbnb.
+
+| Token | Value |
+| --- | --- |
+| Window background | `#0E1016` |
+| Bar / panel | `#161923` / `#12141C` |
+| Control / hover | `#1E2230` / `#2B3148` |
+| Border | `#2A2F40` |
+| Text / muted | `#E8ECF8` / `#9A9AB0` |
+| Accent | `#3563D9` |
+| Spacing | 4, 8, 12, 16, 24 |
+| Control height | 32 |
+| Title bar | 48 |
+| Radius | 7 controls, 10 dialogs |
+
+- One accent button per screen or dialog, for the main action.
+- Group related controls with 8 between them and separate groups with 16 or more. VLC’s playback bar does this well.
+- One area grows (the list or canvas). Sidebars and toolbars have fixed sizes and `flex-shrink: 0`.
+- In settings and inspectors, keep labels in one fixed-width column and fields in a column that grows, as Blender does.
+- Settings dialogs use categories on the left and options on the right, as Godot and Blender do.
+- Show hover and selected states on everything clickable. Show a short message when a list is empty.
+- Put `min-width: 0` on a growing flex child, and `overflow: auto` with `min-height: 0` on a scrolling one.
+
+## Layout recipes
+
+**Toolbar, list and sidebar**
+
+```
+.page  { display: flex; flex-direction: column; height: calc(100vh - 48px); padding: 16px; gap: 12px; }
+.tools { display: flex; align-items: center; gap: 8px; }
+.main  { display: flex; flex-grow: 1; min-height: 0; gap: 12px; }
+.list  { flex-grow: 1; min-width: 0; overflow: auto; }
+.side  { display: flex; flex-direction: column; width: 168px; flex-shrink: 0; gap: 8px; }
+```
+
+Buttons in `.side` stretch to its width, so give them no width.
+
+**Property row**
+
+```
+.prop      { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
+.prop-name { width: 140px; flex-shrink: 0; text-align: right; color: #9A9AB0; }
+.prop-val  { flex-grow: 1; min-width: 0; }
+```
+
+**Card grid**
+
+```
+.cards { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 16px; }
+.card  { padding: 12px; background-color: #161923; border: 1px solid #2A2F40; border-radius: 10px; }
+.card:hover { background-color: #1E2230; }
+```
+
+**Modal dialog** (a direct child of the root)
+
+```
+let d = ui.root().dialog();
+d.setAttr("class", "dlg");
+ui.addModal(d);      // hidden until shown
+ui.showModal(d);     // Esc closes it
+ui.closeModal();
+```
+
+## Check before you finish
+
+- Resize the window small and large: nothing is clipped or overlapping.
+- Check hover, selected, disabled and empty states.
+- Try long names.
+- If a style does nothing, check the tables above. Invalid and unsupported declarations can be recorded with `ui.setRecordStyles(true)`.

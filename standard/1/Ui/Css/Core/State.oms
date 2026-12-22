@@ -18,10 +18,11 @@ struct AttrList { head: Attr*; tail: Attr*; }
 let gScope: VarScope* = nullptr;
 let gCascadeDepth: int = 0;
 
-// ---- media environment (evaluated when a sheet is parsed) ----
+// ---- media environment (checked before each cascade, so rules follow the window) ----
+let gParseMedia: MediaCond* = nullptr;   // the @media block being parsed
 let gMediaW: float = 1280.0;         // viewport width in CSS px
 let gMediaH: float = 800.0;
 let gMediaDark: bool = true;         // prefers-color-scheme: dark (set false for a light page)
 let gMediaDpr: float = 1.0;
-// Call before sheetParse; re-parse the author sheets when any of these change.
+// Call before sheetParse / sheetUpdateMedia.
 function cssSetMedia(w: float, h: float, dark: bool) => void { gMediaW = w; gMediaH = h; gMediaDark = dark; }

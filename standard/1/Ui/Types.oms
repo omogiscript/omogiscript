@@ -9,9 +9,9 @@ struct Metrics {
 }
 
 // A CSS length after parsing. v is in layout units (px, em, rem, vw, vh already converted) except LU_PCT (percent).
-struct Len { v: float = 0.0; u: int = 0; }
+struct Len { v: float = 0.0; u: int = 0; off: float = 0.0; }   // off: layout units added to a percentage (calc(100% - 20px))
 
-function lenSet(l: Len*, u: int, v: float) => void { l.u = u; l.v = v; }
+function lenSet(l: Len*, u: int, v: float) => void { l.u = u; l.v = v; l.off = 0.0; }
 
 // Computed style. Colours 0xRRGGBBAA; alpha 0 background = none.
 struct Style {
@@ -29,7 +29,7 @@ struct Style {
     radius: float = 0.0;               // CM_FILL / CM_BORDER corner radius (px); <= 0 is a plain rectangle
     fInv: bool = false;                // filter: invert(100%) on this element: <img> bitmaps in its subtree are inverted when they load (Browser.nodeInverted)
     rmix: bool = false; rtl: float = 0.0; rtr: float = 0.0; rbr: float = 0.0; rbl: float = 0.0;   // per-corner radii (px) when the corners differ; radius then holds the largest
-    boxSizing: int = 0; overflow: int = 0;
+    boxSizing: int = 0; overflow: int = 0; ellipsis: bool = false;
     bgUrl: char* = nullptr; bgSize: int = 0; bgFx: float = 0.0; bgFy: float = 0.0;   // background-image url (raw, unresolved); size 0 auto / 1 cover / 2 contain; position as 0..1 fractions
     objFit: int = 0; objFx: float = 0.5; objFy: float = 0.5;   // object-fit of <img>: 0 fill / 1 cover / 2 contain / 3 none / 4 scale-down; object-position as 0..1 fractions
     bgOver: bool = false;              // background-blend-mode != normal: the background colour is drawn OVER the background image (approximates the blend)
@@ -61,7 +61,7 @@ struct Style {
         lenSet(&this.mt, LU_PX, 0.0); lenSet(&this.mr, LU_PX, 0.0); lenSet(&this.mb, LU_PX, 0.0); lenSet(&this.ml, LU_PX, 0.0);
         lenSet(&this.pt, LU_PX, 0.0); lenSet(&this.pr, LU_PX, 0.0); lenSet(&this.pb, LU_PX, 0.0); lenSet(&this.pl, LU_PX, 0.0);
         this.bt = 0.0; this.br = 0.0; this.bb = 0.0; this.bl = 0.0;
-        this.radius = 0.0; this.fInv = false; this.rmix = false; this.rtl = 0.0; this.rtr = 0.0; this.rbr = 0.0; this.rbl = 0.0; this.boxSizing = 0; this.overflow = OV_VISIBLE;
+        this.radius = 0.0; this.fInv = false; this.rmix = false; this.rtl = 0.0; this.rtr = 0.0; this.rbr = 0.0; this.rbl = 0.0; this.boxSizing = 0; this.overflow = OV_VISIBLE; this.ellipsis = false;
         this.aspect = 0.0;
         this.objFit = 0; this.objFx = 0.5; this.objFy = 0.5; this.bgOver = false;
         this.bgUrl = nullptr; this.bgSize = 0; this.bgFx = 0.0; this.bgFy = 0.0;
@@ -145,10 +145,18 @@ struct Compound {
     cls: char* = nullptr;              // required classes, space separated
     attr: char* = nullptr; attrVal: char* = nullptr; attrOp: int = 0;
     pseudo: int = 0; never: bool = false;
+    neg: Compound* = nullptr;          // :not() arguments, linked through negNext
+    negNext: Compound* = nullptr;
+    nth: bool = false; nthA: int = 0; nthB: int = 0;   // :nth-child(An+B)
     comb: int = 4; left: Compound* = nullptr;
 }
 
+// one @media condition; `up` is the enclosing @media when they nest
+struct MediaCond { text: char* = nullptr; up: MediaCond* = nullptr; next: MediaCond* = nullptr; }
+
 struct Rule {
+    media: MediaCond* = nullptr;       // nullptr = always applies
+    on: bool = true;                   // does `media` match now? set by sheetUpdateMedia
     sel: Compound* = nullptr; decls: Attr* = nullptr;
     spec: int = 0; seq: int = 0;
     next: Rule* = nullptr;
@@ -164,6 +172,7 @@ struct StyleNote {
 // Rules sorted by (specificity, source order): iterating head -> tail applies them in cascade order.
 struct Sheet {
     head: Rule* = nullptr; seq: int = 0;
+    conds: MediaCond* = nullptr;       // every @media block of this sheet (owned)
     usesPseudo: bool = false;          // some rule has :hover/:focus/:active/:checked, so state changes must restyle
 }
 

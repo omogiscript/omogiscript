@@ -25,10 +25,10 @@ function applyPropDisplay(st: Style*, name: char*, v: char*, ctx: CssCtx*, isFs:
         if (ov == 0 - 99) res = AP_INVALID; else st.overflow = ov;                   // x and y share one value
     }
     else if (strEq(name, "z-index")) { if (!strEqI(v, "auto")) st.zIndex = parseFloatStr(v, 0.0) as int; else st.zIndex = 0; }
-    else if (strEq(name, "top")) { if (parseLen(v, ctx, &l)) { st.top.u = l.u; st.top.v = l.v; } else res = AP_INVALID; }
-    else if (strEq(name, "right")) { if (parseLen(v, ctx, &l)) { st.right.u = l.u; st.right.v = l.v; } else res = AP_INVALID; }
-    else if (strEq(name, "bottom")) { if (parseLen(v, ctx, &l)) { st.bottom.u = l.u; st.bottom.v = l.v; } else res = AP_INVALID; }
-    else if (strEq(name, "left")) { if (parseLen(v, ctx, &l)) { st.left.u = l.u; st.left.v = l.v; } else res = AP_INVALID; }
+    else if (strEq(name, "top")) { if (parseLen(v, ctx, &l)) { st.top.u = l.u; st.top.v = l.v; st.top.off = l.off; } else res = AP_INVALID; }
+    else if (strEq(name, "right")) { if (parseLen(v, ctx, &l)) { st.right.u = l.u; st.right.v = l.v; st.right.off = l.off; } else res = AP_INVALID; }
+    else if (strEq(name, "bottom")) { if (parseLen(v, ctx, &l)) { st.bottom.u = l.u; st.bottom.v = l.v; st.bottom.off = l.off; } else res = AP_INVALID; }
+    else if (strEq(name, "left")) { if (parseLen(v, ctx, &l)) { st.left.u = l.u; st.left.v = l.v; st.left.off = l.off; } else res = AP_INVALID; }
     else if (strEq(name, "inset")) { if (!side4(v, ctx, &st.top, &st.right, &st.bottom, &st.left)) res = AP_INVALID; }
     else if (strEq(name, "cursor")) {
         if (strEqI(v, "pointer")) st.cursor = CU_POINTER;

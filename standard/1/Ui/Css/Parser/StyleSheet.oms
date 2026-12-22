@@ -3,6 +3,28 @@
 
 function sheetAdd(sheet: Sheet*, sel: Compound*, decls: Attr*) => void { sheetAddSel(sheet, sel, decls, nullptr); }
 
+function mediaCondOn(c0: MediaCond*) => bool {
+    let ok: bool = true; let c: MediaCond* = c0;
+    while (ok && c != nullptr) { ok = mediaMatches(c.text); c = c.up; }
+    return ok;
+}
+
+// Call before a cascade: re-checks every rule's @media against the current viewport (cssSetMedia).
+function sheetUpdateMedia(sheet: Sheet*) => void {
+    let r: Rule* = sheet.head;
+    while (r != nullptr) { if (r.media != nullptr) r.on = mediaCondOn(r.media); r = r.next; }
+}
+
+// if `prelude` is "@media ...", rules parsed from now on carry its condition (the caller restores gParseMedia)
+function mediaPush(sheet: Sheet*, prelude: char*) => void {
+    if (!eqAtI(prelude, 0, "@media")) return;
+    let m: MediaCond* = CMem.malloc(sizeof(MediaCond)) as MediaCond*;
+    m.text = strSub(prelude, 6, strLen(prelude) - 6);
+    m.up = gParseMedia;
+    m.next = sheet.conds; sheet.conds = m;
+    gParseMedia = m;
+}
+
 // selText: the selector as written (kept for the inspector); may be nullptr
 function sheetAddSel(sheet: Sheet*, sel: Compound*, decls: Attr*, selText: char*) => void {
     let r: Rule* = CMem.malloc(sizeof(Rule)) as Rule*;
@@ -10,6 +32,8 @@ function sheetAddSel(sheet: Sheet*, sel: Compound*, decls: Attr*, selText: char*
     if (selText != nullptr) r.selText = strDup(selText);
     r.sel = sel; r.decls = decls; r.spec = specOf(sel); r.seq = sheet.seq; r.next = nullptr;
     sheet.seq = sheet.seq + 1;
+    r.media = gParseMedia;
+    r.on = mediaCondOn(r.media);
     if (sheet.head == nullptr || sheet.head.spec > r.spec) { r.next = sheet.head; sheet.head = r; }
     else {
         let p: Rule* = sheet.head;
@@ -21,6 +45,9 @@ function sheetAddSel(sheet: Sheet*, sel: Compound*, decls: Attr*, selText: char*
 function sheetClear(sheet: Sheet*) => void {
     let r: Rule* = sheet.head;
     while (r != nullptr) { let nx: Rule* = r.next; freeCompound(r.sel); freeAttrs(r.decls); strFree(r.selText); CMem.free(r as void*); r = nx; }
+    let m: MediaCond* = sheet.conds;
+    while (m != nullptr) { let mn: MediaCond* = m.next; strFree(m.text); CMem.free(m as void*); m = mn; }
+    sheet.conds = nullptr;
     sheet.head = nullptr; sheet.seq = 0; sheet.usesPseudo = false;
 }
 
@@ -263,7 +290,12 @@ function sheetParseBlock(sheet: Sheet*, css: char*, depth: int) => void {
                 scanCssBlock(css, &lx);
                 let abody: char* = strSub(css, abs, lx.i - abs);
                 if (lx.peek() == 125) lx.i = lx.i + 1;
-                if (depth < 6 && atRuleEnter(prelude)) sheetParseBlock(sheet, abody, depth + 1);   // Parser/AtRules.oms
+                if (depth < 6 && atRuleEnter(prelude)) {      // Parser/AtRules.oms
+                    let outer: MediaCond* = gParseMedia;
+                    mediaPush(sheet, prelude);
+                    sheetParseBlock(sheet, abody, depth + 1);
+                    gParseMedia = outer;
+                }
                 strFree(abody);
             }
             strFree(prelude);
@@ -316,7 +348,10 @@ function sheetParseBlock(sheet: Sheet*, css: char*, depth: int) => void {
                                     let h1: char* = strCat(selText, " {");
                                     let h2: char* = strCat(h1, inner); strFree(h1);
                                     let h3: char* = strCat(h2, "}"); strFree(h2);
+                                    let outer2: MediaCond* = gParseMedia;
+                                    mediaPush(sheet, pre);
                                     sheetParseBlock(sheet, h3, depth + 1);
+                                    gParseMedia = outer2;
                                     strFree(h3);
                                 }
                             } else {

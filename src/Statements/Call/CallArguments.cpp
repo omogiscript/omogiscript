@@ -561,6 +561,7 @@ bool Call::processRegularPositionalArgument(
 
     // `T&` parameter: a plain T value is accepted (its address is taken below). Only an exactly matching
     // referent type is added here, so existing conversions behave as before.
+
     const bool bindsToReferent = bindsToReferenceReferent(value->getType(), param->getType()) ||
                                  referenceBindsToThisPointer(value->getType(), param->getType()) ||
                                  isDerivedToBasePointerInScope(value->getType(), param->getType(), scope);

@@ -28,6 +28,9 @@ namespace Omogiscript {
 
 // Follows an alias placeholder (`Math.Real`) to the scalar it stands for. Defined in AssignmentsAndGetterStatements.cpp.
 void resolveAliasType(std::shared_ptr<Type>& t, const SymbolTableType& scope);
+// Same struct written bare and module-qualified (`Handle`, `H.Handle`). Changes neither type. Defined in AccessStatements.cpp.
+bool sameModuleStruct(const std::shared_ptr<Type>& a, const std::shared_ptr<Type>& b);
+
 
 namespace {
 
@@ -897,7 +900,7 @@ std::shared_ptr<Expression> IndexAccess::processAssignment(SymbolTableType scope
         const bool bothNumeric =
             (srcType->isInteger() || srcType->isFloat()) &&
             (type->isInteger() || type->isFloat());
-        if (!bothNumeric && !Type::isSameOrCastableTo(srcType, type)) {
+        if (!bothNumeric && !sameModuleStruct(srcType, type) && !Type::isSameOrCastableTo(srcType, type)) {
             std::string suggestion = Console::formatString(
                 "To resolve this:\n"
                 "1. Check type requirements\n"

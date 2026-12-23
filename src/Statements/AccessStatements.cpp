@@ -24,6 +24,21 @@ namespace Omogiscript {
 // Follows an alias placeholder (`Math.Real`) to the scalar it stands for. Defined in AssignmentsAndGetterStatements.cpp.
 void resolveAliasType(std::shared_ptr<Type>& t, const SymbolTableType& scope);
 
+// Same struct written bare and module-qualified (`Handle`, `H.Handle`). Changes neither type.
+// Two different qualifiers (`A.Handle`, `B.Handle`) stay different.
+bool sameModuleStruct(const std::shared_ptr<Type>& a, const std::shared_ptr<Type>& b) {
+    auto x = std::dynamic_pointer_cast<UserDefinedType>(a);
+    auto y = std::dynamic_pointer_cast<UserDefinedType>(b);
+    if (!x || !y) return false;
+    auto qualifies = [](const std::string& full, const std::string& bare) {
+        return bare.find('.') == std::string::npos && full.size() > bare.size() + 1 &&
+               full.compare(full.size() - bare.size() - 1, std::string::npos, "." + bare) == 0;
+    };
+    return x->name == y->name || qualifies(x->name, y->name) || qualifies(y->name, x->name);
+}
+
+
+
 bool ensureModuleGenericClassInstance(const std::string& memberName, std::string& instanceName) {
     const bool ok = GenericInstantiator::ensureClassInstanceByCallee(memberName, instanceName); 
     return ok;
@@ -282,7 +297,7 @@ std::shared_ptr<Expression> Dereference::express(SymbolTableType scope) {
                 if (followedVal != valT) valueExpr->type = followedVal;
             }
         }
-        if (!Type::isSameOrCastableTo(getType(), valueExpr->getType())) {
+        if (!sameModuleStruct(getType(), valueExpr->getType()) && !Type::isSameOrCastableTo(getType(), valueExpr->getType())) {
             std::string suggestion = Console::formatString(
                 "To resolve this:\n"
                 "1. Check type requirements\n"

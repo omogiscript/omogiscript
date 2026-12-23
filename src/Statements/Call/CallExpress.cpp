@@ -1,5 +1,7 @@
 #include "CallInternal.h"
 
+#include <set>
+
 namespace Omogiscript {
 
 std::shared_ptr<Expression> Call::express(SymbolTableType scope) {
@@ -18,6 +20,51 @@ std::shared_ptr<Expression> Call::express(SymbolTableType scope) {
             expr = self;
         } else {
             return handleMemberAccessCall(memberAccess, scope);
+        }
+    }
+
+    // `p->method(...)`: unless the name is a field (a stored function pointer), call it the way `p.method(...)` is.
+    if (auto arrow = std::dynamic_pointer_cast<ArrowAccess>(expr)) {
+        auto base = arrow->expr->express(scope);
+        if (!base || !base->getType()) return nullptr;
+        if (base->getType()->isPointer()) {
+            auto udt = std::dynamic_pointer_cast<UserDefinedType>(base->getType()->getBasePointeeType());
+            if (udt && udt->paramTypes.empty()) {   // name-only placeholder: look the struct up
+                auto declared = std::dynamic_pointer_cast<UserDefinedType>(scope->getType(canonicalTypeName(udt->name)));
+                if (declared) udt = declared;
+            }
+            bool isField = false;
+            if (udt) {
+                for (const auto& field : udt->paramTypes) {
+                    if (field && field->getParameterName() == arrow->getMemberName()) isField = true;
+                }
+            }
+            if (udt && !isField) {
+                // Once per source position, since a statement can be expressed more than once.
+                {
+                    static std::set<std::string> warned;
+                    const auto at = arrow->getSpan();
+                    if (warned.insert(at.start.filePath + ":" + std::to_string(at.start.line) + ":" +
+                                      std::to_string(at.start.col)).second) {
+                        console.reportWarning("use `.` instead of `->`; it works on pointers", at);
+                    }
+                }
+                
+                // `let x = p->method()`: declare `x` from the call's value, as the bare-method path below does.
+                if (isFromAssignment && !instanceName.empty()) {
+                    auto valueCall = std::make_shared<Call>(*this);
+                    valueCall->isFromAssignment = false;
+                    valueCall->instanceName.clear();
+                    auto declaration = std::make_shared<AssignVariable>(instanceName, nullptr, valueCall);
+                    declaration->setSpan(this->getSpan());
+                    return declaration->express(scope);
+                }
+                // The argument is the receiver itself (`p`), not `p.method`.
+                auto receiverCall = std::make_shared<Call>(*this);
+                receiverCall->instanceName.clear();
+                receiverCall->isFromAssignment = false;
+                return receiverCall->handleMemberAccessCall(arrow->expr, scope);
+            }
         }
     }
 

@@ -1,0 +1,30 @@
+// standard/1/Ui/WinFrame.oms
+// Windows 11 window corners and OS border colour. Windows only, so apps import it themselves.
+//   module WF = import "standard/1/Ui/WinFrame.oms";
+//   WF.apply(WF.SQUARE, 0x2A2F40FF);      // every frame; does work only when something changes
+// corners: DEFAULT, SQUARE, ROUND, SMALL. border: 0xRRGGBBAA, or 0 for no border.
+
+extern "user32.dll" {
+    fn GetActiveWindow() => void*;
+}
+extern "dwmapi.dll" {
+    fn DwmSetWindowAttribute(hwnd: void*, attr: u32, value: void*, size: u32) => int;
+}
+
+let DEFAULT: u32 = 0;  let SQUARE: u32 = 1;  let ROUND: u32 = 2;  let SMALL: u32 = 3;
+
+let wfWin: void* = nullptr;
+let wfCorners: u32 = 0;
+let wfBorder: u32 = 0;
+
+function apply(corners: u32, border: u32) => void {
+    let h: void* = GetActiveWindow();
+    if (h == nullptr) return;
+    if (h == wfWin && corners == wfCorners && border == wfBorder) return;
+    wfWin = h; wfCorners = corners; wfBorder = border;
+    let c: u32 = corners;
+    DwmSetWindowAttribute(h, 33, &c as void*, 4);          // DWMWA_WINDOW_CORNER_PREFERENCE
+    let col: u32 = 0xFFFFFFFE;                             // DWMWA_COLOR_NONE
+    if (border != 0) col = ((border >> 24) & 0xFF) | (((border >> 16) & 0xFF) << 8) | (((border >> 8) & 0xFF) << 16);
+    DwmSetWindowAttribute(h, 34, &col as void*, 4);        // DWMWA_BORDER_COLOR (0x00BBGGRR)
+}

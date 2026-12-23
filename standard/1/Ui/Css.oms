@@ -48,3 +48,4 @@ include "standard/1/Ui/Css/Cascade/Apply.oms";
 include "standard/1/Ui/Css/Cascade/Defaults.oms";
 include "standard/1/Ui/Css/Cascade/Important.oms";
 include "standard/1/Ui/Css/Cascade/Cascade.oms";
+include "standard/1/Ui/Css/Cascade/Theme.oms";

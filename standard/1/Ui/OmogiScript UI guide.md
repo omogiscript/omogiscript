@@ -5,11 +5,15 @@ For people and AI assistants writing screens with `standard/1/Ui`. Written from 
 ## Rules for AI assistants
 
 1. It is a CSS **subset**. Use only what this guide lists, and check the source before using anything else.
-2. Put looks in CSS (`ui.addCss` or `theme.oms`), not in `node.width`, `node.gap` or `node.padding`. Those fields override CSS.
-3. Put `* { box-sizing: border-box; }` in the theme.
+2. The built-in theme already styles elements. Write only layout and what differs, with `ui.addCss`. No theme file is needed. Put looks in CSS, not in `node.width`, `node.gap` or `node.padding`. Those fields override CSS.
+3. Use one `button` with class `primary` per screen. Also built in: `.ghost`, `.danger`, `.card`, `.muted`, and padding on `main`. `box-sizing` is already `border-box`.
 4. Lay out with flex, `gap` and `flex-grow`. Do not calculate positions or widths by hand.
 5. Reuse theme classes before adding new ones.
 6. No `return` inside loop bodies (compiler quirk).
+
+## Built-in theme
+
+Change it with variables: `:root { --accent: #E0603A; --radius: 3px; }`. Others: `--danger`, `--control`, `--control-hover`, `--line`, `--panel`, `--field`, `--muted`. Flex containers have no default gap, so set `gap` on each one. Text boxes and sliders are still Canvas widgets and ignore CSS colours.
 
 ## Start a screen
 
@@ -63,6 +67,7 @@ After `ui.frame()`, read the flags `pressed`, `clicked`, `changed` and `submitte
 | Flex | `flex`, `flex-direction`, `flex-wrap` (rows only), `flex-grow`, `flex-shrink`, `flex-basis`, `gap`, `justify-content`, `align-items`, `align-self`, auto margins |
 | Grid | `grid-template-columns` (px, %, fr, auto), `gap`, `grid-column` |
 | Position | `relative`, `absolute`, `fixed`, offsets, `z-index` |
+| Ellipsis | `text-overflow: ellipsis` with `overflow: hidden; white-space: nowrap` |
 | Text | `color`, `font-size`, `font-weight` (normal or bold), `font-style`, `text-align`, `text-decoration`, `line-height`, `white-space`, `font-family` |
 | Paint | `background-color`, `linear-gradient`, background images, `box-shadow`, `text-shadow`, `opacity`, `visibility`, `cursor` |
 | Values | px, %, em, rem, vw, vh, pt; hex, `rgb()`, `hsl()`, named colors; `var()`, `calc()`, `min()`, `max()`, `clamp()` |
@@ -74,7 +79,6 @@ After `ui.frame()`, read the flags `pressed`, `clicked`, `changed` and `submitte
 | `:not()`, `:nth-child()`, `::before`, `::after` | Add a class or a real node |
 | `calc(100% - 48px)` (mixing % and px) | Flex with `flex-grow`, or `calc(100vh - 48px)` |
 | Transitions, animations, `transform` | Style each state directly |
-| `text-overflow: ellipsis` | `overflow: hidden; white-space: nowrap` (clips) |
 | `letter-spacing`, `text-transform` | Type the text as it should look |
 | `float` | Flex or grid |
 | `position: sticky` | Keep the header outside the scrolling box |

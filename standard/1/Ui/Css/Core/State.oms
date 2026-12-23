@@ -11,6 +11,7 @@ function cssSetRecord(on: bool) => void { gRecordStyles = on; }
 let gSawImportant: bool = false;     // some declaration carried !important: the cascade runs the important pass
 let gSheetHasVars: bool = false;     // some declaration was a custom property (--x): the cascade tracks var() scopes
 let gImportantPass: bool = false;    // true only inside Cascade/Important.oms
+let gParseUA: bool = false;          // parsing the built-in theme: its rules lose to every app rule
 
 // ---- custom properties: one scope per element that declares --x, linked to the nearest ancestor scope ----
 struct VarScope { props: Attr*; up: VarScope*; }

@@ -186,15 +186,15 @@ struct Painter {
         let c: CtxMenu* = this.ctx;
         if (c == nullptr || this.tui) return;
         if (!c.isOpen()) return;
-        this.fam = 1;                                  // menu rows are sized by Events with the monospace advance
-        this.fill(c.x, c.y, c.w, c.h, 0x6A6A7AFF);
-        this.fill(c.x + 1.0, c.y + 1.0, c.w - 2.0, c.h - 2.0, 0x2A2A33FF);
+        this.fam = 0;
+        this.fillR(c.x, c.y, c.w, c.h, DEF_MENU_LINE, 8.0);
+        this.fillR(c.x + 1.0, c.y + 1.0, c.w - 2.0, c.h - 2.0, DEF_MENU_BG, 7.0);
         let i: int = 0;
         while (i < c.count) {
             let ry: float = c.y + 1.0 + (i as float) * c.rowH;
             let on: bool = true;
             if (i == 0 && !c.isApp) on = this.sel != nullptr && this.sel.active();       // Copy needs a selection
-            if (i == c.hover && on) this.fill(c.x + 1.0, ry, c.w - 2.0, c.rowH, DEF_ACCENT);
+            if (i == c.hover && on) this.fillR(c.x + 3.0, ry, c.w - 6.0, c.rowH, DEF_ACCENT, 5.0);
             let col: u32 = DEF_TEXT;
             if (!on) col = DEF_DIM;
             let lbl: char* = c.label(i);
@@ -213,8 +213,8 @@ struct Painter {
         this.fam = o.st.family;
         let size: float = o.st.fontPx;
         let th: float = size * this.m.lineH / this.m.cellH;
-        this.fill(p.x, p.y, p.w, p.h, 0x6A6A7AFF);                       // 1px border
-        this.fill(p.x + 1.0, p.y + 1.0, p.w - 2.0, p.h - 2.0, 0x2A2A33FF);
+        this.fillR(p.x, p.y, p.w, p.h, DEF_MENU_LINE, 8.0);              // 1px border
+        this.fillR(p.x + 1.0, p.y + 1.0, p.w - 2.0, p.h - 2.0, DEF_MENU_BG, 7.0);
         let pc: Cmd* = this.dl.add(CM_PUSHCLIP);
         pc.x = p.x + 1.0; pc.y = p.y + 1.0; pc.w = p.w - 2.0; pc.h = p.h - 2.0;
         let thumbW: float = 0.0;
@@ -223,12 +223,12 @@ struct Painter {
         while (i < p.top + p.rows && i < p.count) {
             let ry: float = p.rowY(i);
             let dis: bool = p.disabledAt(i);
-            if (i == p.hover && !dis) this.fill(p.x + 1.0, ry, p.w - 2.0 - thumbW, p.rowH, DEF_ACCENT);
+            if (i == p.hover && !dis) this.fillR(p.x + 3.0, ry, p.w - 6.0 - thumbW, p.rowH, DEF_ACCENT, 5.0);
             let col: u32 = DEF_TEXT;
             if (dis) col = DEF_DIM;
             let flags: int = 0;
             if (i == o.selIndex) flags = TF_BOLD;
-            this.text(p.x + 7.0, ry + (p.rowH - th) * 0.5, selLabelBase(o, i), selSpan(o, i, 0), selSpan(o, i, 1), size, col, flags);
+            this.text(p.x + 11.0, ry + (p.rowH - th) * 0.5, selLabelBase(o, i), selSpan(o, i, 0), selSpan(o, i, 1), size, col, flags);
             i = i + 1;
         }
         if (p.hasThumb()) this.fill(p.x + p.w - 1.0 - thumbW, p.y + p.thumbPos(), thumbW, p.thumbLen(), 0x88889AFF);
@@ -343,6 +343,46 @@ struct Painter {
         this.dl.add(CM_POPCLIP);
     }
 
+    // closed <select>: the choice and a chevron (the box itself comes from CSS)
+    paintSelect(n: Node*, x: float, y: float, op: float) => void {
+        let b: Box* = &n.box; let st: Style* = &n.st;
+        let col: u32 = fadeColor(st.color, op);
+        let u: float = this.m.unit;
+        let tw: float = b.w - b.pl - 28.0 * u;
+        if (n.text != nullptr && tw > 0.0) {
+            let pc: Cmd* = this.dl.add(CM_PUSHCLIP);
+            pc.x = x + b.bl + b.pl; pc.y = y; pc.w = tw; pc.h = b.h;
+            let th: float = st.fontPx * this.m.lineH / this.m.cellH;
+            this.text(x + b.bl + b.pl, y + (b.h - th) * 0.5, n.text, 0, strLen(n.text), st.fontPx, col, 0);
+            this.dl.add(CM_POPCLIP);
+        }
+        let cx: float = x + b.w - 20.0 * u; let cy: float = y + b.h * 0.5 - 2.0 * u;
+        let i: int = 0;
+        while (i < 5) {
+            let d: float = (i as float) * u;
+            this.fill(cx + d, cy + d, 1.5 * u, 1.5 * u, col);
+            this.fill(cx + 8.0 * u - d, cy + d, 1.5 * u, 1.5 * u, col);
+            i = i + 1;
+        }
+    }
+
+    // checked state: accent box with a tick, or accent ring with a dot (accent = CSS color)
+    paintCheck(n: Node*, x: float, y: float, op: float) => void {
+        let b: Box* = &n.box; let st: Style* = &n.st;
+        let u: float = this.m.unit;
+        this.fillR(x, y, b.w, b.h, fadeColor(st.color, op), st.radius * u);
+        let white: u32 = fadeColor(0xFFFFFFFF, op);
+        if (n.ctl == CK_RADIO) {
+            this.fillR(x + b.w * 0.5 - 3.0 * u, y + b.h * 0.5 - 3.0 * u, 6.0 * u, 6.0 * u, white, 3.0 * u);
+            return;
+        }
+        let ox: float = x + b.w * 0.5 - 8.0 * u; let oy: float = y + b.h * 0.5 - 8.0 * u;
+        let i: int = 0;
+        while (i < 4) { this.fill(ox + (3.0 + (i as float)) * u, oy + (7.0 + (i as float)) * u, 2.0 * u, 2.0 * u, white); i = i + 1; }
+        i = 0;
+        while (i < 6) { this.fill(ox + (6.0 + (i as float)) * u, oy + (10.0 - (i as float)) * u, 2.0 * u, 2.0 * u, white); i = i + 1; }
+    }
+
     // controls without a widget: progress/meter, native inputs, everything in a terminal
     paintControl(n: Node*, x: float, y: float, op: float) => void {
         let b: Box* = &n.box; let st: Style* = &n.st;
@@ -350,12 +390,15 @@ struct Painter {
             let span: float = n.max - n.min;
             let frac: float = 0.0;
             if (span > 0.0) frac = clampF((n.value - n.min) / span, 0.0, 1.0);
-            this.fill(x, y, b.w, b.h, fadeColor(0x33333FFF, op));
-            let col: u32 = DEF_ACCENT;
+            let rad: float = st.radius * this.m.unit;
+            let col: u32 = st.color;
             if (n.ctl == CK_METER) col = 0x4CAF50FF;
-            this.fill(x, y, b.w * frac, b.h, fadeColor(col, op));
+            if ((st.bg & 0xFF) == 0) this.fillR(x, y, b.w, b.h, fadeColor(DEF_RULE, op), rad);
+            if (frac > 0.0) this.fillR(x, y, b.w * frac, b.h, fadeColor(col, op), rad);
         }
         else if (!this.tui && niIs(n)) { this.paintInput(n, x, y, op); }
+        else if (!this.tui && n.ctl == CK_SELECT) { this.paintSelect(n, x, y, op); }
+        else if (!this.tui && (n.ctl == CK_CHECK || n.ctl == CK_RADIO)) { if (n.checked) this.paintCheck(n, x, y, op); }
         else if (this.tui) {
             this.fill(x, y, b.w, b.h, fadeColor(0x333340FF, op));
             let s: char* = ctlCaption(n);
@@ -471,6 +514,8 @@ struct Painter {
                 if (n.parent != nullptr && n.parent.open) s = "v";
                 this.text(x + b.bl + this.m.cellW * 0.5, y + b.bt + b.pt, s, 0, 1, st.fontPx, fadeColor(st.color, op), 0);
             }
+            let icon: char* = n.getAttr("data-icon");
+            if (icon != nullptr && !this.tui) this.paintIcon(icon, x, y, b.w, b.h, fadeColor(st.color, op));
             if (n.kind == NK_CONTROL) {
                 this.paintControl(n, x, y, op);
             }
@@ -528,7 +573,8 @@ struct Painter {
                 if (this.tui) { bar = this.m.cellW * 0.5; mn = this.m.cellH; }        // terminal: one thin cell column
                 let thumbH: float = sbThumbLen(b.ch, sm, mn);
                 let thumbY: float = y + b.bt + (b.ch - thumbH) * (n.scrollY / sm);
-                this.fill(x + b.w - b.br - bar, thumbY, bar, thumbH, fadeColor(0x88889AFF, op));
+                if (this.tui) this.fill(x + b.w - b.br - bar, thumbY, bar, thumbH, fadeColor(0x88889AFF, op));
+                else this.fillR(x + b.w - b.br - bar + 2.0, thumbY, bar - 4.0, thumbH, fadeColor(0x9A9AB066, op), 3.0);
             }
             let smx: float = n.scrollMaxX();
             if (st.overflow != OV_HIDDEN && smx > 0.0 && b.cw > 0.0) {
@@ -538,10 +584,40 @@ struct Painter {
                 if (sm > 0.0 && b.ch > 0.0) track = track - sbBarW();       // leave the corner to the vertical bar
                 let thumbW: float = sbThumbLen(track, smx, hmn);
                 let thumbX: float = x + b.bl + (track - thumbW) * (n.scrollX / smx);
-                this.fill(thumbX, y + b.h - b.bb - hbar, thumbW, hbar, fadeColor(0x88889AFF, op));
+                if (this.tui) this.fill(thumbX, y + b.h - b.bb - hbar, thumbW, hbar, fadeColor(0x88889AFF, op));
+                else this.fillR(thumbX, y + b.h - b.bb - hbar + 2.0, thumbW, hbar - 4.0, fadeColor(0x9A9AB066, op), 3.0);
             }
             this.dl.add(CM_POPCLIP);
         }
+    }
+
+    // Caption-button icon (attribute data-icon = "min" | "max" | "restore" | "close"), 10x10, built from 1px fills
+    // so it stays sharp and obeys clipping, modals and z-order like the rest of the page.
+    paintIcon(kind: char*, x: float, y: float, w: float, h: float, color: u32) => void {
+        let l: float = ((x + (w - 10.0) * 0.5) as int) as float;
+        let t: float = ((y + (h - 10.0) * 0.5) as int) as float;
+        if (strEqI(kind, "min")) this.fill(l, t + 5.0, 10.0, 1.0, color);
+        else if (strEqI(kind, "max")) this.iconSquare(l, t, 10.0, color);
+        else if (strEqI(kind, "restore")) {
+            this.iconSquare(l, t + 2.0, 8.0, color);
+            this.fill(l + 2.0, t, 8.0, 1.0, color);
+            this.fill(l + 9.0, t + 1.0, 1.0, 7.0, color);
+        }
+        else if (strEqI(kind, "close")) {
+            let i: int = 0;
+            while (i < 10) {
+                this.fill(l + (i as float), t + (i as float), 1.0, 1.0, color);
+                this.fill(l + ((9 - i) as float), t + (i as float), 1.0, 1.0, color);
+                i = i + 1;
+            }
+        }
+    }
+
+    iconSquare(x: float, y: float, s: float, color: u32) => void {
+        this.fill(x, y, s, 1.0, color);
+        this.fill(x, y + s - 1.0, s, 1.0, color);
+        this.fill(x, y + 1.0, 1.0, s - 2.0, color);
+        this.fill(x + s - 1.0, y + 1.0, 1.0, s - 2.0, color);
     }
 
     paintChildren(n: Node*, ox: float, oy: float, op: float) => void {

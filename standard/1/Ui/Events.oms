@@ -82,6 +82,7 @@ function elementOf(n: Node*) => Node* {
 function isFocusable(n: Node*) => bool {
     if (n.disabled) return false;
     if (n.kind == NK_CONTROL && n.wd != nullptr) return true;
+    if (n.kind == NK_CONTROL && (n.ctl == CK_SELECT || n.ctl == CK_CHECK || n.ctl == CK_RADIO)) return true;
     if (niIs(n)) return true;
     if (n.ctl == CK_BUTTON && n.kind != NK_CONTROL) return true;
     if (n.hasTab) return true;
@@ -144,7 +145,7 @@ function cursorKindOf(n: Node*) => int {
             done = true;
             if (!a.disabled) {
                 if (a.ctl == CK_TEXT || a.ctl == CK_TEXTAREA || a.ctl == CK_STUB) k = 1;
-                else if (a.ctl == CK_BUTTON || a.ctl == CK_CHECK || a.ctl == CK_RADIO) k = 2;
+                else if (a.ctl == CK_BUTTON || a.ctl == CK_CHECK || a.ctl == CK_RADIO || a.ctl == CK_SELECT) k = 2;
             }
         }
         else if (a.row.spec == SP_A && a.hasAttr("href")) { k = 2; done = true; }
@@ -413,6 +414,14 @@ struct Events {
     // a click on non-widget content: label forwarding, <summary> toggle, link/handler clicks
     clickElement(t: Node*) => void {
         this.markClicked(t); this.push(EV_CLICK, t);
+        if (t.kind == NK_CONTROL && t.wd == nullptr && !t.disabled) {
+            if (t.ctl == CK_SELECT) this.popToggle(t);
+            else if (t.ctl == CK_CHECK || t.ctl == CK_RADIO) {
+                let l: Node* = t.parent;                       // inside a <label> the label toggles it (below)
+                while (l != nullptr && l.row.spec != SP_LABEL) l = l.parent;
+                if (l == nullptr) this.toggleCheck(t);
+            }
+        }
         let a: Node* = t;
         while (a != nullptr) {
             if (a.ctl == CK_BUTTON && a.kind != NK_CONTROL && !a.disabled) a.pressed = true;     // <button> is a box now (no widget)
@@ -430,17 +439,19 @@ struct Events {
         if (fid != nullptr) ctl = this.root.findId(fid);
         else { ctl = this.firstControl(l); }
         if (ctl != nullptr && ctl.kind == NK_CONTROL && !ctl.disabled) {
-            if (ctl.ctl == CK_CHECK) { ctl.checked = !ctl.checked; ctl.valueDirty = true; ctl.changed = true; ctl.markPaint(); this.push(EV_CHANGE, ctl); }
-            else if (ctl.ctl == CK_RADIO) {
-                if (!ctl.checked) {
-                    ctl.checked = true; ctl.valueDirty = true; ctl.changed = true; ctl.markPaint();
-                    let nm: char* = ctl.getAttr("name");
-                    if (nm != nullptr) this.radioUncheck(this.root, ctl, nm);
-                    this.push(EV_CHANGE, ctl);
-                }
-            }
+            if (ctl.ctl == CK_CHECK || ctl.ctl == CK_RADIO) this.toggleCheck(ctl);
             else if (ctl.ctl == CK_BUTTON) { ctl.pressed = true; this.markClicked(ctl); this.push(EV_CLICK, ctl); }
         }
+    }
+
+    toggleCheck(c: Node*) => void {
+        if (c.ctl == CK_RADIO && c.checked) return;
+        c.checked = !c.checked; c.valueDirty = true; c.changed = true; c.markStyle();
+        if (c.ctl == CK_RADIO) {
+            let nm: char* = c.getAttr("name");
+            if (nm != nullptr) this.radioUncheck(this.root, c, nm);
+        }
+        this.push(EV_CHANGE, c);
     }
 
     firstControl(n: Node*) => Node* {

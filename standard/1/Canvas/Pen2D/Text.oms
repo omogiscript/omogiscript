@@ -1,3 +1,4 @@
+// Canvas/Pen2D/Text.oms
     // ---- text (8x16 glyphs * scale; '\n' starts a new line; UTF-8 input, the atlas only has ASCII 32..126 so other code points are folded to ASCII look-alikes) ----
     text(x: float, y: float, s: char*, c: u32) => void { this.textScaled(x, y, s, c, 1.0); }
 
@@ -176,7 +177,11 @@
         let wTot: float = this.textWidthProp(s, 0, len, px, bold);
         if (this.cullBox(x, y - px, x + wTot + px, y + px * 2.0)) return;
         let aw: float = F.ATLAS_W as float; let ah: float = F.ATLAS_H as float;
-        let base: float = y + px * F.PROP_BASE;
+        // optical centring: put the middle of a capital ('H') in the middle of the line box (px * 1.125 tall,
+        // the Ui's lineH / cellH), whatever ascent the loaded TTF has
+        let cap: F.PropGlyph* = &this.prop.glyphs[set * F.PROP_COUNT + 72 - 32];
+        let capMid: float = ((cap.yo as float) + (cap.h as float) * 0.5) * sc;
+        let base: float = snap(y + px * 0.5625 - capMid);
         let penX: float = x;
         let i: int = 0;
         while (i < len) {

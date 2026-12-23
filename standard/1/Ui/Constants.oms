@@ -79,11 +79,13 @@ let TF_BOLD: int = 1;     let TF_ITALIC: int = 2;   let TF_UNDERLINE: int = 4; l
 let BK_GUI: int = 0;      let BK_TUI: int = 1;
 
 // ---- default theme (dark, to match the Canvas widgets). Override with CSS or ui.setTheme(). ----
-let DEF_TEXT: u32 = 0xE8E8F0FF;
-let DEF_BG: u32 = 0x1E1E26FF;
+let DEF_TEXT: u32 = 0xE8ECF8FF;
+let DEF_BG: u32 = 0x0E1016FF;
 let DEF_LINK: u32 = 0x7FA6FFFF;
-let DEF_RULE: u32 = 0x55556AFF;
+let DEF_RULE: u32 = 0x2A2F40FF;
 let DEF_MARK_BG: u32 = 0xFFE066FF;
 let DEF_MARK_FG: u32 = 0x111111FF;
-let DEF_DIM: u32 = 0x6A6A7AFF;
-let DEF_ACCENT: u32 = 0x5B7CFAFF;
+let DEF_DIM: u32 = 0x9A9AB0FF;
+let DEF_ACCENT: u32 = 0x3563D9FF;
+let DEF_MENU_BG: u32 = 0x161923FF;
+let DEF_MENU_LINE: u32 = 0x2A2F40FF;

@@ -99,9 +99,8 @@ function ctlWidgetKind(n: Node*) => int {
     let k: int = 0 - 1;
     if (niIs(n)) return k;                          // no widget
     if (n.kind == NK_CONTROL) {
-        if (n.ctl == CK_BUTTON || n.ctl == CK_SELECT) k = C.WK_BUTTON;
+        if (n.ctl == CK_BUTTON) k = C.WK_BUTTON;
         else if (n.ctl == CK_TEXT || n.ctl == CK_TEXTAREA || n.ctl == CK_STUB) k = C.WK_TEXTBOX;
-        else if (n.ctl == CK_CHECK || n.ctl == CK_RADIO) k = C.WK_CHECKBOX;
         else if (n.ctl == CK_RANGE) k = C.WK_SLIDER;
     }
     return k;
@@ -341,6 +340,10 @@ function ctlEnsure(n: Node*, pen: C.Pen2D*) => void {
     let k: int = ctlWidgetKind(n);
     if (k < 0) {
         ctlDropWidget(n);
+        if (n.ctl == CK_SELECT) {                  // painted by Ui
+            if (n.text == nullptr) selectApplySelected(n);
+            selectSync(n);
+        }
         return;
     }
     if (n.wd != nullptr && n.wd.kind != k) { ctlDropWidget(n); n.valueDirty = true; }

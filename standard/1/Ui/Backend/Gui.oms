@@ -74,8 +74,8 @@ struct GuiBackend {
                 }
                 let th: float = 1.0;
                 if (c.size >= 24.0) th = 2.0;
-                if ((c.flags & TF_UNDERLINE) != 0) this.rect(c.x, c.y + c.size * 0.9, w, th, c.color);
-                if ((c.flags & TF_STRIKE) != 0) this.rect(c.x, c.y + c.size * 0.5, w, th, c.color);
+                if ((c.flags & TF_UNDERLINE) != 0) this.rect(c.x, c.y + c.size * 0.98, w, th, c.color);
+                if ((c.flags & TF_STRIKE) != 0) this.rect(c.x, c.y + c.size * 0.56, w, th, c.color);
             }
             else if (c.op == CM_MARK) {
                 this.ensure(16);

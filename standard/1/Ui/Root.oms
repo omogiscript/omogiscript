@@ -43,6 +43,7 @@ struct Ui {
         this.base.color = this.themeFg;
         this.base.fontPx = this.m.cellH;
         this.sheet.head = nullptr; this.sheet.seq = 0; this.sheet.usesPseudo = false; this.sheet.conds = nullptr;
+        if (!this.ctx.tui) themeAdd(&this.sheet);
         this.rootNode = createByTag("html");
         this.overlayWasOpen = false;
         this.dlgCount = 0; this.shownModal = nullptr;
@@ -89,7 +90,7 @@ struct Ui {
         cssSetMedia(mw, mh, true);
         sheetParse(&this.sheet, css); this.rootNode.markStyle();
     }
-    clearCss() => void { sheetClear(&this.sheet); this.rootNode.markStyle(); }
+    clearCss() => void { sheetClear(&this.sheet); if (!this.ctx.tui) themeAdd(&this.sheet); this.rootNode.markStyle(); }
     setTheme(fg: u32, bg: u32) => void {
         this.themeFg = fg; this.themeBg = bg;
         this.base.color = fg;
@@ -180,7 +181,7 @@ struct Ui {
             else {
                 if (d.st.display == DP_NONE) d.st.display = DP_BLOCK;
                 d.st.position = PS_FIXED;
-                if ((d.st.bg & 0xFF) == 0) d.st.bg = 0x2A2A33FF;
+                if ((d.st.bg & 0xFF) == 0) d.st.bg = DEF_MENU_BG;
             }
         }
     }

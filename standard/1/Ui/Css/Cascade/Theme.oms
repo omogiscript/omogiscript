@@ -1,0 +1,41 @@
+// standard/1/Ui/Css/Cascade/Theme.oms
+// The built-in look, applied to every GUI Ui. Its rules always lose to app rules, whatever their specificity.
+// Apps restyle it with normal CSS, or change the variables: :root { --accent: #E0603A; --radius: 3px; }
+
+function themeAdd(sheet: Sheet*) => void {
+    gParseUA = true;
+    sheetParse(sheet, ":root { --accent: #3563D9; --danger: #C4382B; --control: #1E2230; --control-hover: #2B3148; --line: #2A2F40; --panel: #161923; --field: #12141C; --muted: #9A9AB0; --radius: 7px; }");
+    sheetParse(sheet, "* { box-sizing: border-box; }");
+    sheetParse(sheet, "h1 { font-size: 24px; margin: 0px 0px 12px 0px; }");
+    sheetParse(sheet, "h2 { font-size: 20px; margin: 0px 0px 8px 0px; }");
+    sheetParse(sheet, "h3 { font-size: 16px; margin: 0px 0px 8px 0px; }");
+    sheetParse(sheet, "p { margin: 0px 0px 8px 0px; }");
+    sheetParse(sheet, "small, .muted { color: var(--muted); }");
+    sheetParse(sheet, "main { padding: 16px; }");
+    sheetParse(sheet, "ul, ol { margin: 0px 0px 8px 0px; padding-left: 24px; }");
+    sheetParse(sheet, "li { margin-bottom: 4px; }");
+    sheetParse(sheet, "th, td { padding: 6px 10px; }");
+    sheetParse(sheet, "hr { border: none; height: 1px; margin: 12px 0px; background-color: var(--line); }");
+    sheetParse(sheet, ".card { padding: 16px; background-color: var(--panel); border: 1px solid var(--line); border-radius: 10px; }");
+    sheetParse(sheet, "button { min-height: 32px; padding: 6px 14px; border: 1px solid var(--line); border-radius: var(--radius); background-color: var(--control); color: inherit; cursor: pointer; }");
+    sheetParse(sheet, "button:hover { background-color: var(--control-hover); }");
+    sheetParse(sheet, "button:active { background-color: var(--field); }");
+    sheetParse(sheet, "button.primary, button[type=submit] { background-color: var(--accent); border-color: var(--accent); color: #FFFFFF; }");
+    sheetParse(sheet, "button.primary:hover, button[type=submit]:hover { opacity: 0.88; }");
+    sheetParse(sheet, "button.danger { background-color: var(--danger); border-color: var(--danger); color: #FFFFFF; }");
+    sheetParse(sheet, "button.danger:hover { opacity: 0.88; }");
+    sheetParse(sheet, "button.ghost { background-color: transparent; border-color: transparent; }");
+    sheetParse(sheet, "button.ghost:hover { background-color: var(--control-hover); }");
+    sheetParse(sheet, "input, textarea { height: 32px; min-width: 0px; }");
+    sheetParse(sheet, "input[type=checkbox], input[type=radio] { width: 16px; height: 16px; flex-shrink: 0; margin-right: 8px; border: 1px solid var(--muted); border-radius: 4px; background-color: var(--field); color: var(--accent); cursor: pointer; }");
+    sheetParse(sheet, "input[type=radio] { border-radius: 8px; }");
+    sheetParse(sheet, "input[type=range] { height: 20px; }");
+    sheetParse(sheet, "select { height: 32px; padding: 0px 10px; border: 1px solid var(--line); border-radius: var(--radius); background-color: var(--control); cursor: pointer; }");
+    sheetParse(sheet, "select:hover { background-color: var(--control-hover); }");
+    sheetParse(sheet, "select:focus { border-color: var(--accent); }");
+    sheetParse(sheet, "progress, meter { height: 6px; border-radius: 3px; background-color: var(--control); color: var(--accent); }");
+    sheetParse(sheet, "dialog { min-width: 320px; padding: 20px; background-color: var(--panel); border: 1px solid var(--line); border-radius: 10px; }");
+    sheetParse(sheet, "fieldset { padding: 12px; border: 1px solid var(--line); border-radius: var(--radius); }");
+    sheetParse(sheet, "button:disabled, input:disabled, select:disabled { opacity: 0.45; cursor: default; }");
+    gParseUA = false;
+}

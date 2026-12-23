@@ -30,7 +30,7 @@ function sheetAddSel(sheet: Sheet*, sel: Compound*, decls: Attr*, selText: char*
     let r: Rule* = CMem.malloc(sizeof(Rule)) as Rule*;
     r.selText = nullptr;
     if (selText != nullptr) r.selText = strDup(selText);
-    r.sel = sel; r.decls = decls; r.spec = specOf(sel); r.seq = sheet.seq; r.next = nullptr;
+    r.sel = sel; r.decls = decls; r.spec = specOf(sel); if (gParseUA) r.spec = r.spec - 100000000; r.seq = sheet.seq; r.next = nullptr;
     sheet.seq = sheet.seq + 1;
     r.media = gParseMedia;
     r.on = mediaCondOn(r.media);

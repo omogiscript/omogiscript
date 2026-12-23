@@ -21,6 +21,7 @@ struct TitleBar {
     minB: Node* = nullptr; maxB: Node* = nullptr; closeB: Node* = nullptr;
     moving: bool = false;
     mobile: bool = false;
+    shownMax: bool = false;                   // which icon the maximize button shows
     guardClose: bool = false;                 // true: the close button only sets closeAsked, so the app can ask "save changes?" first
     closeAsked: bool = false;                 // set for the app to read and clear
     minW: int = 400; minH: int = 300;   // smallest window an edge drag can make
@@ -31,14 +32,14 @@ struct TitleBar {
 
     init(ui: Ui*, win: C.Win*, root: Node*, text: char*) => void {
         this.ui = ui; this.win = win;
-        this.moving = false; this.edges = 0;
+        this.moving = false; this.edges = 0; this.shownMax = false;
         win.setDecorated(false);
 
-        ui.addCss(".tb { height: 36px; flex-shrink: 0; align-items: center; background-color: #181824; }");
-        ui.addCss(".tb-title { margin: 0px 12px; color: #8FA8FF; font-weight: bold; white-space: nowrap; }");
-        ui.addCss(".tb-btn { width: 46px; height: 36px; padding: 0px; flex-shrink: 0; background-color: #181824; color: #e8e8f0; }");
+        ui.addCss(".tb { height: 36px; flex-shrink: 0; align-items: center; background-color: var(--panel); }");
+        ui.addCss(".tb-title { margin: 0px 12px; color: var(--muted); font-weight: bold; white-space: nowrap; }");
+        ui.addCss(".tb-btn { width: 46px; height: 36px; padding: 0px; flex-shrink: 0; background-color: transparent; color: inherit; border: none; border-radius: 0px; }");
         ui.addCss(".tb-mobile { height: auto; min-height: 36px; flex-wrap: wrap; padding: 2px 6px; gap: 4px; }");
-        ui.addCss(".tb-btn:hover { background-color: #2c2c42; }");
+        ui.addCss(".tb-btn:hover { background-color: var(--control-hover); }");
         ui.addCss(".tb-close:hover { background-color: #c42b1c; }");
 
         this.node = root.row();
@@ -47,12 +48,15 @@ struct TitleBar {
         this.title.setAttr("class", "tb-title");
         this.content = this.node.row();
         this.content.style("flex-grow: 1; min-width: 0px; overflow: hidden; align-items: center; gap: 6px; flex-wrap: wrap;");
-        this.minB = this.node.button("_");
+        this.minB = this.node.button("");
         this.minB.setAttr("class", "tb-btn");
-        this.maxB = this.node.button("[ ]");
+        this.minB.setAttr("data-icon", "min");
+        this.maxB = this.node.button("");
         this.maxB.setAttr("class", "tb-btn");
-        this.closeB = this.node.button("X");
+        this.maxB.setAttr("data-icon", "max");
+        this.closeB = this.node.button("");
         this.closeB.setAttr("class", "tb-btn tb-close");
+        this.closeB.setAttr("data-icon", "close");
     }
 
     // Mobile mode: the OS owns the window, so hide the caption buttons (the tools get the room) and stop move/resize handling.
@@ -125,6 +129,11 @@ struct TitleBar {
 
     update() => void {
         if (this.mobile) return;
+        let big: bool = this.win.isMaximized();
+        if (big != this.shownMax) {
+            this.shownMax = big;
+            if (big) this.maxB.setAttr("data-icon", "restore"); else this.maxB.setAttr("data-icon", "max");
+        }
         if (this.minB.pressed) this.win.minimize();
         if (this.maxB.pressed) this.toggleMax();
         if (this.closeB.pressed) { if (this.guardClose) this.closeAsked = true; else this.win.close(); }

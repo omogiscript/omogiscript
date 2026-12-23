@@ -15,10 +15,16 @@
 #include <omogiscript/omogiscript_pch.h>
 #include <omogiscript/Semantic/Symboltable.h>
 
+#include <set>
+
 namespace Omogiscript {
 
 // Follows an alias placeholder (`Math.Real`) to the scalar it stands for. Defined in AssignmentsAndGetterStatements.cpp.
 void resolveAliasType(std::shared_ptr<Type>& t, const SymbolTableType& scope);
+// Same struct written bare and module-qualified (`Handle`, `H.Handle`). Changes neither type. Defined in AccessStatements.cpp.
+bool sameModuleStruct(const std::shared_ptr<Type>& a, const std::shared_ptr<Type>& b);
+
+std::string canonicalTypeName(const std::string& name);   // defined elsewhere
 
 ArrowAccess::ArrowAccess(std::shared_ptr<Statement> ptr, const std::string& member) 
     : pointer(ptr) {
@@ -241,7 +247,7 @@ std::shared_ptr<Expression> ArrowAccess::processAssignment(SymbolTableType scope
         resolveAliasType(followedValue, scope);
         if (followedValue != assignmentExpr->getType()) assignmentExpr->type = followedValue;
     }
-    if (assignmentExpr && type && !Type::isSameOrCastableTo(type, assignmentExpr->getType())) {
+    if (assignmentExpr && type && !sameModuleStruct(type, assignmentExpr->getType()) && !Type::isSameOrCastableTo(type, assignmentExpr->getType())) {
         std::string suggestion = Console::formatString(
             "To resolve this:\n"
             "1. Check type requirements\n"
@@ -283,6 +289,16 @@ std::shared_ptr<Statement> ArrowAccess::clone() const {
 std::shared_ptr<Expression> ArrowAccess::express(SymbolTableType scope) {
     setSpanFromPosition(span.start.line, span.start.col, span.start.filePath);
     
+    // Once per source position, since a statement can be expressed more than once.
+    {
+        static std::set<std::string> warned;
+        const auto at = getSpan();
+        if (warned.insert(at.start.filePath + ":" + std::to_string(at.start.line) + ":" +
+                          std::to_string(at.start.col)).second) {
+            console.reportWarning("use `.` instead of `->`; it works on pointers", at);
+        }
+    }
+    
     // Resolve the pointer expression (handles chaining)
     auto pointerExpr = resolvePointerExpression(scope);
     if (!pointerExpr) {
@@ -293,6 +309,13 @@ std::shared_ptr<Expression> ArrowAccess::express(SymbolTableType scope) {
     auto userType = validateAndGetPointeeType(pointerExpr->getType());
     if (!userType) {
         return nullptr;
+    }
+    
+    // A `T*` parameter can carry a name-only placeholder with no fields. Look the struct up by name,
+    // as MemberAccess does for `.`.
+    if (userType->paramTypes.empty()) {
+        auto declared = std::dynamic_pointer_cast<UserDefinedType>(scope->getType(canonicalTypeName(userType->name)));
+        if (declared) userType = declared;
     }
     
     // Find the member in the type

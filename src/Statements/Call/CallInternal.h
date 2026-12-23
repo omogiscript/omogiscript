@@ -58,6 +58,8 @@ bool typePromisesInterface(const std::string& type, const std::string& iface);
 
 std::string instanceAliasTarget(const std::string& name);
 std::string canonicalTypeName(const std::string& name);
+// Same struct written bare and module-qualified (`Handle`, `H.Handle`). Changes neither type. Defined in AccessStatements.cpp.
+bool sameModuleStruct(const std::shared_ptr<Type>& a, const std::shared_ptr<Type>& b);
 // ExpressionStatements.cpp: `can implicit as T` (a user struct/class VALUE converts to T where a T is expected).
 bool hasImplicitConversion(SymbolTableType scope, const std::shared_ptr<Type>& from, const std::shared_ptr<Type>& to);
 std::string castHookSuffix(const std::shared_ptr<Type>& target, bool implicitHook);
@@ -164,6 +166,7 @@ bool isSameOrCastableToAliased(const std::shared_ptr<Type>& from, const std::sha
     if (Type::isSameOrCastableTo(from, to)) return true;
     if (!from || !to) return false;
     if (isDerivedToBasePointer(from, to)) return true;
+    if (sameModuleStruct(from, to)) return true;
     return canonicalTypeSpelling(from->toString()) == canonicalTypeSpelling(to->toString());
 }
 } // namespace

@@ -1,0 +1,69 @@
+// `->` on struct pointers: read, write, compound ops, chains, methods, arrays, and mixing with `.`
+// Run from the repo root:  oms tests/probes/ar01_arrow_access.oms
+module Console = import "standard/1/Console.oms";
+
+struct Inner {
+    v: int = 0;
+}
+
+struct Node {
+    a: int = 0;
+    f: float = 0.0;
+    arr: int[3];
+    in: Inner;
+    next: Node*;
+
+    sum(k: int) => int { return this->a + k; }
+}
+
+struct Tally { passed: int = 0; failed: int = 0; }
+
+function check(t: Tally*, name: char*, ok: bool) => void {
+    if (ok) { t->passed = t->passed + 1; return; }
+    t->failed = t->failed + 1;
+    Console.println("FAIL:");
+    Console.println(name);
+}
+
+function bump(p: Node*) => void { p->a = p->a + 1; }
+
+function main() => int {
+    let t: Tally;
+    let x: Node;
+    let y: Node;
+    let p: Node* = &x;
+    x.next = &y;
+
+    p->a = 5;
+    check(&t, "write then read", p->a == 5);
+    check(&t, "-> write seen through .", x.a == 5);
+    x.a = 7;
+    check(&t, ". write seen through ->", p->a == 7);
+
+    p->a += 3;
+    check(&t, "compound +=", p->a == 10);
+    p->a++;
+    check(&t, "postfix ++", p->a == 11);
+
+    p->f = 2.5;
+    check(&t, "float field", p->f == 2.5);
+
+    p->arr[1] = 42;
+    check(&t, "array field element", p->arr[1] == 42);
+
+    p->in.v = 9;
+    check(&t, "-> then .", p->in.v == 9);
+
+    p->next->a = 21;
+    check(&t, "chain -> ->", p->next->a == 21);
+    check(&t, "chain wrote the target", y.a == 21);
+    check(&t, ". then ->", x.next->a == 21);
+
+    check(&t, "method call", p->sum(4) == 15);
+    bump(p);
+    check(&t, "through a parameter", p->a == 12);
+
+    if (t.failed == 0) { Console.println("ar01 arrow access: PASS"); return 0; }
+    Console.println("ar01 arrow access: FAIL");
+    return 1;
+}

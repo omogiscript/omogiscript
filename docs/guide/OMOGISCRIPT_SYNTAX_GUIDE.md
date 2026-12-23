@@ -173,7 +173,7 @@ include "x.oms";              // textual paste: names are unqualified, no dedup,
 `let x: int = 5;` `let y = 5;` (inferred `int`). `const N: int = 5;`
 Ops: `+ - * / %` `== != < <= > >=` `&& || !` `& | ^ << >> ~` `?:` `??` `+= -= *= /= %= |= &= ^= <<= >>= ++ --` `&x` `p.field` `p[i]`. Ints are truthy (`if (n)`, `n && m`). Unary minus works. `x++`, `x--`, `++x`, `--x` work as statements and inside expressions: postfix yields the old value, prefix the new one [test, s15j-p]; `a[i]++` and `s.f++` store the new value. A statement `x++;` is lowered to an assignment. The `while (ptr)` and `for (; ptr;)` forms with a bare pointer as condition are not probed and look broken (invalid condition type / raw pointer passed to the branch); compare with `!= nullptr`.
 
-> **Differs from C:** there is no `->`; use `p.field` on pointers too.
+> **Differs from C:** `p.field` works on pointers too. `->` is accepted and means the same as `.`, but prefer `.`.
 
 **Precedence, high to low**: unary / `as`, `* / %`, `+ -`, `<< >>`, `&`, `^`, `|`, comparisons, `&&`, `||`, `??`, `?:`; all left-associative. Casting `&&`/`||` results works for bool and int operands.
 

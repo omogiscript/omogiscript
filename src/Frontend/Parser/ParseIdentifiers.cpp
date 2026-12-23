@@ -479,8 +479,12 @@ std::shared_ptr<Statement> Parser::parseIdentifier() {
         }
         
         else if (currentToken.getType() == TokenTypes::Dot || 
-                 currentToken.getType() == TokenTypes::ScopeResolution) {
-            // Member access
+                 currentToken.getType() == TokenTypes::ScopeResolution ||
+                 (currentToken.getType() == TokenTypes::Arrow && !inMatchPattern_)) {
+            // Member access. `->` is a synonym for `.` (not in a match pattern, where `=>` ends the pattern).
+            if (currentToken.getType() == TokenTypes::Arrow) {
+                console.reportWarning("use `.` instead of `->`; it works on pointers", errorSpanAtCurrentToken());
+            }
             TokenTypes op = currentToken.getType();
             eat(currentToken.getType(), [&]() {
                 std::string suggestion = Console::formatString(
@@ -546,60 +550,6 @@ std::shared_ptr<Statement> Parser::parseIdentifier() {
             DEBUG_LOG("Created member access to '" + nextMember + "' with context: " + contextStr);
             
             expr = memberAccess;
-            continue;
-        }
-        
-        else if (currentToken.getType() == TokenTypes::Arrow && !inMatchPattern_) {
-            // Arrow access (pointer dereference). Not inside a match pattern: there '=>' ends the pattern.
-            eat(TokenTypes::Arrow, [&]() {
-                std::string suggestion = Console::formatString(
-                    "To resolve this:\n"
-                    "1. Use '->' for pointer member access\n"
-                    "2. Check arrow access syntax\n"
-                    "3. Expected token: '->', found '%s'",
-                    getTokenTypeName(currentToken.getType()).c_str()
-                );
-                console.reportError(
-                    Console::SYNTAX_ERROR,
-                    Console::formatString("Expected '->' for pointer member access, found '%s'", 
-                        getTokenTypeName(currentToken.getType()).c_str()),
-                    suggestion,
-                    span
-                );
-            });
-            std::string nextMember = currentToken.getValue();
-            eat(TokenTypes::Identifier, [&]() {
-                std::string suggestion = Console::formatString(
-                    "To resolve this:\n"
-                    "1. Provide a valid member name after '->'\n"
-                    "2. Check arrow access syntax\n"
-                    "3. Expected token: identifier, found '%s'",
-                    getTokenTypeName(currentToken.getType()).c_str()
-                );
-                console.reportError(
-                    Console::SYNTAX_ERROR,
-                    expectedIdentifierMessage("member name"),
-                    suggestion,
-                    errorSpanAtCurrentToken()
-                );
-            });
-            
-            auto arrowAccess = std::make_shared<ArrowAccess>(expr, nextMember);
-            arrowAccess->setPosition(currentStartToken, previousToken);
-            arrowAccess->setSpan(span);
-            
-            // Update context
-            accessContext.push_back(nextMember);
-            currentMember = nextMember;
-            
-            // Set access context
-            std::vector<std::string> arrowContext = accessContext;
-            if (!arrowContext.empty()) {
-                arrowContext.pop_back();
-            }
-            arrowAccess->setAccessContext(arrowContext);
-            
-            expr = arrowAccess;
             continue;
         }
         

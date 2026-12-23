@@ -63,6 +63,8 @@ struct TitleBar {
     setMobile(on: bool) => void {
         this.mobile = on;
         if (on) {
+            this.moving = false; this.edges = 0;
+            this.ui.ev.onEdge = false; this.ui.ev.edgeCursor = 0;
             this.minB.setAttr("hidden", "hidden"); this.maxB.setAttr("hidden", "hidden"); this.closeB.setAttr("hidden", "hidden");
             this.node.setAttr("class", "tb tb-mobile");
         } else {
@@ -171,10 +173,15 @@ struct TitleBar {
             }
         }
 
-        // resize cursor (corners use the horizontal one)
+        // Ui.frame() applies these next frame
         let show: int = this.edges;
-        if (show == 0) show = this.edgesAt(cx, cy);
-        if ((show & (TB_LEFT | TB_RIGHT)) != 0) this.win.setCursor(3);
-        else if (show != 0) this.win.setCursor(4);
+        if (show == 0 && !this.moving) show = this.edgesAt(cx, cy);
+        let cur: int = 0;
+        if (show == (TB_LEFT | TB_TOP) || show == (TB_RIGHT | TB_BOTTOM)) cur = 6;
+        else if (show == (TB_RIGHT | TB_TOP) || show == (TB_LEFT | TB_BOTTOM)) cur = 7;
+        else if ((show & (TB_LEFT | TB_RIGHT)) != 0) cur = 3;
+        else if (show != 0) cur = 4;
+        this.ui.ev.edgeCursor = cur;
+        this.ui.ev.onEdge = show != 0;
     }
 }

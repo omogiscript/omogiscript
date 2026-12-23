@@ -1,0 +1,62 @@
+// standard/1/Ui/Controls/Splitter.oms  (included by Ui.oms; use as UI.Splitter)
+// A draggable divider that resizes one pane in a row or column.
+//   let row = root.row();
+//   let side = row.box();
+//   let split: UI.Splitter;
+//   split.init(&ui, row, side, false, false);   // add it between the two panes
+//   let main = row.box();  main.grow = 1.0;
+//   each frame, AFTER ui.frame():  split.update();
+// vertical = false: side by side panes, drag left/right.  true: stacked panes (parent is a column), drag up/down.
+// paneAfter = true: the sized pane comes AFTER the divider (right or bottom panel).
+// minSize: smallest pane. minRest: room always left for the other side.
+
+struct Splitter {
+    ui: Ui* = nullptr; node: Node* = nullptr; parent: Node* = nullptr; pane: Node* = nullptr;
+    vertical: bool = false; paneAfter: bool = false; drag: bool = false;
+    minSize: float = 120.0; minRest: float = 120.0;
+    startMouse: float = 0.0; startSize: float = 0.0;
+
+    init(ui: Ui*, parent: Node*, pane: Node*, vertical: bool, paneAfter: bool) => void {
+        this.ui = ui; this.parent = parent; this.pane = pane;
+        this.vertical = vertical; this.paneAfter = paneAfter; this.drag = false;
+        this.minSize = 120.0; this.minRest = 120.0;
+        ui.addCss(".split-x { width: 6px; flex-shrink: 0; align-self: stretch; background-color: var(--line); }");
+        ui.addCss(".split-y { height: 6px; flex-shrink: 0; align-self: stretch; background-color: var(--line); }");
+        ui.addCss(".split-x:hover, .split-y:hover { background-color: var(--accent); }");
+        this.node = parent.box();
+        if (vertical) this.node.setAttr("class", "split-y"); else this.node.setAttr("class", "split-x");
+        pane.style("flex-shrink: 0;");
+    }
+
+    update() => void {
+        let win: C.Win* = this.ui.win;
+        if (!win.mouseDown()) this.drag = false;
+        let m: float = win.mx;
+        if (this.vertical) m = win.my;
+
+        if (win.mousePressed() && this.node.hover && !this.ui.ev.onEdge) {
+            this.drag = true;
+            this.startMouse = m;
+            if (this.vertical) this.startSize = this.pane.box.h; else this.startSize = this.pane.box.w;
+        }
+
+        if (this.drag) {
+            let d: float = m - this.startMouse;
+            if (this.paneAfter) d = 0.0 - d;
+            let room: float = this.parent.box.cw - this.node.box.w;
+            if (this.vertical) room = this.parent.box.ch - this.node.box.h;
+            let size: float = this.startSize + d;
+            if (size > room - this.minRest) size = room - this.minRest;
+            if (size < this.minSize) size = this.minSize;
+            if (this.vertical) {
+                if (size != this.pane.height) { this.pane.height = size; this.pane.dirty(); }
+            } else {
+                if (size != this.pane.width) { this.pane.width = size; this.pane.dirty(); }
+            }
+        }
+
+        if (this.drag || this.node.hover) {
+            if (this.vertical) this.ui.ev.splitCursor = 4; else this.ui.ev.splitCursor = 3;
+        }
+    }
+}

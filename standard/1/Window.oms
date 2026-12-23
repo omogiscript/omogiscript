@@ -49,6 +49,8 @@ let CURSOR_HAND: int = 2;
 let CURSOR_HRESIZE: int = 3;
 let CURSOR_VRESIZE: int = 4;
 let CURSOR_CROSSHAIR: int = 5;
+let CURSOR_NWSE: int = 6;       // diagonal resize (GLFW 3.4)
+let CURSOR_NESW: int = 7;
 
 function init() => bool { return G.glfwInit() != 0; }
 function terminate() => void { G.glfwTerminate(); }
@@ -69,6 +71,7 @@ struct Window {
     shareWith: void* = nullptr;      // GLFWwindow* whose GL objects (textures, buffers) this window shares; set by openGLShared
     curIbeam: void* = nullptr; curHand: void* = nullptr; curHResize: void* = nullptr;   // standard cursors, created on first use
     curVResize: void* = nullptr; curCross: void* = nullptr;
+    curNwse: void* = nullptr; curNesw: void* = nullptr;
     wheelAccX: double = 0.0;         // horizontal wheel / touchpad notches (+ = content moves left)
     wheelAcc: double = 0.0;          // scroll-wheel notches since the last takeWheel() (+ = wheel rolled away from you = scroll up)
     chars: char[32];                 // characters typed since the last takeChars()
@@ -110,6 +113,8 @@ struct Window {
         if (this.curHResize != nullptr) { G.glfwDestroyCursor(this.curHResize); this.curHResize = nullptr; }
         if (this.curVResize != nullptr) { G.glfwDestroyCursor(this.curVResize); this.curVResize = nullptr; }
         if (this.curCross != nullptr) { G.glfwDestroyCursor(this.curCross); this.curCross = nullptr; }
+        if (this.curNwse != nullptr) { G.glfwDestroyCursor(this.curNwse); this.curNwse = nullptr; }
+        if (this.curNesw != nullptr) { G.glfwDestroyCursor(this.curNesw); this.curNesw = nullptr; }
     }
     isOpen() => bool { return this.h != nullptr; }
     shouldClose() => bool { return G.glfwWindowShouldClose(this.h) != 0; }
@@ -181,6 +186,8 @@ struct Window {
         else if (kind == CURSOR_HRESIZE) { if (this.curHResize == nullptr) this.curHResize = G.glfwCreateStandardCursor(0x36005); c = this.curHResize; }
         else if (kind == CURSOR_VRESIZE) { if (this.curVResize == nullptr) this.curVResize = G.glfwCreateStandardCursor(0x36006); c = this.curVResize; }
         else if (kind == CURSOR_CROSSHAIR) { if (this.curCross == nullptr) this.curCross = G.glfwCreateStandardCursor(0x36003); c = this.curCross; }
+        else if (kind == CURSOR_NWSE) { if (this.curNwse == nullptr) this.curNwse = G.glfwCreateStandardCursor(0x36007); c = this.curNwse; }
+        else if (kind == CURSOR_NESW) { if (this.curNesw == nullptr) this.curNesw = G.glfwCreateStandardCursor(0x36008); c = this.curNesw; }
         G.glfwSetCursor(this.h, c);
     }
 

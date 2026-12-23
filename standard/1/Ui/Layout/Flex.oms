@@ -95,12 +95,13 @@
         if (rowDir && c.st.height.u == LU_AUTO) {
             let want: float = lineCross - c.box.mt - c.box.mb;
             let have: float = c.box.h;
-            if (want > have + 0.01) {
+            // a definite line also shrinks a box: a scroll container must end where its line does
+            if (want > have + 0.01 || (c.kind == NK_BOX && want < have - 0.01)) {
                 // a child with height:% needs a second layout now that this item's height is known
                 let pct: bool = false;
                 let k: Node* = c.first;
                 while (k != nullptr) { if (k.kind != NK_TEXT && k.st.height.u == LU_PCT) pct = true; k = k.next; }
-                if (c.kind == NK_BOX && (c.st.display == DP_FLEX || pct)) {
+                if (c.kind == NK_BOX && (c.st.display == DP_FLEX || pct || c.st.overflow != OV_VISIBLE)) {
                     let ox: float = c.box.x - c.box.ml; let oy: float = c.box.y - c.box.mt;
                     c.forceW = c.box.w; c.forceH = want;
                     this.placeBlock(c, ox, oy, cw, false);

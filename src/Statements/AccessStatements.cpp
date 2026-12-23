@@ -23,6 +23,7 @@ namespace Omogiscript {
 
 // Follows an alias placeholder (`Math.Real`) to the scalar it stands for. Defined in AssignmentsAndGetterStatements.cpp.
 void resolveAliasType(std::shared_ptr<Type>& t, const SymbolTableType& scope);
+std::string canonicalTypeName(const std::string& name);   // ModuleAndImportStatements.cpp
 
 // Same struct written bare and module-qualified (`Handle`, `H.Handle`). Changes neither type.
 // Two different qualifiers (`A.Handle`, `B.Handle`) stay different.
@@ -34,7 +35,8 @@ bool sameModuleStruct(const std::shared_ptr<Type>& a, const std::shared_ptr<Type
         return bare.find('.') == std::string::npos && full.size() > bare.size() + 1 &&
                full.compare(full.size() - bare.size() - 1, std::string::npos, "." + bare) == 0;
     };
-    return x->name == y->name || qualifies(x->name, y->name) || qualifies(y->name, x->name);
+    const std::string xn = canonicalTypeName(x->name), yn = canonicalTypeName(y->name);   // import aliases
+    return xn == yn || qualifies(xn, yn) || qualifies(yn, xn);
 }
 
 

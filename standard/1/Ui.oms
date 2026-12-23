@@ -35,3 +35,4 @@ include "standard/1/Ui/Backend/Gui.oms";
 include "standard/1/Ui/Backend/Tui.oms";
 include "standard/1/Ui/Root.oms";
 include "standard/1/Ui/Controls/TitleBar.oms";       // after Root.oms: needs the complete Ui struct (addCss, hovered)
+include "standard/1/Ui/Controls/Splitter.oms";

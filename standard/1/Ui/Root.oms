@@ -194,6 +194,7 @@ struct Ui {
         if (this.overlayWasOpen) return true;                       // includes the click that closes a popup
         if (this.ev.pop.isOpen() || this.ev.ctx.isOpen()) return true;
         if (this.ev.sbN != nullptr) return true;                    // dragging a scrollbar
+        if (this.ev.onEdge || this.ev.splitCursor != 0) return true;   // resizing
         if (this.ev.down != nullptr && this.ev.down != this.rootNode) return true;   // drag that began on Ui
         return this.ev.hot != nullptr && this.ev.hot != this.rootNode;
     }
@@ -218,7 +219,12 @@ struct Ui {
             this.ev.scan(root);
             this.ev.update(root, this.sheet.usesPseudo);
             this.ev.dispatch();
-            this.win.setCursor(this.ev.cursor);
+            // one cursor per frame: window edge first, then splitter, then the hovered element
+            let cur: int = this.ev.cursor;
+            if (this.ev.splitCursor != 0) cur = this.ev.splitCursor;
+            if (this.ev.edgeCursor != 0) cur = this.ev.edgeCursor;
+            this.win.setCursor(cur);
+            this.ev.splitCursor = 0;                                // splitters set it again after frame()
             this.syncModal(root);                                   // Esc or a handler may have closed it
         }
 

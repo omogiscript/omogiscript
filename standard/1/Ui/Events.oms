@@ -198,6 +198,9 @@ struct Events {
     sbH: bool = false;                 // the scrollbar being dragged is the horizontal one
     cursor: int = 0;                   // cursor shape wanted this frame (Ui.frame passes it to the window)
     sbN: Node* = nullptr;              // scrollbar being dragged (nullptr when none)
+    onEdge: bool = false;              // mouse is in the window resize zone (TitleBar): presses belong to the resize
+    edgeCursor: int = 0;               // resize cursor wanted by TitleBar (0 = none)
+    splitCursor: int = 0;              // resize cursor wanted by a Splitter (0 = none), cleared by Ui.frame
     sbGrab: float = 0.0;               // distance from the thumb's top to where it was grabbed
     hot: Node* = nullptr;              // element under the mouse
     down: Node* = nullptr;             // element the mouse went down on
@@ -220,6 +223,7 @@ struct Events {
         this.pop.reset(); this.sel.reset(); this.ctx.reset();
         this.ctxEnabled = true;
         this.modal = nullptr;
+        this.onEdge = false; this.edgeCursor = 0; this.splitCursor = 0;
     }
 
     handlerOf(n: Node*, kind: int) => Handler* {
@@ -496,10 +500,11 @@ struct Events {
         }
 
         if (this.pop.isOpen()) this.popMouse(mx, my, target, popIn);
+        else if (this.win.mousePressed() && (this.onEdge || this.splitCursor != 0)) { }   // a resize, not a text selection
         else if (this.modal == nullptr || this.ctx.isOpen() || target != nullptr) this.selMouse(root, mx, my, popIn);
 
         // scrollbar: press on the thumb drags it, press on the track jumps there; the click does not reach what is underneath
-        if (this.win.mousePressed()) {
+        if (this.win.mousePressed() && !this.onEdge) {
             this.sbH = false;
             this.sbN = scrollbarAt(target, mx, my);
             if (this.sbN == nullptr) { this.sbN = hbarAt(target, mx, my); this.sbH = this.sbN != nullptr; }
@@ -508,7 +513,7 @@ struct Events {
         if (this.sbN != nullptr && this.win.mouseDown()) this.dragBar(mx, my);
 
         // press
-        if (this.win.mousePressed() && this.sbN == nullptr) {
+        if (this.win.mousePressed() && this.sbN == nullptr && !this.onEdge) {
             this.down = target;
             let a: Node* = target;
             while (a != nullptr) { a.active = true; if (usesPseudo) a.markStyle(); else a.markPaint(); a = a.parent; }

@@ -136,7 +136,7 @@ jobs:
           root="$PWD/bin/Release-windows-x86_64"
           ff="$root/dependencies/ffmpeg/bin"
           mkdir -p "$ff" "$root/licenses"
-          for n in avcodec-62 avformat-62 avutil-60 swresample-6 swscale-9; do cp "/ucrt64/bin/$n.dll" "$ff/"; done
+          for n in avcodec-63 avformat-63 avutil-61 swresample-7 swscale-10; do cp "/ucrt64/bin/$n.dll" "$ff/"; done
           # everything those import from MSYS2, repeated until nothing new turns up
           added=1
           while [ "$added" = 1 ]; do
@@ -202,7 +202,7 @@ jobs:
           # Each bundled library must load with that PATH
           foreach ($dll in "openssl\bin\libcrypto-4-x64.dll", "openssl\bin\libssl-4-x64.dll", "llvm\bin\zlib1.dll",
                            "stb\bin\stb.dll", "webp\bin\webp.dll", "lunasvg\bin\lunasvg.dll",
-                           "ffmpeg\bin\avcodec-62.dll", "ffmpeg\bin\avformat-62.dll", "ffmpeg\bin\swscale-9.dll") {
+                           "ffmpeg\bin\avcodec-63.dll", "ffmpeg\bin\avformat-63.dll", "ffmpeg\bin\swscale-10.dll") {
               [System.Runtime.InteropServices.NativeLibrary]::Load("$PWD\dependencies\$dll") | Out-Null
           }
           # Every function the OpenSSL modules declare must exist in the DLL that ships
@@ -213,6 +213,20 @@ jobs:
                   $address = [IntPtr]::Zero
                   if (-not [System.Runtime.InteropServices.NativeLibrary]::TryGetExport($lib, $name, [ref]$address)) {
                       throw "$($pair[1]) does not export $name (declared in $($pair[0]))"
+                  }
+              }
+          }
+          # Same for FFmpeg: ffmpeg.oms names a DLL in each extern line, followed by its functions
+          $lib = $null
+          foreach ($line in Get-Content "standard\1\c\ffmpeg.oms") {
+              if ($line -match '^\s*extern\s+"([^"]+)"') {
+                  $dll = $Matches[1]
+                  $lib = [System.Runtime.InteropServices.NativeLibrary]::Load("$PWD\$($dll -replace '/', '\')")
+              } elseif ($line -match '^\s*fn\s+(\w+)') {
+                  $name = $Matches[1]
+                  $address = [IntPtr]::Zero
+                  if (-not [System.Runtime.InteropServices.NativeLibrary]::TryGetExport($lib, $name, [ref]$address)) {
+                      throw "$dll does not export $name (declared in ffmpeg.oms)"
                   }
               }
           }

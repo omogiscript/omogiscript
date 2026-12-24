@@ -111,6 +111,12 @@ Up to 16 rows. `ui.setContextMenu(false)` turns off the built-in Copy / Select a
 
 The same node tree can draw to a terminal. Start with `ui.initTui(80, 24)`, call `ui.frame()`, then print `ui.tuiText()`. Keyboard and mouse input are not wired up for the terminal yet.
 
+## Text area, color input and images
+
+- `textarea` is multi-line with soft wrap. `rows` and `cols` set its size. Ctrl+C copies all of it and Ctrl+V pastes; there is no text selection yet. The wheel scrolls it when the app passes wheel input to `ui.wheel`.
+- `<input type="color">` holds `#rrggbb` in `getValue()`. It raises `EV_INPUT` while picking and `EV_CHANGE` when the picker closes.
+- `<img src="file.png">` loads PNG, JPG, BMP, TGA, GIF and SVG from disk. Web addresses are not fetched. Set `ui.ev.loadImages = false` if you load images yourself.
+
 ## CSS that works
 
 **Selectors:** tag, `.class`, `#id`, `*`, attributes, comma lists, descendant, `>`, `+`, `~`. Pseudo-classes: `:hover`, `:focus`, `:active`, `:checked`, `:disabled`, `:enabled`, `:not()`, `:nth-child()`, `:first-child`, `:last-child`, `:only-child`, `:empty`, `:first-of-type`, `:last-of-type`, `:link`, `:root`.
@@ -146,7 +152,7 @@ Also note:
 - `@media` queries are re-evaluated when the window is resized.
 - A percentage height needs a parent with a definite height.
 - A rounded diagonal gradient is not exact: it follows the nearest axis and ignores `border-radius`.
-- `textarea` is not multi-line yet, and file, color and date inputs are placeholders.
+- File and date inputs are placeholders.
 
 ## Design rules
 

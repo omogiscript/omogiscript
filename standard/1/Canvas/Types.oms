@@ -1,4 +1,5 @@
 struct DrawCmd {
+    blend: int = 0;
     tex: u32; prog: u32;
     clipOn: int; cx: int; cy: int; cw: int; ch: int;
     first: u32; count: u32;

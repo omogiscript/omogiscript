@@ -34,13 +34,14 @@ let SP_TABLE: int = 24;   let SP_HTML: int = 25;    let SP_BODY: int = 26;
 // ---- control kinds ----
 let CK_NONE: int = 0;     let CK_BUTTON: int = 1;   let CK_TEXT: int = 2;     let CK_CHECK: int = 3;
 let CK_RADIO: int = 4;    let CK_RANGE: int = 5;    let CK_PROGRESS: int = 6; let CK_METER: int = 7;
-let CK_SELECT: int = 8;   let CK_TEXTAREA: int = 9; let CK_STUB: int = 10;
+let CK_SELECT: int = 8;   let CK_TEXTAREA: int = 9; let CK_STUB: int = 10; let CK_COLOR: int = 11;
 
 // ---- input types ----
 let IT_TEXT: int = 0;     let IT_PASSWORD: int = 1; let IT_SEARCH: int = 2;   let IT_EMAIL: int = 3;
 let IT_NUMBER: int = 4;   let IT_URL: int = 5;      let IT_TEL: int = 6;      let IT_CHECKBOX: int = 7;
 let IT_RADIO: int = 8;    let IT_RANGE: int = 9;    let IT_BUTTON: int = 10;  let IT_SUBMIT: int = 11;
-let IT_RESET: int = 12;   let IT_HIDDEN: int = 13;  let IT_STUB: int = 14;    // file, color, date, time ...
+let IT_RESET: int = 12;   let IT_HIDDEN: int = 13;  let IT_STUB: int = 14;    // file, date, time ...
+let IT_COLOR: int = 15;
 
 // ---- length units ----
 let LU_AUTO: int = 0;     let LU_PX: int = 1;       let LU_PCT: int = 2;      let LU_NONE: int = 3;

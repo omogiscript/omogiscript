@@ -147,6 +147,7 @@ struct Ui {
         if (!this.addModal(d)) return;
         if (this.ev.pop.isOpen()) this.ev.popClose();
         if (this.ev.ctx.isOpen()) this.ev.ctxClose(this.rootNode);
+        this.ev.colorClose();
         this.ev.modal = d;
     }
 
@@ -192,7 +193,7 @@ struct Ui {
         if (!this.ready || this.win == nullptr) return false;
         if (this.ev.modal != nullptr) return true;
         if (this.overlayWasOpen) return true;                       // includes the click that closes a popup
-        if (this.ev.pop.isOpen() || this.ev.ctx.isOpen()) return true;
+        if (this.ev.pop.isOpen() || this.ev.ctx.isOpen() || this.ev.cpick.isOpen()) return true;
         if (this.ev.sbN != nullptr) return true;                    // dragging a scrollbar
         if (this.ev.onEdge || this.ev.splitCursor != 0) return true;   // resizing
         if (this.ev.down != nullptr && this.ev.down != this.rootNode) return true;   // drag that began on Ui
@@ -246,11 +247,13 @@ struct Ui {
             ctlGeom(root, 0.0, 0.0, 0.0, 0.0, w, h, false);
             if (this.ev.modal != nullptr) ctlHideOutside(root, this.ev.modal);
             if (this.ev.ctx.isOpen()) ctlHideUnder(root, nullptr, this.ev.ctx.x, this.ev.ctx.y, this.ev.ctx.w, this.ev.ctx.h);
+            if (this.ev.cpick.isOpen()) ctlHideUnder(root, nullptr, this.ev.cpick.x, this.ev.cpick.y, CP_W, CP_H);
             if (this.ev.pop.isOpen()) ctlHideUnder(root, this.ev.pop.owner, this.ev.pop.x, this.ev.pop.y, this.ev.pop.w, this.ev.pop.h);
         }
 
         if (root.dirtyPaint) {
             this.painter.modal = this.ev.modal;
+            this.painter.cpick = &this.ev.cpick;
             this.painter.modalW = w; this.painter.modalH = h;
             this.painter.paint(root);
             root.dirtyPaint = false;

@@ -110,6 +110,60 @@ The origin is the top left and y grows downward. Colours are `u32` in `0xRRGGBBA
 
 Only ASCII has glyphs. Other characters are replaced with look-alikes where possible. A string returned by `ellipsize` is only valid until the next `ellipsize` or `textWrapped` call.
 
+## Transforms, image parts and image updates
+
+```
+pen.save();
+pen.translate(200.0, 150.0);
+pen.rotate(0.5);                 // radians, clockwise
+pen.scale(2.0, 2.0);
+pen.fillRect(0.0 - 20.0, 0.0 - 10.0, 40.0, 20.0, 0xFF5500FF);
+pen.restore();
+```
+
+- The transform applies to shapes, text, images and clips. It resets every frame. Widgets ignore it.
+- A clip stays an upright rectangle: under rotation it is the box around the turned one.
+- Reset or restore before `ui.frame()`, or `Ui` is drawn transformed. Mouse positions are not transformed for you.
+- `turnSince` still works, and turns anticlockwise.
+- `imageRect(id, sx,sy,sw,sh, x,y,w,h)` draws part of an image, with the source in pixels. `imageUV` takes 0..1 coordinates. Neighbouring sprites may bleed at the edges when scaled, so pad sheets by a pixel.
+- `updateImage(id, rgba, w, h)` replaces all pixels. The size must match. It returns false on failure.
+
+## Curves and paths
+
+```
+pen.beginPath();
+pen.moveTo(40.0, 200.0);
+pen.bezierCurveTo(80.0, 80.0, 180.0, 80.0, 220.0, 200.0);
+pen.closePath();
+pen.fill(0x3563D9FF);
+pen.stroke(3.0, 0xFFFFFFFF);
+```
+
+- Path calls: `beginPath`, `moveTo`, `lineTo`, `quadraticCurveTo`, `bezierCurveTo`, `pathArc`, `pathEllipse`, `closePath`, `fill(c)`, `stroke(thickness,c)`.
+- One-shot calls: `arc(cx,cy,r,a0,a1,t,c)`, `fillArc(cx,cy,r,a0,a1,c)`, `ring(cx,cy,ro,ri,c)`, `ringArc(cx,cy,ro,ri,a0,a1,c)`, `ellipse(cx,cy,rx,ry,c)`, `strokeEllipse(cx,cy,rx,ry,t,c)`, `quadCurve(...)`, `bezier(...)`. They all replace the current path.
+- Angles are radians, clockwise from the right.
+- `fill(c)` uses the non-zero rule and `fillEvenOdd(c)` the even-odd rule. Both handle self-crossing outlines. For a hole, use even-odd or wind the inner outline the other way.
+- Set `pen.lineCap` (`C.CAP_BUTT`, `C.CAP_ROUND`, `C.CAP_SQUARE`), `pen.lineJoin` (`C.JOIN_MITER`, `C.JOIN_ROUND`, `C.JOIN_BEVEL`) and `pen.miterLimit` (default 10). They reset every frame and are not saved by `save()`.
+- Points are transformed as they are added. Stroke width follows the transform in effect at `stroke()`; uneven scaling gives an even width.
+- Path edges are anti-aliased. `circle`, `line` and the rounded rectangles are not.
+- Cost grows with the square of the point count, so keep single paths to a few hundred points.
+
+## Gradients, shadows, blending and screenshots
+
+```
+pen.shadowRect(20.0, 26.0, 200.0, 100.0, 10.0, 24.0, 0x00000080);   // shadow first
+pen.fillRoundRect(20.0, 20.0, 200.0, 100.0, 10.0, 0x1E2430FF);      // then the box
+pen.save();
+pen.blendMode = C.BLEND_ADD;
+pen.radialGradient(300.0, 100.0, 0.0, 80.0, 0x3563D9FF, 0x3563D900);
+pen.restore();
+```
+
+- `pen.globalAlpha` (0 to 1) fades each thing drawn. Overlapping shapes still show through each other; it does not fade a group as one layer.
+- `pen.blendMode`: `C.BLEND_NORMAL`, `BLEND_ADD`, `BLEND_MULTIPLY`, `BLEND_SCREEN`. Custom shaders always blend normally. Multiply and screen are exact for solid shapes; images with partly transparent pixels can look off.
+- Both are saved by `save()` and reset every frame.
+- Screenshot: allocate `w * h * 4` bytes, call `pen.capture(x, y, w, h, buf)`, and after `app.present()` check `pen.captureDone`. To write a file, put the buffer, width and height into an `IMG.Image` and call `save("shot.png")`; do not call its `free()` on your own buffer.
+
 ## Widgets
 
 | Create | Read each frame |

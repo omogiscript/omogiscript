@@ -1,0 +1,49 @@
+// standard/1/Canvas/Pen2D/Transform.oms  (fragment, inside struct Pen2D)
+// Current transform, as on an HTML canvas: x' = A*x + C*y + E, y' = B*x + D*y + F. It applies to everything
+// drawn afterwards (shapes, text, images, clips). Reset every frame; widgets are never transformed.
+
+    resetTransform() => void {
+        this.xfA = 1.0; this.xfB = 0.0; this.xfC = 0.0; this.xfD = 1.0; this.xfE = 0.0; this.xfF = 0.0;
+    }
+
+    translate(x: float, y: float) => void {
+        this.xfE = this.xfE + this.xfA * x + this.xfC * y;
+        this.xfF = this.xfF + this.xfB * x + this.xfD * y;
+    }
+
+    scale(sx: float, sy: float) => void {
+        this.xfA = this.xfA * sx; this.xfB = this.xfB * sx;
+        this.xfC = this.xfC * sy; this.xfD = this.xfD * sy;
+    }
+
+    // radians, positive = clockwise on screen (HTML canvas and CSS). turnSince() is the other way round.
+    rotate(angle: float) => void {
+        let cs: float = mcos(angle); let sn: float = msin(angle);
+        let a: float = this.xfA; let b: float = this.xfB; let c: float = this.xfC; let d: float = this.xfD;
+        this.xfA = a * cs + c * sn; this.xfB = b * cs + d * sn;
+        this.xfC = c * cs - a * sn; this.xfD = d * cs - b * sn;
+    }
+
+    // saves the transform and the clip depth; up to 32 levels (deeper saves are ignored, and so are their restores)
+    save() => void {
+        if (this.xfDepth < 32) {
+            let o: int = this.xfDepth * 6;
+            this.xfStack[o] = this.xfA; this.xfStack[o + 1] = this.xfB; this.xfStack[o + 2] = this.xfC;
+            this.xfStack[o + 3] = this.xfD; this.xfStack[o + 4] = this.xfE; this.xfStack[o + 5] = this.xfF;
+            this.xfClip[this.xfDepth] = this.clipDepth;
+            this.xfAlpha[this.xfDepth] = this.globalAlpha; this.xfMode[this.xfDepth] = this.blendMode;
+        }
+        this.xfDepth = this.xfDepth + 1;
+    }
+
+    restore() => void {
+        if (this.xfDepth <= 0) return;
+        this.xfDepth = this.xfDepth - 1;
+        if (this.xfDepth < 32) {
+            let o: int = this.xfDepth * 6;
+            this.xfA = this.xfStack[o]; this.xfB = this.xfStack[o + 1]; this.xfC = this.xfStack[o + 2];
+            this.xfD = this.xfStack[o + 3]; this.xfE = this.xfStack[o + 4]; this.xfF = this.xfStack[o + 5];
+            this.clipDepth = this.xfClip[this.xfDepth];
+            this.globalAlpha = this.xfAlpha[this.xfDepth]; this.blendMode = this.xfMode[this.xfDepth];
+        }
+    }

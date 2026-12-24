@@ -95,6 +95,18 @@
         this.quad(x, y, w, hh, 0.0, 1.0, 1.0, 0.0, 0xFFFFFFFF, tex, 0);
     }
 
+    // Part of an image: sx, sy, sw, sh are source pixels (sprite sheets, tiles, cropping). Needs an id from
+    // createImage / createImageSvg; for other textures use imageUV.
+    imageRect(tex: u32, sx: float, sy: float, sw: float, sh: float, x: float, y: float, w: float, hh: float) => void {
+        let tw: int = 0; let th: int = 0;
+        if (!this.imageSize(tex, &tw, &th)) return;
+        this.imageUV(tex, sx / (tw as float), sy / (th as float), (sx + sw) / (tw as float), (sy + sh) / (th as float), x, y, w, hh);
+    }
+    // the same with texture coordinates 0..1
+    imageUV(tex: u32, u0: float, v0: float, u1: float, v1: float, x: float, y: float, w: float, hh: float) => void {
+        this.quad(x, y, w, hh, u0, v0, u1, v1, 0xFFFFFFFF, tex, 0);
+    }
+
     // Fills a rect with a program from createShader(). Breaks the batch.
     shaderRect(p: u32, x: float, y: float, w: float, hh: float) => void {
         this.quad(x, y, w, hh, 0.0, 0.0, 1.0, 1.0, 0xFFFFFFFF, this.atlas, p);

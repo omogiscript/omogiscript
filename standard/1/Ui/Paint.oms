@@ -88,6 +88,7 @@ function contentRight(n: Node*) => float {
 struct Painter {
     dl: DisplayList* = nullptr; m: Metrics* = nullptr; tui: bool = false;
     pop: Popup* = nullptr;             // the open <select> list (Events.pop); painted last, above everything
+    cpick: ColorPick* = nullptr;
     sel: Selection* = nullptr;         // page-text selection (Events.sel)
     modal: Node* = nullptr;            // open modal dialog, set by Ui each frame
     modalW: float = 0.0; modalH: float = 0.0;
@@ -163,7 +164,8 @@ struct Painter {
     }
 
     skipChild(p: Node*, c: Node*) => bool {
-        if (c == this.modal) return true;                  // painted last, over the backdrop
+        if (c == this.modal) return true;
+        if (p.kind == NK_CONTROL && p.ctl == CK_TEXTAREA) return true;    // drawn by paintArea                  // painted last, over the backdrop
         if (c.st.display == DP_NONE || c.kind == NK_HIDDEN) return true;
         if (p.row.spec == SP_DETAILS && !p.open && c.row.spec != SP_SUMMARY) return true;
         return false;
@@ -178,7 +180,32 @@ struct Painter {
             this.paintNode(this.modal, 0.0, 0.0, 1.0);
         }
         this.paintPopup();
+        this.paintPick();
         this.paintCtx();
+    }
+
+    // ---- <input type=color> popup ----
+    paintPick() => void {
+        let c: ColorPick* = this.cpick;
+        if (c == nullptr || this.tui) return;
+        if (!c.isOpen()) return;
+        this.fam = 0;
+        this.fillR(c.x, c.y, CP_W, CP_H, DEF_MENU_LINE, 8.0);
+        this.fillR(c.x + 1.0, c.y + 1.0, CP_W - 2.0, CP_H - 2.0, DEF_MENU_BG, 7.0);
+        let gx: float = c.x + 8.0; let gy: float = c.y + 8.0;
+        for (let i: int = 0; i < 36; i++) {                       // saturation across, value down
+            for (let j: int = 0; j < 28; j++) {
+                this.fill(gx + (i as float) * 6.0, gy + (j as float) * 5.0, 6.0, 5.0,
+                          hsvColor(c.hue, (i as float) / 35.0, 1.0 - (j as float) / 27.0));
+            }
+        }
+        for (let h: int = 0; h < 36; h++) this.fill(gx + (h as float) * 6.0, c.y + 154.0, 6.0, 14.0, hsvColor((h as float) / 36.0, 1.0, 1.0));
+        let mx: float = gx + c.sat * 216.0; let my: float = gy + (1.0 - c.val) * 140.0;
+        this.fillR(mx - 6.0, my - 6.0, 12.0, 12.0, 0xFFFFFFFF, 6.0);
+        this.fillR(mx - 4.0, my - 4.0, 8.0, 8.0, hsvColor(c.hue, c.sat, c.val), 4.0);
+        this.fill(gx + c.hue * 216.0 - 2.0, c.y + 151.0, 4.0, 20.0, 0xFFFFFFFF);
+        this.fillR(gx, c.y + 178.0, 48.0, 22.0, hexColor(c.owner.text), 4.0);
+        this.text(gx + 60.0, c.y + 178.0 + (22.0 - this.m.lineH) * 0.5, &c.hex[0], 0, c.hexLen, this.m.cellH, DEF_TEXT, 0);
     }
 
     // right-click menu, above the page and any select list
@@ -384,6 +411,113 @@ struct Painter {
     }
 
     // controls without a widget: progress/meter, native inputs, everything in a terminal
+    // ---- <textarea>: soft wrap, caret, scrolling ----
+    // end of the visual line that starts at `from` (index of the '\n', the wrap point, or len)
+    taEnd(s: char*, from: int, len: int, tw: float, st: Style*) => int {
+        let j: int = from; let w: float = 0.0; let space: int = -1;
+        while (j < len && s[j] as int != 10) {
+            w = w + this.txtW(s, j, 1, st);
+            if (w > tw && j > from) {
+                if (space >= 0) return space + 1;
+                return j;
+            }
+            if (s[j] as int == 32) space = j;
+            j = j + 1;
+        }
+        return j;
+    }
+
+    // character index nearest to horizontal offset px on the line from..end
+    taCol(s: char*, from: int, end: int, px: float, st: Style*) => int {
+        let j: int = from; let w: float = 0.0;
+        while (j < end) {
+            let cw: float = this.txtW(s, j, 1, st);
+            if (w + cw * 0.5 > px) return j;
+            w = w + cw; j = j + 1;
+        }
+        return j;
+    }
+
+    // walks the visual lines. want >= 0: returns the start of line `want` (clamped to the last).
+    // want < 0: returns the number of the line holding `caret`.
+    taFind(s: char*, len: int, tw: float, st: Style*, want: int, caret: int) => int {
+        let from: int = 0; let line: int = 0; let res: int = -1;
+        while (res < 0) {
+            let end: int = this.taEnd(s, from, len, tw, st);
+            let hard: bool = end < len && s[end] as int == 10;
+            let last: bool = end >= len;
+            if (want >= 0) { if (line == want || last) res = from; }
+            else if (caret < end || (caret == end && (hard || last)) || last) res = line;
+            if (hard) from = end + 1; else from = end;
+            line = line + 1;
+        }
+        return res;
+    }
+
+    paintArea(n: Node*, x: float, y: float, op: float) => void {
+        let b: Box* = &n.box; let st: Style* = &n.st;
+        let tx: float = x + b.bl + b.pl; let ty: float = y + b.bt + b.pt;
+        let tw: float = b.cw - 2.0; let th: float = b.ch;
+        if (tw <= 0.0 || th <= 0.0) return;
+        let s: char* = n.text;
+        if (s == nullptr) s = ctlCaption(n);
+        let len: int = strLen(s);
+        let lh: float = st.fontPx * this.m.lineH / this.m.cellH;
+        if (n.caret > len) n.caret = len;
+
+        // caret requests from Events
+        if (n.niHit == 1) {
+            let row: int = ((n.niHY - ty + n.niScroll) / lh) as int;
+            if (row < 0) row = 0;
+            let from: int = this.taFind(s, len, tw, st, row, 0);
+            n.caret = this.taCol(s, from, this.taEnd(s, from, len, tw, st), n.niHX - tx, st);
+        } else if (n.niHit != 0) {
+            let cur: int = this.taFind(s, len, tw, st, -1, n.caret);
+            let from: int = this.taFind(s, len, tw, st, cur, 0);
+            if (n.niHit == 3) n.caret = from;
+            else if (n.niHit == 4) n.caret = this.taEnd(s, from, len, tw, st);
+            else {
+                let px: float = this.txtW(s, from, n.caret - from, st);
+                let dest: int = cur + (n.niHY as int);
+                if (dest >= 0) {
+                    let f2: int = this.taFind(s, len, tw, st, dest, 0);
+                    if (f2 != from) n.caret = this.taCol(s, f2, this.taEnd(s, f2, len, tw, st), px, st);
+                }
+            }
+        }
+        n.niHit = 0;
+
+        let lines: int = this.taFind(s, len, tw, st, -1, len) + 1;
+        let row: int = this.taFind(s, len, tw, st, -1, n.caret);
+        n.niMax = maxF((lines as float) * lh - th, 0.0);
+        if (n.niReveal) {
+            let top: float = (row as float) * lh;
+            if (top < n.niScroll) n.niScroll = top;
+            if (top + lh > n.niScroll + th) n.niScroll = top + lh - th;
+            n.niReveal = false;
+        }
+        n.niScroll = clampF(n.niScroll, 0.0, n.niMax);
+
+        let pc: Cmd* = this.dl.add(CM_PUSHCLIP);
+        pc.x = tx; pc.y = y + b.bt; pc.w = b.cw; pc.h = b.h - b.bt - b.bb;
+        if (len == 0) {
+            let hint: char* = n.getAttr("placeholder");
+            if (hint != nullptr) this.text(tx, ty, hint, 0, strLen(hint), st.fontPx, fadeColor(DEF_DIM, op), 0);
+        }
+        let from: int = 0; let i: int = 0;
+        while (i < lines) {
+            let end: int = this.taEnd(s, from, len, tw, st);
+            let ly: float = ty + (i as float) * lh - n.niScroll;
+            if (ly + lh > ty && ly < ty + th) {
+                if (end > from) this.text(tx, ly, s, from, end - from, st.fontPx, fadeColor(st.color, op), 0);
+                if (n.focus && i == row) this.fill(tx + this.txtW(s, from, n.caret - from, st), ly, 1.0, st.fontPx, fadeColor(st.color, op));
+            }
+            if (end < len && s[end] as int == 10) from = end + 1; else from = end;
+            i = i + 1;
+        }
+        this.dl.add(CM_POPCLIP);
+    }
+
     paintControl(n: Node*, x: float, y: float, op: float) => void {
         let b: Box* = &n.box; let st: Style* = &n.st;
         if (n.ctl == CK_PROGRESS || n.ctl == CK_METER) {
@@ -396,6 +530,8 @@ struct Painter {
             if ((st.bg & 0xFF) == 0) this.fillR(x, y, b.w, b.h, fadeColor(DEF_RULE, op), rad);
             if (frac > 0.0) this.fillR(x, y, b.w * frac, b.h, fadeColor(col, op), rad);
         }
+        else if (!this.tui && n.ctl == CK_TEXTAREA) { this.paintArea(n, x, y, op); }
+        else if (!this.tui && n.ctl == CK_COLOR) { this.fillR(x + 4.0, y + 4.0, b.w - 8.0, b.h - 8.0, fadeColor(hexColor(n.text), op), 3.0); }
         else if (!this.tui && niIs(n)) { this.paintInput(n, x, y, op); }
         else if (!this.tui && n.ctl == CK_SELECT) { this.paintSelect(n, x, y, op); }
         else if (!this.tui && (n.ctl == CK_CHECK || n.ctl == CK_RADIO)) { if (n.checked) this.paintCheck(n, x, y, op); }

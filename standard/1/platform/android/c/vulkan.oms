@@ -66,6 +66,7 @@ extern "C" fn vkCmdDraw(cb: void*, vc: u32, ic: u32, fv: u32, fi: u32) => void;
 extern "C" fn vkCmdDrawIndexed(cb: void*, ic: u32, inst: u32, fi: u32, vo: int, finst: u32) => void;
 extern "C" fn vkCmdCopyBuffer(cb: void*, src: u64, dst: u64, n: u32, regions: void*) => void;
 extern "C" fn vkCmdCopyBufferToImage(cb: void*, buf: u64, img: u64, layout: u32, n: u32, regions: void*) => void;
+extern "C" fn vkCmdCopyImageToBuffer(cb: void*, img: u64, layout: u32, buf: u64, n: u32, regions: void*) => void;
 extern "C" fn vkCmdPipelineBarrier(cb: void*, srcStage: u32, dstStage: u32, depFlags: u32, memCount: u32, memBarriers: void*, bufCount: u32, bufBarriers: void*, imgCount: u32, imgBarriers: void*) => void;
 
 // shaders / pipelines

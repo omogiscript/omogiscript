@@ -8,6 +8,19 @@ struct Pen2D {
     atlas: u32 = 0;
     prop: F.PropTable;                  // proportional UI font (FontData.oms buildProp); prop.ok = false -> bitmap font only
     vcount: u32 = 0;
+    xfA: float = 1.0; xfB: float = 0.0; xfC: float = 0.0; xfD: float = 1.0; xfE: float = 0.0; xfF: float = 0.0;   // transform
+    xfStack: float[192]; xfClip: int[32]; xfDepth: int = 0;
+    path: L.List<f32>; pathSub: L.List<u32>; pathShut: L.List<u32>;     // current path: x y pairs, subpath starts, closed flags
+    penX: float = 0.0; penY: float = 0.0; startX: float = 0.0; startY: float = 0.0; pathOpen: bool = false; pathHas: bool = false;
+    edges: L.List<f32>; ys: L.List<f32>;                                 // fill scratch
+    outX: float = 0.0; outY: float = 0.0; outFx: float = 0.0; outFy: float = 0.0; outHas: bool = false;
+    lineCap: int = 0; lineJoin: int = 0; miterLimit: float = 10.0;      // CAP_*, JOIN_*
+    globalAlpha: float = 1.0; blendMode: int = 0;                        // BLEND_*
+    xfAlpha: float[32]; xfMode: int[32];
+    capPx: u8* = nullptr; capX: int = 0; capY: int = 0; capW: int = 0; capH: int = 0; captureDone: bool = false;
+    vkBlend: VK.Pipeline[3];
+    swMode: int = 0;
+    glIds: u32[256]; glW: int[256]; glH: int[256];       // GL image sizes, for imageRect and updateImage
     w: int = 0; ht: int = 0;
     clipStack: int* = nullptr;          // 16 levels x 4 ints
     clipDepth: int = 0;
@@ -48,8 +61,11 @@ struct Pen2D {
     include "standard/1/Canvas/Pen2D/Frame.oms";
     include "standard/1/Canvas/Pen2D/Shaders.oms";
     include "standard/1/Canvas/Pen2D/Clip.oms";
+    include "standard/1/Canvas/Pen2D/Transform.oms";
     include "standard/1/Canvas/Pen2D/Batch.oms";
     include "standard/1/Canvas/Pen2D/Shapes.oms";
+    include "standard/1/Canvas/Pen2D/Path.oms";
+    include "standard/1/Canvas/Pen2D/Effects.oms";
     include "standard/1/Canvas/Pen2D/Text.oms";
     include "standard/1/Canvas/Pen2D/TextFit.oms";
     include "standard/1/Canvas/Pen2D/Widgets.oms";

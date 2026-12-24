@@ -1,0 +1,78 @@
+name: Nightly (Linux x86_64)
+
+on:
+  schedule:
+    - cron: "0 2 * * *"        # 05:00 in Nairobi
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: nightly
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Skip if this commit is already released
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          short=${GITHUB_SHA::7}
+          tag="nightly-$(date -u +%F)-$short"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          tags=$(gh release list --limit 100 --json tagName --jq '.[].tagName')
+          if grep -q -- "-$short\$" <<< "$tags"; then echo "skip=true" >> "$GITHUB_OUTPUT"; fi
+
+      - name: Install packages
+        if: steps.check.outputs.skip != 'true'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential git curl unzip zstd \
+            libcurl4-openssl-dev libxml2-dev libquadmath0 \
+            libglfw3-dev libgl-dev libvulkan1 libshaderc1 libwebp-dev
+
+      - uses: actions/cache@v4
+        if: steps.check.outputs.skip != 'true'
+        with:
+          path: ~/.cache/omogiscript
+          key: llvm-${{ runner.os }}-${{ hashFiles('tools/linux/build.sh') }}
+
+      - name: Build and package
+        if: steps.check.outputs.skip != 'true'
+        run: |
+          bash tools/linux/build.sh
+          bash tools/linux/package.sh "${{ steps.check.outputs.tag }}"
+
+      - name: Test the tarball (JIT and native)
+        if: steps.check.outputs.skip != 'true'
+        run: |
+          mkdir /tmp/t && tar -xzf dist/*.tar.gz -C /tmp/t
+          cd /tmp/t/omogiscript-*
+          cat > hello.oms <<'OMS'
+          module Console = import "standard/1/Console.oms";
+
+          function main() => int {
+              Console.println("Hello, OmogiScript");
+              return 0;
+          }
+          OMS
+          ./os hello.oms | grep "Hello, OmogiScript"
+          ./os --make -o hello hello.oms
+          ./hello | grep "Hello, OmogiScript"
+
+      - name: Publish pre-release
+        if: steps.check.outputs.skip != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd dist
+          sha256sum *.tar.gz > SHA256SUMS.txt
+          gh release create "${{ steps.check.outputs.tag }}" *.tar.gz SHA256SUMS.txt \
+            --target "$GITHUB_SHA" --prerelease \
+            --title "${{ steps.check.outputs.tag }}" \
+            --notes "Automated Linux x86_64 build. The standard library may break between nightlies. See docs/guide/BUILD_LINUX.md for the packages needed to run it."

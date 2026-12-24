@@ -142,6 +142,7 @@ struct Layout {
             else if (ctl == CK_TEXTAREA) {
                 w = this.attrNum(n, "cols", 20.0) * adv + padT; h = this.attrNum(n, "rows", 2.0) * lh + padY;
             }
+            else if (ctl == CK_COLOR) { w = m.cellH * 3.0; h = lh + padY; }
             else if (ctl == CK_CHECK || ctl == CK_RADIO) { w = m.cellH * 1.375; h = w; }
             else if (ctl == CK_RANGE) { w = m.cellW * 16.0; h = m.cellH * 1.25; }
             else if (ctl == CK_PROGRESS || ctl == CK_METER) { w = m.cellW * 20.0; h = m.cellH; }

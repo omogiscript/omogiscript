@@ -139,3 +139,85 @@ struct Popup {
 //   }
 // Pen2D widgets draw on top of the display list: after ctlGeom, call ctlHideUnder(root, pop.owner, pop.x, pop.y, pop.w, pop.h)
 // so no widget shows through the popup.
+
+// ---- <input type=color> picker: state and colour maths. Events drives it, Paint draws it. ----
+let CP_W: float = 232.0; let CP_H: float = 208.0;
+
+function hexVal(c: int) => int {
+    if (c >= 48 && c <= 57) return c - 48;
+    if (c >= 97 && c <= 102) return c - 87;
+    if (c >= 65 && c <= 70) return c - 55;
+    return -1;
+}
+
+// "#rrggbb" -> 0xRRGGBBFF; anything else is black
+function hexColor(s: char*) => u32 {
+    let v: u32 = 0;
+    let ok: bool = s != nullptr;
+    if (ok) ok = strLen(s) == 7 && s[0] as int == 35;
+    if (ok) {
+        for (let i: int = 1; i < 7; i++) {
+            let d: int = hexVal(s[i] as int);
+            if (d < 0) { ok = false; d = 0; }
+            v = (v << 4) | (d as u32);
+        }
+    }
+    if (!ok) v = 0;
+    return (v << 8) | (255 as u32);
+}
+
+function hsvColor(h: float, s: float, v: float) => u32 {
+    let h6: float = h * 6.0;
+    let i: int = h6 as int;
+    if (i > 5) i = 5;
+    let f: float = h6 - (i as float);
+    let p: float = v * (1.0 - s); let q: float = v * (1.0 - s * f); let t: float = v * (1.0 - s * (1.0 - f));
+    let r: float = v; let g: float = t; let b: float = p;
+    if (i == 1) { r = q; g = v; b = p; }
+    else if (i == 2) { r = p; g = v; b = t; }
+    else if (i == 3) { r = p; g = q; b = v; }
+    else if (i == 4) { r = t; g = p; b = v; }
+    else if (i == 5) { r = v; g = p; b = q; }
+    let ri: u32 = (r * 255.0 + 0.5) as u32; let gi: u32 = (g * 255.0 + 0.5) as u32; let bi: u32 = (b * 255.0 + 0.5) as u32;
+    return (ri << 24) | (gi << 16) | (bi << 8) | (255 as u32);
+}
+
+struct ColorPick {
+    owner: Node* = nullptr;            // the open color input (nullptr = closed)
+    x: float = 0.0; y: float = 0.0;
+    hue: float = 0.0; sat: float = 0.0; val: float = 0.0;
+    drag: int = 0;                     // 1 = colour square, 2 = hue bar
+    hex: char[8]; hexLen: int = 1;     // "#rrggbb" as shown and typed
+    start: u32 = 0;                    // colour when opened (for EV_CHANGE)
+
+    isOpen() => bool { return this.owner != nullptr; }
+
+    contains(mx: float, my: float) => bool {
+        return this.owner != nullptr && mx >= this.x && mx < this.x + CP_W && my >= this.y && my < this.y + CP_H;
+    }
+
+    setHex(c: u32) => void {
+        let digits: char* = "0123456789abcdef";
+        this.hex[0] = 35 as char;
+        for (let i: int = 0; i < 6; i++) this.hex[i + 1] = digits[((c >> (28 - i * 4)) & (15 as u32)) as int];
+        this.hex[7] = 0 as char; this.hexLen = 7;
+    }
+
+    setRgb(c: u32) => void {
+        let r: float = (((c >> 24) & (255 as u32)) as int) as float / 255.0;
+        let g: float = (((c >> 16) & (255 as u32)) as int) as float / 255.0;
+        let b: float = (((c >> 8) & (255 as u32)) as int) as float / 255.0;
+        let hi: float = r; if (g > hi) hi = g; if (b > hi) hi = b;
+        let lo: float = r; if (g < lo) lo = g; if (b < lo) lo = b;
+        let d: float = hi - lo;
+        this.val = hi; this.sat = 0.0;
+        if (hi > 0.0) this.sat = d / hi;
+        if (d > 0.0) {
+            let h: float = 0.0;
+            if (hi == r) { h = (g - b) / d; if (h < 0.0) h = h + 6.0; }
+            else if (hi == g) h = (b - r) / d + 2.0;
+            else h = (r - g) / d + 4.0;
+            this.hue = h / 6.0;
+        }
+    }
+}

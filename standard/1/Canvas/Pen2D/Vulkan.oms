@@ -25,6 +25,8 @@
         i = 0;
         while (i < this.vkShaderCount) { vk.destroyPipeline(&this.vkShaders[i]); i = i + 1; }
         vk.destroyPipeline(&this.vkPipe);
+        i = 0;
+        while (i < 3) { vk.destroyPipeline(&this.vkBlend[i]); i = i + 1; }
         CMem.free(this.vkVb as void*); CMem.free(this.vkIb as void*); CMem.free(this.vkTex as void*);
         CMem.free(this.vkShaders as void*); CMem.free(this.vkPc as void*);
     }
@@ -75,6 +77,7 @@
                     let d: DrawCmd = this.cmds.data[i];
                     let pipe: VK.Pipeline* = &this.vkPipe;
                     if (d.prog != 0) pipe = &this.vkShaders[(d.prog as int) - 1];
+                    else if (d.blend > 0) { if (this.vkBlend[d.blend - 1].handle != 0) pipe = &this.vkBlend[d.blend - 1]; }
                     vk.bindPipeline(pipe);
                     this.vkPc[0] = ew as float; this.vkPc[1] = eh as float;
                     this.vkPc[2] = d.rw; this.vkPc[3] = d.rh; this.vkPc[4] = t;
@@ -94,6 +97,12 @@
                 }
             }
         }
+        if (this.capPx != nullptr) {
+            vk.capDst = this.capPx; vk.capX = this.capX; vk.capY = this.capY; vk.capW = this.capW; vk.capH = this.capH;
+            this.capPx = nullptr;
+        }
+        vk.capOk = false;
         vk.endFrame();
+        if (vk.capOk) this.captureDone = true;
         this.reset();
     }

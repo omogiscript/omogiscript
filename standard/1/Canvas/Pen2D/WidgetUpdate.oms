@@ -78,6 +78,8 @@
     // Called by Win.endFrame() just before flush(): widgets land on top of everything the user drew.
     // All geometry is snapped to whole pixels so borders and text stay crisp.
     drawWidgets() => void {
+        this.resetTransform();                  // widgets are hit-tested untransformed
+        this.globalAlpha = 1.0; this.blendMode = BLEND_NORMAL;
         let i: int = 0;
         while (i < this.wcount) {
             let wd: Widget* = this.widgets[i];

@@ -11,12 +11,14 @@
                 if (last.clipOn == 0) sameClip = false;
                 else if (last.cx != this.curClipX() || last.cy != this.curClipY() || last.cw != this.curClipW() || last.ch != this.curClipH()) sameClip = false;
             }
-            if (last.tex == tex && last.prog == 0 && sameClip) need = false;
+            if (last.tex == tex && last.prog == 0 && sameClip && last.blend == this.blendMode) need = false;
         }
         if (need) {
             let d: DrawCmd;
             d.tex = tex; d.prog = prog; d.first = this.idx.len as u32; d.count = 0;
             d.rw = rw; d.rh = rh;
+            d.blend = 0;
+            if (prog == 0) d.blend = this.blendMode;
             d.clipOn = 0; d.cx = 0; d.cy = 0; d.cw = 0; d.ch = 0;
             if (this.clipDepth > 0) {
                 d.clipOn = 1; d.cx = this.curClipX(); d.cy = this.curClipY(); d.cw = this.curClipW(); d.ch = this.curClipH();
@@ -26,9 +28,26 @@
     }
 
     vert(x: float, y: float, u: float, v: float, c: u32) => void {
-        this.verts.push(x); this.verts.push(y); this.verts.push(u); this.verts.push(v);
-        this.verts.push(chan(c, 24)); this.verts.push(chan(c, 16)); this.verts.push(chan(c, 8)); this.verts.push(chan(c, 0));
+        let tx: float = this.xfA * x + this.xfC * y + this.xfE;          // current transform
+        let ty: float = this.xfB * x + this.xfD * y + this.xfF;
+        this.verts.push(tx); this.verts.push(ty); this.verts.push(u); this.verts.push(v);
+        let r: float = chan(c, 24); let g: float = chan(c, 16); let b: float = chan(c, 8);
+        let a: float = chan(c, 0) * this.globalAlpha;
+        if (this.blendMode >= BLEND_MULTIPLY) { r = r * a; g = g * a; b = b * a; }    // these modes blend premultiplied colour
+        this.verts.push(r); this.verts.push(g); this.verts.push(b); this.verts.push(a);
         this.vcount = this.vcount + 1;
+    }
+
+    // Turn everything drawn since vertex `first` (read this.vcount before drawing) about (cx, cy).
+    // c, s: cosine and sine of the angle, positive = anticlockwise on screen. Text and shapes turn alike.
+    turnSince(first: u32, cx: float, cy: float, c: float, s: float) => void {
+        for (let v: u32 = first; v < this.vcount; v = v + 1) {
+            let at: u64 = (v as u64) * 8;
+            let dx: float = this.verts.data[at] - cx;
+            let dy: float = this.verts.data[at + 1] - cy;
+            this.verts.data[at] = cx + c * dx + s * dy;
+            this.verts.data[at + 1] = cy - s * dx + c * dy;
+        }
     }
 
     tri(a: u32, b: u32, c: u32, base: u32) => void {

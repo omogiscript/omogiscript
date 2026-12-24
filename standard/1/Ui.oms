@@ -16,6 +16,8 @@
 // Colours are 0xRRGGBBAA. Not compiled/run yet. No `return` inside loop bodies (compiler quirk).
 module C = import "standard/1/Canvas.oms";
 module CMem = import "standard/1/c/mem.oms";
+module IMG = import "standard/1/Image.oms";      // <img src>
+module FIO = import "standard/1/FileIo.oms";
 
 // `include` pastes each file in place (order matters). Files marked (fragment) are pasted INSIDE a struct body.
 include "standard/1/Ui/Constants.oms";

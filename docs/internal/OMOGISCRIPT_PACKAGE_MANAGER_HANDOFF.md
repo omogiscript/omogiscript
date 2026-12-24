@@ -5,7 +5,7 @@
 - Keep this file current and SHORT: edit in place, no history log; bump the version.
 - Claude can't build or run OmogiScript on Windows. The author builds and pastes output.
 - "Verified" only with pasted output. Put a path comment at the top of delivered files.
-- Repo `C:\dev\omogiscript\omogiscript`; exe `bin\Release-windows-x86_64\Osengine.exe` (`os` in docs).
+- Repo `C:\dev\omogiscript\omogiscript`; exe `bin\Release-windows-x86_64\oms.exe` (`os` in docs).
 - Build: `premake5 gmake` then `make config=release -j7`. User docs: `docs\guide\PACKAGES.md`.
 
 ## Files

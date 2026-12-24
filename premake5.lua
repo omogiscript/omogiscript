@@ -10,7 +10,6 @@ llvm_version = "23"
 -- Install with: pacman -S mingw-w64-ucrt-x86_64-llvm mingw-w64-ucrt-x86_64-gcc
 msys_root = os.getenv("MSYS2_ROOT") or "C:/msys64/ucrt64"
 
--- Name of the engine executable (bin/<cfg>/<engine_name>.exe). The premake project is still called Osengine.
 engine_name = "oms"
 
 -- Extra tools shipped next to the engine. Each name is copied from its folder into bin/<cfg> when it exists
@@ -164,7 +163,7 @@ workspace "OmogiScript++"
 
     filter {}
 
-project "Osengine"
+project "oms"
     kind "ConsoleApp"
     language "C++"
     cppdialect "C++23"

@@ -1,6 +1,6 @@
 // examples\systems\mini_os\r11_efi_probe.oms
 // R11 check for a custom UEFI entry: do non-constant global initialisers run before efi_main?
-//   .\bin\Release-windows-x86_64\Osengine.exe --target uefi --run examples\systems\mini_os\r11_efi_probe.oms
+//   .\bin\Release-windows-x86_64\oms.exe --target uefi --run examples\systems\mini_os\r11_efi_probe.oms
 // Expected on COM1 once the entry calls __top_level__: G = 42, H = 7. Reading 0 means R11 is still present.
 include "standard/1/Serial.oms";
 

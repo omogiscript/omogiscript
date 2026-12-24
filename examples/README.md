@@ -1,4 +1,4 @@
-﻿# Examples
+# Examples
 
 | Folder | What is in it |
 |---|---|
@@ -11,5 +11,5 @@
 Run one from the repo root, for example:
 
 ```
-Osengine examples/programs/hello.oms
+oms examples/programs/hello.oms
 ```

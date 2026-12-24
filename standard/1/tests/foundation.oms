@@ -1,6 +1,6 @@
 // tests/foundation.oms
 // Smoke test for the foundation modules. Run from the project root (the folder that contains standard/):
-//   Osengine.exe tests/foundation.oms --execute
+//   oms.exe tests/foundation.oms --execute
 // Prints only failures, then a summary. Exit code 0 = all passed.
 
 extern "C" fn printf(fmt: char*, ...) => int;

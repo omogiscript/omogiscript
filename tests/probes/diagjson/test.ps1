@@ -1,6 +1,6 @@
 # Checks the --diag-json output for the "text + number" error. Run from the repo root:
 #   powershell -ExecutionPolicy Bypass -File tests\probes\diagjson\test.ps1
-param([string]$Compiler = ".\bin\Release-windows-x86_64\Osengine.exe")
+param([string]$Compiler = ".\bin\Release-windows-x86_64\oms.exe")
 
 $file = "tests/probes/diagjson/text_plus_number.oms"
 $lines = & $Compiler --dry --diag-json $file 2>$null

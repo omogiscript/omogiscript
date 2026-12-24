@@ -1,5 +1,5 @@
 N64 EMULATOR (OmogiScript) - CONTEXT DUMP. Last update: session 4 (speed / audio / log work).
-Run: C:\dev\omogiscript\omogiscript> .\bin\Release-windows-x86_64\Osengine.exe examples/programs/gb/emu.oms [--debug]   (core files in examples/n64/, emu.oms + emu_thread.oms + n64.oms + core_n64.oms in examples/programs/gb/)
+Run: C:\dev\omogiscript\omogiscript> .\bin\Release-windows-x86_64\oms.exe examples/programs/gb/emu.oms [--debug]   (core files in examples/n64/, emu.oms + emu_thread.oms + n64.oms + core_n64.oms in examples/programs/gb/)
 Test ROM: Zelda OoT. Owner preference: COMPLETE file rewrites (send whole files back), direct and minimal answers. I can't run OmogiScript, so changes are untested until the owner reports back. PS1 emulator in the same project has its own handoff file.
 Every unfinished feature calls n64Todo(msg) (halts, prints STOP + PC) or n64Note(id,msg) (prints once).
 

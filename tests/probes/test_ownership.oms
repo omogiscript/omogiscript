@@ -86,7 +86,7 @@ function testD() => void {
         h = fresh;                     // overwrites an owning field: is the old buffer freed?
     }
     Console.println("D: loop done. Holding the process open for 20 s: read its memory now.");
-    Console.println("D: Task Manager > Details > Osengine.exe > Memory (private working set).");
+    Console.println("D: Task Manager > Details > oms.exe > Memory (private working set).");
     Console.println("D: tens of MB = no leak. Hundreds of MB (about 400) = the old buffers leaked.");
     Sleep(20000);
 }

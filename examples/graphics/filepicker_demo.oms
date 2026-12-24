@@ -1,4 +1,4 @@
-// filepicker_demo.oms -- run:  Osengine.exe examples\filepicker\filepicker_demo.oms
+// filepicker_demo.oms -- run:  oms.exe examples\filepicker\filepicker_demo.oms
 // FilePicker.oms goes in standard\1\ (next to Dialogs.oms).
 module C  = import "standard/1/Canvas.oms";
 module UI = import "standard/1/Ui.oms";

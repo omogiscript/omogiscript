@@ -1,5 +1,5 @@
 // k_volatile_var.oms - `volatile u32` on a plain variable: the variable's own loads/stores are volatile.
-// .\bin\Release-windows-x86_64\Osengine.exe --target uefi --run tests\probes\k_volatile_var.oms
+// .\bin\Release-windows-x86_64\oms.exe --target uefi --run tests\probes\k_volatile_var.oms
 include "standard/1/Serial.oms";
 let VX: volatile u32 = 0;
 function efi_main(image: void*, systab: void*) => u64 {

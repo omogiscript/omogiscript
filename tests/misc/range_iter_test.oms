@@ -1,6 +1,6 @@
 // tests/misc/range_iter_test.oms
 // Tests: ranges (a...b inclusive, a..<b exclusive) and for-in over iterators.
-// Run: .\bin\Release-windows-x86_64\Osengine.exe tests\misc\range_iter_test.oms
+// Run: .\bin\Release-windows-x86_64\oms.exe tests\misc\range_iter_test.oms
 // Expected: every line starts with PASS and the last line is "failures: 0".
 // A FAIL line prints the name, then got, then want.
 

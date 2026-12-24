@@ -1,6 +1,6 @@
 # Runs every cNN_*.oms in this folder, one line per file.
-# Usage: .\run_class_tests.ps1 [path\to\Osengine.exe]
-param([string]$Engine = 'c:\dev\omogiscript\bin\Release-windows-x86_64\Osengine.exe')
+# Usage: .\run_class_tests.ps1 [path\to\oms.exe]
+param([string]$Engine = 'c:\dev\omogiscript\bin\Release-windows-x86_64\oms.exe')
 
 $here  = Split-Path -Parent $MyInvocation.MyCommand.Path
 $files = @(Get-ChildItem -LiteralPath $here -File |

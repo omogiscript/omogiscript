@@ -1,5 +1,5 @@
 # Parser test runner. Run from the project root:  .\tests\ffi\ffi\run.ps1
-#   -Os     path to Osengine.exe
+#   -Os     path to oms.exe
 #   -Dump   path to a built ffi_dump (optional; see ffi_dump.cpp) for raw emitter output without the engine
 #
 # 1. builds ffitest.dll
@@ -9,7 +9,7 @@
 #    the output is also checked pattern by pattern.
 # 3. runs ffitest.oms against the DLL
 param(
-    [string]$Os   = ".\bin\Release-windows-x86_64\Osengine.exe",
+    [string]$Os   = ".\bin\Release-windows-x86_64\oms.exe",
     [string]$Dump = ""
 )
 $ErrorActionPreference = "Continue"

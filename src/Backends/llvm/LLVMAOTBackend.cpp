@@ -691,7 +691,7 @@ namespace {
 //   <ndk>/toolchains/llvm/prebuilt/windows-x86_64/bin/aarch64-linux-android24-clang.cmd
 // The wrapper already passes --target, --sysroot and the API level. The NDK comes from the shared
 // toolchain locator (Toolchain::locateAndroid): --toolchain, the engine's bundled folder
-// (installed by `osengine --setup android`), ANDROID_HOME/ANDROID_SDK_ROOT (its ndk/ folder) and
+// (installed by `oms --setup android`), ANDROID_HOME/ANDROID_SDK_ROOT (its ndk/ folder) and
 // ANDROID_NDK_HOME/ANDROID_NDK_ROOT/ANDROID_NDK. The API level comes from $ANDROID_API, default
 // Toolchain::androidPins().minApi.
 std::string findAndroidNdkClang(const Config& config, TargetArch arch, std::string& error) {
@@ -734,7 +734,7 @@ std::string findAndroidNdkClang(const Config& config, TargetArch arch, std::stri
 
     const Toolchain::AndroidToolchain tc = Toolchain::locateAndroid(loc);
     if (!tc.ndk.found()) {
-        error = "Android NDK not found. Run 'osengine --setup android' to install it, or pass --toolchain <ndk root> "
+        error = "Android NDK not found. Run 'oms --setup android' to install it, or pass --toolchain <ndk root> "
                 "(or set ANDROID_NDK_HOME).";
         for (const auto& note : tc.notes) error += "\n  note: " + note;
         return "";

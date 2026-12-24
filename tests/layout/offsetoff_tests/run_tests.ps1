@@ -1,6 +1,6 @@
 # Usage (from the folder containing offsetof_tests):
-#   .\offsetof_tests\run_tests.ps1 -Os ".\bin\Release-windows-x86_64\Osengine.exe"
-param([string]$Os = ".\bin\Release-windows-x86_64\Osengine.exe")
+#   .\offsetof_tests\run_tests.ps1 -Os ".\bin\Release-windows-x86_64\oms.exe"
+param([string]$Os = ".\bin\Release-windows-x86_64\oms.exe")
 $dir = Split-Path -Parent $MyInvocation.MyCommand.Path
 
 function Run($file) { $out = & $Os "$dir\$file" 2>&1 | Out-String; return @{ code = $LASTEXITCODE; out = $out } }

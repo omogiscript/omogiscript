@@ -105,7 +105,7 @@ jobs:
           Copy-Item "$ucrt\bin\libshaderc_shared.dll" dependencies\vk\shaderc_shared.dll
           premake5 gmake2
           if ($LASTEXITCODE) { throw "premake failed" }
-          mingw32-make config=release -j4 Osengine
+          mingw32-make config=release -j4 oms
           if ($LASTEXITCODE) { throw "build failed" }
           $out = "bin\Release-windows-x86_64"
           Copy-Item "$ucrt\bin\libclang*.dll", "$ucrt\bin\libshaderc_shared.dll" $out -Force

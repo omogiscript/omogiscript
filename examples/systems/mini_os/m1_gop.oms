@@ -1,5 +1,5 @@
 // Milestone 2: find the UEFI Graphics Output Protocol and paint the framebuffer.
-//   .\bin\Release-windows-x86_64\Osengine.exe --target uefi --run examples\systems\mini_os\m1_gop.oms
+//   .\bin\Release-windows-x86_64\oms.exe --target uefi --run examples\systems\mini_os\m1_gop.oms
 // Serial log appears in the console; the QEMU window should show coloured bars.
 //
 // Table layouts are read as u64 slots (index = byte offset / 8) so no struct-with-function-field is needed:

@@ -17,7 +17,7 @@ Compile shaders:
 (or: glslangValidator -V vk_extreme.vert -o vk_extreme.vert.spv, same for .frag)
 
 Run:
-./path/to/Osengine.exe examples/graphics/vk/extreme/vk_extreme.oms
+./path/to/oms.exe examples/graphics/vk/extreme/vk_extreme.oms
 */
 extern "C" fn printf(fmt: char*, ...) => int;
 extern "C" fn fflush(f: void*) => int;
@@ -111,7 +111,7 @@ struct VulkanApp {
         let app: VkApplicationInfo;
         app.sType = VK_STRUCTURE_TYPE_APPLICATION_INFO;
         app.pApplicationName = "Vulkan Extreme";
-        app.pEngineName = "Osengine";
+        app.pEngineName = "oms";
         app.apiVersion = 0x00400000;
 
         let ci: VkInstanceCreateInfo;

@@ -9,27 +9,27 @@ ifndef verbose
 endif
 
 ifeq ($(config),debug)
-  Osengine_config = debug
+  oms_config = debug
   zlib_config = debug
 
 else ifeq ($(config),release)
-  Osengine_config = release
+  oms_config = release
   zlib_config = release
 
 else
   $(error "invalid configuration $(config)")
 endif
 
-PROJECTS := Osengine zlib
+PROJECTS := oms zlib
 
 .PHONY: all clean help $(PROJECTS) 
 
 all: $(PROJECTS)
 
-Osengine: zlib
-ifneq (,$(Osengine_config))
-	@echo "==== Building Osengine ($(Osengine_config)) ===="
-	@${MAKE} --no-print-directory -C . -f Osengine.make config=$(Osengine_config)
+oms: zlib
+ifneq (,$(oms_config))
+	@echo "==== Building oms ($(oms_config)) ===="
+	@${MAKE} --no-print-directory -C . -f oms.make config=$(oms_config)
 endif
 
 zlib:
@@ -39,7 +39,7 @@ ifneq (,$(zlib_config))
 endif
 
 clean:
-	@${MAKE} --no-print-directory -C . -f Osengine.make clean
+	@${MAKE} --no-print-directory -C . -f oms.make clean
 	@${MAKE} --no-print-directory -C . -f zlib.make clean
 
 help:
@@ -52,7 +52,7 @@ help:
 	@echo "TARGETS:"
 	@echo "   all (default)"
 	@echo "   clean"
-	@echo "   Osengine"
+	@echo "   oms"
 	@echo "   zlib"
 	@echo ""
 	@echo "For more information, see https://github.com/premake/premake-core/wiki"

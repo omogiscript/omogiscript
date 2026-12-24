@@ -64,7 +64,7 @@ Compiler in beta; the gaps in §16 are open. The author's programs run on Window
 
 ## 2. Running the engine
 
-Engine: `.\bin\Release-windows-x86_64\oms.exe` (below: `oms`; the Windows installer puts an `oms.cmd` wrapper on PATH, and the old command name `os` is kept as an alias for now [author, 2026-12-19: command renamed from `os` to `oms`]). Run from the project root. A path given on the command line is relative to the launch folder (a leading `/` means the drive root); how `import` and `include` paths inside source resolve is in §3.
+Engine: `.\bin\Release-windows-x86_64\oms.exe` (below: `oms`; the Windows installer adds it to PATH). Run from the project root. A path given on the command line is relative to the launch folder (a leading `/` means the drive root); how `import` and `include` paths inside source resolve is in §3.
 ```
 oms file.oms                      // run (JIT is the default)       oms - < file.oms   // source from stdin
 oms file.oms --watch              // restart on change (also imports); use for servers. --watch-interval <ms>, --watch-no-clear
@@ -627,7 +627,7 @@ Open limits and defects:
 
 One extension (plain JavaScript, `package.json` v0.6.0), language id `omogiscript`, files `.oms`. It drives the engine; it does not replace it. Install: `npx @vscode/vsce package`, then `code --install-extension x.vsix --force`, then Developer: Reload Window.
 
-**Engine lookup**: setting `omogiscript.enginePath`, else walk up from the workspace for `bin/Release-*/Osengine(.exe)`, else PATH. Other settings: `engineRoot`, `stdlibRoot`, `lint` (`onSave`|`off`), `autoEntry`, `engineArgs`.
+**Engine lookup**: setting `omogiscript.enginePath`, else walk up from the workspace for `bin/Release-*/oms(.exe)`, else PATH. Other settings: `engineRoot`, `stdlibRoot`, `lint` (`onSave`|`off`), `autoEntry`, `engineArgs`.
 
 **Language server** [author: tested in VS Code, works]
 - Diagnostics: instant local checks (unterminated strings/comments, bracket matching, `try`/`catch`/`match` shape, `struct D : Base`, a `match` expression without `_`, division by a literal 0, a constant index outside a fixed array) on every change; engine diagnostics on save via `oms --dry -o <tmp> ...` (first error per line kept).

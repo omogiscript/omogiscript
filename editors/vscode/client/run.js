@@ -321,7 +321,7 @@ async function setupTools() {
     { label: 'Android: show status', args: ['--setup', 'android', '--status'] },
     { label: 'Linux: install or find the tools', args: ['--setup', 'linux'] },
     { label: 'Linux: show status', args: ['--setup', 'linux', '--status'] }
-  ], { placeHolder: 'Set up the tools a target needs (osengine --setup)' });
+  ], { placeHolder: 'Set up the tools a target needs (oms --setup)' });
   if (!t) return;
   if (t.args.includes('--status') === false) {
     const ok = await vscode.window.showInformationMessage('This runs the engine\'s --setup and may download tools. Licence prompts appear in the terminal.', { modal: true }, 'Run');

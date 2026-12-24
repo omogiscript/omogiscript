@@ -1,6 +1,6 @@
 // Generic type-argument inference test.
 // Run from the project root:
-//   .\bin\Release-windows-x86_64\Osengine.exe generic_inference_test.oms
+//   .\bin\Release-windows-x86_64\oms.exe generic_inference_test.oms
 // Expected: every line starts with PASS, then "abc" on the last line.
 // size_of<T> returns sizeof(T), so the printed number shows which instance the compiler picked
 // (i8=1, i32/f32=4, i64/double=8).

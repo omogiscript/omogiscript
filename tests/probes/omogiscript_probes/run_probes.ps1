@@ -1,11 +1,11 @@
 # Run from the OmogiScript project root (so "standard/1/..." and "probes/..." resolve).
 #   .\run_probes.ps1                      # all probes
 #   .\run_probes.ps1 -Filter "T0*"        # subset
-#   .\run_probes.ps1 -Os ".\path\Osengine.exe"
+#   .\run_probes.ps1 -Os ".\path\oms.exe"
 # Writes results.md next to this script. Paste results.md back to Claude.
 
 param(
-    [string]$Os = ".\bin\Release-windows-x86_64\Osengine.exe",
+    [string]$Os = ".\bin\Release-windows-x86_64\oms.exe",
     [string]$Dir = "tests\probes\omogiscript_probes\probes",
     [string]$Filter = "*",
     [string]$Report = "results.md"

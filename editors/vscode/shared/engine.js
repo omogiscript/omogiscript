@@ -3,7 +3,7 @@
 //
 // Lookup order (first hit wins):
 //   1. the omogiscript.enginePath setting (an exe, or a folder that holds one)
-//   2. env OSENGINE_PATH / OSENGINE            (the executable, or a folder that holds it)
+//   2. env OMS_PATH / OMS            (the executable, or a folder that holds it)
 //   3. env OMOGISCRIPT_HOME / OMOGISCRIPT_ROOT / OMOGISCRIPT_TOOLCHAIN   (the engine repo / toolchain folder)
 //   4. bin/Release-*/oms(.exe) in the workspace folder or up to 5 folders above it
 //   5. every folder on PATH
@@ -13,9 +13,9 @@ const path = require('path');
 const { execFile } = require('child_process');
 
 const IS_WIN = process.platform === 'win32';
-const EXE_NAMES = IS_WIN ? ['oms.exe', 'Osengine.exe'] : ['oms', 'oms.exe', 'Osengine'];
+const EXE_NAMES = IS_WIN ? ['oms.exe', 'oms.exe'] : ['oms', 'oms.exe', 'oms'];
 const PLATFORM_HINT = IS_WIN ? 'windows' : process.platform;
-const ENV_EXE = ['OSENGINE_PATH', 'OSENGINE'];
+const ENV_EXE = ['OMS_PATH', 'OMS'];
 const ENV_DIR = ['OMOGISCRIPT_HOME', 'OMOGISCRIPT_ROOT', 'OMOGISCRIPT_TOOLCHAIN'];
 
 function isFile(p) { try { return fs.statSync(p).isFile(); } catch (e) { return false; } }
@@ -168,7 +168,7 @@ function statusText(res, info) {
 
 function searchedMessage(res) {
   const notes = res && res.notes && res.notes.length ? ' ' + res.notes.join('. ') + '.' : '';
-  return 'Looked at: omogiscript.enginePath, $OSENGINE_PATH / $OSENGINE, $OMOGISCRIPT_HOME / $OMOGISCRIPT_ROOT / $OMOGISCRIPT_TOOLCHAIN, ' +
+  return 'Looked at: omogiscript.enginePath, $OMS_PATH / $OMS, $OMOGISCRIPT_HOME / $OMOGISCRIPT_ROOT / $OMOGISCRIPT_TOOLCHAIN, ' +
     `bin/Release-*/ above the workspace, then PATH.${notes} Set "omogiscript.enginePath" to the full path of oms.exe.`;
 }
 

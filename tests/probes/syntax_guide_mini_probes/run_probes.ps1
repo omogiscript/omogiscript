@@ -1,6 +1,6 @@
 # Runs the probes in this folder with the JIT. POSITIVE probes must print "N passed, 0 failed".
 # NEGATIVE probes must fail to compile (non-zero exit, no "passed" line).
-param([string]$Engine = ".\bin\Release-windows-x86_64\Osengine.exe")
+param([string]$Engine = ".\bin\Release-windows-x86_64\oms.exe")
 $here = Split-Path -Parent $MyInvocation.MyCommand.Path
 $positive = @("p01_char_int","p02_narrow_warns","p06_overload_by_params_still_ok","p07_struct_copy_owning_list","p08_console_core_platform")
 $negative = @("p03_narrow_safe_error","p04_narrow_safe_variable_error","p05_return_only_overload")

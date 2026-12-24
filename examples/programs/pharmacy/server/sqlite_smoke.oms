@@ -1,4 +1,4 @@
-// pharmacy/server/sqlite_smoke.oms -- run from the project root: Osengine.exe pharmacy/server/sqlite_smoke.oms
+// pharmacy/server/sqlite_smoke.oms -- run from the project root: oms.exe pharmacy/server/sqlite_smoke.oms
 module Console = import "standard/1/Console.oms";
 module Sqlite = import "standard/1/Sqlite.oms";
 

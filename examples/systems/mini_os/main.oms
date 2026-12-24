@@ -1,6 +1,6 @@
 // main.oms - Omogiscript Mini OS (UEFI). The ONLY file with `include` lines; efi_main + frame loop.
 // Run from the repo root (mouse = PS/2; do NOT add -device usb-tablet, stock OVMF has no driver for it):
-//   .\bin\Release-windows-x86_64\Osengine.exe --target uefi -O 2 --run examples\systems\mini_os\main.oms
+//   .\bin\Release-windows-x86_64\oms.exe --target uefi -O 2 --run examples\systems\mini_os\main.oms
 //
 // Include order matters (no hoisting): a file may only call functions from files included BEFORE it.
 //   gfx before font (font draws with fillRect); about before term (term calls appName);

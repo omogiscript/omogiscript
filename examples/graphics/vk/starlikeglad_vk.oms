@@ -10,8 +10,8 @@ Shaders are loaded relative to the working directory, which must be the project 
 (the folder containing docs/ and std/); the paths below point into examples/graphics/vk/.
 
 Run:
-./path/to/Osengine.exe examples/graphics/vk/starlikeglad_vk.oms --execute              // JIT
-./path/to/Osengine.exe examples/graphics/vk/starlikeglad_vk.oms --make -o app.exe      // AOT
+./path/to/oms.exe examples/graphics/vk/starlikeglad_vk.oms --execute              // JIT
+./path/to/oms.exe examples/graphics/vk/starlikeglad_vk.oms --make -o app.exe      // AOT
 
 Rewritten with the documented syntax: bool, sizeof, for loops, struct literals, [N]T arrays.
 Syntax under test (patch back to the old form if the compiler rejects it):
@@ -120,7 +120,7 @@ struct VulkanApp {
         let app = VkApplicationInfo{
             sType: VK_STRUCTURE_TYPE_APPLICATION_INFO,
             pApplicationName: "Vulkan Star Field",
-            pEngineName: "Osengine",
+            pEngineName: "oms",
             apiVersion: 0x00400000
         };
 

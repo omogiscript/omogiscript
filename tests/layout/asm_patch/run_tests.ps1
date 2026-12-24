@@ -1,5 +1,5 @@
-# Usage: .\asm_patch\tests\run_tests.ps1 -Os ".\bin\Release-windows-x86_64\Osengine.exe"
-param([string]$Os = ".\bin\Release-windows-x86_64\Osengine.exe")
+# Usage: .\asm_patch\tests\run_tests.ps1 -Os ".\bin\Release-windows-x86_64\oms.exe"
+param([string]$Os = ".\bin\Release-windows-x86_64\oms.exe")
 $dir = Split-Path -Parent $MyInvocation.MyCommand.Path
 function Run($file, $extra = @()) { $out = & $Os @extra "$dir\$file" 2>&1 | Out-String; return @{ code = $LASTEXITCODE; out = $out } }
 function Report($name, $ok, $out) {

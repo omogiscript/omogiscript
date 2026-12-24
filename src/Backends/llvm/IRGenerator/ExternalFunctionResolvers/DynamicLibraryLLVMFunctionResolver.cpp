@@ -165,7 +165,7 @@ std::string DynamicLibraryResolver::normalizePath(const std::string& path) {
                 normalized = abs.lexically_normal().string();
             } else {
                 // 2) walk up from the engine executable: finds <project>/dependencies/...
-                //    from <project>/bin/Debug-windows-x86_64/Osengine.exe
+                //    from <project>/bin/Debug-windows-x86_64/oms.exe
                 std::string found = findUpwards(executableDir(), normalized);
                 // 3) walk up from the working directory (when run from a subfolder)
                 if (found.empty()) found = findUpwards(fs::current_path(ec), normalized);

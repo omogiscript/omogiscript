@@ -3,17 +3,17 @@
 param([string]$Config = "Debug-windows-x86_64")
 
 $root = $PSScriptRoot
-while ($root -and -not (Test-Path (Join-Path $root "bin\$Config\Osengine.exe"))) {
+while ($root -and -not (Test-Path (Join-Path $root "bin\$Config\oms.exe"))) {
     $parent = Split-Path $root -Parent
     if ($parent -eq $root) { $root = $null; break }
     $root = $parent
 }
 if (-not $root) {
-    Write-Host "Could not find bin\$Config\Osengine.exe above $PSScriptRoot" -ForegroundColor Red
+    Write-Host "Could not find bin\$Config\oms.exe above $PSScriptRoot" -ForegroundColor Red
     exit 2
 }
 
-$omogi = Join-Path $root "bin\$Config\Osengine.exe"
+$omogi = Join-Path $root "bin\$Config\oms.exe"
 Set-Location $root   # the engine resolves "standard/1/..." imports from the repo root
 
 $failed = 0

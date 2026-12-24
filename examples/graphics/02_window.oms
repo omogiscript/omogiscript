@@ -1,8 +1,8 @@
 // SHOWCASE 2: a window from a C library with no CMake, no Makefile, no SDK.
 // std/vulkan.oms carries the GLFW declarations (generated from the C header).
 //
-// Run now:        Osengine.exe examples/showcase/02_window.oms --execute
-// Ship it:        Osengine.exe examples/showcase/02_window.oms --make -o window.exe
+// Run now:        oms.exe examples/showcase/02_window.oms --execute
+// Ship it:        oms.exe examples/showcase/02_window.oms --make -o window.exe
 // Expected: an 800x600 window that closes when you press the close button.
 include "std/vulkan.oms";
 

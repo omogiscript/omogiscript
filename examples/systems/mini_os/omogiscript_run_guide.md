@@ -5,7 +5,7 @@ Run everything from the repo root (`C:\dev\omogiscript\omogiscript`) in PowerShe
 ## 1. Run a normal script
 
 ```powershell
-.\bin\Release-windows-x86_64\Osengine.exe examples/programs/gb/emu.oms
+.\bin\Release-windows-x86_64\oms.exe examples/programs/gb/emu.oms
 ```
 
 The path is the compiler binary, then the script. A debug build (`make config=debug`) puts the binary in a Debug folder instead of `Release-windows-x86_64`, so adjust the path.
@@ -15,7 +15,7 @@ The path is the compiler binary, then the script. A debug build (`make config=de
 These are just shortcuts, typed once per PowerShell window.
 
 ```powershell
-$os  = ".\bin\Release-windows-x86_64\Osengine.exe"
+$os  = ".\bin\Release-windows-x86_64\oms.exe"
 $dir = "examples\systems\mini_os"
 
 & $os examples/programs/gb/emu.oms        # same as step 1

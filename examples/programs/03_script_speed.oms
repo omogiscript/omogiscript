@@ -1,7 +1,7 @@
 // SHOWCASE 3: script-style top-down code, C-level memory control, then a native .exe.
 // No main(), no headers, no build file.
 //
-// Run:  Osengine.exe examples/showcase/03_script_speed.oms --execute
+// Run:  oms.exe examples/showcase/03_script_speed.oms --execute
 // Expected output: sum of squares 0..999 = 332833500
 extern "C" {
     fn printf(fmt: char*, ...) => int;

@@ -1,6 +1,6 @@
 // tests/probes/defaults_probe.oms
 // Checks whether non-zero struct field defaults survive `let x: T;` (a plain local, no arguments).
-// Run:  .\bin\Release-windows-x86_64\Osengine.exe tests\probes\defaults_probe.oms
+// Run:  .\bin\Release-windows-x86_64\oms.exe tests\probes\defaults_probe.oms
 //
 // Each line prints a number. Expected values are in the comments; 0 where a non-zero value is expected
 // means that default was lost. The exit code is the number of lost defaults (0 = all fine).

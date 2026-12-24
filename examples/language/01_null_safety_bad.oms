@@ -2,7 +2,7 @@
 // In C this compiles and crashes at runtime if the file is missing.
 // In OmogiScript, fopen returns a nullable pointer, so this should NOT compile.
 //
-// Run:  Osengine.exe examples/showcase/01_null_safety_bad.oms --execute
+// Run:  oms.exe examples/showcase/01_null_safety_bad.oms --execute
 // Expected: compile error saying the result of fopen must be checked before use.
 extern "C" {
     fn printf(fmt: char*, ...) => int;

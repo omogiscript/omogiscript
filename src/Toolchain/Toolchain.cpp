@@ -897,7 +897,7 @@ int setupAndroid(const Locations& loc, const SetupOptions& opt, std::ostream& ou
         AndroidToolchain done = locateAndroid(where);
         out << describeAndroid(done);
         if (!done.ready()) return 5;
-        out << "\nDone. Build for Android with:\n  osengine game.oms --make --target android\n";
+        out << "\nDone. Build for Android with:\n  oms game.oms --make --target android\n";
         return 0;
     }
 
@@ -950,7 +950,7 @@ int setupAndroid(const Locations& loc, const SetupOptions& opt, std::ostream& ou
         for (const auto& m : final.missing()) out << "  " << m << "\n";
         return 5;
     }
-    out << "\nDone. Build for Android with:\n  osengine game.oms --make --target android\n";
+    out << "\nDone. Build for Android with:\n  oms game.oms --make --target android\n";
     return 0;
 }
 

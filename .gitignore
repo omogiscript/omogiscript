@@ -9,7 +9,7 @@ example.txt
 .VSCodeCounter
 .omogiscript
 omogiscript_errors.log
-Osengine.make
+oms.make
 zlib.make
 /dependencies/vk
 run_vkt.ps1

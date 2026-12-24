@@ -1,5 +1,5 @@
 // try_test.oms: exercises try / catch / throw.
-// Run:  .\bin\Release-windows-x86_64\Osengine.exe try_test.oms
+// Run:  .\bin\Release-windows-x86_64\oms.exe try_test.oms
 // Each test prints a header, then the lines listed after "expect:".
 // If a test prints the "WRONG" line, or nothing, note which test number and send me the output.
 

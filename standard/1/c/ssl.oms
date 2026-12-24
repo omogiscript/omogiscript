@@ -1,8 +1,8 @@
 // standard/1/c/ssl.oms  (libcrypto)
 // Tier 0: OpenSSL libcrypto: hashes, HMAC, PBKDF2, random, base64, EVP ciphers (AES-GCM).
 // The library path below was a "PATH/TO/..." placeholder. It now points at dependencies/openssl/bin/ like the other
-// bundled DLLs (curl, zlib). CHANGE IT if your OpenSSL 3 x64 DLLs live somewhere else. libssl (TLS) is in c/tls.oms.
-extern "dependencies/openssl/bin/libcrypto-3-x64.dll" {
+// bundled DLLs (curl, zlib). CHANGE IT if your OpenSSL 4 x64 DLLs live somewhere else. libssl (TLS) is in c/tls.oms.
+extern "dependencies/openssl/bin/libcrypto-4-x64.dll" {
     fn SHA256(data: u8*, n: u64, out: u8*) => u8*;
     fn SHA1(data: u8*, n: u64, out: u8*) => u8*;
     fn MD5(data: u8*, n: u64, out: u8*) => u8*;

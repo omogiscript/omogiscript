@@ -120,10 +120,8 @@ jobs:
         run: |
           set -e
           out="$PWD/bin/Release-windows-x86_64/dependencies"
-          mkdir -p "$out"/{openssl/bin,openssl/openssl-3.5.0/x64/bin,llvm/bin,stb/bin,webp/bin,lunasvg/bin}
-          for dir in openssl/bin openssl/openssl-3.5.0/x64/bin; do
-            cp /ucrt64/bin/libssl-3-x64.dll /ucrt64/bin/libcrypto-3-x64.dll "$out/$dir/"
-          done
+          mkdir -p "$out"/{openssl/bin,llvm/bin,stb/bin,webp/bin,lunasvg/bin}
+          cp /ucrt64/bin/libssl-4-x64.dll /ucrt64/bin/libcrypto-4-x64.dll "$out/openssl/bin/"
           cp /ucrt64/bin/zlib1.dll "$out/llvm/bin/"
           gcc -O2 -shared -static -Wl,--export-all-symbols -Idependencies/stb/include \
             -o "$out/stb/bin/stb.dll" dependencies/stb/src/stb_impl.c
@@ -202,10 +200,21 @@ jobs:
           # Only Windows itself on PATH, so a missing DLL shows up here
           $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot"
           # Each bundled library must load with that PATH
-          foreach ($dll in "openssl\bin\libcrypto-3-x64.dll", "openssl\bin\libssl-3-x64.dll", "llvm\bin\zlib1.dll",
+          foreach ($dll in "openssl\bin\libcrypto-4-x64.dll", "openssl\bin\libssl-4-x64.dll", "llvm\bin\zlib1.dll",
                            "stb\bin\stb.dll", "webp\bin\webp.dll", "lunasvg\bin\lunasvg.dll",
                            "ffmpeg\bin\avcodec-62.dll", "ffmpeg\bin\avformat-62.dll", "ffmpeg\bin\swscale-9.dll") {
               [System.Runtime.InteropServices.NativeLibrary]::Load("$PWD\dependencies\$dll") | Out-Null
+          }
+          # Every function the OpenSSL modules declare must exist in the DLL that ships
+          foreach ($pair in @(@("ssl.oms", "libcrypto-4-x64.dll"), @("tls.oms", "libssl-4-x64.dll"))) {
+              $lib = [System.Runtime.InteropServices.NativeLibrary]::Load("$PWD\dependencies\openssl\bin\$($pair[1])")
+              foreach ($m in (Select-String -Path "standard\1\c\$($pair[0])" -Pattern '^\s*fn\s+(\w+)')) {
+                  $name = $m.Matches[0].Groups[1].Value
+                  $address = [IntPtr]::Zero
+                  if (-not [System.Runtime.InteropServices.NativeLibrary]::TryGetExport($lib, $name, [ref]$address)) {
+                      throw "$($pair[1]) does not export $name (declared in $($pair[0]))"
+                  }
+              }
           }
           $result = .\oms.exe hello.oms | Out-String
           if ($result -notmatch "Hello, OmogiScript") { throw "hello world failed: $result (exit $LASTEXITCODE)" }

@@ -112,6 +112,19 @@ jobs:
           if ($LASTEXITCODE) { throw "build failed" }
           $out = "bin\Release-windows-x86_64"
           Copy-Item "$ucrt\bin\libclang*.dll", "$ucrt\bin\libshaderc_shared.dll" $out -Force
+          # Copy every MSYS2 DLL that anything in the folder imports, and what those import
+          $queue = [System.Collections.Generic.Queue[string]]::new()
+          Get-ChildItem $out -Recurse -Include *.exe, *.dll | ForEach-Object { $queue.Enqueue($_.FullName) }
+          while ($queue.Count) {
+              foreach ($m in (objdump -p $queue.Dequeue() | Select-String 'DLL Name:\s*(\S+)')) {
+                  $name = $m.Matches[0].Groups[1].Value
+                  if ((Test-Path "$ucrt\bin\$name") -and -not (Test-Path "$out\$name")) {
+                      Copy-Item "$ucrt\bin\$name" $out
+                      $queue.Enqueue((Resolve-Path "$out\$name").Path)
+                      Write-Host "bundled $name"
+                  }
+              }
+          }
 
       - name: Package and test
         shell: pwsh

@@ -103,9 +103,12 @@ jobs:
           New-Item -ItemType Directory -Force dependencies\llvm\include, dependencies\vk | Out-Null
           Copy-Item "$ucrt\include\clang-c" dependencies\llvm\include\ -Recurse -Force
           Copy-Item "$ucrt\bin\libshaderc_shared.dll" dependencies\vk\shaderc_shared.dll
-          premake5 gmake2
+          premake5 gmake
           if ($LASTEXITCODE) { throw "premake failed" }
-          mingw32-make config=release -j4 oms
+          $cfg = [regex]::Match((Get-Content Makefile -Raw), '(?im)^\s*(?:else\s+)?ifeq \(\$\(config\),(release[^)]*)\)').Groups[1].Value
+          if (-not $cfg) { Get-Content Makefile; throw "no release configuration in Makefile" }
+          Write-Host "Using config=$cfg"
+          mingw32-make "config=$cfg" -j4 oms
           if ($LASTEXITCODE) { throw "build failed" }
           $out = "bin\Release-windows-x86_64"
           Copy-Item "$ucrt\bin\libclang*.dll", "$ucrt\bin\libshaderc_shared.dll" $out -Force

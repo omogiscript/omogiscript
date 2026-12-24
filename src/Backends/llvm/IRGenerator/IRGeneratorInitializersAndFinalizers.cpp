@@ -439,8 +439,9 @@ void IRGenerator::setupExternalResolvers() {
             // Part of the C runtime the engine already has loaded; there is no "m.so" to open.
             if (targetOS != TargetOS::Windows &&
                 (lib == "c" || lib == "m" || lib == "pthread" || lib == "dl" || lib == "rt")) continue;
-            addExternalResolver("dynamic_lib", 
-                std::make_unique<DynamicLibraryResolver>(lib));
+            auto resolver = std::make_unique<DynamicLibraryResolver>(lib);
+            resolver->load();   // the user asked for it, so its symbols must be in the process
+            addExternalResolver("dynamic_lib", std::move(resolver));
         }
     }
     

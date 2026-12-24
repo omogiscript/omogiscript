@@ -1,5 +1,6 @@
 #include <omogiscript/Core/Application.h>
 #include <omogiscript/Core/utils.h>
+#include "UpdateCheck.h"
 #include <string>
 #include <vector>
 #ifdef _WIN32
@@ -42,6 +43,10 @@ int main(int argc, char* argv[]) noexcept {
         for (int i = 1; i < argc; ++i) args.push_back(argv[i]);   // non-Windows, or the wide parse failed
     }
     args.push_back(nullptr);
+
+    if (args.size() > 2 && std::string(args[1]) == "update")
+        return OmsUpdate::update(args.size() > 3 && std::string(args[2]) == "--check");
+    OmsUpdate::notify();
 
     Omogiscript::setToolchainRoot(Omogiscript::findToolchainRoot(argv[0]));
     Omogiscript::Application app(static_cast<int>(args.size()) - 1, args.data());

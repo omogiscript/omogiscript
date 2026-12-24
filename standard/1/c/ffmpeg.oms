@@ -1,10 +1,10 @@
-// standard/1/c/ffmpeg.oms  (FFmpeg 8.x: avformat-62 / avcodec-62 / avutil-60 / swscale-9 / swresample-6)
+// standard/1/c/ffmpeg.oms  (FFmpeg 9.x: avformat-63 / avcodec-63 / avutil-61 / swscale-10 / swresample-7)
 // AVFormatContext, AVCodecContext, AVFrame, AVPacket etc. are opaque void*.
 // NOTE: reading width/height/pts/duration needs struct field offsets (version-specific): use a C shim.
 // NOTE: functions taking AVRational BY VALUE (av_rescale_q, av_packet_rescale_ts) are omitted on purpose.
 
 // ---------------- libavformat: demux / mux ----------------
-extern "dependencies/ffmpeg/bin/avformat-62.dll" {
+extern "dependencies/ffmpeg/bin/avformat-63.dll" {
     fn avformat_alloc_context() => void*;
     fn avformat_free_context(ctx: void*) => void;
     fn avformat_open_input(ctx: void**, url: char*, fmt: void*, opts: void**) => int;
@@ -28,7 +28,7 @@ extern "dependencies/ffmpeg/bin/avformat-62.dll" {
 }
 
 // ---------------- libavcodec: encode / decode ----------------
-extern "dependencies/ffmpeg/bin/avcodec-62.dll" {
+extern "dependencies/ffmpeg/bin/avcodec-63.dll" {
     fn av_packet_alloc() => void*;
     fn av_packet_clone(pkt: void*) => void*;
     fn av_packet_unref(pkt: void*) => void;
@@ -52,7 +52,7 @@ extern "dependencies/ffmpeg/bin/avcodec-62.dll" {
 }
 
 // ---------------- libavutil: frames, images, memory, errors ----------------
-extern "dependencies/ffmpeg/bin/avutil-60.dll" {
+extern "dependencies/ffmpeg/bin/avutil-61.dll" {
     fn av_frame_alloc() => void*;
     fn av_frame_free(f: void**) => void;
     fn av_frame_unref(f: void*) => void;
@@ -79,7 +79,7 @@ extern "dependencies/ffmpeg/bin/avutil-60.dll" {
 }
 
 // ---------------- libswscale: pixel format conversion / scaling ----------------
-extern "dependencies/ffmpeg/bin/swscale-9.dll" {
+extern "dependencies/ffmpeg/bin/swscale-10.dll" {
     fn sws_getContext(sw: int, sh: int, sf: int, dw: int, dh: int, df: int, flags: int, a: void*, b: void*, c: void*) => void*;
     fn sws_getCachedContext(ctx: void*, sw: int, sh: int, sf: int, dw: int, dh: int, df: int, flags: int, a: void*, b: void*, c: void*) => void*;
     fn sws_scale(ctx: void*, src: u8**, srcStride: int*, y: int, h: int, dst: u8**, dstStride: int*) => int;
@@ -88,7 +88,7 @@ extern "dependencies/ffmpeg/bin/swscale-9.dll" {
 }
 
 // ---------------- libswresample: audio resampling ----------------
-extern "dependencies/ffmpeg/bin/swresample-6.dll" {
+extern "dependencies/ffmpeg/bin/swresample-7.dll" {
     fn swr_alloc() => void*;
     fn swr_init(ctx: void*) => int;
     fn swr_convert(ctx: void*, out: u8**, out_count: int, in: u8**, in_count: int) => int;

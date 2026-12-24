@@ -1,6 +1,6 @@
 // k_neg_packed_generic.oms - MUST FAIL to compile: packed generic structs are unsupported (guide 12e).
 // A clear error message = PASS. Compiling silently = report it.
-// .\bin\Release-windows-x86_64\Osengine.exe --target uefi --dry examples\systems\mini_os\tests\k_neg_packed_generic.oms
+// .\bin\Release-windows-x86_64\oms.exe --target uefi --dry examples\systems\mini_os\tests\k_neg_packed_generic.oms
 packed struct Box<T> {
     tag: u8;
     v: T;

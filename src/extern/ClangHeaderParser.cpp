@@ -2,7 +2,7 @@
 //
 // libclang-backed header parser. See ClangHeaderParser.h.
 //
-// libclang is loaded at run time, so Osengine neither links against it nor needs it to start.
+// libclang is loaded at run time, so oms neither links against it nor needs it to start.
 // The clang-c headers are only used for type and constant definitions; if they are not on the
 // include path this file compiles to a stub that reports "unavailable".
 
@@ -53,7 +53,7 @@ ClangHeaderParser::ClangHeaderParser(std::string filePath, Options opts)
 
 bool        ClangHeaderParser::available() { return false; }
 std::string ClangHeaderParser::unavailableReason() {
-    return "Osengine was built without the clang-c headers (dependencies/llvm/include/clang-c)";
+    return "oms was built without the clang-c headers (dependencies/llvm/include/clang-c)";
 }
 bool ClangHeaderParser::parse(CHeaderResult&) { return false; }
 
@@ -151,7 +151,7 @@ Api& api() {
         for (const auto& n : names) { if ((h = openLib(n, err))) break; }
         if (!h) {
             a.error = "libclang could not be loaded. Tried:\n" + err +
-                      "Put libclang.dll (and the libclang-cpp / libLLVM DLLs it needs) next to Osengine.exe, "
+                      "Put libclang.dll (and the libclang-cpp / libLLVM DLLs it needs) next to oms.exe, "
                       "or set OMOGISCRIPT_LIBCLANG to its full path.";
             return;
         }

@@ -1,6 +1,6 @@
-﻿# Probe report 20261208-153058
+# Probe report 20261208-153058
 
-- engine: C:\dev\omogiscript\omogiscript\bin\Release-windows-x86_64\Osengine.exe
+- engine: C:\dev\omogiscript\omogiscript\bin\Release-windows-x86_64\oms.exe
 - version: Omogiscript version 1.0.0
 - mode: jit   engine args:    probes: 19
 

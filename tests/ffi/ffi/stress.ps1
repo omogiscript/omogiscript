@@ -1,6 +1,6 @@
 # Stress test: feeds real-world headers (third_party\, see headers.psd1) through the importer.
 # Run from the project root:  .\tests\ffi\ffi\stress.ps1
-#   -Os       path to Osengine.exe
+#   -Os       path to oms.exe
 #   -Dump     path to ffi_dump.exe (optional; adds per-header statistics - build it with build_dump.ps1)
 #   -Only     names from headers.psd1 (e.g. vulkan,lua)
 #   -Header   test one arbitrary header instead (path relative to the project root), e.g. after fetch_headers.ps1 -Repo ...
@@ -10,7 +10,7 @@
 #   "link error: Symbol ... does not exist"  expected (ffitest.dll is not the real library) - counted, not a failure
 #   anything else                            FAIL: the emitter produced something the OmogiScript parser/type checker rejects
 param(
-    [string]$Os   = ".\bin\Release-windows-x86_64\Osengine.exe",
+    [string]$Os   = ".\bin\Release-windows-x86_64\oms.exe",
     [string]$Dump = "",
     [string[]]$Only = @(),
     [string]$Header = ""

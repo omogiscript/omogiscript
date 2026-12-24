@@ -1,7 +1,7 @@
 // k_volatile_ptr.oms - `volatile T*` pointer types (the qualifier is only valid on pointers).
 // Fixed 2026-12-03: Parser::parseType passes a leading `volatile` on and resolveType sets PointerType::isVolatile.
 // A plain `volatile u32` variable is a type error by design; see k_volatile_var.oms for that form.
-// .\bin\Release-windows-x86_64\Osengine.exe --target uefi --run tests\probes\k_volatile_ptr.oms
+// .\bin\Release-windows-x86_64\oms.exe --target uefi --run tests\probes\k_volatile_ptr.oms
 include "standard/1/Serial.oms";
 let BUF: u32[4];
 function a32(p: u32*) => u64 { return p as u64; }

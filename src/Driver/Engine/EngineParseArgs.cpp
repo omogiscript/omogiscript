@@ -379,7 +379,7 @@ Engine::parseArguments(int argc, char* argv[]) noexcept {
         config.androidLib = (stagingBase / "lib" / "arm64-v8a" / "libmain.so").generic_string();
     }
     if (config.runAfterBuild && !config.uefi && !config.androidApk) {
-        return std::unexpected("--run works with --target uefi (boots in QEMU) and --target android (installs on a connected phone). Example: osengine --target android --run main.oms");
+        return std::unexpected("--run works with --target uefi (boots in QEMU) and --target android (installs on a connected phone). Example: oms --target android --run main.oms");
     }
     if (config.uefi) {
         if (config.entry.empty()) config.entry = "efi_main";

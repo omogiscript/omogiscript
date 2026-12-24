@@ -1,5 +1,5 @@
-# Usage: .\packed_patch\tests\run_tests.ps1 -Os ".\bin\Release-windows-x86_64\Osengine.exe"
-param([string]$Os = ".\bin\Release-windows-x86_64\Osengine.exe")
+# Usage: .\packed_patch\tests\run_tests.ps1 -Os ".\bin\Release-windows-x86_64\oms.exe"
+param([string]$Os = ".\bin\Release-windows-x86_64\oms.exe")
 $dir = Split-Path -Parent $MyInvocation.MyCommand.Path
 function Run($file) { $out = & $Os "$dir\$file" 2>&1 | Out-String; return @{ code = $LASTEXITCODE; out = $out } }
 function Report($name, $ok, $out) { if ($ok) { Write-Host "PASS  $name" -ForegroundColor Green } else { Write-Host "FAIL  $name" -ForegroundColor Red; Write-Host $out } }

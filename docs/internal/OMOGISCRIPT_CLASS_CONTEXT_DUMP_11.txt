@@ -9,7 +9,7 @@ class work, and reports when something breaks. run_regressions.ps1 was reported 
 ## WORKING PREFS
 - Terse; COMPLETE file rewrites for the user (CRLF kept); the syntax guide .md is LF.
 - Compiler bugs: say which C++ files to send, fix in the compiler. Iterate from console output.
-- RELEASE exe: .\bin\Release-windows-x86_64\Osengine.exe file.oms   Build: make config=release -j7. Claude cannot build or run.
+- RELEASE exe: .\bin\Release-windows-x86_64\oms.exe file.oms   Build: make config=release -j7. Claude cannot build or run.
 - Check uploads exist before claiming to have read them (ls /mnt/user-data/uploads). Uploads may be EMPTY in a new chat: ask for re-upload.
 - Patch uploaded files with a CRLF-aware python script (read bytes, \r\n -> \n, assert each anchor count==1, write back \r\n), copy to
   /mnt/user-data/outputs, deliver with present_files. If a file was patched earlier in the SAME chat, patch the outputs copy, not the upload.

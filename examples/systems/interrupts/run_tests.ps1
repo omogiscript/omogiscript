@@ -2,7 +2,7 @@
 # Symbols are mangled with their parameter types, e.g. @"timer_isr(Void*)", so patterns use @"?name.
 $here = $PSScriptRoot
 $root = Resolve-Path (Join-Path $here "..\..\..")
-$Os   = Join-Path $root "bin\Release-windows-x86_64\Osengine.exe"
+$Os   = Join-Path $root "bin\Release-windows-x86_64\oms.exe"
 $out  = Join-Path $here "out"
 New-Item -ItemType Directory -Force $out | Out-Null
 

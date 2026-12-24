@@ -3,7 +3,7 @@
 # Run from the PROJECT ROOT (relative paths in OmogiScript resolve from the launch dir):
 #   powershell -ExecutionPolicy Bypass -File .\bench\run_bench.ps1
 #   powershell -ExecutionPolicy Bypass -File .\bench\run_bench.ps1 -Only fib,nbody -Reps 5
-#   powershell -ExecutionPolicy Bypass -File .\bench\run_bench.ps1 -Engine .\bin\Debug-windows-x86_64\Osengine.exe
+#   powershell -ExecutionPolicy Bypass -File .\bench\run_bench.ps1 -Engine .\bin\Debug-windows-x86_64\oms.exe
 # For each benchmark it reports the best of -Reps runs for:
 #   C        gcc/clang -O3 -march=native reference (skipped if no compiler is on PATH)
 #   JIT      the whole `os bench.oms <bench>` run, i.e. compile + run (ONE program, bench.oms, for every benchmark)
@@ -25,7 +25,7 @@
 # 14 benchmarks: fib sieve nbody spectral fannkuch trees mandelbrot matmul collatz sort hash queens editdist crc32.
 # Results are saved as bench_results_<machine>.csv and bench_langs_<machine>.csv so several devices can be compared.
 param(
-    [string]$Engine = ".\bin\Release-windows-x86_64\Osengine.exe",
+    [string]$Engine = ".\bin\Release-windows-x86_64\oms.exe",
     [int]$Reps = 3,
     [string[]]$Only = @(),
     [switch]$SkipAot,

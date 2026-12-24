@@ -1,6 +1,6 @@
 OMOGISCRIPT MINI OS - HANDOFF CONTEXT (read with PLAN.txt and OMOGISCRIPT_SYNTAX_GUIDE.md v14; the guide wins on syntax)
 Repo: C:\dev\omogiscript\omogiscript   Folder: examples\systems\mini_os\
-Run:  .\bin\Release-windows-x86_64\Osengine.exe --target uefi -O 2 --run examples\systems\mini_os\main.oms [--debug]
+Run:  .\bin\Release-windows-x86_64\oms.exe --target uefi -O 2 --run examples\systems\mini_os\main.oms [--debug]
 QEMU: stock OVMF (C:\Program Files\qemu\share\edk2-x86_64-code.fd), -serial stdio. Do NOT add usb-tablet.
 Debug: serial lines "mini_os:", "uefi:", "ps2m:", "ptr:".
 

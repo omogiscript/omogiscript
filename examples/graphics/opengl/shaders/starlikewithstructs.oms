@@ -1,8 +1,8 @@
 /*
 This code is complete as is, linker flags will be generated automatically based of the provided library paths in the ffi and any available linkers in your system
 Compile with:
-./path/to/Osengine.exe examples/graphics/opengl/shaders/starlikeglad.oms // For JIT mode
-./path/to/Osengine.exe examples/graphics/opengl/shaders/starlikeglad.oms --make -o app.exe // For AOT mode
+./path/to/oms.exe examples/graphics/opengl/shaders/starlikeglad.oms // For JIT mode
+./path/to/oms.exe examples/graphics/opengl/shaders/starlikeglad.oms --make -o app.exe // For AOT mode
 */
 extern "C" fn printf(fmt: char*, ...) => int;
 

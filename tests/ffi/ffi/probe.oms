@@ -1,5 +1,5 @@
 /// Prints raw values for the two checks that failed in ffitest.oms.
-///   .\bin\Release-windows-x86_64\Osengine.exe tests/ffi/ffi/probe.oms
+///   .\bin\Release-windows-x86_64\oms.exe tests/ffi/ffi/probe.oms
 module Console = import "standard/1/Console.oms";
 extern "tests/ffi/ffi/ffitest.h", "tests/ffi/ffi/ffitest.dll" { }
 

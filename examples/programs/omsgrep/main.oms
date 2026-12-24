@@ -1,10 +1,10 @@
 /// grep clone in OmogiScript.
-///   Build:  Osengine.exe grep\main.oms --make -o grep.exe
+///   Build:  oms.exe grep\main.oms --make -o grep.exe
 ///   Run:    grep.exe [OPTIONS] PATTERN [FILE...]
 /// Run/build from the project root: import paths are relative to the launch folder.
 /// Exit codes: 0 = a line was selected, 1 = none, 2 = error.
 /// Modules: main (args) -> walk (-r) -> search (read + decide) -> matcher (engine) / output (printing).
-/// Script arguments reach main() through Osengine's `Config::scriptArgs` (everything after the script path).
+/// Script arguments reach main() through oms's `Config::scriptArgs` (everything after the script path).
 
 module IO = import "standard/1/IO.oms";
 module Str = import "standard/1/String.oms";

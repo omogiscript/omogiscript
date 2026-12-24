@@ -2,7 +2,7 @@
 // The same code runs on Windows and Linux. Pick the backend with API: API_GL (OpenGL ES 3 on Android),
 // API_SOFTWARE (CPU rasteriser shown through a GL texture) or API_VULKAN (embedded SPIR-V, no shaders folder needed).
 //
-//   Osengine examples/android/canvas_touch.oms --target android -o canvas_touch.apk
+//   oms examples/android/canvas_touch.oms --target android -o canvas_touch.apk
 //
 // The APK build imports the Android entry glue (App.oms) by itself. Not compiled or run yet.
 module C = import "standard/1/Canvas.oms";

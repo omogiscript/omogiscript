@@ -7,9 +7,9 @@
 // Adding a core: import it, give it an <name>Extensions() list (add it to emu/cores.oms), give it a platform id (setPlat / LPLAT), a ROM loader in loadGame(), a runFrame + video/audio
 // branch in the game screen and a saveState/loadState pair (see saveStateFile / loadStateFile). Sound goes through audio_al.oms.
 //
-// Run:    .\bin\Release-windows-x86_64\Osengine.exe examples/programs/gb/emu.oms
+// Run:    .\bin\Release-windows-x86_64\oms.exe examples/programs/gb/emu.oms
 //         (set ROM_PATH below, pass a ROM as an argument, or type a path in the window and press Enter)
-// Build:  .\bin\Release-windows-x86_64\Osengine.exe examples/programs/gb/emu.oms --make -o emu.exe
+// Build:  .\bin\Release-windows-x86_64\oms.exe examples/programs/gb/emu.oms --make -o emu.exe
 //         then drop a .gb / .gba file onto emu.exe, or run: emu.exe game.gba
 //
 // Library: opens first; recent games, search, platform filter, favourites, sort, last-frame thumbnails (per profile, see "Data" below).

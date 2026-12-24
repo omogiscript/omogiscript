@@ -3,7 +3,7 @@ Paste this at the start of a new chat. Ask the user to re-upload any file you ne
 
 == PROJECT ==
 User (@0m0g1) is building OmogiScript (own compiled language, C++/LLVM engine) and a VS Code extension with
-a language server. Engine repo: C:\dev\omogiscript\omogiscript. Engine: bin\Release-windows-x86_64\Osengine.exe,
+a language server. Engine repo: C:\dev\omogiscript\omogiscript. Engine: bin\Release-windows-x86_64\oms.exe,
 run from repo root, not on PATH. Uses Windows/PowerShell. Extension = plain JavaScript (no TS build).
 Language files: .oms, language id "omogiscript", scope source.omogiscript.
 
@@ -25,10 +25,10 @@ User still has snippets/, icons/, themes/ folders (unchanged, referenced by pack
 == FEATURES DONE (all tested against a fake-engine LSP harness, NOT yet against the real engine in VS Code) ==
 1 Local diagnostics on every change (lexer): unterminated nestable /* */, strings, chars; bracket matching;
   for-in (unsupported) and closure( warning. `->` (same as `.`), try/catch/async are SUPPORTED: no diagnostics. Dropped when engine reports same line.
-2 Engine diagnostics on save: runs `Osengine --dry -o <tmp>/omogiscript-lint/<name>.out [args]`; parses
+2 Engine diagnostics on save: runs `oms --dry -o <tmp>/omogiscript-lint/<name>.out [args]`; parses
   "<kind>: msg" + "--> file:line:col[-endcol]" (1-based, end exclusive) + "help:" lines. Keeps first error per line
   (engine emits cascades). Stale runs cancelled; engine squiggles cleared on edit.
-3 Engine auto-detect: setting omogiscript.enginePath, else walk up from workspace for bin/Release-*/Osengine(.exe), else PATH.
+3 Engine auto-detect: setting omogiscript.enginePath, else walk up from workspace for bin/Release-*/oms(.exe), else PATH.
 4 Stdlib index: runs `--doc-list standard/1/std.oms -o -` at startup -> completion after `Alias.` and `var.`
   (type from annotation or `let x = Type(` inference), import-path completion, hover with signature + summary.
 5 Document links: ctrl+click on strings after import/include/from.
@@ -59,7 +59,7 @@ Settings: enginePath, engineRoot, stdlibRoot (standard/1/std.oms), lint (onSave|
   server.js resolveFile() mirrors this. (The syntax guide's "resolves from launch dir" is only partly right.)
 - include = textual splice, no dedup, order matters (a file only sees what was included before it), nested includes ok,
   depth-limited. mini_os/main.oms is "the ONLY file with include lines": Serial.oms, config, gfx, font, mem, uefi, input,
-  ps2, app_*, emu_host, apps, wm. Build: `Osengine.exe --target uefi -O 2 --run docs\examples\mini_os\main.oms`.
+  ps2, app_*, emu_host, apps, wm. Build: `oms.exe --target uefi -O 2 --run docs\examples\mini_os\main.oms`.
 - omogi.json package manifest is found by walking up from the entry file (fields unknown: PackageManifest.h not seen).
 - Other flags seen: --main-source, --source (multiple sources), --enable-modules, --incremental, --cache-dir, --watch,
   --entry <fn>, --doc, --doc-all, --doc-search, --kind, --limit, --target (linux|windows|macos|freebsd|android|ios|wasm|uefi).
@@ -91,7 +91,7 @@ Verified with vscode-textmate. Not touched: `(?<=:)s*` in types looks like a typ
 == CONVENTIONS WITH USER ==
 Concise answers. Put root-relative path as first-line comment ("// server/server.js"), never "File://". Present changed files.
 Update this CONTEXT.txt whenever something changes. Test method: temp node harness spawning server.js --stdio with a fake
-Osengine.exe script (prints doc-list markdown / error text) and raw LSP JSON-RPC; vscode-textmate + vscode-oniguruma for grammar.
+oms.exe script (prints doc-list markdown / error text) and raw LSP JSON-RPC; vscode-textmate + vscode-oniguruma for grammar.
 
 == UPDATE v6 ==
 GRAMMAR (rewritten from scratch against the guide, tested with vscode-textmate on guide snippets, not yet in VS Code):
@@ -135,7 +135,7 @@ GO TO DEFINITION (server/analysis.js, pure, tested with node):
 
 == UPDATE v9: DEBUG RUNS ==
  - --debug commands (runDebug/buildDebug) need the DEBUG engine build (only it writes debug logs): omogiscript.debugEnginePath, else the Debug-* sibling of enginePath
-   (user: C:\dev\omogiscript\omogiscript\bin\Release-windows-x86_64\Osengine.exe), else bin/Debug-*/ above the workspace. Not found -> prompt: select exe / run with release (terminal, no --debug) / cancel.
+   (user: C:\dev\omogiscript\omogiscript\bin\Release-windows-x86_64\oms.exe), else bin/Debug-*/ above the workspace. Not found -> prompt: select exe / run with release (terminal, no --debug) / cancel.
  - Debug runs are spawned by the extension, stdout+stderr go to <debugLogDir or tmp/omogiscript-debug>/<entry>.debug.log (overwritten each run); Output channel shows only line/size counts and the last 25 lines;
    notification offers Open debug log / Open errors. Progress notification is cancellable. stdin is NOT connected in this mode.
  - Errors log: debug runs pass --error-log <dir>/<entry>.errors.log and DELETE it before each run, so a clean run leaves none (policy: clear at start, not after, so a failed run's log survives).
@@ -158,23 +158,23 @@ Output files this session (all under extension root unless noted): syntaxes/omog
 
 1 ENGINE AUTO-DETECT (planned): order = setting omogiscript.enginePath -> env OMOGISCRIPT_HOME / OMOGISCRIPT_TOOLCHAIN (engine already reads OMOGISCRIPT_TOOLCHAIN)
    -> repo walk-up bin/Release-*/ -> standard install dirs and an engine/ folder inside the extension -> PATH. Validate each candidate with `--version`,
-   show "Osengine <ver> Release|Debug" in the status bar, and if none found show ONE notification with "Select Osengine.exe...". Same search for the Debug engine.
+   show "oms <ver> Release|Debug" in the status bar, and if none found show ONE notification with "Select oms.exe...". Same search for the Debug engine.
    Currently: server.js resolveEngine + client/run.js resolveEngine/resolveDebugEngine duplicate this logic (merge into one shared module when doing it).
 
 2 DEBUGGER (planned, decision): keep it in the same install, write as little debugger as possible.
    Phase 1 (recommended): engine emits real debug info for AOT (new -g flag; Config has aot.generateDebugInfo but NO CLI option sets it; DWARF / PDB + lld-link /DEBUG,
    LLVM DI from FileSpan source spans) and the extension registers debug type `omogiscript` that builds with -g and launches under lldb-dap (ships with LLVM) or the C++ Windows debugger.
-   Phase 2 (optional, big): Osengine --dap for stepping JIT code.
+   Phase 2 (optional, big): oms --dap for stepping JIT code.
    NAMING: today `--debug` = engine LOGGING and only the Debug build writes it (DEBUG_* macros compile out of Release). Plan: `-g` = symbols, rename logging to `--trace`
    with a runtime switch so Release can log too (then the Debug-engine requirement in run.js goes away). Needs FileSpan.h + codegen sources to implement -g.
 
-3 TARGETS (planned): fill a "Build for target..." quick pick from `Osengine --list-targets`, remember last choice per workspace; setting omogiscript.targets presets
+3 TARGETS (planned): fill a "Build for target..." quick pick from `oms --list-targets`, remember last choice per workspace; setting omogiscript.targets presets
    [{name, args}] exposed as tasks (type 'omogiscript'); only `--target uefi` supports --run (QEMU), the host target runs, others build only; hide targets the host cannot build
    (e.g. iOS on Windows); prompt for --toolchain where needed (Android NDK, lld-link).
 
 4 LANGUAGE SERVER BACKLOG (value/effort): hover + signature help via scope-aware definitionAt (hover still name-only) H/S; find references + rename H/M;
    member lookup across files using receiver type H/S; engine --diag-json (Console.cpp now seen: ~20 lines, JSON per diagnostic with multi-span) M/S; semantic tokens to replace regex
-   colouring misfires (cond ? a : B) M/M; run code lens above main/efi_main M/S; workspace symbols across included files M/S; formatter (best as `Osengine --format`) H/L.
+   colouring misfires (cond ? a : B) M/M; run code lens above main/efi_main M/S; workspace symbols across included files M/S; formatter (best as `oms --format`) H/L.
    Suggested order: auto-detect + --version check -> -g + lldb-dap launch -> targets picker -> --diag-json + hover.
 
 5 OTHER OPEN ITEMS: nothing here has been run in VS Code (all tests were node/fake-LSP); verify: grammar on Algo.oms, ctrl+click, auto-import on `(`, quick-fix in fragments, run commands,
@@ -216,12 +216,12 @@ Changed: server/analysis.js, server/server.js, client/run.js, package.json (v0.5
  - Rename conflicts: renameClashes refuses a new name that already exists in the same scope class (global/global, member/member of same container, overlapping locals).
  - Run code lens (setting omogiscript.codeLens, default true): above `function main(` = Run / Run with --debug / Check (--dry); above `efi_main` = Build UEFI and boot / Build UEFI only.
    Internal command omogiscript.lensRun(uri, modeKey) opens the file and calls runMode.
- - Still open: engine --diag-json, formatter (`Osengine --format`, needs Lexer/Parser/AST sources, deferred by user), semantic tokens for cross-file members, in-file
+ - Still open: engine --diag-json, formatter (`oms --format`, needs Lexer/Parser/AST sources, deferred by user), semantic tokens for cross-file members, in-file
    rename of shadowing/capture cases, references from files that only include the current file.
 
 == UPDATE v13: FORMATTER ==
 Changed: server/server.js, package.json. Engine side (C++): Formatter.cpp/.h, Parser.cpp/.h, ParseStatements.cpp, ParseBlock.cpp.
- - server.js: documentFormattingProvider. runFormatter(text) spawns `Osengine --format - --generics <omogiscript.formatGenerics> [--no-parser]` (stdin -> stdout, cwd engineRoot),
+ - server.js: documentFormattingProvider. runFormatter(text) spawns `oms --format - --generics <omogiscript.formatGenerics> [--no-parser]` (stdin -> stdout, cwd engineRoot),
    returns one full-document TextEdit; keeps the document's EOL; no edit on failure/empty output (warning shown). No range formatting.
  - Settings: omogiscript.formatGenerics (keep|leading|trailing), omogiscript.formatUseParser (default true).
  - Engine: Formatter is still token-based (comments kept verbatim, never moves a line break by itself). With useParser it also runs the real parser silently
@@ -229,7 +229,7 @@ Changed: server/server.js, package.json. Engine side (C++): Formatter.cpp/.h, Pa
    that sit inside ONE statement (ParseStatements.cpp records first/last token of every statement). Never joins: after , ( [ { } ;, before ) ] }, across blank lines, inside
    `{ }` bodies (struct/enum/class members), a wrap after an operator or before `&&`/`.` unless the statement is already garbled, a `{` on its own line likewise.
    Any parse error => nothing is joined (layout-only). CLI: --format <files|dirs|-> [--check] [--write] [--no-parser] [--generics ..]; --format-all <root.oms>.
- - Needs an Osengine rebuilt with these files. NOT yet built or run against the real engine (tested only with a stubbed parser).
+ - Needs an oms rebuilt with these files. NOT yet built or run against the real engine (tested only with a stubbed parser).
  - Semicolons: `--semicolons keep|add` / omogiscript.formatSemicolons (default keep). `add` appends a missing `;` only to "simple" statements (parseStatement flags them by start token:
    let/const/assign/volatile/delete/return/break/continue/import/include/module + expression statements, minus do/switch/defer/arena/naked/interrupt/packed), only if the statement's last token is
    not `}` `;` `{` `,` `(` `[` `:`, it ends its line, and the next token is not else/catch/finally/while. `remove` is deliberately NOT implemented (a line starting with ( [ + - * & can continue

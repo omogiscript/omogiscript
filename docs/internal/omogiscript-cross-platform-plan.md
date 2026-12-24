@@ -9,9 +9,9 @@ The promise has one honest condition:
 `sphere.oms` today calls GLFW and `glBegin`/`glOrtho` directly, so it is platform code. Making "just export" true means giving programs something portable to call instead. That is the main work. The compiler flag is the small part.
 
 ```
-osengine game.oms --make --target windows   ->  game.exe  (+ glfw DLLs if used)
-osengine game.oms --make --target linux     ->  game
-osengine game.oms --make --target android   ->  game.apk   (arm64; add --target-arch x86_64 for the emulator)
+oms game.oms --make --target windows   ->  game.exe  (+ glfw DLLs if used)
+oms game.oms --make --target linux     ->  game
+oms game.oms --make --target android   ->  game.apk   (arm64; add --target-arch x86_64 for the emulator)
 ```
 
 ## 2. Architecture

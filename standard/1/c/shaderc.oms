@@ -1,5 +1,5 @@
 // standard/1/c/shaderc.oms  (GLSL -> SPIR-V compiler; shaderc_shared.dll ships with the Vulkan SDK Bin folder)
-// Copy shaderc_shared.dll next to Osengine.exe (or put it on PATH).
+// Copy shaderc_shared.dll next to oms.exe (or put it on PATH).
 // shader kinds: 0 = vertex, 1 = fragment, 2 = compute. status 0 = success.
 extern "shaderc_shared.dll", "libshaderc.so.1" {
     fn shaderc_compiler_initialize() => void*;

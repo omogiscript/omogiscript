@@ -99,7 +99,7 @@ connection.onDidChangeConfiguration(async () => {
 });
 
 // ------------------------------------------------------------ locating the engine
-// All lookup logic lives in shared/engine.js (setting -> $OSENGINE_PATH -> $OMOGISCRIPT_HOME... -> bin/Release-* -> PATH).
+// All lookup logic lives in shared/engine.js (setting -> $OMS_PATH -> $OMOGISCRIPT_HOME... -> bin/Release-* -> PATH).
 // Returns { exe, root, found, source, notes }; root is the engine's repo folder (where standard/ lives).
 let engineCache = null;   // found results are cached briefly; a miss is retried every call so installing the engine just works
 function resolveEngine() {

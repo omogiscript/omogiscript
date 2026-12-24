@@ -1,6 +1,6 @@
 /// FFI smoke test for the extern header importer.
 /// Run from the project root (relative paths resolve from the launch dir):
-///   .\bin\Release-windows-x86_64\Osengine.exe tests/ffi/ffi/ffitest.oms
+///   .\bin\Release-windows-x86_64\oms.exe tests/ffi/ffi/ffitest.oms
 /// Needs tests/ffi/ffi/ffitest.dll: run tests/ffi/ffi/run.ps1 once, or build it with build.ps1.
 /// Assumption: sizeof(T), `as`, struct literals and Console.println behave as in the syntax guide.
 module Console = import "standard/1/Console.oms";

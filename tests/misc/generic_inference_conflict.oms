@@ -1,6 +1,6 @@
 // EXPECTED: a compile error, and nothing is printed.
 // The message should say: Cannot infer the type arguments of 'pick': 'T' would be both i32 and i64.
-// Run:  .\bin\Release-windows-x86_64\Osengine.exe generic_inference_conflict.oms
+// Run:  .\bin\Release-windows-x86_64\oms.exe generic_inference_conflict.oms
 
 module Console = import "standard/1/Console.oms";
 

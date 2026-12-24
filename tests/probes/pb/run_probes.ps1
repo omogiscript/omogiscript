@@ -1,14 +1,14 @@
 # probes/run_probes.ps1
 # Runs every probe, then runs the safety lint over them. Run it from the project root:
 #   .\probes\run_probes.ps1
-#   .\probes\run_probes.ps1 -Oms .\bin\Debug-windows-x86_64\Osengine.exe
+#   .\probes\run_probes.ps1 -Oms .\bin\Debug-windows-x86_64\oms.exe
 # Part 1 runs each probe and prints the engine's output; a nonzero exit code means a failed check or a compile error.
 # Part 2 runs `--dry --safety-check --diag-json` on each file (nothing is executed) and counts diagnostic lines.
 # The control (sc00) MUST report at least one diagnostic; if it does not, this script's lint call is wrong.
 # For the three gotcha probes (tpl01, opt01, lst01) a count of 0 means "--safety-check does not flag it yet".
 
 param(
-    [string]$Oms = "c:\dev\omogiscript\bin\Release-windows-x86_64\Osengine.exe",
+    [string]$Oms = "c:\dev\omogiscript\bin\Release-windows-x86_64\oms.exe",
     [string]$Dir = $PSScriptRoot
 )
 

@@ -4,7 +4,7 @@
 
 .DESCRIPTION
     Builds a set of fixture files in a "fixtures" folder next to this script, runs the grep
-    example through Osengine.exe once per test, and compares stdout (and optionally the exit
+    example through oms.exe once per test, and compares stdout (and optionally the exit
     code / stderr) with what GNU grep prints for the same command line.
 
     Test tiers
@@ -21,20 +21,20 @@
                A Missing test that passes is reported as NEW.
 
     Modes
-      jit  (default)  every test starts Osengine.exe and JIT-compiles main.oms (slow: about 1.4 s per test).
-      aot             the script is built ONCE with `Osengine.exe main.oms --make -o <exe>` and every test runs that exe.
+      jit  (default)  every test starts oms.exe and JIT-compiles main.oms (slow: about 1.4 s per test).
+      aot             the script is built ONCE with `oms.exe main.oms --make -o <exe>` and every test runs that exe.
                       Use -Opt 0..3 for the -O level, -Exe to pick the output path, -NoBuild to reuse an existing exe.
                       AOT also tests what you would actually ship: argv handling and exit codes of a native binary.
 
     Lives in examples\programs\grep\ next to main.oms. Run it from the repository root (the folder you
-    normally start Osengine.exe from), because Osengine.exe is looked up relative to the current folder.
+    normally start oms.exe from), because oms.exe is looked up relative to the current folder.
 
 .EXAMPLE
     .\examples\programs\grep\run-tests.ps1
 .EXAMPLE
     .\examples\programs\grep\run-tests.ps1 -Mode aot            # build grep.exe once (--make), then run every test on the exe
 .EXAMPLE
-    .\examples\programs\grep\run-tests.ps1 -Mode aot -Opt 3 -NoBuild   # reuse the last build; -Opt = Osengine -O level
+    .\examples\programs\grep\run-tests.ps1 -Mode aot -Opt 3 -NoBuild   # reuse the last build; -Opt = oms -O level
 .EXAMPLE
     .\examples\programs\grep\run-tests.ps1 -Tier Core,Edge
 .EXAMPLE
@@ -44,7 +44,7 @@
 #>
 [CmdletBinding()]
 param(
-    [string]$Engine = '.\bin\Release-windows-x86_64\Osengine.exe',
+    [string]$Engine = '.\bin\Release-windows-x86_64\oms.exe',
     [string]$Script = (Join-Path $PSScriptRoot 'main.oms'),
     [ValidateSet('Core','Edge','Exit','Extra','Missing')][string[]]$Tier = @('Core','Edge','Exit','Extra','Missing'),
     [string]$Filter = '*',            # wildcard on the test name
@@ -53,7 +53,7 @@ param(
     [switch]$Quiet,                   # do not print details for TODO tests
     [switch]$List,                    # only list the test names
     [switch]$FixturesOnly,            # only (re)create the fixtures folder
-    [ValidateSet('jit','aot')][string]$Mode = 'jit',   # jit = Osengine runs main.oms per test; aot = build an exe with --make once
+    [ValidateSet('jit','aot')][string]$Mode = 'jit',   # jit = oms runs main.oms per test; aot = build an exe with --make once
     [int]$Opt = -1,                   # aot: -O level 0..3 (-1 = engine default)
     [string]$Exe,                     # aot: output exe path (default: build\grep-test.exe next to this script)
     [switch]$NoBuild                  # aot: reuse the exe if it already exists
@@ -170,7 +170,7 @@ function Invoke-Grep([string[]]$Cmd, [string]$Stdin) {
         $psi.FileName = $ExePath                                  # AOT: the built grep.exe
         $psi.Arguments = (@($Cmd) | ForEach-Object { ConvertTo-WinArg $_ }) -join ' '
     } else {
-        $psi.FileName = $EnginePath                               # JIT: Osengine.exe main.oms ...
+        $psi.FileName = $EnginePath                               # JIT: oms.exe main.oms ...
         $psi.Arguments = ((@($ScriptPath) + @($Cmd)) | ForEach-Object { ConvertTo-WinArg $_ }) -join ' '
     }
     $psi.WorkingDirectory = $WorkDir

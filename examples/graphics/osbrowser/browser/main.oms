@@ -1,4 +1,4 @@
-// browser/main.oms  -- shell: window + Ui + frame loop.   Run:  Osengine.exe browser/main.oms
+// browser/main.oms  -- shell: window + Ui + frame loop.   Run:  oms.exe browser/main.oms
 // Keys: Enter in the address bar = go, F5 reload, F12 or the Inspect button = inspector, Up/Down/PgUp/PgDn scroll, Esc quit.
 module C = import "standard/1/Canvas.oms";
 module UI = import "standard/1/Ui.oms";

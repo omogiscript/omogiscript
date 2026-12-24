@@ -1,6 +1,6 @@
 // SHOWCASE 1b: same program, with the check the compiler demanded.
 //
-// Run:  Osengine.exe examples/showcase/01_null_safety_good.oms --execute
+// Run:  oms.exe examples/showcase/01_null_safety_good.oms --execute
 // Expected output: could not open file
 extern "C" {
     fn printf(fmt: char*, ...) => int;

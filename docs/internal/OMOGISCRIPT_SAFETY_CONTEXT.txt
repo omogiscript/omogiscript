@@ -5,7 +5,7 @@ NEW CHAT: upload this + OMOGISCRIPT_SYNTAX_GUIDE.md + source files for the curre
 Claude: casual, TERSE, max ONE question per reply, keep this file updated, C++/JS analogies (not TS/Rust) or first principles.
 
 RULES
-- Claude can't build/run. User builds (make config=release -j7), runs .\bin\Release-windows-x86_64\Osengine.exe f.oms, pastes output.
+- Claude can't build/run. User builds (make config=release -j7), runs .\bin\Release-windows-x86_64\oms.exe f.oms, pastes output.
 - User hates typing: multi-step runs = ONE paste-ready PowerShell script (probes, EXPECT- headers, find cmds, report, Set-Clipboard; PS5: `$null = $p.Handle` after Start-Process or ExitCode is blank; WaitForExit(30000) then Kill; output is ANSI-coloured, strip before matching).
 - Deliver COMPLETE files (CRLF; guide .md is LF). Ask for current repo versions before patching.
 - COMPILER BUGS FIXED AT THE ROOT, no reverts/workarounds (user, 2026-12-08). Say which files to send.

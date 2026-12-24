@@ -1,4 +1,4 @@
-param([string]$Os = ".\bin\Release-windows-x86_64\Osengine.exe")
+param([string]$Os = ".\bin\Release-windows-x86_64\oms.exe")
 $d = $PSScriptRoot
 
 # --emit-ir writes the IR to the -o file (nothing is printed), so ask for a file and read it back.

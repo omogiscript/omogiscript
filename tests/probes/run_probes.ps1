@@ -1,4 +1,4 @@
-﻿<#
+<#
 .SYNOPSIS
   Run OmogiScript probe files and write one report you can paste or upload.
 
@@ -108,7 +108,7 @@ function Clip([string]$s, [int]$max) {
 # ---- locate project root, engine, probes ----
 $root = Find-Root $PSScriptRoot
 if ($null -eq $root) { throw "Could not find the project root (a folder containing standard\1\Console.oms) above $PSScriptRoot" }
-if ($Exe -eq '') { $Exe = Join-Path $root 'bin\Release-windows-x86_64\Osengine.exe' }
+if ($Exe -eq '') { $Exe = Join-Path $root 'bin\Release-windows-x86_64\oms.exe' }
 if (-not (Test-Path -LiteralPath $Exe)) { throw "Engine not found: $Exe (build Release, or pass -Exe)" }
 
 $item = Get-Item -LiteralPath $Path

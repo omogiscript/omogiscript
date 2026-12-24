@@ -1,6 +1,6 @@
 // arraytest.oms  checks that big global arrays do not overlap each other.
 // Same sizes and declaration order as the PS1 core: RAM, BIOS, VRAM (u16), FB, EXEBUF.
-// Run:  .\bin\Release-windows-x86_64\Osengine.exe arraytest.oms
+// Run:  .\bin\Release-windows-x86_64\oms.exe arraytest.oms
 // main() runs by itself after the top-level statements (OmogiScript guide section 1).
 
 module Console = import "standard/1/Console.oms";

@@ -1,6 +1,6 @@
 # Run from the project root:  .\tests\probes\round3\run_round3.ps1
 # Writes round3_out.txt next to this script and prints EVERY line (nothing is filtered).
-$os  = ".\bin\Release-windows-x86_64\Osengine.exe"
+$os  = ".\bin\Release-windows-x86_64\oms.exe"
 $dir = Split-Path -Parent $MyInvocation.MyCommand.Path
 $out = Join-Path $dir "round3_out.txt"
 $rel = $dir.Substring((Get-Location).Path.Length).TrimStart('\','/')

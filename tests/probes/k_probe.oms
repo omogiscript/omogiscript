@@ -1,6 +1,6 @@
 // k_probe.oms - checks the bare-metal features the syntax guide still marks [?] (section 12e / 14).
 // Run from the repo root:
-//   .\bin\Release-windows-x86_64\Osengine.exe --target uefi --run tests\probes\k_probe.oms
+//   .\bin\Release-windows-x86_64\oms.exe --target uefi --run tests\probes\k_probe.oms
 // Result: one "PASS name" / "FAIL name" line per test on the serial console, then "k_probe: done".
 // A compile error instead of a result means that feature does not compile yet: send the full error.
 // If QEMU resets or hangs after "idt: int3", the interrupt test crashed (send the lines before it).

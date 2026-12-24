@@ -1,7 +1,7 @@
 # Checks the limits and open defects documented in the syntax guide (sections 4, 7, 16).
 # Every probe asserts the DOCUMENTED behaviour: "as documented" means the guide is still right,
 # "CHANGED" means the behaviour is different (usually fixed) and the guide should be updated.
-param([string]$Engine = ".\bin\Release-windows-x86_64\Osengine.exe", [switch]$Aot)
+param([string]$Engine = ".\bin\Release-windows-x86_64\oms.exe", [switch]$Aot)
 $here = Split-Path -Parent $MyInvocation.MyCommand.Path
 function Run($args2) {
     $o = (& $Engine @args2 2>&1 | ForEach-Object { $_.ToString() } | Out-String -Width 4096)

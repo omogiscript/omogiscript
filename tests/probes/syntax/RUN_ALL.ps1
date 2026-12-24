@@ -1,5 +1,5 @@
 # from the project root:  .\tests\probes\syntax\RUN_ALL.ps1   (adjust $dir / $exe if needed)
-$exe = ".\bin\Release-windows-x86_64\Osengine.exe"
+$exe = ".\bin\Release-windows-x86_64\oms.exe"
 $dir = "tests\probes\syntax"
 Get-ChildItem "$dir\p*.oms" | Sort-Object Name | ForEach-Object {
   "== $($_.Name)"

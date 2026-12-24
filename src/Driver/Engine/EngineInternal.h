@@ -256,14 +256,14 @@ constexpr uint64_t Engine::ArgumentParser::hash(std::string_view str) noexcept {
 
 namespace {
 
-// `osengine --setup <android|linux> [--status] [--accept-licenses] [--android-sdk <dir>] [--toolchain <dir>]`
+// `oms --setup <android|linux> [--status] [--accept-licenses] [--android-sdk <dir>] [--toolchain <dir>]`
 // Looks for (and installs what is missing of) the external tools a non-host target needs, then the
 // caller exits with the returned code. `i` is the index of "--setup" on entry and of the last
 // consumed token on return. Returns -1 and sets `error` for a usage mistake.
 int runSetupCommand(int argc, char* argv[], int& i, const Config& config, std::string& error) {
     namespace tc = Toolchain;
     if (i + 1 >= argc) {
-        error = "--setup needs a target: osengine --setup android  (or: --setup linux)";
+        error = "--setup needs a target: oms --setup android  (or: --setup linux)";
         return -1;
     }
     const std::string what = argv[++i];
@@ -641,7 +641,7 @@ std::string packageAndroidApk(const Config& config) {
     if (!tc.ready()) {
         std::string msg = "The Android tools are incomplete. Missing:";
         for (const auto& m : tc.missing()) msg += " " + m + ";";
-        msg += " Run 'osengine --setup android' to install them.";
+        msg += " Run 'oms --setup android' to install them.";
         return msg;
     }
 
@@ -723,7 +723,7 @@ std::string packageAndroidApk(const Config& config) {
     console.log("APK: " + apk.string());
 
     if (!config.runAfterBuild) return "";
-    if (!tc.platformTools.found()) return "adb was not found, so the APK was not installed. Run 'osengine --setup android' or install the SDK platform-tools.";
+    if (!tc.platformTools.found()) return "adb was not found, so the APK was not installed. Run 'oms --setup android' or install the SDK platform-tools.";
     const std::string adb = tc.platformTools.path.string();
     if (auto e = run({adb, "install", "-r", apk.string()}, "adb install"); !e.empty()) return e + " Is the phone connected with USB debugging on?";
     run({adb, "logcat", "-c"}, "adb logcat -c");

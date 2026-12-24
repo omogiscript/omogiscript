@@ -1,6 +1,6 @@
 // examples\systems\mini_os\m2_text.oms
 // Milestone 3: bitmap font + text on the GOP framebuffer.
-//   .\bin\Release-windows-x86_64\Osengine.exe --target uefi --run examples\systems\mini_os\m2_text.oms
+//   .\bin\Release-windows-x86_64\oms.exe --target uefi --run examples\systems\mini_os\m2_text.oms
 // Glyphs are 5x7 (cell 6x8). Rows are packed 4 bytes per u32 (rows 0-3 in FONT_HI, rows 4-7 in FONT_LO);
 // in each byte bit 6 is the leftmost pixel. Lower-case letters draw as upper-case.
 // The font tables are zero-initialised globals filled by fontInit() (no non-constant global initialisers).

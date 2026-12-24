@@ -13,7 +13,7 @@ This guide takes you from a fresh clone to running and compiling your first prog
 | LLVM | Headers and libraries live in `dependencies/llvm/include` and `dependencies/llvm/lib`. |
 | C++ compiler | Needed to build the compiler itself (see [Build Instructions](buildinstructions.md)). |
 
-> **TODO (maintainer):** state the exact LLVM version and the C++ compiler/toolchain used, and link a prebuilt `Osengine.exe` release so users can skip the build.
+> **TODO (maintainer):** state the exact LLVM version and the C++ compiler/toolchain used, and link a prebuilt `oms.exe` release so users can skip the build.
 
 ## 1. Get the source
 
@@ -31,7 +31,7 @@ make config=release
 
 Use `make config=debug` for a debug build. Full details, including when to regenerate makefiles, are in [Build Instructions](buildinstructions.md).
 
-The binary is written to `bin/{config}-{system}-{arch}/`, for example `bin/Release-windows-x86_64/Osengine.exe`.
+The binary is written to `bin/{config}-{system}-{arch}/`, for example `bin/Release-windows-x86_64/oms.exe`.
 
 ## 3. Hello, world
 
@@ -46,7 +46,7 @@ printf("Hello, OmogiScript!\n");
 Run it with the JIT:
 
 ```bash
-./bin/Release-windows-x86_64/Osengine.exe hello.oms --execute
+./bin/Release-windows-x86_64/oms.exe hello.oms --execute
 ```
 
 Expected output:
@@ -60,15 +60,15 @@ Every statement ends with a semicolon.
 ## 4. Compile to an executable
 
 ```bash
-./bin/Release-windows-x86_64/Osengine.exe hello.oms --make -o hello.exe
+./bin/Release-windows-x86_64/oms.exe hello.oms --make -o hello.exe
 ./hello.exe
 ```
 
 | Goal | Command |
 |---|---|
-| Run immediately (JIT) | `Osengine.exe file.oms --execute` |
-| Compile to a standalone executable (AOT) | `Osengine.exe file.oms --make -o out.exe` |
-| Run with a custom entry function | `Osengine.exe file.oms --entry=myStart` |
+| Run immediately (JIT) | `oms.exe file.oms --execute` |
+| Compile to a standalone executable (AOT) | `oms.exe file.oms --make -o out.exe` |
+| Run with a custom entry function | `oms.exe file.oms --entry=myStart` |
 | Verbose compiler logs | add `--debug` |
 | Cross-compile | add `--target-os linux` (AOT only) |
 
@@ -123,7 +123,7 @@ You get syntax highlighting, completion, and error detection.
 |---|---|
 | `premake5.exe` not found | Run from the repo root and check `tools/scripts/premake/premake5.exe` exists. |
 | `make` not recognized | Use the bundled `make.exe` from `tools/scripts/`, or install MinGW-w64. |
-| Engine exits immediately or DLL errors | Make sure the LLVM DLLs were copied next to `Osengine.exe`. Re-run the build. |
+| Engine exits immediately or DLL errors | Make sure the LLVM DLLs were copied next to `oms.exe`. Re-run the build. |
 | LLVM headers not found | Check `dependencies/llvm/include` and `dependencies/llvm/lib` are populated. |
 | Library not found at JIT time | In JIT mode, `extern` library paths are used to verify symbols. Fix the path or put the DLL beside the working directory. |
 | Linker failed (AOT) | The compiler tries `clang++`, then `g++`, then MSVC `link`. Install at least one and check the error log. |

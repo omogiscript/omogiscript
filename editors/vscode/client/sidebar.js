@@ -1,5 +1,5 @@
 // client/sidebar.js
-// The OmogiScript view in the Activity Bar: Packages (omogi.json + `Osengine pkg ...`) and Environment.
+// The OmogiScript view in the Activity Bar: Packages (omogi.json + `oms pkg ...`) and Environment.
 const vscode = require('vscode');
 const fs = require('fs');
 const path = require('path');

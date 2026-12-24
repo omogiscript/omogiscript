@@ -1,6 +1,6 @@
 // client/debug.js
-// OmogiScript debugger. Builds the program natively with `Osengine -g --make -o <temp>.exe <entry>` and debugs that exe with the
-// toolchain's lldb-dap (found next to Osengine.exe in toolchain/bin). "JIT" mode is NOT in-process JIT debugging: it debugs the
+// OmogiScript debugger. Builds the program natively with `oms -g --make -o <temp>.exe <entry>` and debugs that exe with the
+// toolchain's lldb-dap (found next to oms.exe in toolchain/bin). "JIT" mode is NOT in-process JIT debugging: it debugs the
 // same native build (plan B2), so behaviour that exists only under `--execute` (JIT shims, build cache, --watch) cannot be debugged.
 // Activated from run.js: require('./debug').activate(context, helpers).
 'use strict';

@@ -10,10 +10,8 @@ llvm_version = "23"
 -- Install with: pacman -S mingw-w64-ucrt-x86_64-llvm mingw-w64-ucrt-x86_64-gcc
 msys_root = os.getenv("MSYS2_ROOT") or "C:/msys64/ucrt64"
 
--- Name of the engine executable (bin/<cfg>/<engine_name>.exe). "Osengine" keeps today's name; set "oms" to ship oms.exe.
--- Before switching, update whatever launches it by name: .vscode tasks, the VS Code extension's engine lookup
--- (bin/Release-*/Osengine) and the installer's command wrapper.
-engine_name = "Osengine"
+-- Name of the engine executable (bin/<cfg>/<engine_name>.exe). The premake project is still called Osengine.
+engine_name = "oms"
 
 -- Extra tools shipped next to the engine. Each name is copied from its folder into bin/<cfg> when it exists
 -- (a warning is printed when it does not, and the build still succeeds). omsgrep is an OmogiScript program:
@@ -22,7 +20,7 @@ ship_tools = {
     { file = "omsgrep.exe", from = "examples/programs/omsgrep" },
 }
 
--- Release folder extras. Files in the repo root that are copied next to Osengine.exe,
+-- Release folder extras. Files in the repo root that are copied next to oms.exe,
 -- so the bin/<cfg> folder can be zipped and shipped as it is.
 release_files = { "LICENSE", "THIRD_PARTY.md", "README.md" }
 

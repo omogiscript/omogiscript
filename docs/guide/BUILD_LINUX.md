@@ -20,15 +20,15 @@ tools/linux/build.sh
 ```
 
 The script downloads LLVM 23 into `~/.cache/omogiscript` (set `OMOGISCRIPT_CACHE` to change it), builds the
-helper libraries (`libstb.so`, `liblunasvg.so`, `libomwebp.so`) and then the engine at `bin/linux/os`.
+helper libraries (`libstb.so`, `liblunasvg.so`, `libomwebp.so`) and then the engine at `bin/linux/oms`.
 Each compile job needs about 1.5 GB of RAM; the default is 2 jobs (`JOBS=4 tools/linux/build.sh`).
 
 ## 3. Run and export
 
 ```bash
-bin/linux/os examples/graphics/tasks.oms                        # run
+bin/linux/oms examples/graphics/tasks.oms                        # run
 mkdir -p dist
-bin/linux/os --make -o dist/tasks examples/graphics/tasks.oms   # export (options go before the .oms file)
+bin/linux/oms --make -o dist/tasks examples/graphics/tasks.oms   # export (options go before the .oms file)
 ```
 
 Ship the whole `dist/` folder: the program loads the `.so` files beside it. The other machine also needs:
@@ -65,7 +65,7 @@ sudo apt-get install -y gcc g++    # only for `--make`
 ```bash
 tar -xzf omogiscript-0.0.1-linux-x86_64.tar.gz
 cd omogiscript-0.0.1-linux-x86_64
-./os examples/graphics/tasks.oms
+./oms examples/graphics/tasks.oms
 ```
 
 Build the tarball on the oldest Ubuntu you want to support (it needs that release's glibc or newer).

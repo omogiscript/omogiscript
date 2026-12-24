@@ -1,11 +1,11 @@
 // shared/engine.js
-// Finds Osengine for the language server and the client (run commands, status bar, debugger). No vscode dependency.
+// Finds oms for the language server and the client (run commands, status bar, debugger). No vscode dependency.
 //
 // Lookup order (first hit wins):
 //   1. the omogiscript.enginePath setting (an exe, or a folder that holds one)
 //   2. env OSENGINE_PATH / OSENGINE            (the executable, or a folder that holds it)
 //   3. env OMOGISCRIPT_HOME / OMOGISCRIPT_ROOT / OMOGISCRIPT_TOOLCHAIN   (the engine repo / toolchain folder)
-//   4. bin/Release-*/Osengine(.exe) in the workspace folder or up to 5 folders above it
+//   4. bin/Release-*/oms(.exe) in the workspace folder or up to 5 folders above it
 //   5. every folder on PATH
 'use strict';
 const fs = require('fs');
@@ -13,7 +13,7 @@ const path = require('path');
 const { execFile } = require('child_process');
 
 const IS_WIN = process.platform === 'win32';
-const EXE_NAMES = IS_WIN ? ['Osengine.exe'] : ['Osengine.exe', 'Osengine'];
+const EXE_NAMES = IS_WIN ? ['oms.exe', 'Osengine.exe'] : ['oms', 'oms.exe', 'Osengine'];
 const PLATFORM_HINT = IS_WIN ? 'windows' : process.platform;
 const ENV_EXE = ['OSENGINE_PATH', 'OSENGINE'];
 const ENV_DIR = ['OMOGISCRIPT_HOME', 'OMOGISCRIPT_ROOT', 'OMOGISCRIPT_TOOLCHAIN'];
@@ -29,7 +29,7 @@ function exeIn(dir) {
   return null;
 }
 
-// <dir>/bin/<Release-...|Debug-...>/Osengine(.exe). `prefer` ('release' | 'debug') sorts first; `strict` drops the others.
+// <dir>/bin/<Release-...|Debug-...>/oms(.exe). `prefer` ('release' | 'debug') sorts first; `strict` drops the others.
 function findInBin(dir, prefer = 'release', strict = false) {
   const bin = path.join(dir, 'bin');
   let subs = [];
@@ -59,7 +59,7 @@ function fromPathEnv(env) {
   return null;
 }
 
-// .../<root>/bin/<Release-...>/Osengine.exe  ->  <root>   (where standard/ lives)
+// .../<root>/bin/<Release-...>/oms.exe  ->  <root>   (where standard/ lives)
 function rootOf(exe, fallback) {
   const parts = path.dirname(exe).split(path.sep);
   return parts.length >= 2 && parts[parts.length - 2].toLowerCase() === 'bin'
@@ -67,7 +67,7 @@ function rootOf(exe, fallback) {
 }
 
 // -> { exe, root, found, source, notes }. `source`: 'setting' | 'env:NAME' | 'workspace' | 'PATH' | 'none'.
-// When nothing is found, exe is the bare name 'Osengine' (so a spawn still tries PATH) and found is false.
+// When nothing is found, exe is the bare name 'oms' (so a spawn still tries PATH) and found is false.
 function resolveEngine(opts = {}) {
   const setting = opts.setting || '';
   const workspaceRoot = opts.workspaceRoot || process.cwd();
@@ -89,7 +89,7 @@ function resolveEngine(opts = {}) {
     if (isFile(p)) return hit(p, 'env:' + name);
     const q = fromFolder(p);
     if (q) return hit(q, 'env:' + name);
-    notes.push(`$${name} is set to "${v}" but no Osengine was found there`);
+    notes.push(`$${name} is set to "${v}" but no oms was found there`);
   }
   for (const name of ENV_DIR) {
     const v = env[name];
@@ -97,7 +97,7 @@ function resolveEngine(opts = {}) {
     const dir = path.resolve(workspaceRoot, v);
     const q = fromFolder(dir);
     if (q) return hit(q, 'env:' + name, rootOf(q, dir) === dir || q.startsWith(dir) ? dir : undefined);
-    notes.push(`$${name} is set to "${v}" but no Osengine was found there`);
+    notes.push(`$${name} is set to "${v}" but no oms was found there`);
   }
   let dir = workspaceRoot;
   for (let i = 0; i < 6; i++) {
@@ -109,7 +109,7 @@ function resolveEngine(opts = {}) {
   }
   const onPath = fromPathEnv(env);
   if (onPath) return hit(onPath, 'PATH');
-  return { exe: 'Osengine', root: workspaceRoot, found: false, source: 'none', notes };
+  return { exe: 'oms', root: workspaceRoot, found: false, source: 'none', notes };
 }
 
 // The Debug build of the engine (only it writes debug logs): explicit setting, then the Debug-* sibling of the
@@ -143,7 +143,7 @@ function findDebugEngine(opts = {}) {
 
 const isDebugBuild = exe => /(^|[\\/])debug[^\\/]*[\\/][^\\/]*$/i.test(String(exe));
 
-// `Osengine --version` prints "Omogiscript version X". -> { version, debug } (version '' if it could not be read).
+// `oms --version` prints "Omogiscript version X". -> { version, debug } (version '' if it could not be read).
 const versionCache = new Map();
 function engineVersion(exe, cwd) {
   let key = exe;
@@ -159,17 +159,17 @@ function engineVersion(exe, cwd) {
   });
 }
 
-// "Osengine 1.4.0 (Release)" for the status bar.
+// "oms 1.4.0 (Release)" for the status bar.
 function statusText(res, info) {
-  if (!res.found) return 'Osengine: not found';
+  if (!res.found) return 'oms: not found';
   const v = info && info.version ? ' ' + info.version : '';
-  return `Osengine${v} (${info && info.debug ? 'Debug' : 'Release'})`;
+  return `oms${v} (${info && info.debug ? 'Debug' : 'Release'})`;
 }
 
 function searchedMessage(res) {
   const notes = res && res.notes && res.notes.length ? ' ' + res.notes.join('. ') + '.' : '';
   return 'Looked at: omogiscript.enginePath, $OSENGINE_PATH / $OSENGINE, $OMOGISCRIPT_HOME / $OMOGISCRIPT_ROOT / $OMOGISCRIPT_TOOLCHAIN, ' +
-    `bin/Release-*/ above the workspace, then PATH.${notes} Set "omogiscript.enginePath" to the full path of Osengine.exe.`;
+    `bin/Release-*/ above the workspace, then PATH.${notes} Set "omogiscript.enginePath" to the full path of oms.exe.`;
 }
 
 module.exports = { resolveEngine, findDebugEngine, engineVersion, statusText, searchedMessage, isDebugBuild, findInBin, EXE_NAMES, ENV_EXE, ENV_DIR };

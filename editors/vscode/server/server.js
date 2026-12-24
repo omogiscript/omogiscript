@@ -28,7 +28,7 @@ const SEM_MODS = ['declaration', 'readonly'];
 let workspaceRoot = process.cwd();
 let hasConfigCapability = false;
 const defaults = {
-  enginePath: '',          // '' = auto-detect (bin/Release-*/Osengine.exe above the workspace, then PATH)
+  enginePath: '',          // '' = auto-detect (bin/Release-*/oms.exe above the workspace, then PATH)
   engineRoot: '',          // working dir for the engine; '' = workspace folder
   lint: 'onSave',          // 'onSave' | 'off'
   stdlibRoot: 'standard/1/std.oms',
@@ -39,7 +39,7 @@ const defaults = {
   semanticTokens: true,    // colour identifiers by what they resolve to (fixes regex misfires)
   safetyHints: true,       // safety warnings and suggestions outside `safe` (engine: --safety-warnings)
   diagJson: true,          // read compiler diagnostics from `--diag-json` (falls back to the text parser)
-  formatGenerics: 'keep',  // `Osengine --format --generics`: 'keep' | 'leading' | 'trailing'
+  formatGenerics: 'keep',  // `oms --format --generics`: 'keep' | 'leading' | 'trailing'
   formatSemicolons: 'keep', // `--semicolons`: 'keep' | 'add' (appends a missing `;` to simple statements)
   formatUseParser: true,   // false = pass --no-parser (layout-only formatting)
   autoImport: true         // completing `Console.` / `Console` adds `module Console = import "...";` when missing
@@ -1495,7 +1495,7 @@ connection.languages.semanticTokens.on(({ textDocument }) => {
 });
 
 // ------------------------------------------------------------ formatting
-// `Osengine --format -` reads the text from stdin and prints the formatted text to stdout, so unsaved edits
+// `oms --format -` reads the text from stdin and prints the formatted text to stdout, so unsaved edits
 // format too and the file on disk is never touched.
 function runFormatter(text) {
   return new Promise(resolve => {
@@ -1534,7 +1534,7 @@ connection.onDocumentFormatting(async ({ textDocument }) => {
   if (typeof r.text !== 'string') {
     connection.console.warn(`OmogiScript formatter failed: ${r.err}`);
     if (/ENOENT/.test(String(r.err))) {
-      connection.window.showWarningMessage('OmogiScript: Osengine was not found, so the document was not formatted. Set omogiscript.enginePath.');
+      connection.window.showWarningMessage('OmogiScript: oms was not found, so the document was not formatted. Set omogiscript.enginePath.');
     } else {
       connection.window.showWarningMessage('OmogiScript: formatting failed (see the OmogiScript output panel). An engine built before --format existed cannot format.');
     }

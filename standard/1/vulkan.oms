@@ -330,6 +330,10 @@ struct Vulkan {
     queueFamily: u32 = 0;
     swapchain: u64 = 0;
     format: u32 = 0;
+    blendMode: int = 0;                 // used by createPipeline: 0 normal, 1 add, 2 multiply, 3 screen
+    canRead: bool = false;              // swapchain images can be copied from
+    capDst: u8* = nullptr; capX: int = 0; capY: int = 0; capW: int = 0; capH: int = 0; capOk: bool = false;   // one-shot readback
+    capBuf: Buffer;
     extent: VkExtent2D;
     images: L.List<u64>;
     views: L.List<u64>;
@@ -536,6 +540,8 @@ struct Vulkan {
         sci.sType = VK_STRUCTURE_TYPE_SWAPCHAIN_CREATE_INFO_KHR; sci.surface = this.surface; sci.minImageCount = count;
         sci.imageFormat = chosen.format; sci.imageColorSpace = chosen.colorSpace; sci.imageExtent = this.extent;
         sci.imageArrayLayers = 1; sci.imageUsage = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT; sci.imageSharingMode = 0;
+        this.canRead = (caps.supportedUsageFlags & (1 as u32)) != 0;
+        if (this.canRead) sci.imageUsage = sci.imageUsage | (1 as u32);      // TRANSFER_SRC
         sci.preTransform = caps.currentTransform; sci.compositeAlpha = 1; sci.presentMode = mode; sci.clipped = 1;
         sci.oldSwapchain = this.swapchain;
         let fresh: u64 = 0;
@@ -820,6 +826,9 @@ struct Vulkan {
         let cba: VkPipelineColorBlendAttachmentState;
         cba.blendEnable = 1; cba.srcColorBlendFactor = 6; cba.dstColorBlendFactor = 7; cba.colorBlendOp = 0;
         cba.srcAlphaBlendFactor = 1; cba.dstAlphaBlendFactor = 7; cba.alphaBlendOp = 0; cba.colorWriteMask = 15;
+        if (this.blendMode == 1) { cba.dstColorBlendFactor = 1; }                                      // add
+        else if (this.blendMode == 2) { cba.srcColorBlendFactor = 4; }                                 // multiply
+        else if (this.blendMode == 3) { cba.srcColorBlendFactor = 1; cba.dstColorBlendFactor = 3; }    // screen
         let cb: VkPipelineColorBlendStateCreateInfo; zero(&cb as void*, sizeof(VkPipelineColorBlendStateCreateInfo));
         cb.sType = VK_STRUCTURE_TYPE_PIPELINE_COLOR_BLEND_STATE_CREATE_INFO; cb.attachmentCount = 1; cb.pAttachments = &cba;
         let dyn = CMem.malloc(8) as u32*; dyn[0] = 0; dyn[1] = 1;      // VIEWPORT, SCISSOR
@@ -1001,6 +1010,34 @@ struct Vulkan {
         return true;
     }
 
+    // Re-upload all pixels of a texture made by createTexture (same size). Waits for the queue.
+    updateTexture(t: Texture*, px: u8*, w: int, h: int) => bool {
+        if (t.image == 0 || t.width != w || t.height != h) return false;
+        let size: u64 = (w as u64) * (h as u64) * 4;
+        let staging: Buffer;
+        if (!this.createBuffer(&staging, size, VK_BUFFER_USAGE_TRANSFER_SRC_BIT, VK_MEMORY_HOST_VISIBLE_COHERENT)) return false;
+        if (!this.writeBuffer(&staging, px as void*, size)) { this.destroyBuffer(&staging); return false; }
+        let cb: void* = this.beginOneTime();
+        if (cb == nullptr) { this.destroyBuffer(&staging); return false; }
+        // SHADER_READ_ONLY -> TRANSFER_DST
+        let bar: VkImageMemoryBarrier; zero(&bar as void*, sizeof(VkImageMemoryBarrier));
+        bar.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER; bar.oldLayout = 5; bar.newLayout = 7;
+        bar.srcQueueFamilyIndex = 0xFFFFFFFF; bar.dstQueueFamilyIndex = 0xFFFFFFFF; bar.image = t.image;
+        bar.subresourceRange.aspectMask = 1; bar.subresourceRange.levelCount = 1; bar.subresourceRange.layerCount = 1;
+        bar.srcAccessMask = 32; bar.dstAccessMask = 4096;
+        V.vkCmdPipelineBarrier(cb, 128, 4096, 0, 0, nullptr, 0, nullptr, 1, &bar as void*);
+        let reg: VkBufferImageCopy; zero(&reg as void*, sizeof(VkBufferImageCopy));
+        reg.imageSubresource.aspectMask = 1; reg.imageSubresource.layerCount = 1;
+        reg.imageExtent.width = w as u32; reg.imageExtent.height = h as u32; reg.imageExtent.depth = 1;
+        V.vkCmdCopyBufferToImage(cb, staging.buf, t.image, 7, 1, &reg as void*);
+        // back to SHADER_READ_ONLY
+        bar.oldLayout = 7; bar.newLayout = 5; bar.srcAccessMask = 4096; bar.dstAccessMask = 32;
+        V.vkCmdPipelineBarrier(cb, 4096, 128, 0, 0, nullptr, 0, nullptr, 1, &bar as void*);
+        this.endOneTime(cb);
+        this.destroyBuffer(&staging);
+        return true;
+    }
+
     // Descriptor sets come from a fixed pool (256) and are released with it in free().
     destroyTexture(t: Texture*) => void {
         V.vkDeviceWaitIdle(this.device);
@@ -1059,6 +1096,7 @@ struct Vulkan {
         if (!this.inFrame) return false;
         this.inFrame = false;
         V.vkCmdEndRenderPass(this.curCmd);
+        let grab: bool = this.capDst != nullptr && this.canRead && this.recordCapture();
         V.vkEndCommandBuffer(this.curCmd);
 
         let waitSem: u64 = this.imageAvailable[this.frame];
@@ -1069,6 +1107,12 @@ struct Vulkan {
         si.sType = VK_STRUCTURE_TYPE_SUBMIT_INFO; si.waitSemaphoreCount = 1; si.pWaitSemaphores = &waitSem; si.pWaitDstStageMask = &stage;
         si.commandBufferCount = 1; si.pCommandBuffers = &cb; si.signalSemaphoreCount = 1; si.pSignalSemaphores = &sigSem;
         if (V.vkQueueSubmit(this.queue, 1, &si as void*, this.inFlight[this.frame]) != VK_SUCCESS) return false;
+        if (grab) {
+            let done: u64 = this.inFlight[this.frame];
+            V.vkWaitForFences(this.device, 1, &done, 1, forever());
+            this.finishCapture();
+        }
+        this.capDst = nullptr;
 
         let sc: u64 = this.swapchain;
         let idx: u32 = this.curImage;
@@ -1079,6 +1123,51 @@ struct Vulkan {
         this.frame = (this.frame + 1) % MAX_FRAMES;
         if (r == VK_ERROR_OUT_OF_DATE_KHR || r == VK_SUBOPTIMAL_KHR) { this.recreateSwapchain(); return true; }
         return r == VK_SUCCESS;
+    }
+
+    // ---- readback (screenshots) ----
+    // after the render pass the image is in PRESENT_SRC: copy it into a host buffer, then hand it back
+    recordCapture() => bool {
+        let size: u64 = (this.extent.width as u64) * (this.extent.height as u64) * 4;
+        if (!this.createBuffer(&this.capBuf, size, 2 as u32, VK_MEMORY_HOST_VISIBLE_COHERENT)) return false;   // TRANSFER_DST
+        let bar: VkImageMemoryBarrier; zero(&bar as void*, sizeof(VkImageMemoryBarrier));
+        bar.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER; bar.oldLayout = 1000001002; bar.newLayout = 6;
+        bar.srcQueueFamilyIndex = 0xFFFFFFFF; bar.dstQueueFamilyIndex = 0xFFFFFFFF; bar.image = this.images.data[this.curImage];
+        bar.subresourceRange.aspectMask = 1; bar.subresourceRange.levelCount = 1; bar.subresourceRange.layerCount = 1;
+        bar.srcAccessMask = 256; bar.dstAccessMask = 2048;
+        V.vkCmdPipelineBarrier(this.curCmd, 1024, 4096, 0, 0, nullptr, 0, nullptr, 1, &bar as void*);
+        let reg: VkBufferImageCopy; zero(&reg as void*, sizeof(VkBufferImageCopy));
+        reg.imageSubresource.aspectMask = 1; reg.imageSubresource.layerCount = 1;
+        reg.imageExtent.width = this.extent.width; reg.imageExtent.height = this.extent.height; reg.imageExtent.depth = 1;
+        V.vkCmdCopyImageToBuffer(this.curCmd, this.images.data[this.curImage], 6, this.capBuf.buf, 1, &reg as void*);
+        bar.oldLayout = 6; bar.newLayout = 1000001002; bar.srcAccessMask = 2048; bar.dstAccessMask = 0;
+        V.vkCmdPipelineBarrier(this.curCmd, 4096, 8192, 0, 0, nullptr, 0, nullptr, 1, &bar as void*);
+        return true;
+    }
+
+    finishCapture() => void {
+        let ew: int = this.extent.width as int; let eh: int = this.extent.height as int;
+        let p: void* = nullptr;
+        if (V.vkMapMemory(this.device, this.capBuf.mem, 0, this.capBuf.size, 0, &p) == VK_SUCCESS) {
+            let src: u8* = p as u8*;
+            let bgr: bool = this.format == 44 || this.format == 50;
+            for (let y: int = 0; y < this.capH; y++) {
+                for (let x: int = 0; x < this.capW; x++) {
+                    let o: int = (y * this.capW + x) * 4;
+                    let ix: int = this.capX + x; let iy: int = this.capY + y;
+                    let r: u8 = 0; let g: u8 = 0; let b: u8 = 0;
+                    if (ix >= 0 && iy >= 0 && ix < ew && iy < eh) {
+                        let i: int = (iy * ew + ix) * 4;
+                        r = src[i]; g = src[i + 1]; b = src[i + 2];
+                        if (bgr) { r = src[i + 2]; b = src[i]; }
+                    }
+                    this.capDst[o] = r; this.capDst[o + 1] = g; this.capDst[o + 2] = b; this.capDst[o + 3] = 255 as u8;
+                }
+            }
+            V.vkUnmapMemory(this.device, this.capBuf.mem);
+            this.capOk = true;
+        }
+        this.destroyBuffer(&this.capBuf);
     }
 
     // ---- draw helpers (valid between beginFrame and endFrame) ----------------------------------

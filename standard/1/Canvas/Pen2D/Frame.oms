@@ -19,6 +19,7 @@
             if (this.swBuf != nullptr) { CMem.free(this.swBuf as void*); this.swBuf = nullptr; }
         }
         this.verts.free(); this.idx.free(); this.cmds.free();
+        this.path.free(); this.pathSub.free(); this.pathShut.free(); this.edges.free(); this.ys.free();
         if (this.clipStack != nullptr) CMem.free(this.clipStack as void*);
         this.clipStack = nullptr; this.ready = false;
     }
@@ -29,6 +30,10 @@
         if (this.backend == API_SOFTWARE) this.swResize(w, hh);
         this.verts.len = 0; this.idx.len = 0; this.cmds.len = 0;
         this.vcount = 0; this.clipDepth = 0;
+        this.resetTransform(); this.xfDepth = 0;
+        this.globalAlpha = 1.0; this.blendMode = BLEND_NORMAL;
+        this.beginPath();
+        this.lineCap = CAP_BUTT; this.lineJoin = JOIN_MITER; this.miterLimit = 10.0;
     }
 
     width() => int { return this.w; }

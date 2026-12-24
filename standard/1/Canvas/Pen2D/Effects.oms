@@ -1,0 +1,123 @@
+// standard/1/Canvas/Pen2D/Effects.oms  (fragment, inside struct Pen2D)
+// Radial gradient, soft shadow / glow, and reading pixels back. Gradients and shadows are plain vertex colours,
+// so they work on every backend.
+
+    point(x: float, y: float, c: u32) => void { this.vert(x, y, this.whiteU(), this.whiteV(), c); }
+
+    // c0 up to radius r0, blending to c1 at radius r1 (r0 = 0: from the centre)
+    radialGradient(cx: float, cy: float, r0: float, r1: float, c0: u32, c1: u32) => void {
+        if (r1 <= 0.0 || r0 < 0.0 || r0 > r1) return;
+        let n: int = this.arcSegs(r1, 2.0 * PI);
+        if (n < 24) n = 24;
+        for (let i: int = 0; i < n; i++) {
+            let a: float = 2.0 * PI * (i as float) / (n as float);
+            let b: float = 2.0 * PI * ((i + 1) as float) / (n as float);
+            let ax: float = mcos(a); let ay: float = msin(a); let bx: float = mcos(b); let by: float = msin(b);
+            this.ensure(this.atlas, 0, 0.0, 0.0);
+            let base: u32 = this.vcount;
+            this.point(cx + ax * r0, cy + ay * r0, c0); this.point(cx + ax * r1, cy + ay * r1, c1);
+            this.point(cx + bx * r1, cy + by * r1, c1); this.point(cx + bx * r0, cy + by * r0, c0);
+            this.tri(0, 1, 2, base); this.tri(0, 2, 3, base);
+            this.grow(6);
+            if (r0 > 0.0) this.fillTriangle(cx, cy, cx + ax * r0, cy + ay * r0, cx + bx * r0, cy + by * r0, c0);
+        }
+    }
+
+    // point k of a 32-point rounded-rect outline: corner centres (x0,y0)-(x1,y1), corner radius r
+    outlineX(x0: float, x1: float, r: float, k: int) => float {
+        let q: int = (k / 8) % 4;
+        let a: float = (q as float) * PI * 0.5 + ((k % 8) as float) / 7.0 * PI * 0.5;
+        let cx: float = x0;
+        if (q == 0 || q == 3) cx = x1;
+        return cx + mcos(a) * r;
+    }
+    outlineY(y0: float, y1: float, r: float, k: int) => float {
+        let q: int = (k / 8) % 4;
+        let a: float = (q as float) * PI * 0.5 + ((k % 8) as float) / 7.0 * PI * 0.5;
+        let cy: float = y0;
+        if (q == 0 || q == 1) cy = y1;
+        return cy + msin(a) * r;
+    }
+
+    // A blurred rounded rectangle, like CSS box-shadow: draw it first, then the box on top. Offset it through x, y.
+    // With a bright colour and BLEND_ADD it is a glow.
+    shadowRect(x: float, y: float, w: float, hh: float, radius: float, blur: float, c: u32) => void {
+        if (w <= 0.0 || hh <= 0.0) return;
+        let half: float = blur * 0.5;
+        if (half < 0.5) half = 0.5;
+        let most: float = w * 0.5;
+        if (hh * 0.5 < most) most = hh * 0.5;
+        let r: float = radius;
+        if (r < half) r = half;                       // soft corners need some rounding
+        if (r > most) r = most;
+        let lo: float = 0.0 - half;
+        if (half > r) lo = 0.0 - r;
+        let x0: float = x + r; let x1: float = x + w - r; let y0: float = y + r; let y1: float = y + hh - r;
+        let alpha: float = (c & (255 as u32)) as int as float;
+        let rgb: u32 = c - (c & (255 as u32));
+        for (let k: int = 0; k < 32; k++) {           // solid middle
+            let j: int = (k + 1) % 32;
+            this.fillTriangle(x + w * 0.5, y + hh * 0.5,
+                              this.outlineX(x0, x1, r + lo, k), this.outlineY(y0, y1, r + lo, k),
+                              this.outlineX(x0, x1, r + lo, j), this.outlineY(y0, y1, r + lo, j), c);
+        }
+        for (let s: int = 0; s < 8; s++) {            // fading rings
+            let t0: float = (s as float) / 8.0; let t1: float = ((s + 1) as float) / 8.0;
+            let c0: u32 = rgb | ((alpha * (1.0 - t0 * t0 * (3.0 - 2.0 * t0))) as u32);
+            let c1: u32 = rgb | ((alpha * (1.0 - t1 * t1 * (3.0 - 2.0 * t1))) as u32);
+            let r0: float = r + lo + (half - lo) * t0; let r1: float = r + lo + (half - lo) * t1;
+            for (let k: int = 0; k < 32; k++) {
+                let j: int = (k + 1) % 32;
+                this.ensure(this.atlas, 0, 0.0, 0.0);
+                let base: u32 = this.vcount;
+                this.point(this.outlineX(x0, x1, r0, k), this.outlineY(y0, y1, r0, k), c0);
+                this.point(this.outlineX(x0, x1, r1, k), this.outlineY(y0, y1, r1, k), c1);
+                this.point(this.outlineX(x0, x1, r1, j), this.outlineY(y0, y1, r1, j), c1);
+                this.point(this.outlineX(x0, x1, r0, j), this.outlineY(y0, y1, r0, j), c0);
+                this.tri(0, 1, 2, base); this.tri(0, 2, 3, base);
+                this.grow(6);
+            }
+        }
+    }
+
+    // ---- reading pixels ----
+    // Ask for a copy of what this frame shows (widgets included). `out` needs w * hh * 4 bytes: RGBA, top row
+    // first, in framebuffer pixels. It is filled during present(); captureDone turns true when it is ready.
+    capture(x: int, y: int, w: int, hh: int, out: u8*) => void {
+        this.captureDone = false;
+        if (w <= 0 || hh <= 0 || out == nullptr) return;
+        this.capPx = out; this.capX = x; this.capY = y; this.capW = w; this.capH = hh;
+    }
+
+    // copies from a whole frame (fw x fh). bottomUp: row 0 of src is the bottom of the window
+    captureFrom(src: u8*, fw: int, fh: int, bottomUp: bool) => void {
+        for (let y: int = 0; y < this.capH; y++) {
+            for (let x: int = 0; x < this.capW; x++) {
+                let o: int = (y * this.capW + x) * 4;
+                let ix: int = this.capX + x; let iy: int = this.capY + y;
+                if (ix >= 0 && iy >= 0 && ix < fw && iy < fh) {
+                    if (bottomUp) iy = fh - 1 - iy;
+                    let i: int = (iy * fw + ix) * 4;
+                    this.capPx[o] = src[i]; this.capPx[o + 1] = src[i + 1]; this.capPx[o + 2] = src[i + 2];
+                } else {
+                    this.capPx[o] = 0 as u8; this.capPx[o + 1] = 0 as u8; this.capPx[o + 2] = 0 as u8;
+                }
+                this.capPx[o + 3] = 255 as u8;
+            }
+        }
+        this.capPx = nullptr;
+        this.captureDone = true;
+    }
+
+    captureSoftware() => void {
+        if (this.capPx != nullptr && this.swBuf != nullptr) this.captureFrom(this.swBuf, this.swW, this.swH, false);
+    }
+
+    captureGL() => void {
+        if (this.capPx == nullptr || this.backend != API_GL || this.w == 0 || this.ht == 0) return;
+        let all: u8* = CMem.malloc((this.w as u64) * (this.ht as u64) * 4) as u8*;
+        if (all == nullptr) return;
+        GL.glReadPixels(0, 0, this.w, this.ht, OGL.RGBA, OGL.UNSIGNED_BYTE, all as void*);
+        this.captureFrom(all, this.w, this.ht, true);
+        CMem.free(all as void*);
+    }

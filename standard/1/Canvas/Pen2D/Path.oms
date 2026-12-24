@@ -1,0 +1,449 @@
+// standard/1/Canvas/Pen2D/Path.oms  (fragment, inside struct Pen2D)
+// Arcs, rings, ellipses, Bezier curves and paths. Angles are radians from the +x axis; a1 > a0 sweeps clockwise
+// on screen (HTML canvas). Points are transformed as they are added, as on an HTML canvas; the path is kept in screen
+// pixels. Fill handles holes and self-crossing outlines (non-zero or even-odd). Edges are anti-aliased with a 1 px fringe.
+// The one-shot calls (arc, ellipse, ring, bezier...) use the path buffer, so they replace the current path.
+
+    // segments for `sweep` radians of radius r, finer when the transform magnifies
+    arcSegs(r: float, sweep: float) => int {
+        let det: float = this.xfA * this.xfD - this.xfB * this.xfC;
+        if (det < 0.0) det = 0.0 - det;
+        let rr: float = r; if (rr < 0.0) rr = 0.0 - rr;
+        let sw: float = sweep; if (sw < 0.0) sw = 0.0 - sw;
+        let full: int = 12 + ((msqrt(rr * msqrt(det)) * 5.0) as int);
+        if (full > 256) full = 256;
+        let n: int = ((full as float) * sw / (2.0 * PI)) as int + 1;
+        return n;
+    }
+
+    // ---- building a path ----
+    beginPath() => void {
+        this.path.len = 0; this.pathSub.len = 0; this.pathShut.len = 0; this.pathOpen = false; this.pathHas = false;
+    }
+
+    sx(x: float, y: float) => float { return this.xfA * x + this.xfC * y + this.xfE; }
+    sy(x: float, y: float) => float { return this.xfB * x + this.xfD * y + this.xfF; }
+
+    // screen-space helpers (the public calls transform, then use these)
+    startSub(x: float, y: float) => void {
+        this.pathSub.push((this.path.len / 2) as u32); this.pathShut.push(0 as u32);
+        this.path.push(x); this.path.push(y);
+        this.penX = x; this.penY = y; this.startX = x; this.startY = y;
+        this.pathOpen = true; this.pathHas = true;
+    }
+
+    addPoint(x: float, y: float) => void {
+        if (!this.pathOpen) {
+            if (!this.pathHas) { this.startSub(x, y); return; }
+            this.startSub(this.startX, this.startY);                  // after closePath
+        }
+        let dx: float = x - this.penX; let dy: float = y - this.penY;
+        if (dx * dx + dy * dy < 0.0001) return;
+        this.path.push(x); this.path.push(y);
+        this.penX = x; this.penY = y;
+    }
+
+    moveTo(x: float, y: float) => void { this.startSub(this.sx(x, y), this.sy(x, y)); }
+    lineTo(x: float, y: float) => void { this.addPoint(this.sx(x, y), this.sy(x, y)); }
+
+    closePath() => void {
+        if (!this.pathOpen) return;
+        this.pathShut.data[this.pathShut.len - 1] = 1 as u32;
+        this.penX = this.startX; this.penY = this.startY;
+        this.pathOpen = false;
+    }
+
+    // cubic in screen space (affine transforms keep Bezier curves Bezier)
+    cubicScreen(ax: float, ay: float, bx: float, by: float, x: float, y: float) => void {
+        let x0: float = this.penX; let y0: float = this.penY;
+        let len: float = msqrt((ax - x0) * (ax - x0) + (ay - y0) * (ay - y0))
+                       + msqrt((bx - ax) * (bx - ax) + (by - ay) * (by - ay))
+                       + msqrt((x - bx) * (x - bx) + (y - by) * (y - by));
+        let n: int = (msqrt(len) * 3.0) as int + 8;
+        if (n > 200) n = 200;
+        for (let i: int = 1; i <= n; i++) {
+            let t: float = (i as float) / (n as float); let s: float = 1.0 - t;
+            let w0: float = s * s * s; let w1: float = 3.0 * s * s * t; let w2: float = 3.0 * s * t * t; let w3: float = t * t * t;
+            this.addPoint(w0 * x0 + w1 * ax + w2 * bx + w3 * x, w0 * y0 + w1 * ay + w2 * by + w3 * y);
+        }
+    }
+
+    quadraticCurveTo(cx: float, cy: float, x: float, y: float) => void {
+        if (!this.pathHas) this.moveTo(cx, cy);
+        let qx: float = this.sx(cx, cy); let qy: float = this.sy(cx, cy);
+        let ex: float = this.sx(x, y); let ey: float = this.sy(x, y);
+        this.cubicScreen(this.penX + (qx - this.penX) * 2.0 / 3.0, this.penY + (qy - this.penY) * 2.0 / 3.0,
+                         ex + (qx - ex) * 2.0 / 3.0, ey + (qy - ey) * 2.0 / 3.0, ex, ey);
+    }
+
+    bezierCurveTo(ax: float, ay: float, bx: float, by: float, x: float, y: float) => void {
+        if (!this.pathHas) this.moveTo(ax, ay);
+        this.cubicScreen(this.sx(ax, ay), this.sy(ax, ay), this.sx(bx, by), this.sy(bx, by), this.sx(x, y), this.sy(x, y));
+    }
+
+    // elliptical arc added to the path (joined to the current point by a straight line)
+    pathEllipse(cx: float, cy: float, rx: float, ry: float, a0: float, a1: float) => void {
+        let sw: float = a1 - a0;
+        if (sw > 2.0 * PI) sw = 2.0 * PI;
+        if (sw < -2.0 * PI) sw = -2.0 * PI;
+        let big: float = rx; if (ry > big) big = ry;
+        let n: int = this.arcSegs(big, sw);
+        for (let i: int = 0; i <= n; i++) {
+            let a: float = a0 + sw * (i as float) / (n as float);
+            this.lineTo(cx + mcos(a) * rx, cy + msin(a) * ry);
+        }
+    }
+
+    pathArc(cx: float, cy: float, r: float, a0: float, a1: float) => void { this.pathEllipse(cx, cy, r, r, a0, a1); }
+
+    // ---- painting a path ----
+    fill(c: u32) => void { this.pathEdges(); this.fillEdges(c, false); }
+    fillEvenOdd(c: u32) => void { this.pathEdges(); this.fillEdges(c, true); }
+
+    // width t is in local units (scaled with the transform). Uses lineCap, lineJoin and miterLimit.
+    stroke(t: float, c: u32) => void {
+        let det: float = this.xfA * this.xfD - this.xfB * this.xfC;
+        if (det < 0.0) det = 0.0 - det;
+        let w: float = t * msqrt(det);
+        if (w <= 0.0) return;
+        let col: u32 = c;
+        if (w < 1.0) {                                               // hairline: 1 px, fainter
+            let al: u32 = (((c & (255 as u32)) as int) as float * w) as u32;
+            col = (c - (c & (255 as u32))) | al;
+            w = 1.0;
+        }
+        this.edges.len = 0;
+        let count: int = this.pathSub.len as int;
+        for (let s: int = 0; s < count; s++) this.strokeSub(s, w * 0.5);
+        this.fillEdges(col, false);
+    }
+
+    addEdge(x0: float, y0: float, x1: float, y1: float) => void {
+        this.edges.push(x0); this.edges.push(y0); this.edges.push(x1); this.edges.push(y1);
+    }
+
+    // first point and point count of subpath s (a last point equal to the first is not counted)
+    subRange(s: int, first: int*, count: int*) => void {
+        let a: int = this.pathSub.data[s] as int;
+        let end: int = (this.path.len / 2) as int;
+        if (s + 1 < (this.pathSub.len as int)) end = this.pathSub.data[s + 1] as int;
+        let n: int = end - a;
+        if (n > 1) {
+            let dx: float = this.path.data[a * 2] - this.path.data[(end - 1) * 2];
+            let dy: float = this.path.data[a * 2 + 1] - this.path.data[(end - 1) * 2 + 1];
+            if (dx * dx + dy * dy < 0.0001) n = n - 1;
+        }
+        *first = a; *count = n;
+    }
+
+    pathEdges() => void {
+        this.edges.len = 0;
+        let count: int = this.pathSub.len as int;
+        for (let s: int = 0; s < count; s++) {
+            let first: int = 0; let n: int = 0;
+            this.subRange(s, &first, &n);
+            if (n >= 3) {
+                let p: float* = &this.path.data[first * 2];
+                for (let i: int = 0; i < n; i++) {
+                    let j: int = (i + 1) % n;
+                    this.addEdge(p[i * 2], p[i * 2 + 1], p[j * 2], p[j * 2 + 1]);
+                }
+            }
+        }
+    }
+
+    // ---- stroke outline: one contour per side, filled non-zero, so translucent strokes never blend twice ----
+    outPoint(x: float, y: float) => void {
+        if (this.outHas) this.addEdge(this.outX, this.outY, x, y);
+        else { this.outFx = x; this.outFy = y; this.outHas = true; }
+        this.outX = x; this.outY = y;
+    }
+    outClose() => void {
+        if (this.outHas) this.addEdge(this.outX, this.outY, this.outFx, this.outFy);
+        this.outHas = false;
+    }
+
+    // round sweep around (x, y) from unit vector a to unit vector b, passing through unit vector m
+    outRound(x: float, y: float, h: float, ax: float, ay: float, mx: float, my: float, bx: float, by: float) => void {
+        let k: int = (msqrt(h) * 1.5) as int + 2;
+        if (k > 24) k = 24;
+        for (let i: int = 0; i <= k * 2; i++) {
+            let ux: float = ax; let uy: float = ay; let vx: float = mx; let vy: float = my;
+            let t: float = (i as float) / (k as float);
+            if (i > k) { ux = mx; uy = my; vx = bx; vy = by; t = t - 1.0; }
+            let dx: float = ux + (vx - ux) * t; let dy: float = uy + (vy - uy) * t;
+            let l: float = msqrt(dx * dx + dy * dy);
+            if (l > 0.0) this.outPoint(x + dx / l * h, y + dy / l * h);
+        }
+    }
+
+    // join at (x, y): incoming unit direction d0, outgoing d1; offset on the left-normal side
+    outJoin(x: float, y: float, h: float, d0x: float, d0y: float, d1x: float, d1y: float) => void {
+        let n0x: float = 0.0 - d0y; let n0y: float = d0x;
+        let n1x: float = 0.0 - d1y; let n1y: float = d1x;
+        let cross: float = d0x * d1y - d0y * d1x;
+        let dot: float = n0x * n1x + n0y * n1y;
+        if (cross < 0.001 && cross > -0.001 && dot > 0.0) { this.outPoint(x + n0x * h, y + n0y * h); return; }
+        if (cross > 0.0) {                                           // inner side: go through the vertex
+            this.outPoint(x + n0x * h, y + n0y * h); this.outPoint(x, y); this.outPoint(x + n1x * h, y + n1y * h);
+            return;
+        }
+        if (this.lineJoin == JOIN_ROUND) {
+            let mx: float = n0x + n1x; let my: float = n0y + n1y;
+            let ml: float = msqrt(mx * mx + my * my);
+            if (ml < 0.001) { mx = d0x; my = d0y; } else { mx = mx / ml; my = my / ml; }
+            this.outRound(x, y, h, n0x, n0y, mx, my, n1x, n1y);
+            return;
+        }
+        let k: float = 1.0 + dot;
+        if (this.lineJoin == JOIN_MITER && k > 0.001 && 2.0 / k <= this.miterLimit * this.miterLimit) {
+            this.outPoint(x + (n0x + n1x) * h / k, y + (n0y + n1y) * h / k);
+        } else {
+            this.outPoint(x + n0x * h, y + n0y * h); this.outPoint(x + n1x * h, y + n1y * h);
+        }
+    }
+
+    // cap at (x, y); d points out of the line
+    outCap(x: float, y: float, h: float, dx: float, dy: float) => void {
+        let nx: float = 0.0 - dy; let ny: float = dx;
+        if (this.lineCap == CAP_ROUND) this.outRound(x, y, h, nx, ny, dx, dy, 0.0 - nx, 0.0 - ny);
+        else if (this.lineCap == CAP_SQUARE) {
+            this.outPoint(x + (nx + dx) * h, y + (ny + dy) * h);
+            this.outPoint(x + (dx - nx) * h, y + (dy - ny) * h);
+        }
+    }
+
+    // unit direction from point a to point b of the current subpath
+    dirOf(first: int, a: int, b: int, dx: float*, dy: float*) => void {
+        let p: float* = &this.path.data[first * 2];
+        let x: float = p[b * 2] - p[a * 2]; let y: float = p[b * 2 + 1] - p[a * 2 + 1];
+        let l: float = msqrt(x * x + y * y);
+        if (l <= 0.0) l = 1.0;
+        *dx = x / l; *dy = y / l;
+    }
+
+    // walks one side of the line, forwards or backwards
+    strokeSide(first: int, n: int, shut: bool, back: bool, h: float) => void {
+        let p: float* = &this.path.data[first * 2];
+        for (let k: int = 0; k < n; k++) {
+            let i: int = k; let step: int = 1;
+            if (back) { i = n - 1 - k; step = n - 1; }
+            let prev: int = (i + n - step) % n; let next: int = (i + step) % n;
+            let x: float = p[i * 2]; let y: float = p[i * 2 + 1];
+            let ax: float = 0.0; let ay: float = 0.0; let bx: float = 0.0; let by: float = 0.0;
+            if (shut || k > 0) this.dirOf(first, prev, i, &ax, &ay);
+            if (shut || k < n - 1) this.dirOf(first, i, next, &bx, &by);
+            if (shut || (k > 0 && k < n - 1)) this.outJoin(x, y, h, ax, ay, bx, by);
+            else if (k == 0) this.outPoint(x - by * h, y + bx * h);
+            else { this.outPoint(x - ay * h, y + ax * h); this.outCap(x, y, h, ax, ay); }
+        }
+    }
+
+    strokeSub(s: int, h: float) => void {
+        let first: int = 0; let n: int = 0;
+        this.subRange(s, &first, &n);
+        if (n < 2) return;
+        let shut: bool = this.pathShut.data[s] != 0 && n > 2;
+        this.outHas = false;
+        this.strokeSide(first, n, shut, false, h);
+        if (shut) this.outClose();
+        this.strokeSide(first, n, shut, true, h);
+        this.outClose();
+    }
+
+    // ---- scanline fill of this.edges ----
+    sortRange(a: float*, n: int) => void {
+        let gap: int = n / 2;
+        while (gap > 0) {
+            for (let i: int = gap; i < n; i++) {
+                let v: float = a[i]; let j: int = i;
+                while (j >= gap && a[j - gap] > v) { a[j] = a[j - gap]; j = j - gap; }
+                a[j] = v;
+            }
+            gap = gap / 2;
+        }
+    }
+
+    // where edge i crosses edge j, as a fraction of edge i; -1 when they do not cross
+    crossAt(i: int, j: int) => float {
+        let e: float* = this.edges.data;
+        let ax: float = e[i * 4]; let ay: float = e[i * 4 + 1]; let bx: float = e[i * 4 + 2]; let by: float = e[i * 4 + 3];
+        let cx: float = e[j * 4]; let cy: float = e[j * 4 + 1]; let dx: float = e[j * 4 + 2]; let dy: float = e[j * 4 + 3];
+        if ((ax < cx && ax < dx && bx < cx && bx < dx) || (ax > cx && ax > dx && bx > cx && bx > dx)) return -1.0;
+        if ((ay < cy && ay < dy && by < cy && by < dy) || (ay > cy && ay > dy && by > cy && by > dy)) return -1.0;
+        let den: float = (bx - ax) * (dy - cy) - (by - ay) * (dx - cx);
+        if (den < 0.000001 && den > -0.000001) return -1.0;
+        let t: float = ((cx - ax) * (dy - cy) - (cy - ay) * (dx - cx)) / den;
+        let u: float = ((cx - ax) * (by - ay) - (cy - ay) * (bx - ax)) / den;
+        if (t <= 0.00001 || t >= 0.99999 || u < 0.0 || u > 1.0) return -1.0;
+        return t;
+    }
+
+    inside(x: float, y: float, evenOdd: bool) => bool {
+        let e: float* = this.edges.data;
+        let n: int = (this.edges.len / 4) as int;
+        let w: int = 0;
+        for (let i: int = 0; i < n; i++) {
+            let y0: float = e[i * 4 + 1]; let y1: float = e[i * 4 + 3];
+            if ((y0 <= y && y1 > y) || (y1 <= y && y0 > y)) {
+                let cx: float = e[i * 4] + (e[i * 4 + 2] - e[i * 4]) * (y - y0) / (y1 - y0);
+                if (cx > x) { if (y1 > y0) w = w + 1; else w = w - 1; }
+            }
+        }
+        if (evenOdd) return (w & 1) != 0;
+        return w != 0;
+    }
+
+    // a quad whose far side fades out: the anti-aliasing fringe
+    fringe(x0: float, y0: float, x1: float, y1: float, ox: float, oy: float, c: u32) => void {
+        let u: float = this.whiteU(); let v: float = this.whiteV();
+        let fade: u32 = c - (c & (255 as u32));
+        this.ensure(this.atlas, 0, 0.0, 0.0);
+        let base: u32 = this.vcount;
+        this.vert(x0, y0, u, v, c); this.vert(x1, y1, u, v, c);
+        this.vert(x1 + ox, y1 + oy, u, v, fade); this.vert(x0 + ox, y0 + oy, u, v, fade);
+        this.tri(0, 1, 2, base); this.tri(0, 2, 3, base);
+        this.grow(6);
+    }
+
+    fillEdges(c: u32, evenOdd: bool) => void {
+        let n: int = (this.edges.len / 4) as int;
+        if (n < 2 || (c & (255 as u32)) == 0) return;
+        // the edges are already in screen pixels: draw with no transform
+        let ka: float = this.xfA; let kb: float = this.xfB; let kc: float = this.xfC;
+        let kd: float = this.xfD; let ke: float = this.xfE; let kf: float = this.xfF;
+        this.resetTransform();
+
+        // slab boundaries: every end point and every crossing
+        this.ys.len = 0;
+        for (let i: int = 0; i < n; i++) {
+            let y0: float = this.edges.data[i * 4 + 1]; let y1: float = this.edges.data[i * 4 + 3];
+            this.ys.push(y0); this.ys.push(y1);
+            for (let j: int = i + 1; j < n; j++) {
+                let t: float = this.crossAt(i, j);
+                if (t >= 0.0) this.ys.push(y0 + (y1 - y0) * t);
+            }
+        }
+        this.sortRange(this.ys.data, this.ys.len as int);
+
+        let e: float* = this.edges.data;
+        let xs: float* = CMem.malloc((n as u64) * 4) as float*;
+        let id: int* = CMem.malloc((n as u64) * 4) as int*;
+        let levels: int = this.ys.len as int;
+        for (let s: int = 0; s + 1 < levels; s++) {
+            let ya: float = this.ys.data[s]; let yb: float = this.ys.data[s + 1];
+            if (yb - ya > 0.001) {
+                let ym: float = (ya + yb) * 0.5;
+                let m: int = 0;
+                for (let i: int = 0; i < n; i++) {
+                    let y0: float = e[i * 4 + 1]; let y1: float = e[i * 4 + 3];
+                    if ((y0 < ym && y1 > ym) || (y1 < ym && y0 > ym)) {
+                        let x: float = e[i * 4] + (e[i * 4 + 2] - e[i * 4]) * (ym - y0) / (y1 - y0);
+                        let k: int = m;
+                        while (k > 0 && xs[k - 1] > x) { xs[k] = xs[k - 1]; id[k] = id[k - 1]; k = k - 1; }
+                        xs[k] = x; id[k] = i; m = m + 1;
+                    }
+                }
+                let w: int = 0; let left: int = -1;
+                for (let k: int = 0; k < m; k++) {
+                    let i: int = id[k];
+                    if (e[i * 4 + 3] > e[i * 4 + 1]) w = w + 1; else w = w - 1;
+                    let inNow: bool = w != 0;
+                    if (evenOdd) inNow = (w & 1) != 0;
+                    if (inNow && left < 0) left = i;
+                    else if (!inNow && left >= 0) {
+                        let lx: float = e[left * 4]; let ly: float = e[left * 4 + 1];
+                        let ls: float = (e[left * 4 + 2] - lx) / (e[left * 4 + 3] - ly);
+                        let rx: float = e[i * 4]; let ry: float = e[i * 4 + 1];
+                        let rs: float = (e[i * 4 + 2] - rx) / (e[i * 4 + 3] - ry);
+                        let tl: float = lx + ls * (ya - ly); let bl: float = lx + ls * (yb - ly);
+                        let tr: float = rx + rs * (ya - ry); let br: float = rx + rs * (yb - ry);
+                        this.fillTriangle(tl, ya, tr, ya, br, yb, c);
+                        this.fillTriangle(tl, ya, br, yb, bl, yb, c);
+                        left = -1;
+                    }
+                }
+            }
+        }
+        CMem.free(xs as void*); CMem.free(id as void*);
+
+        // fringe on the pieces of each edge that separate inside from outside
+        for (let i: int = 0; i < n; i++) {
+            let x0: float = e[i * 4]; let y0: float = e[i * 4 + 1];
+            let dx: float = e[i * 4 + 2] - x0; let dy: float = e[i * 4 + 3] - y0;
+            let len: float = msqrt(dx * dx + dy * dy);
+            if (len > 0.001) {
+                this.ys.len = 0;                                     // reused: cut points along this edge
+                this.ys.push(0.0); this.ys.push(1.0);
+                for (let j: int = 0; j < n; j++) {
+                    if (j != i) { let t: float = this.crossAt(i, j); if (t >= 0.0) this.ys.push(t); }
+                }
+                this.sortRange(this.ys.data, this.ys.len as int);
+                let cuts: int = this.ys.len as int;
+                let nx: float = 0.0 - dy / len; let ny: float = dx / len;
+                for (let k: int = 0; k + 1 < cuts; k++) {
+                    let ta: float = this.ys.data[k]; let tb: float = this.ys.data[k + 1];
+                    if ((tb - ta) * len > 0.01) {
+                        let tm: float = (ta + tb) * 0.5;
+                        let mx: float = x0 + dx * tm; let my: float = y0 + dy * tm;
+                        let a: bool = this.inside(mx + nx * 0.05, my + ny * 0.05, evenOdd);
+                        let b: bool = this.inside(mx - nx * 0.05, my - ny * 0.05, evenOdd);
+                        if (a != b) {
+                            let side: float = 1.0;                   // fade towards the outside
+                            if (a) side = -1.0;
+                            this.fringe(x0 + dx * ta, y0 + dy * ta, x0 + dx * tb, y0 + dy * tb, nx * side, ny * side, c);
+                        }
+                    }
+                }
+            }
+        }
+        this.xfA = ka; this.xfB = kb; this.xfC = kc; this.xfD = kd; this.xfE = ke; this.xfF = kf;
+    }
+
+    // ---- one-shot shapes ----
+    arc(cx: float, cy: float, r: float, a0: float, a1: float, t: float, c: u32) => void {
+        this.beginPath();
+        this.pathArc(cx, cy, r, a0, a1);
+        if (a1 - a0 >= 2.0 * PI - 0.001 || a0 - a1 >= 2.0 * PI - 0.001) this.closePath();
+        this.stroke(t, c);
+    }
+
+    // pie slice
+    fillArc(cx: float, cy: float, r: float, a0: float, a1: float, c: u32) => void {
+        this.beginPath();
+        if (a1 - a0 < 2.0 * PI - 0.001 && a0 - a1 < 2.0 * PI - 0.001) this.moveTo(cx, cy);
+        this.pathArc(cx, cy, r, a0, a1); this.closePath(); this.fill(c);
+    }
+
+    // part of a ring between radius ri and ro (gauges, spinners, donut charts)
+    ringArc(cx: float, cy: float, ro: float, ri: float, a0: float, a1: float, c: u32) => void {
+        this.beginPath();
+        this.pathArc(cx, cy, ro, a0, a1);
+        if (a1 - a0 >= 2.0 * PI - 0.001 || a0 - a1 >= 2.0 * PI - 0.001) this.closePath();
+        if (this.pathOpen && ri <= 0.0) this.lineTo(cx, cy);
+        else if (ri > 0.0) {
+            if (!this.pathOpen) this.moveTo(cx + mcos(a1) * ri, cy + msin(a1) * ri);   // full ring: a second outline
+            this.pathArc(cx, cy, ri, a1, a0);
+        }
+        this.closePath(); this.fill(c);
+    }
+
+    ring(cx: float, cy: float, ro: float, ri: float, c: u32) => void {
+        this.ringArc(cx, cy, ro, ri, 0.0, 2.0 * PI, c);
+    }
+
+    ellipse(cx: float, cy: float, rx: float, ry: float, c: u32) => void {
+        this.beginPath(); this.pathEllipse(cx, cy, rx, ry, 0.0, 2.0 * PI); this.closePath(); this.fill(c);
+    }
+
+    strokeEllipse(cx: float, cy: float, rx: float, ry: float, t: float, c: u32) => void {
+        this.beginPath(); this.pathEllipse(cx, cy, rx, ry, 0.0, 2.0 * PI); this.closePath(); this.stroke(t, c);
+    }
+
+    quadCurve(x0: float, y0: float, cx: float, cy: float, x1: float, y1: float, t: float, c: u32) => void {
+        this.beginPath(); this.moveTo(x0, y0); this.quadraticCurveTo(cx, cy, x1, y1); this.stroke(t, c);
+    }
+
+    bezier(x0: float, y0: float, ax: float, ay: float, bx: float, by: float, x1: float, y1: float, t: float, c: u32) => void {
+        this.beginPath(); this.moveTo(x0, y0); this.bezierCurveTo(ax, ay, bx, by, x1, y1); this.stroke(t, c);
+    }

@@ -63,6 +63,8 @@
             let t: OGL.Texture;
             t.fromRGBA(px, w, hh, false);
             result = t.id;
+            let k: int = this.glFind(0);                                   // remember the size
+            if (k >= 0 && result != 0) { this.glIds[k] = result; this.glW[k] = w; this.glH[k] = hh; }
         } else {
             let slot: int = this.findSlot();
             if (slot >= 0) {
@@ -89,10 +91,56 @@
 
     freeImage(id: u32) => void {
         if (id == 0) return;
-        if (this.backend == API_GL) { G.glfwMakeContextCurrent(this.h); let tid: u32 = id; GL.glDeleteTextures(1, &tid); return; }
+        if (this.backend == API_GL) {
+            G.glfwMakeContextCurrent(this.h); let tid: u32 = id; GL.glDeleteTextures(1, &tid);
+            let k: int = this.glFind(id);
+            if (k >= 0) this.glIds[k] = 0;
+            return;
+        }
         let slot: int = (id as int) - 1;
         if (slot < 1 || slot >= MAX_IMAGES || this.imgUsed[slot] == 0) return;
         if (this.backend == API_SOFTWARE) { CMem.free(this.imgPx[slot] as void*); this.imgPx[slot] = nullptr; }
         else { this.vk.destroyTexture(&this.vkTex[slot]); }
         this.imgUsed[slot] = 0 as u8;
+    }
+
+    glFind(id: u32) => int {
+        let r: int = -1;
+        for (let i: int = 0; i < 256; i++) { if (r < 0 && this.glIds[i] == id) r = i; }
+        return r;
+    }
+
+    // pixel size of an image made by createImage / createImageSvg; false when unknown
+    imageSize(id: u32, w: int*, hh: int*) => bool {
+        if (id == 0) return false;
+        if (this.backend == API_GL) {
+            let k: int = this.glFind(id);
+            if (k < 0) return false;
+            *w = this.glW[k]; *hh = this.glH[k];
+            return true;
+        }
+        let slot: int = (id as int) - 1;
+        if (slot < 1 || slot >= MAX_IMAGES || this.imgUsed[slot] == 0) return false;
+        *w = this.imgW[slot]; *hh = this.imgH[slot];
+        return true;
+    }
+
+    // Replace all the pixels of an image (video, emulators, paint tools). Same size as it was created with.
+    // px: RGBA8, row 0 = top. Draws already queued this frame show the new pixels too.
+    updateImage(id: u32, px: u8*, w: int, hh: int) => bool {
+        if (px == nullptr || id == 0 || w <= 0 || hh <= 0) return false;
+        let ow: int = 0; let oh: int = 0;
+        let known: bool = this.imageSize(id, &ow, &oh);
+        if (known && (ow != w || oh != hh)) return false;
+        if (this.backend == API_GL) {
+            G.glfwMakeContextCurrent(this.h);
+            GL.glBindTexture(OGL.TEXTURE_2D, id);
+            GL.glPixelStorei(0xCF5, 1);                                    // UNPACK_ALIGNMENT
+            GL.glTexSubImage2D(OGL.TEXTURE_2D, 0, 0, 0, w, hh, OGL.RGBA, OGL.UNSIGNED_BYTE, px as void*);
+            return true;
+        }
+        if (!known) return false;
+        let slot: int = (id as int) - 1;
+        if (this.backend == API_SOFTWARE) { copyBytes(this.imgPx[slot], px, (w * hh * 4) as u64); return true; }
+        return this.vk.updateTexture(&this.vkTex[slot], px, w, hh);
     }

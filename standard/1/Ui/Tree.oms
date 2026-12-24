@@ -40,6 +40,9 @@ struct Node {
     valueDirty: bool = false;          // app changed value/checked/text: push into the widget next frame
     selIndex: int = 0;                 // select: chosen option
     caret: int = 0; edBuf: char* = nullptr; edMask: char* = nullptr;   // native text input (Controls/Control.oms)
+    niScroll: float = 0.0; niMax: float = 0.0; niReveal: bool = false;   // textarea scroll; reveal = follow the caret
+    niHit: int = 0; niHX: float = 0.0; niHY: float = 0.0;              // caret request resolved by Paint: 1 click, 2 up/down, 3 home, 4 end
+    imgSrc: char* = nullptr;                                           // src that was loaded into imgId (owned by the Events cache)
     bgImgId: int = 0; bgImgW: float = 0.0; bgImgH: float = 0.0; bgImgUrl: char* = nullptr;   // CSS background-image: loaded image id/size, and the st.bgUrl it was loaded for
     imgId: int = 0; imgW: float = 0.0; imgH: float = 0.0;        // img/canvas: Pen2D image id (0 = none) and its size
 

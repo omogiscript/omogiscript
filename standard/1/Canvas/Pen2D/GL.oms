@@ -28,11 +28,17 @@
                 OGL.glUniform2f(OGL.glGetUniformLocation(p, "uSize"), d.rw, d.rh);
                 OGL.glUniform1f(OGL.glGetUniformLocation(p, "uTime"), t);
             }
+            // GL factors: ONE 1, ONE_MINUS_SRC_COLOR 0x301, SRC_ALPHA 0x302, ONE_MINUS_SRC_ALPHA 0x303, DST_COLOR 0x306
+            if (d.blend == BLEND_ADD) GL.glBlendFunc(0x302, 1);
+            else if (d.blend == BLEND_MULTIPLY) GL.glBlendFunc(0x306, 0x303);
+            else if (d.blend == BLEND_SCREEN) GL.glBlendFunc(1, 0x301);
+            else GL.glBlendFunc(0x302, 0x303);
             if (d.clipOn != 0) { GL.glScissor(d.cx, this.ht - d.cy - d.ch, d.cw, d.ch); }
             else { GL.glScissor(0, 0, this.w, this.ht); }
             GL.glDrawElements(OGL.TRIANGLES, d.count as int, OGL.UNSIGNED_INT, ((d.first * 4) as i64) as void*);
             i = i + 1;
         }
+        GL.glBlendFunc(0x302, 0x303);
         GL.glDisable(OGL.SCISSOR_TEST);
         OGL.glBindVertexArray(0);
         this.verts.len = 0; this.idx.len = 0; this.cmds.len = 0; this.vcount = 0;

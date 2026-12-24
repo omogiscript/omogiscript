@@ -4,10 +4,26 @@
     curClipW() => int { return this.clipStack[(this.clipDepth - 1) * 4 + 2]; }
     curClipH() => int { return this.clipStack[(this.clipDepth - 1) * 4 + 3]; }
 
+    // local box -> screen box (lo corner in x0, y0; hi corner in x1, y1) under the current transform
+    boundsOf(x0: float*, y0: float*, x1: float*, y1: float*) => void {
+        let ax: float = this.xfA * *x0; let bx: float = this.xfA * *x1; let cx: float = this.xfC * *y0; let dx: float = this.xfC * *y1;
+        let ay: float = this.xfB * *x0; let by: float = this.xfB * *x1; let cy: float = this.xfD * *y0; let dy: float = this.xfD * *y1;
+        if (bx < ax) { let t: float = ax; ax = bx; bx = t; }
+        if (dx < cx) { let t: float = cx; cx = dx; dx = t; }
+        if (by < ay) { let t: float = ay; ay = by; by = t; }
+        if (dy < cy) { let t: float = cy; cy = dy; dy = t; }
+        *x0 = ax + cx + this.xfE; *x1 = bx + dx + this.xfE;
+        *y0 = ay + cy + this.xfF; *y1 = by + dy + this.xfF;
+    }
+
     // Nested clips intersect. Max depth 16.
     pushClip(x: int, y: int, cw: int, chh: int) => void {
         if (this.clipDepth >= 16) return;
-        let x0: int = x; let y0: int = y; let x1: int = x + cw; let y1: int = y + chh;
+        // the clip is an upright screen rectangle: under rotation it is the box around the turned rectangle
+        let fx0: float = x as float; let fy0: float = y as float;
+        let fx1: float = (x + cw) as float; let fy1: float = (y + chh) as float;
+        this.boundsOf(&fx0, &fy0, &fx1, &fy1);
+        let x0: int = fx0 as int; let y0: int = fy0 as int; let x1: int = fx1 as int; let y1: int = fy1 as int;
         if (this.clipDepth > 0) {
             let px0: int = this.curClipX(); let py0: int = this.curClipY();
             let px1: int = px0 + this.curClipW(); let py1: int = py0 + this.curClipH();
@@ -32,6 +48,7 @@
         if (x1 < x0) { lx = x1; hx = x0; }
         let ly: float = y0; let hy: float = y1;
         if (y1 < y0) { ly = y1; hy = y0; }
+        this.boundsOf(&lx, &ly, &hx, &hy);
         let vx: float = 0.0; let vy: float = 0.0;
         let vw: float = this.w as float; let vh: float = this.ht as float;
         if (this.clipDepth > 0) {

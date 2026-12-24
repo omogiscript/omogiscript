@@ -30,21 +30,31 @@ let NI_CAP: int = 1024;               // buffer size, including the NUL
 function uiSetNativeInput(on: bool) => void { gNativeInput = on; }
 
 function niIs(n: Node*) => bool {
-    if (!gNativeInput || n == nullptr) return false;
-    return n.kind == NK_CONTROL && (n.ctl == CK_TEXT || n.ctl == CK_STUB);
+    if (n == nullptr || n.kind != NK_CONTROL) return false;
+    if (n.ctl == CK_TEXTAREA) return true;                       // multi-line editing is always native
+    return gNativeInput && (n.ctl == CK_TEXT || n.ctl == CK_STUB);
+}
+
+let TA_CAP: int = 65536;               // textarea buffer size, including the NUL
+
+function niCap(n: Node*) => int {
+    if (n.ctl == CK_TEXTAREA) return TA_CAP;
+    return NI_CAP;
 }
 
 // Make n.text the node's fixed edit buffer and return it. The buffer lives as long as the node, so pointers held by
 // queued events never dangle. setValue() replaces n.text; the next edit copies the new value back in.
 function niBuffer(n: Node*) => char* {
     if (n.edBuf == nullptr) {
-        n.edBuf = CMem.malloc(NI_CAP as u64) as char*;
+        n.edBuf = CMem.malloc(niCap(n) as u64) as char*;
         n.edBuf[0] = 0 as char;
     }
     if (n.text != n.edBuf) {
         let i: int = 0;
-        if (n.text != nullptr) {
-            while (i < NI_CAP - 1 && n.text[i] as int != 0) { n.edBuf[i] = n.text[i]; i = i + 1; }
+        let src: char* = n.text;
+        if (src == nullptr && n.ctl == CK_TEXTAREA) src = ctlCaption(n);     // <textarea>initial text</textarea>
+        if (src != nullptr) {
+            while (i < niCap(n) - 1 && src[i] as int != 0) { n.edBuf[i] = src[i]; i = i + 1; }
         }
         n.edBuf[i] = 0 as char;
         if (n.ownsText) strFree(n.text);
@@ -66,7 +76,7 @@ function niInsert(n: Node*, ch: char) => bool {
     let s: char* = niBuffer(n);
     niClampCaret(n);
     let len: int = strLen(s);
-    if (len >= NI_CAP - 1) return false;
+    if (len >= niCap(n) - 1) return false;
     let i: int = len;
     while (i >= n.caret) { s[i + 1] = s[i]; i = i - 1; }
     s[n.caret] = ch;

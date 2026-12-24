@@ -1,7 +1,7 @@
     // ---- software rasteriser ----
     flushSoftware() => void {
         let n: u64 = this.cmds.len;
-        if (this.swBuf == nullptr || n == 0) { this.reset(); return; }
+        if (this.swBuf == nullptr || n == 0) { this.captureSoftware(); this.reset(); return; }
         let ci: u64 = 0;
         while (ci < n) {
             let d: DrawCmd = this.cmds.data[ci];
@@ -17,12 +17,14 @@
                     let o: u32 = d.first + t * 3;
                     let ip: u32* = this.idx.data;
                     let i0: u32 = ip[o]; let i1: u32 = ip[o + 1]; let i2: u32 = ip[o + 2];
+                    this.swMode = d.blend;
                     this.swTri(d.tex, i0, i1, i2, cx0, cy0, cx1, cy1);
                     t = t + 1;
                 }
             }
             ci = ci + 1;
         }
+        this.captureSoftware();
         this.reset();
     }
 
@@ -84,6 +86,19 @@
                     let rv: int = (sr * sa + (d0 as float) * isa + 0.5) as int;
                     let gv: int = (sg * sa + (d1 as float) * isa + 0.5) as int;
                     let bv: int = (sb * sa + (d2 as float) * isa + 0.5) as int;
+                    if (this.swMode == BLEND_ADD) {
+                        rv = (sr * sa + (d0 as float) + 0.5) as int;
+                        gv = (sg * sa + (d1 as float) + 0.5) as int;
+                        bv = (sb * sa + (d2 as float) + 0.5) as int;
+                    } else if (this.swMode == BLEND_MULTIPLY) {
+                        rv = (sr * (d0 as float) / 255.0 + (d0 as float) * isa + 0.5) as int;
+                        gv = (sg * (d1 as float) / 255.0 + (d1 as float) * isa + 0.5) as int;
+                        bv = (sb * (d2 as float) / 255.0 + (d2 as float) * isa + 0.5) as int;
+                    } else if (this.swMode == BLEND_SCREEN) {
+                        rv = (sr + (d0 as float) * (1.0 - sr / 255.0) + 0.5) as int;
+                        gv = (sg + (d1 as float) * (1.0 - sg / 255.0) + 0.5) as int;
+                        bv = (sb + (d2 as float) * (1.0 - sb / 255.0) + 0.5) as int;
+                    }
                     let av: int = ((sa + (d3 as float) / 255.0 * isa) * 255.0 + 0.5) as int;
                     if (rv > 255) rv = 255; if (rv < 0) rv = 0;
                     if (gv > 255) gv = 255; if (gv < 0) gv = 0;

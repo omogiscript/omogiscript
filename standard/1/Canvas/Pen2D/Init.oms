@@ -103,6 +103,13 @@
         formats[0] = VK.VK_FORMAT_R32G32_SFLOAT; formats[1] = VK.VK_FORMAT_R32G32_SFLOAT; formats[2] = VK.VK_FORMAT_R32G32B32A32_SFLOAT;
         offsets[0] = 0; offsets[1] = 8; offsets[2] = 16;
         let ok: bool = target.createPipeline(&this.vkPipe, vs, fs, 32, 3, formats, offsets, true, 20);
+        if (ok) {                                            // one more pipeline per blend mode
+            for (let m: int = 1; m <= 3; m++) {
+                target.blendMode = m;
+                target.createPipeline(&this.vkBlend[m - 1], vs, fs, 32, 3, formats, offsets, true, 20);
+            }
+            target.blendMode = 0;
+        }
         CMem.free(formats as void*); CMem.free(offsets as void*);
         target.destroyShader(vs); target.destroyShader(fs);
         if (!ok) return false;

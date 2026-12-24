@@ -46,7 +46,14 @@ std::string findUpwards(std::filesystem::path start, const std::string& rel) {
 } // namespace
 
 DynamicLibraryResolver::DynamicLibraryResolver(const std::string& libPath) 
-    : libPath_(normalizePath(libPath)) {
+    : libPath_(normalizePath(libPath)) {}
+
+// Loading waits until a function is first resolved. Resolvers are registered for every
+// bundled library at startup, and a program must not fail over one it never uses.
+void DynamicLibraryResolver::load() {
+    if (loadAttempted_) return;
+    loadAttempted_ = true;
+
     // Linkage-only extern ("C", "C++"): there is no library to load.
     // Calling getPermanentLibrary("") is what produced the '' error on Windows.
     if (libPath_.empty()) return;
@@ -93,6 +100,8 @@ DynamicLibraryResolver::DynamicLibraryResolver(const std::string& libPath)
 
 llvm::Function* DynamicLibraryResolver::resolve(IRGenerator& generator, const std::string& name, 
                                               llvm::FunctionType* funcType, LinkDependencies& deps) {
+    load();
+
     // Always emit the declaration so the module stays valid and the JIT pre-flight
     // check (LLVMJITBackend) can refuse to run it, instead of a null call at runtime.
     llvm::Function* func = llvm::Function::Create(

@@ -25,5 +25,7 @@ ldd "$ENGINE" | awk '$2 == "=>" && $3 !~ /^\/(usr\/)?lib/ { print $1, $3 }' | wh
 done
 compgen -G "$OUT/lib/libLLVM*" >/dev/null || { echo "libLLVM was not collected"; exit 1; }
 
+printf '{ "tag": "%s" }\n' "$VERSION" > "$OUT/version.json"
+g++ -std=c++17 -O2 -static-libstdc++ -static-libgcc -o "$OUT/oms-update" "$ROOT/tools/update/oms_update.cpp"
 tar -czf "$ROOT/dist/$NAME.tar.gz" -C "$(dirname "$OUT")" "$NAME"
 ls -lh "$ROOT/dist/$NAME.tar.gz"

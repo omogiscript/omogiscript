@@ -93,6 +93,9 @@ jobs:
             mingw-w64-ucrt-x86_64-make
             mingw-w64-ucrt-x86_64-shaderc
             mingw-w64-ucrt-x86_64-libquadmath
+            mingw-w64-ucrt-x86_64-openssl
+            mingw-w64-ucrt-x86_64-zlib
+            mingw-w64-ucrt-x86_64-ffmpeg
 
       - name: Build
         shell: pwsh
@@ -126,6 +129,62 @@ jobs:
                   }
               }
           }
+
+      # lunasvg is recorded as a submodule without a .gitmodules entry, so fetch it here
+      - uses: actions/checkout@v4
+        with:
+          repository: sammycage/lunasvg
+          ref: 470e78e2953dcf0d4b46322d64eed6ca84156fec
+          path: dependencies/lunasvg/src/lunasvg
+
+      - name: Build and bundle standard library DLLs
+        shell: msys2 {0}
+        run: |
+          set -e
+          out="$PWD/bin/Release-windows-x86_64/dependencies"
+          mkdir -p "$out"/{openssl/bin,openssl/openssl-3.5.0/x64/bin,llvm/bin,stb/bin,webp/bin,lunasvg/bin}
+          for dir in openssl/bin openssl/openssl-3.5.0/x64/bin; do
+            cp /ucrt64/bin/libssl-3-x64.dll /ucrt64/bin/libcrypto-3-x64.dll "$out/$dir/"
+          done
+          cp /ucrt64/bin/zlib1.dll "$out/llvm/bin/"
+          gcc -O2 -shared -static -Wl,--export-all-symbols -Idependencies/stb/include \
+            -o "$out/stb/bin/stb.dll" dependencies/stb/src/stb_impl.c
+          (cd dependencies/webp && bash build_webp.sh && cp bin/webp.dll "$out/webp/bin/")
+          (cd dependencies/lunasvg && bash build.sh && cp bin/lunasvg.dll "$out/lunasvg/bin/")
+
+      # MSYS2's FFmpeg is a GPL build: ship its license texts and say where the source is
+      - name: Bundle FFmpeg, version stamp and updater
+        shell: msys2 {0}
+        run: |
+          set -e
+          root="$PWD/bin/Release-windows-x86_64"
+          ff="$root/dependencies/ffmpeg/bin"
+          mkdir -p "$ff" "$root/licenses"
+          for n in avcodec-62 avformat-62 avutil-60 swresample-6 swscale-9; do cp "/ucrt64/bin/$n.dll" "$ff/"; done
+          # everything those import from MSYS2, repeated until nothing new turns up
+          added=1
+          while [ "$added" = 1 ]; do
+            added=0
+            for dep in $(objdump -p "$ff"/*.dll | awk '/DLL Name:/ {print $3}' | tr -d '\r' | sort -u); do
+              if [ -f "/ucrt64/bin/$dep" ] && [ ! -f "$ff/$dep" ]; then cp "/ucrt64/bin/$dep" "$ff/"; added=1; fi
+            done
+          done
+          for dll in "$ff"/*.dll; do
+            pacman -Qqo "/ucrt64/bin/$(basename "$dll")"
+          done | sort -u > pkgs.txt
+          {
+            echo "This build includes FFmpeg and libraries from MSYS2, some under the GPL."
+            echo "Source packages: https://repo.msys2.org/mingw/sources/"
+            pacman -Q $(cat pkgs.txt)
+          } > "$root/licenses/SOURCES.txt"
+          for pkg in $(cat pkgs.txt); do
+            pacman -Qlq "$pkg" | grep '/share/licenses/.*[^/]$' | while read -r f; do
+              mkdir -p "$root/licenses/$pkg"; cp "$f" "$root/licenses/$pkg/"
+            done || true
+          done
+          cp THIRD_PARTY.md LICENSE "$root/licenses/"
+          echo '{ "tag": "${{ needs.check.outputs.tag }}" }' > "$root/version.json"
+          g++ -std=c++17 -O2 -static -o "$root/oms-update.exe" tools/update/oms_update.cpp
 
       - name: Package and test
         shell: pwsh
@@ -164,6 +223,12 @@ jobs:
           if ($missing) { throw "Missing DLLs: $($missing -join '; ')" }
           # Only Windows itself on PATH, so a missing DLL shows up here
           $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot"
+          # Each bundled library must load with that PATH
+          foreach ($dll in "openssl\bin\libcrypto-3-x64.dll", "openssl\bin\libssl-3-x64.dll", "llvm\bin\zlib1.dll",
+                           "stb\bin\stb.dll", "webp\bin\webp.dll", "lunasvg\bin\lunasvg.dll",
+                           "ffmpeg\bin\avcodec-62.dll", "ffmpeg\bin\avformat-62.dll", "ffmpeg\bin\swscale-9.dll") {
+              [System.Runtime.InteropServices.NativeLibrary]::Load("$PWD\dependencies\$dll") | Out-Null
+          }
           $result = .\oms.exe hello.oms | Out-String
           if ($result -notmatch "Hello, OmogiScript") { throw "hello world failed: $result (exit $LASTEXITCODE)" }
 

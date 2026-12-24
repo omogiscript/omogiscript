@@ -101,7 +101,8 @@ local function sync_llvm()
     -- robocopy skips files that are already identical, so this is cheap.
     robo(src .. "\\bin", dest .. "\\bin",
         "libzstd.dll zlib1.dll libxml2-*.dll libffi-*.dll libstdc++-6.dll" ..
-        " libgcc_s_seh-1.dll libwinpthread-1.dll libiconv-2.dll liblzma-5.dll")
+        " libgcc_s_seh-1.dll libwinpthread-1.dll libiconv-2.dll liblzma-5.dll" ..
+        " libquadmath-0.dll libz-1.dll")
 
     if not os.isfile(dest .. "\\lib\\" .. dllA) or not os.isfile(dest .. "\\bin\\" .. dll) then
         print("WARNING: " .. dllA .. " / " .. dll .. " not found in MSYS2. " ..

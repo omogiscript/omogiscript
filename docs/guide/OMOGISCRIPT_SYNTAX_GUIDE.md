@@ -64,7 +64,7 @@ Compiler in beta; the gaps in §16 are open. The author's programs run on Window
 
 ## 2. Running the engine
 
-Engine: `.\bin\Release-windows-x86_64\Osengine.exe` (below: `oms`; the Windows installer puts an `oms.cmd` wrapper on PATH, and the old command name `os` is kept as an alias for now [author, 2026-12-19: command renamed from `os` to `oms`]). Run from the project root. A path given on the command line is relative to the launch folder (a leading `/` means the drive root); how `import` and `include` paths inside source resolve is in §3.
+Engine: `.\bin\Release-windows-x86_64\oms.exe` (below: `oms`; the Windows installer puts an `oms.cmd` wrapper on PATH, and the old command name `os` is kept as an alias for now [author, 2026-12-19: command renamed from `os` to `oms`]). Run from the project root. A path given on the command line is relative to the launch folder (a leading `/` means the drive root); how `import` and `include` paths inside source resolve is in §3.
 ```
 oms file.oms                      // run (JIT is the default)       oms - < file.oms   // source from stdin
 oms file.oms --watch              // restart on change (also imports); use for servers. --watch-interval <ms>, --watch-no-clear
@@ -524,7 +524,7 @@ omsgrep -rc -i "todo" src                              // count per file, ignori
 
 **Dumping APIs to a text file** (PowerShell; `$mods` takes subpaths such as `'Canvas/Types'`):
 ```
-$os = ".\bin\Release-windows-x86_64\Osengine.exe"
+$os = ".\bin\Release-windows-x86_64\oms.exe"
 $mods = 'IO','Time'
 $mods | ForEach-Object {
   "===== $_ ====="

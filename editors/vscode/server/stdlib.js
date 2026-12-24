@@ -1,6 +1,6 @@
 // server/stdlib.js
 // Pure logic (no vscode imports). Parses the markdown printed by
-//   Osengine.exe --doc-list standard/1/std.oms
+//   oms.exe --doc-list standard/1/std.oms
 // Layout (from DocGen.cpp, listLibraryDocs):
 //   ## std/Audio
 //   <optional one-line module summary>

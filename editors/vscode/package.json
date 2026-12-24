@@ -70,7 +70,7 @@
         "omogiscript.enginePath": {
           "type": "string",
           "default": "",
-          "description": "Full path to Osengine.exe. Leave empty to auto-detect bin/Release-*/Osengine.exe above the workspace folder, then PATH."
+          "description": "Full path to oms.exe. Leave empty to auto-detect bin/Release-*/oms.exe above the workspace folder, then PATH."
         },
         "omogiscript.engineRoot": {
           "type": "string",
@@ -150,7 +150,7 @@
         "omogiscript.debugEnginePath": {
           "type": "string",
           "default": "",
-          "description": "Debug build of Osengine.exe used by 'Run with --debug' (only the Debug build writes debug logs). Empty = the Debug-* sibling of enginePath, then bin/Debug-*/ above the workspace."
+          "description": "Debug build of oms.exe used by 'Run with --debug' (only the Debug build writes debug logs). Empty = the Debug-* sibling of enginePath, then bin/Debug-*/ above the workspace."
         },
         "omogiscript.debugLogDir": {
           "type": "string",
@@ -382,7 +382,7 @@
       },
       {
         "command": "omogiscript.selectEngine",
-        "title": "OmogiScript: Select Osengine.exe"
+        "title": "OmogiScript: Select oms.exe"
       },
       {
         "command": "omogiscript.debugAot",
@@ -814,7 +814,7 @@
           {
             "id": "engine",
             "title": "Point the extension at the engine",
-            "description": "OmogiScript runs through the Osengine compiler. If it is not found automatically, choose it here.\n[Select engine](command:omogiscript.selectEngine)",
+            "description": "OmogiScript runs through the oms compiler. If it is not found automatically, choose it here.\n[Select engine](command:omogiscript.selectEngine)",
             "media": { "markdown": "media/walkthrough/1-engine.md" },
             "completionEvents": [ "onCommand:omogiscript.selectEngine", "onSettingChanged:omogiscript.enginePath" ]
           },
@@ -842,7 +842,7 @@
           {
             "id": "packages",
             "title": "Add a package",
-            "description": "The Packages view reads omogi.json and runs Osengine pkg for you.\n[Add a dependency](command:omogiscript.pkg.add)",
+            "description": "The Packages view reads omogi.json and runs oms pkg for you.\n[Add a dependency](command:omogiscript.pkg.add)",
             "media": { "markdown": "media/walkthrough/5-packages.md" },
             "completionEvents": [ "onCommand:omogiscript.pkg.add" ]
           },

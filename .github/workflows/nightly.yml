@@ -1,4 +1,4 @@
-name: Nightly (Linux x86_64)
+name: Nightly
 
 on:
   schedule:
@@ -12,24 +12,29 @@ concurrency:
   group: nightly
 
 jobs:
-  build:
+  check:
     runs-on: ubuntu-24.04
+    outputs:
+      tag: ${{ steps.check.outputs.tag }}
+      skip: ${{ steps.check.outputs.skip }}
     steps:
-      - uses: actions/checkout@v4
-
-      - name: Skip if this commit is already released
-        id: check
+      - id: check
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           short=${GITHUB_SHA::7}
-          tag="nightly-$(date -u +%F)-$short"
-          echo "tag=$tag" >> "$GITHUB_OUTPUT"
-          tags=$(gh release list --limit 100 --json tagName --jq '.[].tagName')
+          echo "tag=nightly-$(date -u +%F)-$short" >> "$GITHUB_OUTPUT"
+          tags=$(gh release list --repo "$GITHUB_REPOSITORY" --limit 100 --json tagName --jq '.[].tagName')
           if grep -q -- "-$short\$" <<< "$tags"; then echo "skip=true" >> "$GITHUB_OUTPUT"; fi
 
+  linux:
+    needs: check
+    if: needs.check.outputs.skip != 'true'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
       - name: Install packages
-        if: steps.check.outputs.skip != 'true'
         run: |
           sudo apt-get update
           sudo apt-get install -y build-essential git curl unzip zstd \
@@ -37,19 +42,16 @@ jobs:
             libglfw3-dev libgl-dev libvulkan1 libshaderc1 libwebp-dev
 
       - uses: actions/cache@v4
-        if: steps.check.outputs.skip != 'true'
         with:
           path: ~/.cache/omogiscript
           key: llvm-${{ runner.os }}-${{ hashFiles('tools/linux/build.sh') }}
 
       - name: Build and package
-        if: steps.check.outputs.skip != 'true'
         run: |
           bash tools/linux/build.sh
-          bash tools/linux/package.sh "${{ steps.check.outputs.tag }}"
+          bash tools/linux/package.sh "${{ needs.check.outputs.tag }}"
 
       - name: Test the tarball (JIT and native)
-        if: steps.check.outputs.skip != 'true'
         run: |
           mkdir /tmp/t && tar -xzf dist/*.tar.gz -C /tmp/t
           cd /tmp/t/omogiscript-*
@@ -61,18 +63,93 @@ jobs:
               return 0;
           }
           OMS
-          ./os hello.oms | grep "Hello, OmogiScript"
-          ./os --make -o hello hello.oms
+          ./oms hello.oms | grep "Hello, OmogiScript"
+          ./oms --make -o hello hello.oms
           ./hello | grep "Hello, OmogiScript"
 
-      - name: Publish pre-release
-        if: steps.check.outputs.skip != 'true'
-        env:
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux
+          path: dist/*.tar.gz
+          if-no-files-found: error
+
+  windows:
+    needs: check
+    if: needs.check.outputs.skip != 'true'
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: msys2/setup-msys2@v2
+        id: msys2
+        with:
+          msystem: UCRT64
+          update: true
+          install: >-
+            mingw-w64-ucrt-x86_64-gcc
+            mingw-w64-ucrt-x86_64-llvm
+            mingw-w64-ucrt-x86_64-clang
+            mingw-w64-ucrt-x86_64-premake
+            mingw-w64-ucrt-x86_64-make
+            mingw-w64-ucrt-x86_64-shaderc
+
+      - name: Build
+        shell: pwsh
+        run: |
+          $ucrt = "${{ steps.msys2.outputs.msys2-location }}\ucrt64"
+          $env:MSYS2_ROOT = $ucrt
+          $env:PATH = "$ucrt\bin;$env:PATH"
+          if (-not (Test-Path "$ucrt\bin\libLLVM-23.dll")) { throw "MSYS2 no longer ships LLVM 23: update llvm_version in premake5.lua" }
+          New-Item -ItemType Directory -Force dependencies\llvm\include, dependencies\vk | Out-Null
+          Copy-Item "$ucrt\include\clang-c" dependencies\llvm\include\ -Recurse -Force
+          Copy-Item "$ucrt\bin\libshaderc_shared.dll" dependencies\vk\shaderc_shared.dll
+          premake5 gmake2
+          if ($LASTEXITCODE) { throw "premake failed" }
+          mingw32-make config=release -j4 Osengine
+          if ($LASTEXITCODE) { throw "build failed" }
+          $out = "bin\Release-windows-x86_64"
+          Copy-Item "$ucrt\bin\libclang*.dll", "$ucrt\bin\libshaderc_shared.dll" $out -Force
+
+      - name: Package and test
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory dist | Out-Null
+          Compress-Archive bin\Release-windows-x86_64\* "dist\omogiscript-${{ needs.check.outputs.tag }}-windows-x64.zip"
+          Expand-Archive "dist\omogiscript-${{ needs.check.outputs.tag }}-windows-x64.zip" $env:RUNNER_TEMP\t
+          Set-Location $env:RUNNER_TEMP\t
+          Set-Content hello.oms @'
+          module Console = import "standard/1/Console.oms";
+
+          function main() => int {
+              Console.println("Hello, OmogiScript");
+              return 0;
+          }
+          '@
+          # Only Windows itself on PATH, so a missing DLL shows up here
+          $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot"
+          $result = .\oms.exe hello.oms | Out-String
+          if ($result -notmatch "Hello, OmogiScript") { throw "hello world failed: $result (exit $LASTEXITCODE)" }
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: dist/*.zip
+          if-no-files-found: error
+
+  publish:
+    needs: [check, linux, windows]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - env:
           GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.check.outputs.tag }}
         run: |
           cd dist
-          sha256sum *.tar.gz > SHA256SUMS.txt
-          gh release create "${{ steps.check.outputs.tag }}" *.tar.gz SHA256SUMS.txt \
-            --target "$GITHUB_SHA" --prerelease \
-            --title "${{ steps.check.outputs.tag }}" \
-            --notes "Automated Linux x86_64 build. The standard library may break between nightlies. See docs/guide/BUILD_LINUX.md for the packages needed to run it."
+          sha256sum omogiscript-* > SHA256SUMS.txt
+          gh release create "$TAG" * --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --title "$TAG" \
+            --notes "Automated build. The standard library may break between nightlies. Native builds (--make) need a C toolchain."

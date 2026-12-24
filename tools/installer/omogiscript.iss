@@ -44,7 +44,7 @@ WizardStyle=modern
 Name: "english"; MessagesFile: "compiler:Default.isl"
 
 [Tasks]
-Name: "addtopath"; Description: "Add OmogiScript to PATH (so the `os` command works in any terminal)"; GroupDescription: "Command line:"
+Name: "addtopath"; Description: "Add OmogiScript to PATH (so the `oms` command works in any terminal)"; GroupDescription: "Command line:"
 
 [Files]
 ; Everything the build produced, except debug files and engine-downloaded toolchains (those are
@@ -52,8 +52,6 @@ Name: "addtopath"; Description: "Add OmogiScript to PATH (so the `os` command wo
 Source: "{#BuildDir}\*"; DestDir: "{app}"; \
   Excludes: "*.pdb,*.ilk,*.exp,dependencies\toolchain\*"; \
   Flags: recursesubdirs createallsubdirs ignoreversion
-; `os` command: a tiny shim that starts Osengine.exe from the same folder.
-Source: "os.cmd"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
 Name: "{group}\OmogiScript documentation"; Filename: "{app}\docs"
@@ -120,5 +118,5 @@ procedure CurStepChanged(CurStep: TSetupStep);
 begin
   if (CurStep = ssPostInstall) and WizardIsTaskSelected('addtopath') then
     MsgBox('OmogiScript was added to PATH. Open a NEW terminal window, then run:' + #13#10 +
-           '    os --version', mbInformation, MB_OK);
+           '    oms --version', mbInformation, MB_OK);
 end;

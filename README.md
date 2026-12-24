@@ -46,7 +46,7 @@ oms hello.oms
 
 **Windows (x64).** Build the installer with `tools/installer/build-installer.ps1` (needs Inno Setup 6). Its "Add OmogiScript to PATH" option makes the `oms` command available in any terminal. A prebuilt download is planned with the v0.0.1 release.
 
-To build the engine from source instead, follow [`docs/compiler/buildinstructions.md`](docs/compiler/buildinstructions.md). LLVM is not in the repository (`dependencies/llvm` is git-ignored), so you have to supply it. The engine is built as `Osengine.exe`; the docs call it `oms`. Put `tools/installer/oms.cmd` next to it and add that folder to your PATH.
+To build the engine from source instead, follow [`docs/compiler/buildinstructions.md`](docs/compiler/buildinstructions.md). LLVM is not in the repository (`dependencies/llvm` is git-ignored), so you have to supply it. The engine is built as `oms.exe`. Add that folder to your PATH.
 
 Check it works with `oms --version`.
 
@@ -144,7 +144,7 @@ Runnable examples are in [`examples/`](examples/): programs (browser, omsgrep, e
 
 ## What is written in OmogiScript, and what is not
 
-- **The compiler and engine** (`Osengine`, command `oms`) are C++ on LLVM.
+- **The compiler and engine** (`oms`, command `oms`) are C++ on LLVM.
 - **The standard library is OmogiScript.** Modules such as `Console`, `String`, `List`, `Map`, `Json`, `Http`, `HttpServer`, `Thread`, `Canvas`, `Ui`, `Gui` and `Fs` are `.oms` source files under `standard/1/`.
 - **Native libraries are used, not rewritten.** Where the library needs sqlite, libcurl, Vulkan, OpenGL, GLFW, OpenAL, OpenSSL, ffmpeg or similar, the wrapper is a header import (`extern "lib.h", "lib.dll" { }`) in a small `.oms` file under `standard/1/c/`. There are no hand-written C binding layers.
 - **The only C shims** are a few native helpers built per target (stb, miniaudio, glfw), listed in `deps.json`.

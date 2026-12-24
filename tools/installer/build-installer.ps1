@@ -14,7 +14,7 @@ param(
 $ErrorActionPreference = "Stop"
 
 # 1. The build must exist and be a clean release build.
-$exe = Join-Path $BuildDir "Osengine.exe"
+$exe = Join-Path $BuildDir "oms.exe"
 if (-not (Test-Path $exe)) { throw "Not found: $exe  (run: make config=release -j7)" }
 foreach ($f in "LICENSE", "THIRD_PARTY.md", "README.md") {
     if (-not (Test-Path $f)) { throw "Missing $f in the repo root" }
@@ -25,7 +25,7 @@ if (Test-Path (Join-Path $BuildDir "dependencies\toolchain")) {
 
 # 2. Quick sanity check of the engine we are about to ship.
 & $exe --version
-if ($LASTEXITCODE -ne 0) { throw "Osengine.exe --version failed" }
+if ($LASTEXITCODE -ne 0) { throw "oms.exe --version failed" }
 
 # 3. Find the Inno Setup compiler.
 $iscc = (Get-Command ISCC.exe -ErrorAction SilentlyContinue).Source

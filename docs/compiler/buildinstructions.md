@@ -1,6 +1,6 @@
 # Build Instructions
 
-How to build the OmogiScript compiler (`Osengine`) from source, and a reference for its command-line options.
+How to build the OmogiScript compiler (`oms`) from source, and a reference for its command-line options.
 
 > ⚠️ Early development. Build steps and flags may change.
 
@@ -43,7 +43,7 @@ Use `make -j4 config=release` to build in parallel.
 ### Output
 
 ```
-bin/{config}-{system}-{arch}/Osengine.exe
+bin/{config}-{system}-{arch}/oms.exe
 ```
 
 Examples: `bin/Debug-windows-x86_64/`, `bin/Release-windows-x86_64/`. The premake script copies the required LLVM DLLs into this folder.
@@ -51,23 +51,23 @@ Examples: `bin/Debug-windows-x86_64/`, `bin/Release-windows-x86_64/`. The premak
 ## Running
 
 ```bash
-Osengine.exe [options] file.oms
+oms.exe [options] file.oms
 ```
 
 ```bash
 # JIT
-Osengine.exe examples/types.oms --execute
+oms.exe examples/types.oms --execute
 
 # JIT with debug logs
-Osengine.exe examples/types.oms --execute --debug
+oms.exe examples/types.oms --execute --debug
 
 # AOT: standalone executable
-Osengine.exe examples/types.oms --make -o types.exe
+oms.exe examples/types.oms --make -o types.exe
 ```
 
 ## Command-line reference
 
-Flags are listed as documented in [Compiler](Compiler.md). Run `Osengine.exe --help` for the authoritative list in your build.
+Flags are listed as documented in [Compiler](Compiler.md). Run `oms.exe --help` for the authoritative list in your build.
 
 ### Execution and output
 
@@ -173,7 +173,7 @@ For `--make`, the compiler generates linker arguments from the library paths in 
 | `LLVM headers not found in dependencies/llvm/include` | Populate `dependencies/llvm/`. |
 | `Access denied` running `premake5.exe` | Check antivirus, or run from an elevated prompt. |
 | `'make' is not recognized` | Use the bundled `make.exe` or install MinGW-w64. |
-| Missing LLVM DLLs at runtime | Re-run the build or copy the DLLs beside `Osengine.exe`. |
+| Missing LLVM DLLs at runtime | Re-run the build or copy the DLLs beside `oms.exe`. |
 | `Linking failed. Available linkers: ...` | Install `clang++` or `g++` (or MSVC) and check the last error shown. |
 
 ## Development workflow
@@ -181,7 +181,7 @@ For `--make`, the compiler generates linker arguments from the library paths in 
 ```bash
 ./tools/scripts/premake/premake5.exe gmake2     # when project structure changed
 make config=debug
-./bin/Debug-windows-x86_64/Osengine.exe examples/types.oms --execute --debug
+./bin/Debug-windows-x86_64/oms.exe examples/types.oms --execute --debug
 make config=release                        # when ready
 ```
 

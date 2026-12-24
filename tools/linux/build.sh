@@ -37,4 +37,4 @@ make -C "$ROOT" -f tools/linux/engine.mk -j"$JOBS" LLVM_ROOT="$LLVM_ROOT"
 # The engine finds standard/ and dependencies/ next to its own executable.
 ln -sfn "$ROOT/standard" "$ROOT/bin/linux/standard"
 ln -sfn "$ROOT/dependencies" "$ROOT/bin/linux/dependencies"
-echo "built $ROOT/bin/linux/os"
+echo "built $ROOT/bin/linux/oms"

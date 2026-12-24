@@ -15,7 +15,7 @@ function workspaceFolderFor(doc) {
   return f ? f.uri.fsPath : path.dirname(doc.uri.fsPath);
 }
 
-// -> { exe, root, found, source, notes }. exe is the bare name 'Osengine' when nothing was found (a spawn then tries PATH).
+// -> { exe, root, found, source, notes }. exe is the bare name 'oms' when nothing was found (a spawn then tries PATH).
 function resolveEngine(wsRoot) {
   return engineLib.resolveEngine({ setting: cfg().get('enginePath', ''), workspaceRoot: wsRoot });
 }
@@ -39,8 +39,8 @@ async function selectEngine() {
 }
 
 async function engineNotFound(res) {
-  const pick = 'Select Osengine.exe...';
-  const choice = await vscode.window.showWarningMessage('Osengine was not found. ' + engineLib.searchedMessage(res), pick);
+  const pick = 'Select oms.exe...';
+  const choice = await vscode.window.showWarningMessage('oms was not found. ' + engineLib.searchedMessage(res), pick);
   return choice === pick ? selectEngine() : false;
 }
 
@@ -106,7 +106,7 @@ function entryFor(file, text, wsRoot) {
 
 
 // The Debug build is the only one that writes --debug logs. Looks at: omogiscript.debugEnginePath, the Debug-* sibling of
-// the configured release engine, then bin/Debug-*/Osengine.exe above the workspace.
+// the configured release engine, then bin/Debug-*/oms.exe above the workspace.
 function resolveDebugEngine(wsRoot) {
   return engineLib.findDebugEngine({
     setting: cfg().get('debugEnginePath', ''),
@@ -127,10 +127,10 @@ function updateDebugContext() {
 }
 
 async function askForDebugEngine(wsRoot) {
-  const pick = 'Select Debug Osengine.exe...';
+  const pick = 'Select Debug oms.exe...';
   const rel = 'Run with the release engine (no debug logs)';
   const choice = await vscode.window.showWarningMessage(
-    'No Debug build of the engine was found (bin/Debug-*/Osengine.exe). --debug logs are only produced by the Debug build.',
+    'No Debug build of the engine was found (bin/Debug-*/oms.exe). --debug logs are only produced by the Debug build.',
     pick, rel);
   if (choice === pick) {
     const r = await vscode.window.showOpenDialog({ canSelectMany: false, openLabel: 'Use this engine', filters: { Engine: ['exe', '*'] } });
@@ -214,7 +214,7 @@ function uefiTools() {
 }
 
 // ---------------------------------------------------------------- targets / cross compilation
-// Engine facts (Osengine --help / --list-targets): `--target <os>` picks the OS, `--target-arch <arch>` the architecture,
+// Engine facts (oms --help / --list-targets): `--target <os>` picks the OS, `--target-arch <arch>` the architecture,
 // `--target uefi` is its own freestanding build. Only UEFI can be run (--run boots QEMU); everything else is build-only.
 const TARGET_OS = [
   { os: 'linux',   label: 'Linux',    detail: 'executable; build only' },
@@ -538,8 +538,8 @@ function activate(context) {
     const st = await engineStatus(workspaceFolderFor(e.document));
     if (mine !== seq) return;
     if (!st.res.found) {
-      item.text = '$(warning) Osengine: not found';
-      item.tooltip = engineLib.searchedMessage(st.res) + '\nClick to select Osengine.exe.';
+      item.text = '$(warning) oms: not found';
+      item.tooltip = engineLib.searchedMessage(st.res) + '\nClick to select oms.exe.';
       item.command = 'omogiscript.selectEngine';
     } else {
       item.text = '$(play) ' + st.text;

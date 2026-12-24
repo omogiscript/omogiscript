@@ -40,7 +40,7 @@ function customStart() => void {
 
 Compile and run with:
 ```bash
-./path/to/Osengine.exe program.oms --entry=customStart
+./path/to/oms.exe program.oms --entry=customStart
 ```
 
 ## Running OS Programs
@@ -49,13 +49,13 @@ OS programs can be executed in two primary ways, leveraging its LLVM-based compi
 
 1. **JIT Execution**: Run programs directly using the JIT compiler for immediate execution, ideal for development and testing. For example:
    ```bash
-   ./path/to/Osengine.exe examples/graphics/opengl/shaders/starlikeglad.oms
+   ./path/to/oms.exe examples/graphics/opengl/shaders/starlikeglad.oms
    ```
    This command executes the `starlikeglad.oms` script using the JIT compiler, targeting the native architecture with `-O3` optimization.
 
 2. **AOT Compilation**: Generate standalone executables for distribution using the `--make` flag. For example:
    ```bash
-   ./path/to/Osengine.exe examples/graphics/opengl/shaders/starlikeglad.oms --make -o myappname.exe
+   ./path/to/oms.exe examples/graphics/opengl/shaders/starlikeglad.oms --make -o myappname.exe
    ```
    This command compiles `starlikeglad.oms` into a standalone executable named `myappname.exe`, optimized for portability like C++ binaries.
 
@@ -114,12 +114,12 @@ function main() => i32 {
 
 Run with:
 ```bash
-./path/to/Osengine.exe sdl_example.oms
+./path/to/oms.exe sdl_example.oms
 ```
 
 Or compile to an executable:
 ```bash
-./path/to/Osengine.exe sdl_example.oms --make -o sdl_example.exe
+./path/to/oms.exe sdl_example.oms --make -o sdl_example.exe
 ```
 
 This example shows how OS can link to SDL2's dynamic (`.dll`) and static (`.a`) libraries, initialize a window, and handle events, demonstrating its ability to integrate with widely used C libraries.

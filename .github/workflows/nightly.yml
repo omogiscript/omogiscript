@@ -108,7 +108,7 @@ jobs:
           $cfg = [regex]::Match((Get-Content Makefile -Raw), '(?im)^\s*(?:else\s+)?ifeq \(\$\(config\),(release[^)]*)\)').Groups[1].Value
           if (-not $cfg) { Get-Content Makefile; throw "no release configuration in Makefile" }
           Write-Host "Using config=$cfg"
-          mingw32-make "config=$cfg" -j4 oms
+          mingw32-make "SHELL=cmd.exe" "config=$cfg" -j4 oms
           if ($LASTEXITCODE) { throw "build failed" }
           $out = "bin\Release-windows-x86_64"
           Copy-Item "$ucrt\bin\libclang*.dll", "$ucrt\bin\libshaderc_shared.dll" $out -Force

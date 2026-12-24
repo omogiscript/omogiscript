@@ -141,6 +141,26 @@ jobs:
               return 0;
           }
           '@
+          # Name every DLL that oms.exe needs (directly or indirectly) and a clean machine would not have
+          $objdump = "${{ steps.msys2.outputs.msys2-location }}\ucrt64\bin\objdump.exe"
+          $queue = [System.Collections.Generic.Queue[string]]::new()
+          $seen = @{}
+          $missing = @()
+          $queue.Enqueue((Resolve-Path .\oms.exe).Path)
+          while ($queue.Count) {
+              $file = $queue.Dequeue()
+              foreach ($m in (& $objdump -p $file | Select-String 'DLL Name:\s*(\S+)')) {
+                  $name = $m.Matches[0].Groups[1].Value
+                  if ($name -like 'api-ms-*' -or $name -like 'ext-ms-*' -or $seen[$name]) { continue }
+                  $seen[$name] = $true
+                  if (Test-Path ".\$name") { $queue.Enqueue((Resolve-Path ".\$name").Path) }
+                  elseif (-not (Test-Path "$env:SystemRoot\System32\$name")) {
+                      $missing += "$name (needed by $(Split-Path $file -Leaf))"
+                  }
+              }
+          }
+          Write-Host "oms.exe depends on: $($seen.Keys -join ', ')"
+          if ($missing) { throw "Missing DLLs: $($missing -join '; ')" }
           # Only Windows itself on PATH, so a missing DLL shows up here
           $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot"
           $result = .\oms.exe hello.oms | Out-String

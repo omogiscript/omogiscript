@@ -322,8 +322,8 @@ void IRGenerator::setupExternalResolvers() {
     
     // OpenSSL libraries - choose based on compilation mode
     if (configs.mode == CompileMode::JIT) {
-        addExternalResolver("ssl", std::make_unique<DynamicLibraryResolver>("dependencies/openssl/openssl-3.5.0/x64/bin/libssl-3-x64.dll"));
-        addExternalResolver("crypto", std::make_unique<DynamicLibraryResolver>("dependencies/openssl/openssl-3.5.0/x64/bin/libcrypto-3-x64.dll"));
+        addExternalResolver("ssl", std::make_unique<DynamicLibraryResolver>("dependencies/openssl/bin/libssl-4-x64.dll"));
+        addExternalResolver("crypto", std::make_unique<DynamicLibraryResolver>("dependencies/openssl/bin/libcrypto-4-x64.dll"));
     } else {
         addExternalResolver("ssl", std::make_unique<StaticLibraryResolver>("dependencies/openssl/openssl-3.5.0/x64/lib/libssl.lib"));
         addExternalResolver("crypto", std::make_unique<StaticLibraryResolver>("dependencies/openssl/openssl-3.5.0/x64/lib/libcrypto.lib"));

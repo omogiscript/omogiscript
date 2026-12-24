@@ -1,9 +1,9 @@
-// standard/1/c/tls.oms  (libssl, OpenSSL 3)
-// Tier 0: raw TLS bindings. Needs libcrypto-3-x64.dll next to libssl-3-x64.dll.
+// standard/1/c/tls.oms  (libssl, OpenSSL 4)
+// Tier 0: raw TLS bindings. Needs libcrypto-4-x64.dll next to libssl-4-x64.dll.
 // CHANGE the path if your OpenSSL DLLs live somewhere else (same folder as c/ssl.oms uses).
 // SSL_set_tlsext_host_name and SSL_CTX_set_min_proto_version are C macros over SSL_ctrl / SSL_CTX_ctrl:
 //   SNI:  SSL_ctrl(ssl, 55, 0, hostname)           min version:  SSL_CTX_ctrl(ctx, 123, 0x0303 (TLS 1.2), nullptr)
-extern "dependencies/openssl/bin/libssl-3-x64.dll" {
+extern "dependencies/openssl/bin/libssl-4-x64.dll" {
     fn TLS_client_method() => void*;
     fn TLS_server_method() => void*;
     fn SSL_CTX_new(method: void*) => void*;

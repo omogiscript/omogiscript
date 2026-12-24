@@ -58,6 +58,21 @@ Working on Android: the whole emulator suite, touch, rotation, the on-screen key
 
 **Linux and macOS.** The engine builds on x86_64 Linux with LLVM 23 ([build steps](docs/guide/BUILD_LINUX.md)). The browser, emulators and other programs built so far run on Linux. Not every standard library module is necessarily covered. macOS and iOS are untested.
 
+## Updating
+
+Release builds tell you when a newer version is out.
+
+```
+oms update                     # install the latest on your channel
+oms update --check             # only look
+oms update --channel stable    # switch to official releases
+oms update --channel nightly   # switch to nightly builds
+```
+
+Stable is the recommended channel once an official release is out. Nightly has the newest changes, and the standard library may break between builds.
+
+Set `OMS_NO_UPDATE_CHECK=1` to turn off the update notice. Builds you compile yourself do not check for updates.
+
 ## Quick tour
 
 ```

@@ -29,10 +29,10 @@ inline fs::path installDir() {
 }
 
 // Runs oms-update from the install folder. With wait, returns its exit code.
-inline int updater(const fs::path& dir, const char* arg, bool wait) {
+inline int updater(const fs::path& dir, const std::string& arg, bool wait) {
 #ifdef _WIN32
     const fs::path exe = dir / "oms-update.exe";
-    std::wstring cmd = L"\"" + exe.wstring() + L"\" " + std::wstring(arg, arg + std::string(arg).size());
+    std::wstring cmd = L"\"" + exe.wstring() + L"\" " + std::wstring(arg.begin(), arg.end());
     STARTUPINFOW si{};
     si.cb = sizeof si;
     PROCESS_INFORMATION pi{};
@@ -54,14 +54,15 @@ inline int updater(const fs::path& dir, const char* arg, bool wait) {
 #endif
 }
 
-inline int update(bool checkOnly) {
+// args holds only the words main() has already checked
+inline int update(const std::string& args) {
     const fs::path dir = installDir();
     std::error_code ec;
     if (!fs::exists(dir / "version.json", ec)) {
         std::cerr << "This oms was not installed from a release, so it cannot update itself.\n";
         return 1;
     }
-    return updater(dir, checkOnly ? "--check" : "", true);
+    return updater(dir, args, true);
 }
 
 // Prints what the last background check found, and starts a new one if that is over a day old.

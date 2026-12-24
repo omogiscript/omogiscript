@@ -1,5 +1,7 @@
-// oms-update: brings the folder it sits in up to the newest nightly release.
-//   oms-update            install the newest nightly
+// oms-update: brings the folder it sits in up to the newest release on its channel.
+// The channel is "stable" (v1.2.3 releases) or "nightly", and follows the installed version.
+//   oms-update            install the newest release
+//   oms-update --channel stable|nightly    move to the other channel
 //   oms-update --check    only say whether one is available
 //   oms-update --notice   same, written to .update-notice for oms to show (used by oms)
 // Uses the curl and tar that ship with Windows 10+ and every common Linux.
@@ -85,14 +87,20 @@ static void removeOldFiles(const fs::path& dir) {
         if (it->path().extension() == ".old") { std::error_code skip; fs::remove(it->path(), skip); }
 }
 
-static void update(const fs::path& dir, const fs::path& work, bool check, bool notice) {
+static void update(const fs::path& dir, const fs::path& work, bool check, bool notice, std::string channel) {
     const std::string current = firstMatch(readFile(dir / "version.json"), "\"tag\"\\s*:\\s*\"([^\"]+)\"");
     if (current.empty()) throw std::runtime_error("version.json is missing: this is not a release install");
 
-    run(work, "curl", "-fsSL -o releases.json \"https://api.github.com/repos/" + kRepo + "/releases?per_page=30\"");
+    if (channel.empty()) channel = current.rfind("nightly-", 0) == 0 ? "nightly" : "stable";
+    const bool stable = channel == "stable";
+
+    // /releases/latest is the newest full release; nightlies are prereleases, found in the list
+    const std::string api = "https://api.github.com/repos/" + kRepo + "/releases";
+    run(work, "curl", "-fsSL -o releases.json \"" + api + (stable ? "/latest" : "?per_page=30") + "\"");
+    const std::string pattern = stable ? "(v[0-9]+\\.[0-9]+\\.[0-9]+)" : "(nightly-[0-9a-f-]+)";
     const std::string latest = firstMatch(readFile(work / "releases.json"),
-                                          "\"tag_name\"\\s*:\\s*\"(nightly-[0-9a-f-]+)\"");
-    if (latest.empty()) throw std::runtime_error("no nightly release found");
+                                          "\"tag_name\"\\s*:\\s*\"" + pattern + "\"");
+    if (latest.empty()) throw std::runtime_error("no " + channel + " release found");
 
     const std::string message = latest == current ? "" : "Update available: " + current + " -> " + latest;
     if (notice) { std::ofstream(dir / ".update-notice") << message << "\n"; return; }
@@ -131,10 +139,18 @@ static void update(const fs::path& dir, const fs::path& work, bool check, bool n
 }
 
 int main(int argc, char** argv) {
-    const std::string mode = argc > 1 ? argv[1] : "";
-    if (!mode.empty() && mode != "--check" && mode != "--notice") {
-        std::cerr << "usage: oms-update [--check]\n";
-        return 2;
+    bool check = false, notice = false;
+    std::string channel;
+    for (int i = 1; i < argc; ++i) {
+        const std::string arg = argv[i];
+        const std::string next = i + 1 < argc ? argv[i + 1] : "";
+        if (arg == "--check") check = true;
+        else if (arg == "--notice") notice = true;
+        else if (arg == "--channel" && (next == "stable" || next == "nightly")) channel = argv[++i];
+        else {
+            std::cerr << "usage: oms-update [--check] [--channel stable|nightly]\n";
+            return 2;
+        }
     }
     fs::path work;
     int code = 0;
@@ -148,7 +164,7 @@ int main(int argc, char** argv) {
 #endif
         work = fs::temp_directory_path() / ("oms-update-" + std::to_string(id));
         fs::create_directories(work);
-        update(dir, work, mode == "--check", mode == "--notice");
+        update(dir, work, check, notice, channel);
     } catch (const std::exception& e) {
         std::cerr << "oms-update: " << e.what() << "\n";
         code = 1;

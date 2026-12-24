@@ -44,8 +44,18 @@ int main(int argc, char* argv[]) noexcept {
     }
     args.push_back(nullptr);
 
-    if (args.size() > 2 && std::string(args[1]) == "update")
-        return OmsUpdate::update(args.size() > 3 && std::string(args[2]) == "--check");
+    if (args.size() > 2 && std::string(args[1]) == "update") {
+        std::string rest;
+        for (size_t i = 2; i + 1 < args.size(); ++i) {
+            const std::string a = args[i];
+            if (a != "--check" && a != "--channel" && a != "stable" && a != "nightly") {
+                std::cerr << "usage: oms update [--check] [--channel stable|nightly]\n";
+                return 2;
+            }
+            rest += a + " ";
+        }
+        return OmsUpdate::update(rest);
+    }
     OmsUpdate::notify();
 
     Omogiscript::setToolchainRoot(Omogiscript::findToolchainRoot(argv[0]));

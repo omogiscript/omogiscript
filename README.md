@@ -44,7 +44,9 @@ oms hello.oms
 
 ## Install
 
-**Windows (x64).** Build the installer with `tools/installer/build-installer.ps1` (needs Inno Setup 6). Its "Add OmogiScript to PATH" option makes the `oms` command available in any terminal. A prebuilt download is planned with the v0.0.1 release.
+**Prebuilt (Windows x64 and Linux x86_64).** Download the newest build from [Releases](https://github.com/omogiscript/omogiscript/releases), unzip it and run `oms`. Add the folder to your PATH to use it from any terminal. Builds marked "Pre-release" are nightlies. Native builds (`--make`) also need a C toolchain.
+
+**Windows installer.** You can build one with `tools/installer/build-installer.ps1` (needs Inno Setup 6). Its "Add OmogiScript to PATH" option sets up PATH for you.
 
 To build the engine from source instead, follow [`docs/compiler/buildinstructions.md`](docs/compiler/buildinstructions.md). LLVM is not in the repository (`dependencies/llvm` is git-ignored), so you have to supply it. The engine is built as `oms.exe`. Add that folder to your PATH.
 

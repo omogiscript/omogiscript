@@ -2104,7 +2104,7 @@ llvm::Value* IRGenerator::createStringTemplate(const std::shared_ptr<Expression>
     llvm::Type* f64Ty = llvm::Type::getDoubleTy(ctx);
     llvm::Type* ptrTy = llvm::PointerType::getUnqual(ctx);
 
-    constexpr uint64_t kSlots = 8;     // rotating scratch buffers (power of two)
+    constexpr uint64_t kSlots = 64;    // rotating scratch buffers (power of two)
     constexpr uint64_t kSize  = 512;   // bytes per buffer, including the terminating NUL
 
     // Build the printf format and the argument list, part by part, in source order.
@@ -2207,7 +2207,8 @@ llvm::Value* IRGenerator::createStringTemplate(const std::shared_ptr<Expression>
         return heap;
     }
 
-    // Rotating scratch storage: one global byte array and a global slot counter per module.
+    // A text that fits goes in one of kSlots rotating scratch buffers. A longer one gets its own heap block
+    // (never freed), so nothing is cut off.
     llvm::ArrayType* bufTy = llvm::ArrayType::get(i8Ty, kSlots * kSize);
     llvm::GlobalVariable* buf = mod->getNamedGlobal("__interp_buf");
     if (!buf) {
@@ -2220,17 +2221,39 @@ llvm::Value* IRGenerator::createStringTemplate(const std::shared_ptr<Expression>
                                            llvm::ConstantInt::get(i32Ty, 0), "__interp_idx");
     }
 
-    llvm::Value* idx  = Builder->CreateLoad(i32Ty, counter, "interp.idx");
-    Builder->CreateStore(Builder->CreateAdd(idx, llvm::ConstantInt::get(i32Ty, 1)), counter);
+    llvm::Value* fmtStr = Builder->CreateGlobalString(fmt, ".interp.fmt", 0, mod);
+    std::vector<llvm::Value*> measureArgs = { llvm::ConstantPointerNull::get(llvm::cast<llvm::PointerType>(ptrTy)),
+                                              llvm::ConstantInt::get(i64Ty, 0), fmtStr };
+    measureArgs.insert(measureArgs.end(), fmtArgs.begin(), fmtArgs.end());
+    llvm::Value* needed = Builder->CreateCall(snprintfFn, measureArgs, "interp.need");
+    llvm::Value* size = Builder->CreateAdd(Builder->CreateSExt(needed, i64Ty), llvm::ConstantInt::get(i64Ty, 1), "interp.size");
+
+    llvm::Function* fn = Builder->GetInsertBlock()->getParent();
+    llvm::BasicBlock* shortBB = llvm::BasicBlock::Create(ctx, "interp.short", fn);
+    llvm::BasicBlock* longBB = llvm::BasicBlock::Create(ctx, "interp.long", fn);
+    llvm::BasicBlock* doneBB = llvm::BasicBlock::Create(ctx, "interp.done", fn);
+    Builder->CreateCondBr(Builder->CreateICmpULE(size, llvm::ConstantInt::get(i64Ty, kSize)), shortBB, longBB);
+
+    Builder->SetInsertPoint(shortBB);
+    // Atomic, so two threads never take the same slot at the same moment.
+    llvm::Value* idx = Builder->CreateAtomicRMW(llvm::AtomicRMWInst::Add, counter, llvm::ConstantInt::get(i32Ty, 1),
+                                                llvm::MaybeAlign(4), llvm::AtomicOrdering::Monotonic);
     llvm::Value* slot = Builder->CreateAnd(idx, llvm::ConstantInt::get(i32Ty, kSlots - 1), "interp.slot");
     llvm::Value* off  = Builder->CreateMul(Builder->CreateZExt(slot, i64Ty), llvm::ConstantInt::get(i64Ty, kSize));
-    llvm::Value* dest = Builder->CreateGEP(i8Ty, buf, { off }, "interp.buf");
+    llvm::Value* scratch = Builder->CreateGEP(i8Ty, buf, { off }, "interp.buf");
+    Builder->CreateBr(doneBB);
 
-    std::vector<llvm::Value*> callArgs = {
-        dest,
-        llvm::ConstantInt::get(i64Ty, kSize),
-        Builder->CreateGlobalString(fmt, ".interp.fmt", 0, mod)
-    };
+    Builder->SetInsertPoint(longBB);
+    llvm::FunctionCallee mallocFn = mod->getOrInsertFunction("malloc", llvm::FunctionType::get(ptrTy, { i64Ty }, false));
+    llvm::Value* heap = Builder->CreateCall(mallocFn, { size }, "interp.heap");
+    Builder->CreateBr(doneBB);
+
+    Builder->SetInsertPoint(doneBB);
+    llvm::PHINode* dest = Builder->CreatePHI(ptrTy, 2, "interp.dest");
+    dest->addIncoming(scratch, shortBB);
+    dest->addIncoming(heap, longBB);
+
+    std::vector<llvm::Value*> callArgs = { dest, size, fmtStr };
     callArgs.insert(callArgs.end(), fmtArgs.begin(), fmtArgs.end());
     Builder->CreateCall(snprintfFn, callArgs, "interp.len");
 

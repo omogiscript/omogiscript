@@ -1,7 +1,7 @@
 // standard/1/List.oms
 // Tier 2: growable array List<T>. Frees its buffer automatically when it goes out of scope.
-// `let b = a;` makes a copy of the buffer. Elements are copied bit for bit and are NOT destroyed
-// by the list on free(): if T itself owns memory (e.g. String), call xs.destroyAll() first, then xs.free().
+// `let b = a;` makes a copy of the buffer. free(), clear(), set(), pop() and removeAt()
+// destroy the elements they drop. An emplace() slot starts as all zero bytes.
 //
 //   let xs: List.List<i32>;
 //   xs += 20;                 // append  (same as xs.append(20) / xs.push(20))
@@ -67,7 +67,9 @@ struct List<T> {
         return true;
     }
 
+    // Destroys the elements, then frees the buffer.
     free() => void {
+        this.destroyAll();
         if (this.data != nullptr) CMem.free(this.data as void*);
         this.data = nullptr;
         this.len = 0;
@@ -95,7 +97,7 @@ struct List<T> {
 
     length() => u64 { return this.len; }
     isEmpty() => bool { return this.len == 0; }
-    clear() => void { this.len = 0; }
+    clear() => void { this.destroyAll(); }
 
     push(v: T) => bool {
         if (!this.reserve(this.len + 1)) return false;
@@ -104,12 +106,13 @@ struct List<T> {
         return true;
     }
 
-    // Grows the list by one slot and returns a pointer to it (nullptr when out of memory). The slot is NOT
-    // initialised: the caller fills it in place. Use this for a T with a destructor, because push(v) would copy
+    // Grows the list by one slot and returns a pointer to it (nullptr when out of memory). The slot is
+    // zeroed (not constructed): the caller fills it in place. Use this for a T with a destructor, because push(v) would copy
     // v bit for bit and v's own destructor would then run a second time. Invalid after the next push/insert/free.
     emplace() => T* {
         if (!this.reserve(this.len + 1)) return nullptr;
         let p: T* = &this.data[this.len];
+        CMem.memset(p as void*, 0, sizeof(T));
         this.len = this.len + 1;
         return p;
     }
@@ -118,6 +121,7 @@ struct List<T> {
         if (this.len == 0) return false;
         this.len = this.len - 1;
         out[0] = this.data[this.len];
+        destroy_at(&this.data[this.len] as void*);
         return true;
     }
 
@@ -135,6 +139,7 @@ struct List<T> {
 
     set(i: u64, v: T) => bool {
         if (i >= this.len) return false;
+        destroy_at(&this.data[i] as void*);
         this.data[i] = v;
         return true;
     }
@@ -158,6 +163,7 @@ struct List<T> {
 
     removeAt(i: u64) => bool {
         if (i >= this.len) return false;
+        destroy_at(&this.data[i] as void*);
         if (i + 1 < this.len) {
             CMem.memmove(&this.data[i] as void*, &this.data[i + 1] as void*, (this.len - i - 1) * sizeof(T));
         }

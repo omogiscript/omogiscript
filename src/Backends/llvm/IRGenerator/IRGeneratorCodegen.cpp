@@ -883,6 +883,10 @@ llvm::Value* IRGenerator::codegenImpl(std::shared_ptr<Expression> value, SymbolT
                         llvm::Type* arrTy = resolveLLVMType(arrType);
                         llvm::Value* i64Index = Builder->CreateIntCast(
                             arrIndex, llvm::Type::getInt64Ty(*Context), true, "ref.idx");
+                        if (SafeRegions::runtimeChecks(idx->getSpan())) {
+                            emitRuntimeCheck(Builder->CreateICmpULT(i64Index, Builder->getInt64(arrType->size)),
+                                             "array index out of bounds", idx->getSpan());
+                        }
                         return Builder->CreateInBoundsGEP(
                             arrTy, arrAddr,
                             {llvm::ConstantInt::get(llvm::Type::getInt64Ty(*Context), 0), i64Index},
@@ -1502,7 +1506,11 @@ llvm::Value* IRGenerator::codegenImpl(std::shared_ptr<Expression> value, SymbolT
         }
 
         bool uns = isUnsignedOmogiType(binary->left->getType()) || isUnsignedOmogiType(binary->right->getType());
-        return createBinaryExpression(lhs, binary->op.getType(), rhs, uns);
+        checkDivision_ = SafeRegions::runtimeChecks(binary->getSpan());
+        divisionCheckSpan_ = binary->getSpan();
+        llvm::Value* result = createBinaryExpression(lhs, binary->op.getType(), rhs, uns);
+        checkDivision_ = false;
+        return result;
     }
 
     if (auto ternary = std::dynamic_pointer_cast<TernaryExpression>(value)) {
@@ -1747,6 +1755,15 @@ llvm::Value* IRGenerator::codegenImpl(std::shared_ptr<Expression> value, SymbolT
         // method has no function, so the type is then built from the argument values and the call's return type.
         // Which calls are virtual is derived here from the mangled callee "<Class>.<method>(<this type>,...)": a method
         // of a polymorphic class called with a pointer receiver goes through the vtable unless it is final / not virtual.
+        // A method called through a null pointer: stop here, the method body itself may be unchecked.
+        if (!args.empty() && !call->args.empty() && args[0] && args[0]->getType()->isPointerTy() &&
+            SafeRegions::runtimeChecks(call->getSpan())) {
+            auto receiver = call->args[0]->getType();
+            if (receiver && receiver->isPointer() && receiver->getPointeeType() &&
+                call->calleeName.rfind(receiver->getPointeeType()->toString() + ".", 0) == 0) {
+                emitRuntimeCheck(Builder->CreateIsNotNull(args[0]), "null pointer dereference", call->getSpan());
+            }
+        }
         std::string vcls;
         int vslot = -1;
         if (!call->staticDispatch && vslot < 0 && call->instanceName.empty() && !args.empty()) {

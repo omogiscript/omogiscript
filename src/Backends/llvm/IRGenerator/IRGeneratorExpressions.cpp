@@ -284,6 +284,19 @@ llvm::Value* IRGenerator::createBinaryExpression(llvm::Value* left, TokenTypes o
         return nullptr;
     }
 
+    if (checkDivision_ && (op == TokenTypes::Divide || op == TokenTypes::Modulo) &&
+        left->getType()->isIntegerTy() && right->getType() == left->getType()) {
+        checkDivision_ = false;
+        auto* ty = llvm::cast<llvm::IntegerType>(left->getType());
+        emitRuntimeCheck(Builder->CreateICmpNE(right, llvm::ConstantInt::get(ty, 0)), "divide by zero", divisionCheckSpan_);
+        if (!isUnsigned) {
+            llvm::Value* overflow = Builder->CreateAnd(
+                Builder->CreateICmpEQ(left, llvm::ConstantInt::get(ty, llvm::APInt::getSignedMinValue(ty->getBitWidth()))),
+                Builder->CreateICmpEQ(right, llvm::ConstantInt::getSigned(ty, -1)));
+            emitRuntimeCheck(Builder->CreateNot(overflow), "integer overflow in division", divisionCheckSpan_);
+        }
+    }
+
     switch (op) {
         // Arithmetic
         case TokenTypes::Plus:

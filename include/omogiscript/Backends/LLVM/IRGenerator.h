@@ -391,6 +391,10 @@ public:
     void destroyDiscarded(const std::shared_ptr<Expression>& expr, llvm::Value* value);
     // For virtual and function pointer calls: a by-value argument that cannot be copied now belongs to the callee.
     bool moveOwnedArgs(const std::vector<llvm::Value*>& args, llvm::FunctionType* fnTy);
+    // Stops the program with "error: <what> at file:line" unless `ok`.
+    void emitRuntimeCheck(llvm::Value* ok, const std::string& what, const FileSpan& span);
+    FileSpan divisionCheckSpan_{};   // set around one createBinaryExpression that must check its divisor
+    bool checkDivision_ = false;
     void unregisterDtorLocal(llvm::Value* ptr);   // the value was moved elsewhere (member / element): its new owner destroys it
     void registerDefer(const std::shared_ptr<Expression>& action, SymbolTableType scope);   // `defer`
     void emitDtors(size_t fromDepth, llvm::Value* skip = nullptr);         // emit scopes top..fromDepth, does not pop them

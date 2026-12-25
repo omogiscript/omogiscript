@@ -8,20 +8,19 @@ let started: bool = false;
 
 function startup() => bool {
     if (started) return true;
-    let wsa: [512]u8;
-    if (CN.WSAStartup(0x0202, &wsa as void*) != 0) return false;
+    if (!CN.netStartup()) return false;
     started = true;
     return true;
 }
-function shutdownNet() => void { if (started) { CN.WSACleanup(); started = false; } }
+function shutdownNet() => void { if (started) { CN.netCleanup(); started = false; } }
 
 struct Socket {
     s: u64 = 0xFFFFFFFFFFFFFFFF;    // INVALID_SOCKET
     valid() => bool { return this.s != 0xFFFFFFFFFFFFFFFF; }
-    close() => void { if (this.valid()) { CN.closesocket(this.s); this.s = 0xFFFFFFFFFFFFFFFF; } }
+    close() => void { if (this.valid()) { CN.netClose(this.s); this.s = 0xFFFFFFFFFFFFFFFF; } }
 
     // returns bytes sent, -1 on error
-    send(p: u8*, n: u64) => i64 { return CN.send(this.s, p as void*, n as int, 0) as i64; }
+    send(p: u8*, n: u64) => i64 { return CN.netSend(this.s, p as void*, n as int) as i64; }
     sendAll(p: u8*, n: u64) => bool {
         let off: u64 = 0;
         while (off < n) {
@@ -56,10 +55,10 @@ function connectTcp(host: char*, port: char*, out: Socket*) => bool {
     if (CN.getaddrinfo(host, port, &hints as void*, &res) != 0) return false;
     let ai: AddrInfo* = res as AddrInfo*;
     while (ai != nullptr) {
-        let s: u64 = CN.socket(ai.family as int, ai.socktype as int, ai.protocol as int);
+        let s: u64 = CN.netSocket(ai.family as int, ai.socktype as int, ai.protocol as int);
         if (s != 0xFFFFFFFFFFFFFFFF) {
-            if (CN.connect(s, ai.addr, ai.addrlen as int) == 0) { out.s = s; CN.freeaddrinfo(res); return true; }
-            CN.closesocket(s);
+            if (CN.connect(s, CN.netAiAddr(ai as void*), ai.addrlen as int) == 0) { out.s = s; CN.freeaddrinfo(res); return true; }
+            CN.netClose(s);
         }
         ai = ai.next as AddrInfo*;
     }
@@ -70,19 +69,19 @@ function connectTcp(host: char*, port: char*, out: Socket*) => bool {
 // Listen on 0.0.0.0:port (IPv4).
 function listenTcp(port: u16, backlog: int, out: Socket*) => bool {
     if (!startup()) return false;
-    let s: u64 = CN.socket(2, 1, 6);
+    let s: u64 = CN.netSocket(2, 1, 6);
     if (s == 0xFFFFFFFFFFFFFFFF) return false;
     let sa: [16]u8;
     CMem.memset(&sa as void*, 0, 16);
     sa[0] = 2; sa[1] = 0;                       // AF_INET
     sa[2] = (port >> 8) as u8; sa[3] = (port & 0xFF) as u8;
-    if (CN.bind(s, &sa as void*, 16) != 0 || CN.listen(s, backlog) != 0) { CN.closesocket(s); return false; }
+    if (CN.bind(s, &sa as void*, 16) != 0 || CN.listen(s, backlog) != 0) { CN.netClose(s); return false; }
     out.s = s;
     return true;
 }
 
 function acceptTcp(server: Socket*, out: Socket*) => bool {
-    let s: u64 = CN.accept(server.s, nullptr, nullptr);
+    let s: u64 = CN.netAccept(server.s);
     if (s == 0xFFFFFFFFFFFFFFFF) return false;
     out.s = s;
     return true;
@@ -91,8 +90,8 @@ function acceptTcp(server: Socket*, out: Socket*) => bool {
 // ---- UDP (IPv4) ----
 struct UdpSocket {
     s: u64 = 0xFFFFFFFFFFFFFFFF;
-    open() => bool { if (!startup()) return false; this.s = CN.socket(2, 2, 17); return this.s != 0xFFFFFFFFFFFFFFFF; }
-    close() => void { if (this.s != 0xFFFFFFFFFFFFFFFF) { CN.closesocket(this.s); this.s = 0xFFFFFFFFFFFFFFFF; } }
+    open() => bool { if (!startup()) return false; this.s = CN.netSocket(2, 2, 17); return this.s != 0xFFFFFFFFFFFFFFFF; }
+    close() => void { if (this.s != 0xFFFFFFFFFFFFFFFF) { CN.netClose(this.s); this.s = 0xFFFFFFFFFFFFFFFF; } }
     bindPort(port: u16) => bool {
         let sa: [16]u8; CMem.memset(&sa as void*, 0, 16);
         sa[0] = 2; sa[2] = (port >> 8) as u8; sa[3] = (port & 0xFF) as u8;
@@ -125,7 +124,7 @@ function resolve(host: char*, out: Str.String*) => bool {
     if (CN.getaddrinfo(host, nullptr, &hints as void*, &res) != 0) return false;
     let ai: AddrInfo* = res as AddrInfo*;
     let buf: [16]char;
-    CN.inet_ntop(2, ((ai.addr as u64) + 4) as void*, &buf as char*, 16);
+    CN.inet_ntop(2, ((CN.netAiAddr(ai as void*) as u64) + 4) as void*, &buf as char*, 16);
     CN.freeaddrinfo(res);
     return out.append(&buf as char*);
 }

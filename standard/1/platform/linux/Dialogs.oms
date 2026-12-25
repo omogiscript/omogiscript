@@ -1,0 +1,4 @@
+// Linux overlay of standard/1/Dialogs.oms: no native dialogs yet, every call behaves as "cancelled".
+function openFile(title: char*, desc: char*, pattern: char*) => char* { return ""; }
+function saveFile(title: char*, desc: char*, pattern: char*) => char* { return ""; }
+function pickFolder(title: char*) => char* { return ""; }

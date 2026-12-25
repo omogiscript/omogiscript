@@ -56,6 +56,18 @@ int main(int argc, char* argv[]) noexcept {
         }
         return OmsUpdate::update(rest);
     }
+    if (args.size() > 2 && std::string(args[1]) == "uninstall") {
+        std::string rest = "--uninstall";
+        for (size_t i = 2; i + 1 < args.size(); ++i) {
+            const std::string a = args[i];
+            if (a != "--purge" && a != "--yes") {
+                std::cerr << "usage: oms uninstall [--purge] [--yes]\n";
+                return 2;
+            }
+            rest += " " + a;
+        }
+        return OmsUpdate::update(rest);
+    }
     OmsUpdate::notify();
 
     Omogiscript::setToolchainRoot(Omogiscript::findToolchainRoot(argv[0]));

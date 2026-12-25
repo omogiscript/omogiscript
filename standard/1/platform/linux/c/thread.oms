@@ -82,10 +82,17 @@ function TryEnterCriticalSection(cs: void*) => int {
 function LeaveCriticalSection(cs: void*) => void { pthread_mutex_unlock(cs); }
 function DeleteCriticalSection(cs: void*) => void { pthread_mutex_destroy(cs); }
 
-function InitializeConditionVariable(cv: void*) => void { pthread_cond_init(cv, nullptr); }
+// Cond.cv is only 8 bytes and pthread_cond_t is 48, so the 8 bytes hold a pointer to a heap one.
+function condOf(cv: void*) => void* { let slot: u64* = cv as u64*; return (*slot) as void*; }
+function InitializeConditionVariable(cv: void*) => void {
+    let c: void* = malloc(64 as u64);
+    pthread_cond_init(c, nullptr);
+    let slot: u64* = cv as u64*;
+    *slot = c as u64;
+}
 function SleepConditionVariableCS(cv: void*, cs: void*, ms: u32) => int {
     if (ms == (0xFFFFFFFF as u32)) {
-        if (pthread_cond_wait(cv, cs) == 0) return 1;
+        if (pthread_cond_wait(condOf(cv), cs) == 0) return 1;
         return 0;
     }
     let ts: [2]i64;
@@ -93,11 +100,11 @@ function SleepConditionVariableCS(cv: void*, cs: void*, ms: u32) => int {
     let nsec: i64 = ts[1] + ((ms as i64) % 1000) * 1000000;
     ts[0] = ts[0] + (ms as i64) / 1000 + nsec / 1000000000;
     ts[1] = nsec % 1000000000;
-    if (pthread_cond_timedwait(cv, cs, &ts as i64*) == 0) return 1;
+    if (pthread_cond_timedwait(condOf(cv), cs, &ts as i64*) == 0) return 1;
     return 0;
 }
-function WakeConditionVariable(cv: void*) => void { pthread_cond_signal(cv); }
-function WakeAllConditionVariable(cv: void*) => void { pthread_cond_broadcast(cv); }
+function WakeConditionVariable(cv: void*) => void { pthread_cond_signal(condOf(cv)); }
+function WakeAllConditionVariable(cv: void*) => void { pthread_cond_broadcast(condOf(cv)); }
 
 function SwitchToThread() => int { return sched_yield(); }
 function GetActiveProcessorCount(group: u16) => u32 { return sysconf(84) as u32; }   // _SC_NPROCESSORS_ONLN

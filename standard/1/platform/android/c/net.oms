@@ -1,0 +1,39 @@
+// standard/1/platform/android/c/net.oms  (POSIX overlay of standard/1/c/net.oms)
+extern "C" fn socket(af: int, kind: int, proto: int) => int;
+extern "C" fn accept(s: int, addr: void*, len: int*) => int;
+extern "C" fn close(fd: int) => int;
+extern "C" fn connect(s: u64, addr: void*, len: int) => int;
+extern "C" fn bind(s: u64, addr: void*, len: int) => int;
+extern "C" fn listen(s: u64, backlog: int) => int;
+extern "C" fn send(s: u64, buf: void*, len: u64, flags: int) => i64;
+extern "C" fn recv(s: u64, buf: void*, len: int, flags: int) => int;
+extern "C" fn getaddrinfo(host: char*, port: char*, hints: void*, res: void**) => int;
+extern "C" fn freeaddrinfo(res: void*) => void;
+extern "C" fn shutdown(s: u64, how: int) => int;
+extern "C" fn sendto(s: u64, buf: void*, len: int, flags: int, to: void*, tolen: int) => int;
+extern "C" fn recvfrom(s: u64, buf: void*, len: int, flags: int, src: void*, fromlen: int*) => int;
+extern "C" fn inet_pton(af: int, src: char*, dst: void*) => int;
+extern "C" fn inet_ntop(af: int, src: void*, dst: char*, size: u64) => char*;
+extern "C" fn setsockopt(s: u64, level: int, name: int, val: void*, len: int) => int;
+extern "C" fn strcasecmp(a: char*, b: char*) => int;
+
+function fdToSocket(fd: int) => u64 {
+    if (fd < 0) return 0xFFFFFFFFFFFFFFFF;
+    return fd as u64;
+}
+function netStartup() => bool { return true; }
+function netCleanup() => void { }
+function netSocket(af: int, kind: int, proto: int) => u64 { return fdToSocket(socket(af, kind, proto)); }
+function netAccept(s: u64) => u64 { return fdToSocket(accept(s as int, nullptr, nullptr)); }
+function netClose(s: u64) => void { close(s as int); }
+// 0x4000 = MSG_NOSIGNAL: a closed peer returns an error instead of killing the process with SIGPIPE
+function netSend(s: u64, buf: void*, len: int) => int { return send(s, buf, len as u64, 0x4000) as int; }
+function netSetTimeouts(s: u64, ms: u32) => void {
+    let tv: [2]i64;                                     // timeval { sec, usec }
+    tv[0] = (ms as i64) / 1000;
+    tv[1] = ((ms as i64) % 1000) * 1000;
+    setsockopt(s, 1, 20, &tv as void*, 16);             // SOL_SOCKET, SO_RCVTIMEO
+    setsockopt(s, 1, 21, &tv as void*, 16);             // SOL_SOCKET, SO_SNDTIMEO
+}
+function netAiAddr(ai: void*) => void* { let p: u64* = ((ai as u64) + 32) as u64*; return (*p) as void*; }
+function netStricmp(a: char*, b: char*) => int { return strcasecmp(a, b); }

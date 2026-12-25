@@ -1,6 +1,7 @@
 // standard/1/Log.oms
 // Tier 4: leveled logger with timestamps, optional file sink. Levels: 0 debug 1 info 2 warn 3 error.
 module Str = import "standard/1/String.oms";
+module CCon = import "standard/1/c/console.oms";
 module Time = import "standard/1/Time.oms";
 
 extern "C" fn fopen(path: char*, mode: char*) => void*;
@@ -10,7 +11,6 @@ extern "C" fn fflush(f: void*) => int;
 extern "C" fn time(t: i64*) => i64;
 extern "C" fn localtime(t: i64*) => void*;
 extern "C" fn strftime(buf: char*, n: u64, fmt: char*, tm: void*) => u64;
-extern "C" fn __acrt_iob_func(index: uint) => void*;   // PLATFORM
 
 let minLevel: int = 1;
 let sink: void* = nullptr;       // file sink (nullptr = none)
@@ -30,8 +30,8 @@ function emit(level: int, tag: char*, msg: char*) => void {
     line.append("["); line.append(&stamp as char*); line.append("] [");
     line.append(tag); line.append("] "); line.append(msg); line.append("\n");
     if (toConsole) {
-        let f = __acrt_iob_func(1);
-        if (level >= 2) f = __acrt_iob_func(2);
+        let f = CCon.stdout();
+        if (level >= 2) f = CCon.stderr();
         fputs(line.cstr(), f);
     }
     if (sink != nullptr) { fputs(line.cstr(), sink); fflush(sink); }

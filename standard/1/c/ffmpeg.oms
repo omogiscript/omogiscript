@@ -4,7 +4,7 @@
 // NOTE: functions taking AVRational BY VALUE (av_rescale_q, av_packet_rescale_ts) are omitted on purpose.
 
 // ---------------- libavformat: demux / mux ----------------
-extern "dependencies/ffmpeg/bin/avformat-63.dll" {
+extern "dependencies/ffmpeg/bin/avformat-63.dll", "libavformat.so.63" {
     fn avformat_alloc_context() => void*;
     fn avformat_free_context(ctx: void*) => void;
     fn avformat_open_input(ctx: void**, url: char*, fmt: void*, opts: void**) => int;
@@ -28,7 +28,7 @@ extern "dependencies/ffmpeg/bin/avformat-63.dll" {
 }
 
 // ---------------- libavcodec: encode / decode ----------------
-extern "dependencies/ffmpeg/bin/avcodec-63.dll" {
+extern "dependencies/ffmpeg/bin/avcodec-63.dll", "libavcodec.so.63" {
     fn av_packet_alloc() => void*;
     fn av_packet_clone(pkt: void*) => void*;
     fn av_packet_unref(pkt: void*) => void;
@@ -52,7 +52,7 @@ extern "dependencies/ffmpeg/bin/avcodec-63.dll" {
 }
 
 // ---------------- libavutil: frames, images, memory, errors ----------------
-extern "dependencies/ffmpeg/bin/avutil-61.dll" {
+extern "dependencies/ffmpeg/bin/avutil-61.dll", "libavutil.so.61" {
     fn av_frame_alloc() => void*;
     fn av_frame_free(f: void**) => void;
     fn av_frame_unref(f: void*) => void;
@@ -79,7 +79,7 @@ extern "dependencies/ffmpeg/bin/avutil-61.dll" {
 }
 
 // ---------------- libswscale: pixel format conversion / scaling ----------------
-extern "dependencies/ffmpeg/bin/swscale-10.dll" {
+extern "dependencies/ffmpeg/bin/swscale-10.dll", "libswscale.so.10" {
     fn sws_getContext(sw: int, sh: int, sf: int, dw: int, dh: int, df: int, flags: int, a: void*, b: void*, c: void*) => void*;
     fn sws_getCachedContext(ctx: void*, sw: int, sh: int, sf: int, dw: int, dh: int, df: int, flags: int, a: void*, b: void*, c: void*) => void*;
     fn sws_scale(ctx: void*, src: u8**, srcStride: int*, y: int, h: int, dst: u8**, dstStride: int*) => int;
@@ -88,7 +88,7 @@ extern "dependencies/ffmpeg/bin/swscale-10.dll" {
 }
 
 // ---------------- libswresample: audio resampling ----------------
-extern "dependencies/ffmpeg/bin/swresample-7.dll" {
+extern "dependencies/ffmpeg/bin/swresample-7.dll", "libswresample.so.7" {
     fn swr_alloc() => void*;
     fn swr_init(ctx: void*) => int;
     fn swr_convert(ctx: void*, out: u8**, out_count: int, in: u8**, in_count: int) => int;

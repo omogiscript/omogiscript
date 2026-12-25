@@ -1,15 +1,13 @@
 // standard/1/Bench.oms
 // Tier 4: timing helpers. Stopwatch + bench(name, iterations, fn).
 module Str = import "standard/1/String.oms";
+module CTime = import "standard/1/c/time.oms";
 
-extern "C" fn clock() => i64;                                  // CLOCKS_PER_SEC = 1000 on Windows
-extern "C" fn QueryPerformanceCounter(v: i64*) => int;
-extern "C" fn QueryPerformanceFrequency(v: i64*) => int;       // PLATFORM: Win32
 extern "C" fn printf(fmt: char*, ...) => int;
 
 function nowNs() => i64 {
     let c: i64 = 0; let f: i64 = 0;
-    QueryPerformanceCounter(&c); QueryPerformanceFrequency(&f);
+    CTime.QueryPerformanceCounter(&c); CTime.QueryPerformanceFrequency(&f);
     return (c / f) * 1000000000 + ((c % f) * 1000000000) / f;
 }
 

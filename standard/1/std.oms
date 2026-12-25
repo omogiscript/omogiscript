@@ -61,7 +61,7 @@ module std {
     public module IO = import "standard/1/IO.oms";
     public module Sys = import "standard/1/Sys.oms";
     public module Path = import "standard/1/Path.oms";
-    public module Fs = import "standard/1/Fs.oms";
+    public module Fs = import "standard/1/fs.oms";
     public module FileIo = import "standard/1/FileIo.oms";
     public module Dialogs = import "standard/1/Dialogs.oms";
     public module Fp = import "standard/1/FilePicker.oms";
@@ -91,7 +91,7 @@ module std {
     public module Window = import "standard/1/Window.oms";
     public module Input = import "standard/1/Input.oms";
     public module OpenGL = import "standard/1/OpenGL.oms";
-    public module Vk = import "standard/1/Vulkan.oms";
+    public module Vk = import "standard/1/vulkan.oms";
     public module Canvas = import "standard/1/Canvas.oms";        
     public module Color = import "standard/1/Color.oms";
     public module Image = import "standard/1/Image.oms";

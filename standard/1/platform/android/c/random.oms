@@ -1,0 +1,3 @@
+// Android overlay of standard/1/c/random.oms
+extern "C" fn arc4random_buf(buf: void*, n: u64) => void;
+function randomBytes(p: u8*, n: u32) => bool { arc4random_buf(p as void*, n as u64); return true; }

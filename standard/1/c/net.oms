@@ -18,3 +18,20 @@ extern "C", "ws2_32.dll" fn recvfrom(s: u64, buf: void*, len: int, flags: int, s
 extern "C", "ws2_32.dll" fn inet_pton(af: int, src: char*, dst: void*) => int;
 extern "C", "ws2_32.dll" fn inet_ntop(af: int, src: void*, dst: char*, size: u64) => char*;
 extern "C", "ws2_32.dll" fn setsockopt(s: u64, level: int, name: int, val: void*, len: int) => int;   // SOL_SOCKET=0xFFFF, SO_SNDTIMEO=0x1005, SO_RCVTIMEO=0x1006 (val = u32 ms)
+
+// ---- platform-neutral helpers (Net.oms and HttpServer.oms use these; each overlay provides its own) ----
+extern "C" fn _stricmp(a: char*, b: char*) => int;
+function netStartup() => bool { let wsa: [512]u8; return WSAStartup(0x0202, &wsa as void*) == 0; }
+function netCleanup() => void { WSACleanup(); }
+function netSocket(af: int, kind: int, proto: int) => u64 { return socket(af, kind, proto); }
+function netAccept(s: u64) => u64 { return accept(s, nullptr, nullptr); }
+function netClose(s: u64) => void { closesocket(s); }
+function netSend(s: u64, buf: void*, len: int) => int { return send(s, buf, len, 0); }
+function netSetTimeouts(s: u64, ms: u32) => void {
+    let v: u32 = ms;
+    setsockopt(s, 0xFFFF, 0x1006, &v as void*, 4);      // SO_RCVTIMEO
+    setsockopt(s, 0xFFFF, 0x1005, &v as void*, 4);      // SO_SNDTIMEO
+}
+// addrinfo.ai_addr: the field order differs between C libraries
+function netAiAddr(ai: void*) => void* { let p: u64* = ((ai as u64) + 32) as u64*; return (*p) as void*; }
+function netStricmp(a: char*, b: char*) => int { return _stricmp(a, b); }

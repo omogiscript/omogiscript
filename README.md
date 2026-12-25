@@ -69,6 +69,8 @@ oms update                     # install the latest on your channel
 oms update --check             # only look
 oms update --channel stable    # switch to official releases
 oms update --channel nightly   # switch to nightly builds
+oms uninstall                  # remove OmogiScript, keeping your own files
+oms uninstall --purge          # and the build cache
 ```
 
 Stable is the recommended channel once an official release is out. Nightly has the newest changes, and the standard library may break between builds.

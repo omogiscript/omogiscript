@@ -1,5 +1,5 @@
 // standard/1/c/zlib.oms
-extern "dependencies/llvm/bin/zlib1.dll" {
+extern "dependencies/llvm/bin/zlib1.dll", "libz.so.1" {
     fn compress2(dst: u8*, dstLen: u64*, src: u8*, srcLen: u64, level: int) => int;
     fn uncompress(dst: u8*, dstLen: u64*, src: u8*, srcLen: u64) => int;
     fn compressBound(n: u64) => u64;

@@ -1,29 +1,29 @@
 // standard/1/Debug.oms
 // Tier 4: debug helpers: dbg macros-as-functions, hexdump, assertEq, trace, counters.
 module Core = import "standard/1/Core.oms";
+module CCon = import "standard/1/c/console.oms";
 module CStr = import "standard/1/c/string.oms";
 
 extern "C" fn printf(fmt: char*, ...) => int;
 extern "C" fn fprintf(f: void*, fmt: char*, ...) => int;
-extern "C" fn __acrt_iob_func(index: uint) => void*;   // PLATFORM
 
 let enabled: bool = true;
 function setEnabled(on: bool) => void { enabled = on; }
 
 function trace(file: char*, line: int, msg: char*) => void {
     if (!enabled) return;
-    fprintf(__acrt_iob_func(2), "[trace] %s:%d %s\n", file, line, msg);
+    fprintf(CCon.stderr(), "[trace] %s:%d %s\n", file, line, msg);
 }
-function dbgInt(label: char*, v: i64) => i64 { if (enabled) fprintf(__acrt_iob_func(2), "[dbg] %s = %lld\n", label, v); return v; }
-function dbgF64(label: char*, v: double) => double { if (enabled) fprintf(__acrt_iob_func(2), "[dbg] %s = %g\n", label, v); return v; }
-function dbgStr(label: char*, v: char*) => char* { if (enabled) fprintf(__acrt_iob_func(2), "[dbg] %s = \"%s\"\n", label, v); return v; }
-function dbgPtr(label: char*, v: void*) => void* { if (enabled) fprintf(__acrt_iob_func(2), "[dbg] %s = %p\n", label, v); return v; }
+function dbgInt(label: char*, v: i64) => i64 { if (enabled) fprintf(CCon.stderr(), "[dbg] %s = %lld\n", label, v); return v; }
+function dbgF64(label: char*, v: double) => double { if (enabled) fprintf(CCon.stderr(), "[dbg] %s = %g\n", label, v); return v; }
+function dbgStr(label: char*, v: char*) => char* { if (enabled) fprintf(CCon.stderr(), "[dbg] %s = \"%s\"\n", label, v); return v; }
+function dbgPtr(label: char*, v: void*) => void* { if (enabled) fprintf(CCon.stderr(), "[dbg] %s = %p\n", label, v); return v; }
 
 function assertEqInt(a: i64, b: i64, msg: char*) => void {
-    if (a != b) { fprintf(__acrt_iob_func(2), "assertEq failed: %lld != %lld\n", a, b); Core.panic(msg); }
+    if (a != b) { fprintf(CCon.stderr(), "assertEq failed: %lld != %lld\n", a, b); Core.panic(msg); }
 }
 function assertEqStr(a: char*, b: char*, msg: char*) => void {
-    if (CStr.strcmp(a, b) != 0) { fprintf(__acrt_iob_func(2), "assertEq failed: \"%s\" != \"%s\"\n", a, b); Core.panic(msg); }
+    if (CStr.strcmp(a, b) != 0) { fprintf(CCon.stderr(), "assertEq failed: \"%s\" != \"%s\"\n", a, b); Core.panic(msg); }
 }
 
 function hexdump(p: u8*, n: u64) => void {

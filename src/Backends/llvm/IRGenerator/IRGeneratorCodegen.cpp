@@ -919,6 +919,12 @@ llvm::Value* IRGenerator::codegenImpl(std::shared_ptr<Expression> value, SymbolT
                 // how many times a loop runs it, and it stays valid until the function returns.
                 llvm::Function* fn = Builder->GetInsertBlock()->getParent();
                 llvm::IRBuilder<> entry(&fn->getEntryBlock(), fn->getEntryBlock().begin());
+                if (auto* st = llvm::dyn_cast<llvm::StructType>(rvalue->getType());
+                    st && llvm::isa<llvm::CallInst>(rvalue) && st->hasName() && ownsResources(st) &&
+                    !findCopyConstructor(st->getName().str())) {
+                    console.reportError(Console::SEMANTIC_ERROR, "'" + st->getName().str() + "' is a temporary that would never be destroyed. Store it in a variable first.");
+                    return nullptr;
+                }
                 llvm::AllocaInst* temp = entry.CreateAlloca(rvalue->getType(), nullptr, "rvalue.tmp");
                 Builder->CreateStore(rvalue, temp);
                 DEBUG_LOG("Spilled rvalue '" + e->toString() + "' to a temporary to take its address");

@@ -233,6 +233,12 @@ llvm::Value* IRGenerator::handleMemberAccess(
     // GEP needs an address. Spill it to a temporary and take the field from that. The alloca goes in the entry block
     // so a use inside a loop does not grow the stack on every iteration.
     if (!currentPtr->getType()->isPointerTy() && currentPtr->getType()->isStructTy()) {
+        if (auto* st = llvm::dyn_cast<llvm::StructType>(currentPtr->getType());
+            llvm::isa<llvm::CallInst>(currentPtr) && st->hasName() && ownsResources(st) &&
+            !findCopyConstructor(st->getName().str())) {
+            console.reportError(Console::SEMANTIC_ERROR, "'" + st->getName().str() + "' is a temporary that would never be destroyed. Store it in a variable first.");
+            return nullptr;
+        }
         llvm::Function* fn = Builder->GetInsertBlock()->getParent();
         llvm::IRBuilder<> entryBuilder(&fn->getEntryBlock(), fn->getEntryBlock().begin());
         llvm::AllocaInst* spill = entryBuilder.CreateAlloca(currentPtr->getType(), nullptr, "member.tmp");
@@ -603,6 +609,13 @@ llvm::Value* IRGenerator::handleIndexAccess(
             return nullptr;
         }
         
+        if (auto* st = llvm::dyn_cast<llvm::StructType>(elemTy);
+            st && st->hasName() && ownsResources(st) && !findCopyConstructor(st->getName().str())) {
+            // Elements are not tracked or destroyed one by one, so none may own a value that cannot be copied.
+            console.reportError(Console::SEMANTIC_ERROR, "'" + st->getName().str() +
+                "' cannot be stored in an array or List element. Use Shared<T>, or store a raw pointer.");
+            return nullptr;
+        }
         if (elemTy->isStructTy()) valueToStore = storeableStruct(valueToStore, elemTy);
         if (isAggregate && valueToStore->getType()->isPointerTy()) {
             valueToStore = Builder->CreateLoad(elemTy, valueToStore);

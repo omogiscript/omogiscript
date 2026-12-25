@@ -286,7 +286,7 @@ let arr: Res* = new Res[2]("z");  delete[] arr;
   - Declare a named `struct` when the type appears in a function signature or field, or needs methods.
   - It is not a dictionary. For keys known only at run time, use `Map` or `StrMap`.
 - Default ctor/dtor are inserted independently. Destructors run on all exits in reverse order, members after owner; `List<T>` does NOT destroy its elements on `free()` [test, test_ownership B, 2026-12-19] (`probes/lst01_list_no_destructor.oms` 3 of 3 pass, 2026-12-19: `free()` on a list of three `Res` runs 0 destructors, while a scoped `Res` runs 1). Call `xs.destroyAll()` first: it runs every element's destructor once and empties the list, and a second `destroyAll()` or a later `free()` runs none [test, `probes/lst02_list_destroy_all.oms` 6 of 6 pass, 2026-12-20: three `Res` give 3 destructors]. A `T` with a destructor needs `constructor(o: T&)` to be stored in a list, since `push`, `insert`, `set` and `remove` take `T` by value (§12).
-- Returning a local by value is a move. Copying a struct with a destructor that does something needs `constructor(o: Buf&)`: without one, `let b = a`, `b = a`, passing a variable by value and returning a global, field or element are compile errors, so pass a pointer. Assigning a new value (`a = Res(2)`) destroys the old one. A global initialised from another object is not checked.
+- Returning a local by value is a move. Copying a struct with a destructor that does something needs `constructor(o: Buf&)`: without one, `let b = a`, `b = a`, passing a variable by value and returning a global, field or element are compile errors, so pass a pointer. Assigning a new value (`a = Res(2)`) destroys the old one. A global initialised from another global is checked too [code, untested].
 - `arena a { let s: Str.String(a); let n: Res* = new(a) Res("x"); }` frees at block end.
   - The parser lowers `arena a { body }` to `let __arena_a: Arena; let a: Arena* = &__arena_a; defer __arena_a.destroy(); { body }` [parser]: `a` is an ordinary `Arena*`, there is no region type and no escape check (§7 destructor scopes, S05b). `new(a) T` takes zeroed memory from the arena (64 KB blocks) and records `T`'s destructor if it has one; `destroy()` runs recorded destructors newest-first, then frees the blocks. 50 000 allocations stay stable [test, S05c].
 - Raw: `CMem.malloc(sizeof(T)) as T*` (defaults do not run; the memory is not zeroed), `CMem.free(p as void*)`. Raw `malloc`/`free` are errors inside `safe` (§18).
@@ -351,11 +351,11 @@ let l = w.lock();                     // empty Shared if the object is gone
 - `Unique`: `get isEmpty take release reset`. `Shared`: `get isEmpty useCount reset`. `Weak`: `watch expired lock reset`.
 - Lend to a function with a pointer: `function show(u: M.Unique<Res>*)`, called as `show(&a)`.
 - As a field (`struct Node { child: M.Unique<Res>; }`) it is freed with the struct. Move into it with `n.child = a.take();`.
-- `f(a.take())` and a bare `a.take();` free the object [code, untested]. A chain such as `a.take().get()` can leak: keep the result in a variable first.
+- `f(a.take())` and a bare `a.take();` free the object [code, untested]. A chain such as `a.take().get()` is a compile error: keep the result in a variable first [code, untested]. A chain on a `Shared` result (`w.lock().get()`) still leaks a count.
 - After `take()` the old variable is empty and `get()` returns null; the compiler does not stop you using it.
 - `Shared` counts are not atomic: do not share one object between threads.
 - Assigning to such a field destroys the old value, so the struct must have been constructed (`let` or `new`, not raw `malloc`).
-- Store into arrays and `List` is not supported: a `Unique` there is not managed safely.
+- Storing a `Unique` in an array or `List` element is a compile error [code, untested].
 
 **Operator overloading**: `can <op> (params) => ret { }` inside the struct or free-form (`Num can * (o: Num*) => int {}`; for generics spell `T` as declared). Ops: `+ - * / %` `== != < > <= >=` `& | ^ << >>` `! ~` `++ --` `+= -= *= /= %=` `[]` `[]=`. `!=` derives from `==`; unary vs binary is by param count. Pass operands as pointers (`a + &b`). `can []= (i: int, v: int)` supports `a[i] += v`. `a + b` with `b` a value needs a by-value overload `can + (o: T)`; with only `T*` overloads write `a + &b`.
 

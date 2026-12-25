@@ -640,6 +640,18 @@ llvm::Value* IRGenerator::assignVariable(
             } else {
                 auto val = codegen(statement->getValue(), scope);
                 if (!val) return nullptr; // error already reported
+                if (auto* st = llvm::dyn_cast<llvm::StructType>(type);
+                    st && st->hasName() && ownsResources(st) && !findCopyConstructor(st->getName().str())) {
+                    llvm::Value* source = val;
+                    if (auto* load = llvm::dyn_cast<llvm::LoadInst>(val)) source = load->getPointerOperand();
+                    auto* from = source->getType()->isPointerTy()
+                        ? llvm::dyn_cast<llvm::GlobalVariable>(source->stripInBoundsOffsets()) : nullptr;
+                    if (from && globalDeclSites.count(from)) {
+                        console.reportError(Console::SEMANTIC_ERROR, "'" + st->getName().str() +
+                            "' cannot be copied from another global. Use take(), or a pointer.", statement->getSpan());
+                        return nullptr;
+                    }
+                }
                 // A constant initializer must have exactly the global's type (`let PI: float = 3.14;`
                 // produces a double constant). Convert scalar constants here; the builder has no insert
                 // point at module level, so generateCast cannot be used.

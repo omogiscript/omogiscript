@@ -56,6 +56,16 @@ inline bool contains(const FileSpan& span) {
     return false;
 }
 
+// --checks=all: the runtime checks of `safe` (divide, array bounds, null) apply to all of the user's code.
+inline bool& checkAllAtRuntime() {
+    static bool on = false;
+    return on;
+}
+
+inline bool runtimeChecks(const FileSpan& span) {
+    return contains(span) || (checkAllAtRuntime() && span.hasPosition() && !isStandardLibrary(span.start.filePath));
+}
+
 // --no-bounds-warnings turns off the "might be out of bounds" guesses.
 inline bool& boundsGuesses() {
     static bool on = true;

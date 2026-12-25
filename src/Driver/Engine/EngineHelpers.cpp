@@ -187,6 +187,7 @@ void Engine::printUsage() noexcept {
     console.log("  --watch-interval <ms>    Poll interval for --watch (default 500, min 50)");
     console.log("  --watch-no-clear         Do not clear the screen between rebuilds");
     console.log("  --dry                    Check the program without running or building it");
+    console.log("  --checks=all             Divide, bounds and null checks everywhere, not only in safe");
     console.log("  --safety-check           Warn about likely mistakes: null checks, match cases, array bounds");
     console.log("  --safety-warnings        Same check; findings inside `safe` are errors (use with --diag-json)");
     console.log("  --no-bounds-warnings     With either: skip the \"might be out of bounds\" warnings");

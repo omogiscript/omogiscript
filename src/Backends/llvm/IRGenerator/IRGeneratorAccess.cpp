@@ -1,4 +1,5 @@
 // src/Backends/llvm/IRGenerator/IRGeneratorAccess.cpp
+#include <omogiscript/Safety/SafeRegions.h>
 #include <omogiscript/Backends/LLVM/IRGenerator.h>
 #include <omogiscript/Types/DerivedTypes.h>
 
@@ -211,6 +212,12 @@ llvm::Value* IRGenerator::handleMemberAccess(
     auto* structType = llvm::cast<llvm::StructType>(currentType);
     int fieldIndex = expr->index;
 
+    // `p.x` through a pointer (a variable's own storage and a field or element address are never null).
+    if (currentPtr->getType()->isPointerTy() && SafeRegions::runtimeChecks(expr->getSpan()) &&
+        !llvm::isa<llvm::AllocaInst, llvm::GlobalVariable, llvm::GetElementPtrInst>(currentPtr)) {
+        emitRuntimeCheck(Builder->CreateIsNotNull(currentPtr), "null pointer dereference", expr->getSpan());
+    }
+
     if (fieldIndex < 0 || fieldIndex >= (int)structType->getNumElements()) {
         std::string suggestion = Console::formatString(
             "To resolve this:\n"
@@ -318,6 +325,9 @@ llvm::Value* IRGenerator::handleArrowAccess(
         pointeeOmogi = pointeeOmogi->getPointeeType();
         pointeeType = resolveLLVMType(pointeeOmogi);
     }
+
+    if (SafeRegions::runtimeChecks(expr->getSpan()))
+        emitRuntimeCheck(Builder->CreateIsNotNull(baseValue), "null pointer dereference", expr->getSpan());
 
     // Validate we're accessing a struct
     if (!pointeeType->isStructTy()) {
@@ -444,6 +454,8 @@ llvm::Value* IRGenerator::handleDereference(
 
     llvm::Type* pointeeType = resolveLLVMType(expr->getType());  // Get the type pointed to by the pointer
     llvm::Value* loadedPtr = baseValue;
+    if (SafeRegions::runtimeChecks(expr->getSpan()))
+        emitRuntimeCheck(Builder->CreateIsNotNull(loadedPtr), "null pointer dereference", expr->getSpan());
 
     if (expr->valueExpr) {
         // This is a dereference assignment (*ptr = value)
@@ -585,6 +597,14 @@ llvm::Value* IRGenerator::handleIndexAccess(
     if (indexValue->getType()->getIntegerBitWidth() < 64) {
         indexValue = generateCast(indexValue, Builder->getInt64Ty());
         if (!indexValue) return nullptr;
+    }
+    if (SafeRegions::runtimeChecks(expr->getSpan())) {
+        if (auto fixed = std::dynamic_pointer_cast<FixedArrayType>(expr->expr->getType())) {
+            emitRuntimeCheck(Builder->CreateICmpULT(indexValue, llvm::ConstantInt::get(indexValue->getType(), fixed->size)),
+                             "array index out of bounds", expr->getSpan());
+        } else {
+            emitRuntimeCheck(Builder->CreateIsNotNull(baseValue), "null pointer dereference", expr->getSpan());
+        }
     }
     llvm::Value* elementPtr = Builder->CreateGEP(
         elemTy,  // The type pointed to by the pointer

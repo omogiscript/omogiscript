@@ -74,6 +74,9 @@ Engine::parseArguments(int argc, char* argv[]) noexcept {
             config.mode = CompileMode::DryCompile;
         } else if (arg == "--safety-check" || arg == "--safety-warnings") {
             SafeRegions::checkEverything() = true;
+        } else if (arg == "--checks=all") {
+            SafeRegions::checkAllAtRuntime() = true;
+            g_noCache = true;   // the cache is not keyed on this flag
         } else if (arg == "--no-bounds-warnings") {
             SafeRegions::boundsGuesses() = false;
         } else if (arg == "--fix") {
@@ -295,7 +298,7 @@ Engine::parseArguments(int argc, char* argv[]) noexcept {
             fileSpecified = true;
         } else {
             static const char* const otherOptions[] = {
-                "--verbose", "--diag-json", "--execute", "--make", "--dry", "--safety-check", "--safety-warnings", "--no-bounds-warnings", "--fix", "--native", "--version", "--help", "--list-targets", "--setup", "--show-host-info",
+                "--verbose", "--diag-json", "--execute", "--make", "--dry", "--safety-check", "--safety-warnings", "--no-bounds-warnings", "--checks=all", "--fix", "--native", "--version", "--help", "--list-targets", "--setup", "--show-host-info",
                 "--doc", "--doc-all", "--doc-search", "--doc-list", "--doc-show", "--all", "--entry", "--output", "--keep-obj", "--log-asm",
                 "--run", "--qemu", "--ovmf", "--package", "--app-name",
                 "--log-final-code", "--show-metadata", "--no-cache", "--clear-cache", "--enable-parallel-gc", "--enable-concurrent-gc"};

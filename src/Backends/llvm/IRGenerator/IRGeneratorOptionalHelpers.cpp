@@ -14,6 +14,32 @@ bool IRGenerator::isNullableStruct(llvm::Type* type) {
     return false;
 }
 
+void IRGenerator::emitRuntimeCheck(llvm::Value* ok, const std::string& what, const FileSpan& span) {
+    llvm::Function* fn = Builder->GetInsertBlock()->getParent();
+    llvm::Module* mod = fn->getParent();
+    llvm::LLVMContext& ctx = Builder->getContext();
+    auto* okBB = llvm::BasicBlock::Create(ctx, "check.ok", fn);
+    auto* failBB = llvm::BasicBlock::Create(ctx, "check.fail", fn);
+    Builder->CreateCondBr(ok, okBB, failBB);
+    Builder->SetInsertPoint(failBB);
+    if (mod->getTargetTriple().isUEFI()) {
+        Builder->CreateIntrinsic(llvm::Intrinsic::trap, llvm::ArrayRef<llvm::Value*>());
+    } else {
+        llvm::Type* ptrTy = Builder->getPtrTy();
+        llvm::Type* i32Ty = Builder->getInt32Ty();
+        auto flushFn = mod->getOrInsertFunction("fflush", llvm::FunctionType::get(i32Ty, {ptrTy}, false));
+        auto putsFn = mod->getOrInsertFunction("puts", llvm::FunctionType::get(i32Ty, {ptrTy}, false));
+        auto exitFn = mod->getOrInsertFunction("exit", llvm::FunctionType::get(Builder->getVoidTy(), {i32Ty}, false));
+        const std::string msg = "error: " + what + " at " + std::string(span.start.filePath) + ":" +
+                                std::to_string(span.start.line);
+        Builder->CreateCall(flushFn, {llvm::ConstantPointerNull::get(llvm::cast<llvm::PointerType>(ptrTy))});
+        Builder->CreateCall(putsFn, {Builder->CreateGlobalString(msg, "check.msg")});
+        Builder->CreateCall(exitFn, {Builder->getInt32(1)});
+    }
+    Builder->CreateUnreachable();
+    Builder->SetInsertPoint(okBB);
+}
+
 // `opt.value`: the payload of a Nullable. An EMPTY optional aborts: the program flushes stdout, prints a message and
 // exits with code 1 (it used to read the payload slot and silently give 0). Read an optional that may be empty with
 // `valueOr(d)`, `??` or after an `!= null` check. A freestanding target (UEFI) has no C runtime to call, so it traps.

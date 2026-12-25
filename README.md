@@ -180,7 +180,7 @@ Runnable examples are in [`examples/`](examples/): programs (browser, omsgrep, e
 
 Honest list, so nothing surprises you:
 
-- **`safe` blocks are partial.** Only some static checks exist. Do not treat `safe` code as memory-safe. There are no runtime bounds, null or overflow checks; `--safety-check` is a compile-time lint that finds some of these mistakes.
+- **`safe` blocks are partial.** Only some static checks exist. Do not treat `safe` code as memory-safe. Inside `safe` there are runtime checks for divide by zero, fixed array bounds and null pointers (`--checks=all` applies them everywhere), but no general overflow or raw-pointer bounds checks; `--safety-check` is a compile-time lint that finds some of these mistakes.
 - **`try`/`catch` is experimental.**
 - **Narrowing warns but wraps:** out-of-range literals and implicit narrowing produce a warning and still wrap (they are errors inside `safe`, at the sites it covers).
 - **`.value` on an empty `T?` stops the program** with an error; check `!= null` or use `valueOr`.

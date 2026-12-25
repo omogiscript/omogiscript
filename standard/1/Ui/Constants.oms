@@ -74,6 +74,7 @@ let EV_QCAP: int = 128;
 // ---- display list ops ----
 let CM_FILL: int = 1;     let CM_BORDER: int = 2;   let CM_TEXT: int = 3;     let CM_PUSHCLIP: int = 4;
 let CM_POPCLIP: int = 5;  let CM_IMAGE: int = 6;    let CM_MARK: int = 7;
+let CM_SHADOW: int = 8;   // soft box-shadow: x y w h = the casting box, radius, size = blur
 let TF_BOLD: int = 1;     let TF_ITALIC: int = 2;   let TF_UNDERLINE: int = 4; let TF_STRIKE: int = 8;
 
 // ---- backends ----

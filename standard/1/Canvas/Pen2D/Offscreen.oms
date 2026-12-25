@@ -1,0 +1,157 @@
+// standard/1/Canvas/Pen2D/Offscreen.oms  (fragment, inside struct Pen2D)
+// Layers (group opacity and exact blend modes) and non-blocking pixel capture.
+
+    // what to multiply a colour by to premultiply it with `a`. The Vulkan shader raises vertex colour to 2.2 (to
+    // linear light) but not alpha, so there the factor is pre-bent the other way.
+    premulFactor(a: float) => float {
+        if (this.backend != API_VULKAN || a <= 0.0 || a >= 1.0) return a;
+        return cpow(a, 1.0 / 2.2);
+    }
+
+    marker(op: int, level: int) => void {
+        let d: DrawCmd;
+        d.tex = 0; d.prog = 0; d.first = this.idx.len as u32; d.count = 0; d.rw = level as float; d.rh = 0.0;
+        d.clipOn = 0; d.cx = 0; d.cy = 0; d.cw = 0; d.ch = 0; d.blend = 0; d.op = op;
+        this.cmds.push(d);
+    }
+
+    // Everything until endLayer() is drawn apart and then composited as one picture, at `alpha` and with the
+    // blendMode in force now. Nests up to 4 deep. A layer covers the whole window, so use a few, not hundreds.
+    beginLayer(alpha: float) => void {
+        if (this.layerDepth >= MAX_LAYERS) { this.layerSkip = this.layerSkip + 1; return; }
+        let a: float = alpha * this.globalAlpha;
+        if (a < 0.0) a = 0.0;
+        if (a > 1.0) a = 1.0;
+        this.layerOuter[this.layerDepth] = this.globalAlpha;
+        this.layerAlpha[this.layerDepth] = a; this.layerMode[this.layerDepth] = this.blendMode;
+        this.marker(1, this.layerDepth);
+        this.layerDepth = this.layerDepth + 1;
+        this.globalAlpha = 1.0; this.blendMode = BLEND_NORMAL;
+    }
+
+    // restores the blendMode that was set at beginLayer(); globalAlpha becomes what it was then
+    endLayer() => void {
+        if (this.layerSkip > 0) { this.layerSkip = this.layerSkip - 1; return; }
+        if (this.layerDepth <= 0) return;
+        this.layerDepth = this.layerDepth - 1;
+        let level: int = this.layerDepth;
+        this.marker(2, level);
+        let ka: float = this.xfA; let kb: float = this.xfB; let kc: float = this.xfC;
+        let kd: float = this.xfD; let ke: float = this.xfE; let kf: float = this.xfF;
+        let clips: int = this.clipDepth;
+        this.resetTransform(); this.clipDepth = 0;
+        let a: u32 = (this.layerAlpha[level] * 255.0 + 0.5) as u32;
+        this.globalAlpha = 1.0; this.blendMode = 4 + this.layerMode[level];          // premultiplied composite
+        let top: float = 0.0; let bottom: float = 1.0;
+        if (this.backend == API_GL) { top = 1.0; bottom = 0.0; }                     // GL textures start at the bottom
+        let k: u32 = (this.premulFactor(this.layerAlpha[level]) * 255.0 + 0.5) as u32;
+        this.quad(0.0, 0.0, this.w as float, this.ht as float, 0.0, top, 1.0, bottom,
+                  (k << 24) | (k << 16) | (k << 8) | a, LAYER_TEX + (level as u32), 0);
+        this.xfA = ka; this.xfB = kb; this.xfC = kc; this.xfD = kd; this.xfE = ke; this.xfF = kf;
+        this.clipDepth = clips;
+        this.blendMode = this.layerMode[level]; this.globalAlpha = this.layerOuter[level];
+    }
+
+    // multiply and screen need premultiplied colour, which images and text only have after a layer
+    exactBegin() => bool {
+        if (this.blendMode != BLEND_MULTIPLY && this.blendMode != BLEND_SCREEN) return false;
+        if (this.layerDepth >= MAX_LAYERS) return false;
+        this.beginLayer(1.0);
+        return true;
+    }
+    exactEnd(wrapped: bool) => void { if (wrapped) this.endLayer(); }
+
+    // ---- OpenGL helpers ----
+    glBlend(mode: int) => void {
+        // factors: ONE 1, ONE_MINUS_SRC_COLOR 0x301, SRC_ALPHA 0x302, ONE_MINUS_SRC_ALPHA 0x303, DST_COLOR 0x306
+        let src: u32 = 0x302; let dst: u32 = 0x303;
+        if (mode == 1) dst = 1;
+        else if (mode == 2 || mode == 6) src = 0x306;
+        else if (mode == 3 || mode == 7) { src = 1; dst = 0x301; }
+        else if (mode == 4) src = 1;
+        else if (mode == 5) { src = 1; dst = 1; }
+        this.blendSeparate(src, dst, 1, 0x303);                    // alpha always adds up as coverage
+    }
+
+    glSwitch(op: int, level: int) => void {
+        if (op == 1) {
+            if (this.glLayer[level].width != this.w || this.glLayer[level].height != this.ht || this.glLayer[level].fbo == 0) {
+                this.glLayer[level].free();
+                this.glLayer[level].create(this.w, this.ht);
+                GL.glTexParameteri(OGL.TEXTURE_2D, OGL.TEXTURE_MIN_FILTER, 0x2600);    // NEAREST: composited 1:1
+                GL.glTexParameteri(OGL.TEXTURE_2D, OGL.TEXTURE_MAG_FILTER, 0x2600);
+            }
+            this.glLayer[level].bind();
+            GL.glDisable(OGL.SCISSOR_TEST);
+            GL.glClearColor(0.0, 0.0, 0.0, 0.0);
+            GL.glClear(0x4000);
+            GL.glEnable(OGL.SCISSOR_TEST);
+        } else {
+            if (level > 0) this.glLayer[level - 1].bind();
+            else OGL.glBindFramebuffer(OGL.FRAMEBUFFER, 0);
+        }
+    }
+
+    freeGLTargets() => void {
+        if (this.backend != API_GL) return;
+        for (let i: int = 0; i < MAX_LAYERS; i++) { if (this.glLayer[i].fbo != 0) this.glLayer[i].free(); }
+    }
+
+    // ---- non-blocking capture ----
+    // Like capture(), but never waits for the GPU: call it every frame to record. `out` (w * hh * 4 bytes, the rect
+    // inside the window) is filled one or two frames later, during a present(); asyncReady is true after that one.
+    // Keep `out` alive until then.
+    captureAsync(x: int, y: int, w: int, hh: int, out: u8*) => void {
+        if (out == nullptr || x < 0 || y < 0 || w <= 0 || hh <= 0 || x + w > this.w || y + hh > this.ht) return;
+        this.asyncOut = out; this.asyncX = x; this.asyncY = y; this.asyncW = w; this.asyncH = hh;
+    }
+
+    captureAsyncSoftware() => void {
+        this.asyncReady = false;
+        if (this.asyncOut == nullptr || this.swBuf == nullptr) return;
+        for (let y: int = 0; y < this.asyncH; y++) {
+            for (let x: int = 0; x < this.asyncW; x++) {
+                let o: int = (y * this.asyncW + x) * 4;
+                let i: int = ((this.asyncY + y) * this.swW + this.asyncX + x) * 4;
+                this.asyncOut[o] = this.swBuf[i]; this.asyncOut[o + 1] = this.swBuf[i + 1]; this.asyncOut[o + 2] = this.swBuf[i + 2];
+                this.asyncOut[o + 3] = 255 as u8;
+            }
+        }
+        this.asyncOut = nullptr; this.asyncReady = true;
+    }
+
+    // two pixel-pack buffers in turn: each is read back the next time its turn comes round
+    captureAsyncGL() => void {
+        this.asyncReady = false;
+        if (this.backend != API_GL) return;
+        let s: int = this.pboAt;
+        if (this.asyncOut == nullptr && this.pboOut[0] == nullptr && this.pboOut[1] == nullptr) return;
+        if (this.mapRange == nullptr) {
+            this.mapRange = G.glfwGetProcAddress("glMapBufferRange") as fn(u32, i64, i64, u32) => void*;
+            this.unmapBuffer = G.glfwGetProcAddress("glUnmapBuffer") as fn(u32) => int;
+        }
+        if (this.pboOut[s] != nullptr) {
+            let w: int = this.pboW[s]; let hh: int = this.pboH[s];
+            OGL.glBindBuffer(0x88EB, this.pbo[s]);                                 // PIXEL_PACK_BUFFER
+            let p: u8* = this.mapRange(0x88EB, 0, (w * hh * 4) as i64, 1) as u8*;  // MAP_READ
+            if (p != nullptr) {
+                let out: u8* = this.pboOut[s];
+                for (let y: int = 0; y < hh; y++) CMem.memcpy(&out[y * w * 4] as void*, &p[(hh - 1 - y) * w * 4] as void*, (w * 4) as u64);
+                for (let i: int = 0; i < w * hh; i++) out[i * 4 + 3] = 255 as u8;
+                this.unmapBuffer(0x88EB);
+                this.asyncReady = true;
+            }
+            this.pboOut[s] = nullptr;
+        }
+        if (this.asyncOut != nullptr) {
+            let bytes: u64 = (this.asyncW * this.asyncH * 4) as u64;
+            if (this.pbo[s] == 0) OGL.glGenBuffers(1, &this.pbo[s]);
+            OGL.glBindBuffer(0x88EB, this.pbo[s]);
+            if (this.pboSize[s] < bytes) { OGL.glBufferData(0x88EB, bytes as i64, nullptr, 0x88E1); this.pboSize[s] = bytes; }   // STREAM_READ
+            GL.glReadPixels(this.asyncX, this.ht - this.asyncY - this.asyncH, this.asyncW, this.asyncH, OGL.RGBA, OGL.UNSIGNED_BYTE, nullptr);
+            this.pboOut[s] = this.asyncOut; this.pboW[s] = this.asyncW; this.pboH[s] = this.asyncH;
+            this.asyncOut = nullptr;
+        }
+        OGL.glBindBuffer(0x88EB, 0);
+        this.pboAt = 1 - s;
+    }

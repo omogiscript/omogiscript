@@ -598,7 +598,15 @@ struct Painter {
                 this.fillR(x + st.shX - st.shSpread, y + st.shY - st.shSpread, b.w + 2.0 * st.shSpread, b.h + 2.0 * st.shSpread, fadeColor(st.shColor, op), srad);
             }
             // outer box-shadow with blur = a few stacked, increasingly larger translucent copies (soft edge from -blur/2 to +blur/2)
-            if (st.shOn && !st.shInset && st.shBlur > 0.0) {
+            if (!this.tui && st.shOn && !st.shInset && st.shBlur > 0.0) {
+                let sw: float = b.w + 2.0 * st.shSpread; let sh: float = b.h + 2.0 * st.shSpread;
+                if (sw > 0.0 && sh > 0.0) {
+                    let sc: Cmd* = this.dl.add(CM_SHADOW);
+                    sc.x = x + st.shX - st.shSpread; sc.y = y + st.shY - st.shSpread; sc.w = sw; sc.h = sh;
+                    sc.radius = maxF(rad + st.shSpread, 0.0); sc.size = st.shBlur; sc.color = fadeColor(st.shColor, op);
+                }
+            }
+            if (this.tui && st.shOn && !st.shInset && st.shBlur > 0.0) {
                 let lay: int = 6; let j: int = 0;
                 let lf: float = op / (lay as float);
                 while (j < lay) {

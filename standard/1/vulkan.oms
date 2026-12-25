@@ -334,6 +334,9 @@ struct Vulkan {
     canRead: bool = false;              // swapchain images can be copied from
     capDst: u8* = nullptr; capX: int = 0; capY: int = 0; capW: int = 0; capH: int = 0; capOk: bool = false;   // one-shot readback
     capBuf: Buffer;
+    passResume: u64 = 0; passLayer: u64 = 0; passLayerResume: u64 = 0;
+    layerTex: Texture[4]; layerFb: u64[4]; layerCount: int = 0; layerW: int = 0; layerH: int = 0;
+    asyncBuf: Buffer[2]; asyncDst: u8*[2]; asyncRect: int[8]; askDst: u8* = nullptr; askRect: int[4];
     extent: VkExtent2D;
     images: L.List<u64>;
     views: L.List<u64>;
@@ -599,24 +602,128 @@ struct Vulkan {
         this.rfCount = 0;
     }
 
-    createRenderPass() => bool {
+    // all passes share the dependencies, so pipelines and framebuffers work with any of them
+    makePass(loadOp: u32, initial: u32, final: u32, out: u64*) => bool {
         let att: VkAttachmentDescription;
         zero(&att as void*, sizeof(VkAttachmentDescription));
-        att.format = this.format; att.samples = 1; att.loadOp = 1; att.storeOp = 0;
-        att.stencilLoadOp = 2; att.stencilStoreOp = 1; att.initialLayout = 0; att.finalLayout = 1000001002;
+        att.format = this.format; att.samples = 1; att.loadOp = loadOp; att.storeOp = 0;
+        att.stencilLoadOp = 2; att.stencilStoreOp = 1; att.initialLayout = initial; att.finalLayout = final;
         let ref: VkAttachmentReference; ref.attachment = 0; ref.layout = 2;
         let sub: VkSubpassDescription;
         zero(&sub as void*, sizeof(VkSubpassDescription));
         sub.pipelineBindPoint = 0; sub.colorAttachmentCount = 1; sub.pColorAttachments = &ref;
-        let dep: VkSubpassDependency;
-        zero(&dep as void*, sizeof(VkSubpassDependency));
-        dep.srcSubpass = 0xFFFFFFFF; dep.dstSubpass = 0; dep.srcStageMask = 1024; dep.dstStageMask = 1024;
-        dep.srcAccessMask = 0; dep.dstAccessMask = 256;
+        let deps = CMem.malloc(2 * sizeof(VkSubpassDependency)) as VkSubpassDependency*;
+        zero(deps as void*, 2 * sizeof(VkSubpassDependency));
+        deps[0].srcSubpass = 0xFFFFFFFF; deps[0].dstSubpass = 0; deps[0].srcStageMask = 1152; deps[0].dstStageMask = 1152;
+        deps[0].srcAccessMask = 288; deps[0].dstAccessMask = 416;
+        deps[1].srcSubpass = 0; deps[1].dstSubpass = 0xFFFFFFFF; deps[1].srcStageMask = 1024; deps[1].dstStageMask = 1152;
+        deps[1].srcAccessMask = 256; deps[1].dstAccessMask = 416;
         let rci: VkRenderPassCreateInfo;
         zero(&rci as void*, sizeof(VkRenderPassCreateInfo));
         rci.sType = VK_STRUCTURE_TYPE_RENDER_PASS_CREATE_INFO; rci.attachmentCount = 1; rci.pAttachments = &att;
-        rci.subpassCount = 1; rci.pSubpasses = &sub; rci.dependencyCount = 1; rci.pDependencies = &dep;
-        return V.vkCreateRenderPass(this.device, &rci as void*, nullptr, &this.renderPass) == VK_SUCCESS;
+        rci.subpassCount = 1; rci.pSubpasses = &sub; rci.dependencyCount = 2; rci.pDependencies = deps;
+        let ok: bool = V.vkCreateRenderPass(this.device, &rci as void*, nullptr, out) == VK_SUCCESS;
+        CMem.free(deps as void*);
+        return ok;
+    }
+
+    createRenderPass() => bool {
+        return this.makePass(1, 0, 1000001002, &this.renderPass)
+            && this.makePass(0, 1000001002, 1000001002, &this.passResume)
+            && this.makePass(1, 0, 5, &this.passLayer)
+            && this.makePass(0, 5, 5, &this.passLayerResume);
+    }
+
+    // ---- offscreen layers ----
+    ensureLayers(count: int, w: int, h: int) => bool {
+        if (this.device == nullptr || w <= 0 || h <= 0) return false;
+        if (w != this.layerW || h != this.layerH) this.destroyLayers();
+        this.layerW = w; this.layerH = h;
+        while (this.layerCount < count) {
+            if (!this.createLayer(this.layerCount)) return false;
+            this.layerCount = this.layerCount + 1;
+        }
+        return true;
+    }
+
+    createLayer(i: int) => bool {
+        let ici: VkImageCreateInfo; zero(&ici as void*, sizeof(VkImageCreateInfo));
+        ici.sType = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO; ici.imageType = 1; ici.format = this.format;
+        ici.extent.width = this.layerW as u32; ici.extent.height = this.layerH as u32; ici.extent.depth = 1;
+        ici.mipLevels = 1; ici.arrayLayers = 1; ici.samples = 1; ici.tiling = 0; ici.usage = 20; ici.sharingMode = 0; ici.initialLayout = 0;
+        let img: u64 = 0;
+        if (V.vkCreateImage(this.device, &ici as void*, nullptr, &img) != VK_SUCCESS) return false;
+        let mr: VkMemoryRequirements;
+        V.vkGetImageMemoryRequirements(this.device, img, &mr as void*);
+        let mai: VkMemoryAllocateInfo; zero(&mai as void*, sizeof(VkMemoryAllocateInfo));
+        mai.sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO; mai.allocationSize = mr.size;
+        mai.memoryTypeIndex = this.findMemoryType(mr.memoryTypeBits, VK_MEMORY_DEVICE_LOCAL);
+        let mem: u64 = 0;
+        if (V.vkAllocateMemory(this.device, &mai as void*, nullptr, &mem) != VK_SUCCESS) { V.vkDestroyImage(this.device, img, nullptr); return false; }
+        V.vkBindImageMemory(this.device, img, mem, 0);
+        let vci: VkImageViewCreateInfo; zero(&vci as void*, sizeof(VkImageViewCreateInfo));
+        vci.sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO; vci.image = img; vci.viewType = 1; vci.format = this.format;
+        vci.subresourceRange.aspectMask = 1; vci.subresourceRange.levelCount = 1; vci.subresourceRange.layerCount = 1;
+        let view: u64 = 0;
+        if (V.vkCreateImageView(this.device, &vci as void*, nullptr, &view) != VK_SUCCESS) { V.vkDestroyImage(this.device, img, nullptr); V.vkFreeMemory(this.device, mem, nullptr); return false; }
+        let fci: VkFramebufferCreateInfo; zero(&fci as void*, sizeof(VkFramebufferCreateInfo));
+        fci.sType = VK_STRUCTURE_TYPE_FRAMEBUFFER_CREATE_INFO; fci.renderPass = this.passLayer;
+        fci.attachmentCount = 1; fci.pAttachments = &view; fci.width = this.layerW as u32; fci.height = this.layerH as u32; fci.layers = 1;
+        let fb: u64 = 0;
+        if (V.vkCreateFramebuffer(this.device, &fci as void*, nullptr, &fb) != VK_SUCCESS) return false;
+        let ds: u64 = this.layerTex[i].set;                       // one descriptor set per level, reused after a resize
+        if (ds == 0) {
+            let fresh: u64 = 0;
+            let dsai: VkDescriptorSetAllocateInfo; zero(&dsai as void*, sizeof(VkDescriptorSetAllocateInfo));
+            dsai.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO; dsai.descriptorPool = this.descPool; dsai.descriptorSetCount = 1; dsai.pSetLayouts = &this.texLayout;
+            if (V.vkAllocateDescriptorSets(this.device, &dsai as void*, &fresh) != VK_SUCCESS) return false;
+            ds = fresh;
+        }
+        let dii: VkDescriptorImageInfo; dii.sampler = this.sampler; dii.imageView = view; dii.imageLayout = 5;
+        let wr: VkWriteDescriptorSet; zero(&wr as void*, sizeof(VkWriteDescriptorSet));
+        wr.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET; wr.dstSet = ds; wr.dstBinding = 0; wr.descriptorCount = 1; wr.descriptorType = 1; wr.pImageInfo = &dii;
+        V.vkUpdateDescriptorSets(this.device, 1, &wr as void*, 0, nullptr);
+        this.layerTex[i].image = img; this.layerTex[i].mem = mem; this.layerTex[i].view = view; this.layerTex[i].set = ds;
+        this.layerFb[i] = fb;
+        return true;
+    }
+
+    destroyReadback() => void {
+        V.vkDeviceWaitIdle(this.device);
+        for (let i: int = 0; i < 2; i++) {
+            if (this.asyncBuf[i].size > 0) this.destroyBuffer(&this.asyncBuf[i]);
+            this.asyncBuf[i].size = 0; this.asyncDst[i] = nullptr;
+        }
+    }
+
+    destroyLayers() => void {
+        if (this.layerCount == 0) return;
+        V.vkDeviceWaitIdle(this.device);
+        for (let i: int = 0; i < this.layerCount; i++) {
+            V.vkDestroyFramebuffer(this.device, this.layerFb[i], nullptr);
+            V.vkDestroyImageView(this.device, this.layerTex[i].view, nullptr);
+            V.vkDestroyImage(this.device, this.layerTex[i].image, nullptr);
+            V.vkFreeMemory(this.device, this.layerTex[i].mem, nullptr);
+        }
+        this.layerCount = 0;
+    }
+
+    startPass(pass: u64, fb: u64) => void {
+        let cc: VkClearColor; cc.r = 0.0; cc.g = 0.0; cc.b = 0.0; cc.a = 0.0;
+        let rp: VkRenderPassBeginInfo; zero(&rp as void*, sizeof(VkRenderPassBeginInfo));
+        rp.sType = VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO; rp.renderPass = pass; rp.framebuffer = fb;
+        rp.renderArea.extent = this.extent; rp.clearValueCount = 1; rp.pClearValues = &cc;
+        V.vkCmdBeginRenderPass(this.curCmd, &rp as void*, 0);
+    }
+    layerBegin(i: int) => void {
+        V.vkCmdEndRenderPass(this.curCmd);
+        this.startPass(this.passLayer, this.layerFb[i]);
+    }
+    // back to the level below (-1 = the window), keeping what it already holds
+    layerEnd(parent: int) => void {
+        V.vkCmdEndRenderPass(this.curCmd);
+        if (parent >= 0) this.startPass(this.passLayerResume, this.layerFb[parent]);
+        else this.startPass(this.passResume, this.fbs.data[this.curImage]);
     }
 
     createFramebuffers() => bool {
@@ -829,6 +936,11 @@ struct Vulkan {
         if (this.blendMode == 1) { cba.dstColorBlendFactor = 1; }                                      // add
         else if (this.blendMode == 2) { cba.srcColorBlendFactor = 4; }                                 // multiply
         else if (this.blendMode == 3) { cba.srcColorBlendFactor = 1; cba.dstColorBlendFactor = 3; }    // screen
+        // 4..7: compositing a layer (premultiplied) as normal, add, multiply, screen
+        else if (this.blendMode == 4) { cba.srcColorBlendFactor = 1; }
+        else if (this.blendMode == 5) { cba.srcColorBlendFactor = 1; cba.dstColorBlendFactor = 1; }
+        else if (this.blendMode == 6) { cba.srcColorBlendFactor = 4; }
+        else if (this.blendMode == 7) { cba.srcColorBlendFactor = 1; cba.dstColorBlendFactor = 3; }
         let cb: VkPipelineColorBlendStateCreateInfo; zero(&cb as void*, sizeof(VkPipelineColorBlendStateCreateInfo));
         cb.sType = VK_STRUCTURE_TYPE_PIPELINE_COLOR_BLEND_STATE_CREATE_INFO; cb.attachmentCount = 1; cb.pAttachments = &cba;
         let dyn = CMem.malloc(8) as u32*; dyn[0] = 0; dyn[1] = 1;      // VIEWPORT, SCISSOR
@@ -1096,7 +1208,15 @@ struct Vulkan {
         if (!this.inFrame) return false;
         this.inFrame = false;
         V.vkCmdEndRenderPass(this.curCmd);
-        let grab: bool = this.capDst != nullptr && this.canRead && this.recordCapture();
+        let grab: bool = this.capDst != nullptr && this.canRead && this.recordCapture(&this.capBuf);
+        if (this.askDst != nullptr && this.canRead) {
+            let s: int = this.frame as int;
+            if (this.recordCapture(&this.asyncBuf[s])) {
+                this.asyncDst[s] = this.askDst;
+                for (let k: int = 0; k < 4; k++) this.asyncRect[s * 4 + k] = this.askRect[k];
+            }
+        }
+        this.askDst = nullptr;
         V.vkEndCommandBuffer(this.curCmd);
 
         let waitSem: u64 = this.imageAvailable[this.frame];
@@ -1110,7 +1230,8 @@ struct Vulkan {
         if (grab) {
             let done: u64 = this.inFlight[this.frame];
             V.vkWaitForFences(this.device, 1, &done, 1, forever());
-            this.finishCapture();
+            this.capOk = this.readCapture(&this.capBuf, this.capDst, this.capX, this.capY, this.capW, this.capH);
+            this.destroyBuffer(&this.capBuf);
         }
         this.capDst = nullptr;
 
@@ -1127,9 +1248,12 @@ struct Vulkan {
 
     // ---- readback (screenshots) ----
     // after the render pass the image is in PRESENT_SRC: copy it into a host buffer, then hand it back
-    recordCapture() => bool {
+    recordCapture(into: Buffer*) => bool {
         let size: u64 = (this.extent.width as u64) * (this.extent.height as u64) * 4;
-        if (!this.createBuffer(&this.capBuf, size, 2 as u32, VK_MEMORY_HOST_VISIBLE_COHERENT)) return false;   // TRANSFER_DST
+        if (into.size < size) {
+            this.destroyBuffer(into);
+            if (!this.createBuffer(into, size, 2 as u32, VK_MEMORY_HOST_VISIBLE_COHERENT)) return false;   // TRANSFER_DST
+        }
         let bar: VkImageMemoryBarrier; zero(&bar as void*, sizeof(VkImageMemoryBarrier));
         bar.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER; bar.oldLayout = 1000001002; bar.newLayout = 6;
         bar.srcQueueFamilyIndex = 0xFFFFFFFF; bar.dstQueueFamilyIndex = 0xFFFFFFFF; bar.image = this.images.data[this.curImage];
@@ -1139,35 +1263,48 @@ struct Vulkan {
         let reg: VkBufferImageCopy; zero(&reg as void*, sizeof(VkBufferImageCopy));
         reg.imageSubresource.aspectMask = 1; reg.imageSubresource.layerCount = 1;
         reg.imageExtent.width = this.extent.width; reg.imageExtent.height = this.extent.height; reg.imageExtent.depth = 1;
-        V.vkCmdCopyImageToBuffer(this.curCmd, this.images.data[this.curImage], 6, this.capBuf.buf, 1, &reg as void*);
+        V.vkCmdCopyImageToBuffer(this.curCmd, this.images.data[this.curImage], 6, into.buf, 1, &reg as void*);
         bar.oldLayout = 6; bar.newLayout = 1000001002; bar.srcAccessMask = 2048; bar.dstAccessMask = 0;
         V.vkCmdPipelineBarrier(this.curCmd, 4096, 8192, 0, 0, nullptr, 0, nullptr, 1, &bar as void*);
         return true;
     }
 
-    finishCapture() => void {
+    // copy a rect of a captured frame out as RGBA
+    readCapture(from: Buffer*, dst: u8*, rx: int, ry: int, rw: int, rh: int) => bool {
         let ew: int = this.extent.width as int; let eh: int = this.extent.height as int;
+        if (from.size < (ew as u64) * (eh as u64) * 4) return false;
         let p: void* = nullptr;
-        if (V.vkMapMemory(this.device, this.capBuf.mem, 0, this.capBuf.size, 0, &p) == VK_SUCCESS) {
-            let src: u8* = p as u8*;
-            let bgr: bool = this.format == 44 || this.format == 50;
-            for (let y: int = 0; y < this.capH; y++) {
-                for (let x: int = 0; x < this.capW; x++) {
-                    let o: int = (y * this.capW + x) * 4;
-                    let ix: int = this.capX + x; let iy: int = this.capY + y;
-                    let r: u8 = 0; let g: u8 = 0; let b: u8 = 0;
-                    if (ix >= 0 && iy >= 0 && ix < ew && iy < eh) {
-                        let i: int = (iy * ew + ix) * 4;
-                        r = src[i]; g = src[i + 1]; b = src[i + 2];
-                        if (bgr) { r = src[i + 2]; b = src[i]; }
-                    }
-                    this.capDst[o] = r; this.capDst[o + 1] = g; this.capDst[o + 2] = b; this.capDst[o + 3] = 255 as u8;
+        if (V.vkMapMemory(this.device, from.mem, 0, from.size, 0, &p) != VK_SUCCESS) return false;
+        let src: u8* = p as u8*;
+        let bgr: bool = this.format == 44 || this.format == 50;
+        for (let y: int = 0; y < rh; y++) {
+            for (let x: int = 0; x < rw; x++) {
+                let o: int = (y * rw + x) * 4;
+                let ix: int = rx + x; let iy: int = ry + y;
+                let r: u8 = 0; let g: u8 = 0; let b: u8 = 0;
+                if (ix >= 0 && iy >= 0 && ix < ew && iy < eh) {
+                    let i: int = (iy * ew + ix) * 4;
+                    r = src[i]; g = src[i + 1]; b = src[i + 2];
+                    if (bgr) { r = src[i + 2]; b = src[i]; }
                 }
+                dst[o] = r; dst[o + 1] = g; dst[o + 2] = b; dst[o + 3] = 255 as u8;
             }
-            V.vkUnmapMemory(this.device, this.capBuf.mem);
-            this.capOk = true;
         }
-        this.destroyBuffer(&this.capBuf);
+        V.vkUnmapMemory(this.device, from.mem);
+        return true;
+    }
+
+    askAsync(dst: u8*, x: int, y: int, w: int, h: int) => void {
+        this.askDst = dst; this.askRect[0] = x; this.askRect[1] = y; this.askRect[2] = w; this.askRect[3] = h;
+    }
+
+    // after beginFrame: this slot's fence was waited, so the copy recorded with it two frames ago is complete
+    collectAsync() => bool {
+        let s: int = this.frame as int;
+        if (this.asyncDst[s] == nullptr) return false;
+        let ok: bool = this.readCapture(&this.asyncBuf[s], this.asyncDst[s], this.asyncRect[s * 4], this.asyncRect[s * 4 + 1], this.asyncRect[s * 4 + 2], this.asyncRect[s * 4 + 3]);
+        this.asyncDst[s] = nullptr;
+        return ok;
     }
 
     // ---- draw helpers (valid between beginFrame and endFrame) ----------------------------------

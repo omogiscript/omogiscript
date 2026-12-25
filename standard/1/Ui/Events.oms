@@ -393,7 +393,9 @@ struct Events {
             if (svg) {
                 let cap: u64 = 1048576;
                 let data: u8* = CMem.malloc(cap) as u8*;
-                let got: i64 = FIO.readBytes(src, data, cap);
+                let got: u64 = 0;
+                let file: void* = CFile.fopen(src, "rb");
+                if (file != nullptr) { got = CFile.fread(data as void*, 1, cap, file); CFile.fclose(file); }
                 if (got > 0) {
                     let w: float = 0.0; let h: float = 0.0;
                     this.imgIds[at] = this.pen.createImageSvg(data, got as int, 2.0, 0x000000, &w, &h);

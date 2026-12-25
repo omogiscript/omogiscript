@@ -1,3 +1,6 @@
+extern "C" fn powf(x: float, y: float) => float;
+function cpow(x: float, y: float) => float { return powf(x, y); }
+
 struct Pen2D {
     h: void* = nullptr;                 // GLFW window (to make its context current)
     verts: L.List<f32>;                  // x y u v r g b a  per vertex
@@ -18,7 +21,15 @@ struct Pen2D {
     globalAlpha: float = 1.0; blendMode: int = 0;                        // BLEND_*
     xfAlpha: float[32]; xfMode: int[32];
     capPx: u8* = nullptr; capX: int = 0; capY: int = 0; capW: int = 0; capH: int = 0; captureDone: bool = false;
-    vkBlend: VK.Pipeline[3];
+    vkBlend: VK.Pipeline[7];
+    layerDepth: int = 0; layerSkip: int = 0; layerAlpha: float[4]; layerOuter: float[4]; layerMode: int[4];
+    swLayer: u8*[4]; swLayerW: int = 0; swLayerH: int = 0;
+    glLayer: OGL.Framebuffer[4];
+    blendSeparate: fn(u32, u32, u32, u32) => void = nullptr;
+    asyncOut: u8* = nullptr; asyncX: int = 0; asyncY: int = 0; asyncW: int = 0; asyncH: int = 0;
+    asyncReady: bool = false; captureFailed: bool = false;
+    pbo: u32[2]; pboSize: u64[2]; pboOut: u8*[2]; pboW: int[2]; pboH: int[2]; pboAt: int = 0;
+    mapRange: fn(u32, i64, i64, u32) => void* = nullptr; unmapBuffer: fn(u32) => int = nullptr;
     swMode: int = 0;
     glIds: u32[256]; glW: int[256]; glH: int[256];       // GL image sizes, for imageRect and updateImage
     w: int = 0; ht: int = 0;
@@ -66,6 +77,7 @@ struct Pen2D {
     include "standard/1/Canvas/Pen2D/Shapes.oms";
     include "standard/1/Canvas/Pen2D/Path.oms";
     include "standard/1/Canvas/Pen2D/Effects.oms";
+    include "standard/1/Canvas/Pen2D/Offscreen.oms";
     include "standard/1/Canvas/Pen2D/Text.oms";
     include "standard/1/Canvas/Pen2D/TextFit.oms";
     include "standard/1/Canvas/Pen2D/Widgets.oms";

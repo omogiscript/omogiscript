@@ -104,7 +104,7 @@
         offsets[0] = 0; offsets[1] = 8; offsets[2] = 16;
         let ok: bool = target.createPipeline(&this.vkPipe, vs, fs, 32, 3, formats, offsets, true, 20);
         if (ok) {                                            // one more pipeline per blend mode
-            for (let m: int = 1; m <= 3; m++) {
+            for (let m: int = 1; m <= 7; m++) {
                 target.blendMode = m;
                 target.createPipeline(&this.vkBlend[m - 1], vs, fs, 32, 3, formats, offsets, true, 20);
             }

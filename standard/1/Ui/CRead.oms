@@ -1,0 +1,6 @@
+// standard/1/Ui/CRead.oms : the three C calls Ui needs to read an .svg file, on every platform.
+// (c/file.oms and FileIo.oms also declare Windows-only functions, which do not link on Linux.)
+
+extern "C" fn fopen(path: char*, mode: char*) => void*;
+extern "C" fn fread(buf: void*, size: u64, count: u64, f: void*) => u64;
+extern "C" fn fclose(f: void*) => int;

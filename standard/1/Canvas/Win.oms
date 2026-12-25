@@ -280,7 +280,7 @@ struct Win {
         this.win.makeCurrent();
         this.pen.flush();
         if (this.api == API_SOFTWARE) this.blitSoftware();
-        else this.pen.captureGL();                       // before swap, while the back buffer still holds the frame
+        else { this.pen.captureGL(); this.pen.captureAsyncGL(); }                       // before swap, while the back buffer still holds the frame
         this.win.swap();
     }
 

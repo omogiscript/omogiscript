@@ -65,6 +65,11 @@
     }
 
     textScaled(x: float, y: float, s: char*, c: u32, scale: float) => void {
+        let wrapped: bool = this.exactBegin();
+        this.textScaledRaw(x, y, s, c, scale);
+        this.exactEnd(wrapped);
+    }
+    textScaledRaw(x: float, y: float, s: char*, c: u32, scale: float) => void {
         let gw: float = (F.GLYPH_W as float) * scale;
         let gh: float = (F.GLYPH_H as float) * scale;
         // reject a string that is wholly off screen before decoding any of it. The box is a safe over-estimate: a
@@ -171,6 +176,11 @@
 
     // draws s[0 .. len) with its glyph box top at y (baseline at y + px * PROP_BASE). Same advances as textWidthProp.
     textProp(x: float, y: float, s: char*, len: int, c: u32, px: float, bold: bool) => void {
+        let wrapped: bool = this.exactBegin();
+        this.textPropRaw(x, y, s, len, c, px, bold);
+        this.exactEnd(wrapped);
+    }
+    textPropRaw(x: float, y: float, s: char*, len: int, c: u32, px: float, bold: bool) => void {
         let set: int = F.propPick(&this.prop, px, bold);
         if (set < 0) return;
         let sc: float = px / (this.prop.size[set] as float);

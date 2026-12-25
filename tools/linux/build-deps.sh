@@ -33,4 +33,15 @@ rm -rf "$obj"
 cd ../webp
 mkdir -p bin
 gcc -O2 -shared -fPIC -Wl,-soname,libomwebp.so -o bin/libomwebp.so src/webp_impl.c -lwebp
+# Video decoding shim: only when the FFmpeg development packages are installed.
+cd ../..
+if pkg-config --exists libavformat libavcodec libavutil libswscale 2>/dev/null; then
+    mkdir -p dependencies/ffmpeg/bin
+    gcc -O2 -shared -fPIC -fvisibility=hidden -Wl,-soname,libomvideo.so -o dependencies/ffmpeg/bin/libomvideo.so \
+        dependencies/ffmpeg/src/omvideo.c $(pkg-config --cflags --libs libavformat libavcodec libavutil libswscale)
+    echo "built libomvideo.so"
+else
+    echo "FFmpeg development packages not found: skipping libomvideo.so"
+fi
+
 echo "built libstb.so, libminiaudio.so, liblunasvg.so and libomwebp.so"

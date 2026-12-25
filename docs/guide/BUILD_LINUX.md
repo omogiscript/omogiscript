@@ -43,7 +43,7 @@ sudo apt-get install -y libglfw3 libgl1 libvulkan1 libshaderc1 libwebp7
 - Threads, networking, files, processes, dialogs and the native libraries have Linux bindings, but most are not yet
   tested. File dialogs need `zenity` or `kdialog`. `Ui/WinFrame` does nothing on Linux.
 - Libraries not built by `build-deps.sh` (OpenSSL 3, curl, SQLite, zlib, OpenAL, FFmpeg) come from the system.
-  FFmpeg bindings need FFmpeg 9, and `omvideo` has no Linux build.
+  FFmpeg bindings need FFmpeg 9. `omvideo` is built only when the FFmpeg development packages are installed.
 - Canvas was checked with the OpenGL backend under a virtual X display (software GL), not on real hardware,
   Wayland or the Vulkan backend.
 

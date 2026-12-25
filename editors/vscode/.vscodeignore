@@ -1,0 +1,6 @@
+CONTEXT.txt
+DEBUGGER_CONTEXT.txt
+examples/**
+.vscode/**
+.gitignore
+*.vsix

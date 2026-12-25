@@ -647,7 +647,7 @@ Open limits and defects:
 
 ## 17. Editor tooling (VS Code extension: language server, formatter, debugger)
 
-One extension (plain JavaScript, `package.json` v0.6.0), language id `omogiscript`, files `.oms`. It drives the engine; it does not replace it. Install: `npx @vscode/vsce package`, then `code --install-extension x.vsix --force`, then Developer: Reload Window.
+One extension (plain JavaScript, `package.json` v0.0.1), language id `omogiscript`, files `.oms`. It drives the engine; it does not replace it. Install from the [Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=omogiscript.omogiscript-langserver): search "OmogiScript" in the Extensions view or run `code --install-extension omogiscript.omogiscript-langserver`. To build it from source: in `editors/vscode`, run `npm install` and `npx @vscode/vsce package`, then `code --install-extension <file>.vsix --force`, then Developer: Reload Window.
 
 **Engine lookup**: setting `omogiscript.enginePath`, else walk up from the workspace for `bin/Release-*/oms(.exe)`, else PATH. Other settings: `engineRoot`, `stdlibRoot`, `lint` (`onSave`|`off`), `autoEntry`, `engineArgs`.
 

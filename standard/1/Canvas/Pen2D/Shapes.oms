@@ -85,13 +85,28 @@
 
     // ---- images (GL texture ids, e.g. OpenGL.Texture.id or Framebuffer.tex) ----
     image(tex: u32, x: float, y: float, w: float, hh: float) => void {
+        let wrapped: bool = this.exactBegin();
+        this.imageRaw(tex, x, y, w, hh);
+        this.exactEnd(wrapped);
+    }
+    imageRaw(tex: u32, x: float, y: float, w: float, hh: float) => void {
         this.quad(x, y, w, hh, 0.0, 0.0, 1.0, 1.0, 0xFFFFFFFF, tex, 0);
     }
     imageTinted(tex: u32, x: float, y: float, w: float, hh: float, c: u32) => void {
+        let wrapped: bool = this.exactBegin();
+        this.imageTintedRaw(tex, x, y, w, hh, c);
+        this.exactEnd(wrapped);
+    }
+    imageTintedRaw(tex: u32, x: float, y: float, w: float, hh: float, c: u32) => void {
         this.quad(x, y, w, hh, 0.0, 0.0, 1.0, 1.0, c, tex, 0);
     }
     // Render-target textures are bottom-up: this flips v.
     imageFlipped(tex: u32, x: float, y: float, w: float, hh: float) => void {
+        let wrapped: bool = this.exactBegin();
+        this.imageFlippedRaw(tex, x, y, w, hh);
+        this.exactEnd(wrapped);
+    }
+    imageFlippedRaw(tex: u32, x: float, y: float, w: float, hh: float) => void {
         this.quad(x, y, w, hh, 0.0, 1.0, 1.0, 0.0, 0xFFFFFFFF, tex, 0);
     }
 
@@ -104,6 +119,11 @@
     }
     // the same with texture coordinates 0..1
     imageUV(tex: u32, u0: float, v0: float, u1: float, v1: float, x: float, y: float, w: float, hh: float) => void {
+        let wrapped: bool = this.exactBegin();
+        this.imageUVRaw(tex, u0, v0, u1, v1, x, y, w, hh);
+        this.exactEnd(wrapped);
+    }
+    imageUVRaw(tex: u32, u0: float, v0: float, u1: float, v1: float, x: float, y: float, w: float, hh: float) => void {
         this.quad(x, y, w, hh, u0, v0, u1, v1, 0xFFFFFFFF, tex, 0);
     }
 

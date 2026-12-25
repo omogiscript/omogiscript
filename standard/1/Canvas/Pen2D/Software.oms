@@ -1,11 +1,13 @@
     // ---- software rasteriser ----
     flushSoftware() => void {
         let n: u64 = this.cmds.len;
-        if (this.swBuf == nullptr || n == 0) { this.captureSoftware(); this.reset(); return; }
+        if (this.swBuf == nullptr || n == 0) { this.captureSoftware(); this.captureAsyncSoftware(); this.reset(); return; }
         let ci: u64 = 0;
+        let root: u8* = this.swBuf;
         while (ci < n) {
             let d: DrawCmd = this.cmds.data[ci];
-            if (d.prog == 0) {
+            if (d.op != 0) this.swSwitch(d.op, d.rw as int, root);
+            else if (d.prog == 0) {
                 let cx0: int = 0; let cy0: int = 0; let cx1: int = this.swW; let cy1: int = this.swH;
                 if (d.clipOn != 0) {
                     cx0 = clampi(d.cx, 0, this.swW); cy0 = clampi(d.cy, 0, this.swH);
@@ -24,8 +26,33 @@
             }
             ci = ci + 1;
         }
+        this.swBuf = root;
         this.captureSoftware();
+        this.captureAsyncSoftware();
         this.reset();
+    }
+
+    swSwitch(op: int, level: int, root: u8*) => void {
+        if (op == 1) {
+            let bytes: u64 = (this.swW * this.swH * 4) as u64;
+            if (this.swLayerW != this.swW || this.swLayerH != this.swH) {
+                this.freeSoftwareLayers();
+                this.swLayerW = this.swW; this.swLayerH = this.swH;
+            }
+            if (this.swLayer[level] == nullptr) this.swLayer[level] = CMem.malloc(bytes) as u8*;
+            CMem.memset(this.swLayer[level] as void*, 0, bytes);
+            this.swBuf = this.swLayer[level];
+        } else {
+            if (level > 0) this.swBuf = this.swLayer[level - 1];
+            else this.swBuf = root;
+        }
+    }
+
+    freeSoftwareLayers() => void {
+        for (let i: int = 0; i < MAX_LAYERS; i++) {
+            if (this.swLayer[i] != nullptr) CMem.free(this.swLayer[i] as void*);
+            this.swLayer[i] = nullptr;
+        }
     }
 
     swTri(tex: u32, i0: u32, i1: u32, i2: u32, cx0: int, cy0: int, cx1: int, cy1: int) => void {
@@ -36,6 +63,16 @@
         let x2: float = vd[c]; let y2: float = vd[c + 1];
         let area: float = (x1 - x0) * (y2 - y0) - (x2 - x0) * (y1 - y0);
         if (area == 0.0) return;
+        if (area < 0.0) {                                   // same winding for every triangle
+            let sw: u64 = b; b = c; c = sw;
+            let tx1: float = x1; x1 = x2; x2 = tx1;
+            let ty1: float = y1; y1 = y2; y2 = ty1;
+            area = 0.0 - area;
+        }
+        // a pixel centre exactly on an edge belongs to only one of the two triangles sharing it
+        let own0: bool = y2 > y1 || (y2 == y1 && x2 < x1);
+        let own1: bool = y0 > y2 || (y0 == y2 && x0 < x2);
+        let own2: bool = y1 > y0 || (y1 == y0 && x1 < x0);
         let fminx: float = x0; if (x1 < fminx) fminx = x1; if (x2 < fminx) fminx = x2;
         let fmaxx: float = x0; if (x1 > fmaxx) fmaxx = x1; if (x2 > fmaxx) fmaxx = x2;
         let fminy: float = y0; if (y1 < fminy) fminy = y1; if (y2 < fminy) fminy = y2;
@@ -47,10 +84,14 @@
         let miny: int = clampi(fminy as int, cy0, cy1);
         let maxx: int = clampi((fmaxx as int) + 1, cx0, cx1);
         let maxy: int = clampi((fmaxy as int) + 1, cy0, cy1);
-        let slot: int = (tex as int) - 1;
-        if (slot < 0 || slot >= MAX_IMAGES || this.imgUsed[slot] == 0) return;
-        let tp: u8* = this.imgPx[slot];
-        let tw: int = this.imgW[slot]; let th: int = this.imgH[slot];
+        let tp: u8* = nullptr; let tw: int = this.swW; let th: int = this.swH;
+        if (tex >= LAYER_TEX) tp = this.swLayer[(tex - LAYER_TEX) as int];
+        else {
+            let slot: int = (tex as int) - 1;
+            if (slot < 0 || slot >= MAX_IMAGES || this.imgUsed[slot] == 0) return;
+            tp = this.imgPx[slot]; tw = this.imgW[slot]; th = this.imgH[slot];
+        }
+        if (tp == nullptr) return;
         let inv: float = 1.0 / area;
         let y: int = miny;
         while (y < maxy) {
@@ -60,8 +101,8 @@
                 let px: float = (x as float) + 0.5;
                 let w0: float = ((x1 - px) * (y2 - py) - (x2 - px) * (y1 - py)) * inv;
                 let w1: float = ((x2 - px) * (y0 - py) - (x0 - px) * (y2 - py)) * inv;
-                let w2: float = 1.0 - w0 - w1;
-                if (w0 >= 0.0 && w1 >= 0.0 && w2 >= 0.0) {
+                let w2: float = ((x0 - px) * (y1 - py) - (x1 - px) * (y0 - py)) * inv;
+                if ((w0 > 0.0 || (w0 == 0.0 && own0)) && (w1 > 0.0 || (w1 == 0.0 && own1)) && (w2 > 0.0 || (w2 == 0.0 && own2))) {
                     let u: float = w0 * vd[a + 2] + w1 * vd[b + 2] + w2 * vd[c + 2];
                     let v: float = w0 * vd[a + 3] + w1 * vd[b + 3] + w2 * vd[c + 3];
                     let tx: int = clampi((u * (tw as float)) as int, 0, tw - 1);
@@ -98,6 +139,21 @@
                         rv = (sr + (d0 as float) * (1.0 - sr / 255.0) + 0.5) as int;
                         gv = (sg + (d1 as float) * (1.0 - sg / 255.0) + 0.5) as int;
                         bv = (sb + (d2 as float) * (1.0 - sb / 255.0) + 0.5) as int;
+                    }
+                    if (this.swMode >= 4) {                     // compositing a layer: its colour is already premultiplied
+                        if (this.swMode == 5) {
+                            rv = (sr + (d0 as float) + 0.5) as int; gv = (sg + (d1 as float) + 0.5) as int; bv = (sb + (d2 as float) + 0.5) as int;
+                        } else if (this.swMode == 6) {
+                            rv = (sr * (d0 as float) / 255.0 + (d0 as float) * isa + 0.5) as int;
+                            gv = (sg * (d1 as float) / 255.0 + (d1 as float) * isa + 0.5) as int;
+                            bv = (sb * (d2 as float) / 255.0 + (d2 as float) * isa + 0.5) as int;
+                        } else if (this.swMode == 7) {
+                            rv = (sr + (d0 as float) * (1.0 - sr / 255.0) + 0.5) as int;
+                            gv = (sg + (d1 as float) * (1.0 - sg / 255.0) + 0.5) as int;
+                            bv = (sb + (d2 as float) * (1.0 - sb / 255.0) + 0.5) as int;
+                        } else {
+                            rv = (sr + (d0 as float) * isa + 0.5) as int; gv = (sg + (d1 as float) * isa + 0.5) as int; bv = (sb + (d2 as float) * isa + 0.5) as int;
+                        }
                     }
                     let av: int = ((sa + (d3 as float) / 255.0 * isa) * 255.0 + 0.5) as int;
                     if (rv > 255) rv = 255; if (rv < 0) rv = 0;

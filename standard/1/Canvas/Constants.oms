@@ -47,3 +47,5 @@ let JOIN_MITER: int = 0; let JOIN_ROUND: int = 1; let JOIN_BEVEL: int = 2;
 
 // pen.blendMode
 let BLEND_NORMAL: int = 0; let BLEND_ADD: int = 1; let BLEND_MULTIPLY: int = 2; let BLEND_SCREEN: int = 3;
+// draw commands that sample an offscreen layer use texture LAYER_TEX + index
+let LAYER_TEX: u32 = 0xFFFF0000; let MAX_LAYERS: int = 4;

@@ -11,13 +11,13 @@
                 if (last.clipOn == 0) sameClip = false;
                 else if (last.cx != this.curClipX() || last.cy != this.curClipY() || last.cw != this.curClipW() || last.ch != this.curClipH()) sameClip = false;
             }
-            if (last.tex == tex && last.prog == 0 && sameClip && last.blend == this.blendMode) need = false;
+            if (last.tex == tex && last.prog == 0 && sameClip && last.blend == this.blendMode && last.op == 0) need = false;
         }
         if (need) {
             let d: DrawCmd;
             d.tex = tex; d.prog = prog; d.first = this.idx.len as u32; d.count = 0;
             d.rw = rw; d.rh = rh;
-            d.blend = 0;
+            d.blend = 0; d.op = 0;
             if (prog == 0) d.blend = this.blendMode;
             d.clipOn = 0; d.cx = 0; d.cy = 0; d.cw = 0; d.ch = 0;
             if (this.clipDepth > 0) {
@@ -33,7 +33,10 @@
         this.verts.push(tx); this.verts.push(ty); this.verts.push(u); this.verts.push(v);
         let r: float = chan(c, 24); let g: float = chan(c, 16); let b: float = chan(c, 8);
         let a: float = chan(c, 0) * this.globalAlpha;
-        if (this.blendMode >= BLEND_MULTIPLY) { r = r * a; g = g * a; b = b * a; }    // these modes blend premultiplied colour
+        if (this.blendMode == BLEND_MULTIPLY || this.blendMode == BLEND_SCREEN) {
+            let k: float = this.premulFactor(a);
+            r = r * k; g = g * k; b = b * k;
+        }    // these modes blend premultiplied colour
         this.verts.push(r); this.verts.push(g); this.verts.push(b); this.verts.push(a);
         this.vcount = this.vcount + 1;
     }

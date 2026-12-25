@@ -1,5 +1,6 @@
 struct DrawCmd {
     blend: int = 0;
+    op: int = 0;                       // 0 draw, 1 begin layer, 2 end layer (rw = layer index)
     tex: u32; prog: u32;
     clipOn: int; cx: int; cy: int; cw: int; ch: int;
     first: u32; count: u32;

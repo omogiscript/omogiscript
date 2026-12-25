@@ -164,6 +164,22 @@ pen.restore();
 - Both are saved by `save()` and reset every frame.
 - Screenshot: allocate `w * h * 4` bytes, call `pen.capture(x, y, w, h, buf)`, and after `app.present()` check `pen.captureDone`. To write a file, put the buffer, width and height into an `IMG.Image` and call `save("shot.png")`; do not call its `free()` on your own buffer.
 
+## Layers and recording
+
+```
+pen.beginLayer(0.5);             // everything until endLayer fades as one picture
+pen.fillRect(20.0, 20.0, 80.0, 60.0, 0xFF0000FF);
+pen.fillRect(60.0, 50.0, 80.0, 60.0, 0xFF0000FF);
+pen.endLayer();
+```
+
+- A layer is composited with the `blendMode` set at `beginLayer`. Up to 4 nest. Each covers the whole window, so use a few, not hundreds.
+- Images and text drawn in multiply or screen go through a layer automatically.
+- `pen.captureAsync(x, y, w, h, buf)` does not wait for the GPU. Call it every frame to record; `pen.asyncReady` is true after a `present()` that filled the buffer, one or two frames late. Keep the buffer alive until then.
+- `pen.captureFailed` is set when a Vulkan surface does not allow reading back.
+- Vulkan blends in linear light, so translucent colours look a little lighter there than on OpenGL.
+- CSS `box-shadow` with a blur uses `shadowRect`.
+
 ## Widgets
 
 | Create | Read each frame |

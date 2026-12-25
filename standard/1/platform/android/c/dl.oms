@@ -1,0 +1,8 @@
+// POSIX overlay of standard/1/c/dl.oms
+extern "C" fn dlopen(path: char*, mode: int) => void*;
+extern "C" fn dlsym(lib: void*, name: char*) => void*;
+extern "C" fn dlclose(lib: void*) => int;
+function LoadLibraryA(path: char*) => void* { return dlopen(path, 2); }        // RTLD_NOW
+function GetProcAddress(lib: void*, name: char*) => void* { return dlsym(lib, name); }
+function FreeLibrary(lib: void*) => int { if (dlclose(lib) == 0) return 1; return 0; }
+function GetLastError() => u32 { return 0 as u32; }

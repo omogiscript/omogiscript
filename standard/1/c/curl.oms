@@ -1,5 +1,5 @@
 // standard/1/c/curl.oms  (libcurl)
-extern "dependencies/libcurl/lib/dll-release-x64/libcurl.dll" {
+extern "dependencies/libcurl/lib/dll-release-x64/libcurl.dll", "libcurl.so.4" {
     fn curl_global_init(flags: i64) => int;
     fn curl_easy_init() => void*;
     fn curl_easy_cleanup(c: void*) => void;

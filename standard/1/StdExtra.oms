@@ -36,6 +36,6 @@ module Compress = import "standard/1/Compress.oms";
 module Crypto = import "standard/1/Crypto.oms";
 module Image = import "standard/1/Image.oms";
 module Font = import "standard/1/Font.oms";
-module Vulkan = import "standard/1/Vulkan.oms";
+module Vulkan = import "standard/1/vulkan.oms";
 module Ffi = import "standard/1/Ffi.oms";
 // Stubs: Async, Iter, Reflect, Tls, Ws, HttpServer, Video, Gui, Canvas, Yaml, Toml

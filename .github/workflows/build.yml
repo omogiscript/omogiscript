@@ -161,6 +161,8 @@ jobs:
           cp THIRD_PARTY.md LICENSE "$root/licenses/"
           echo '{ "tag": "${{ inputs.tag }}" }' > "$root/version.json"
           g++ -std=c++17 -O2 -static -o "$root/oms-update.exe" tools/update/oms_update.cpp
+          # what the updater and uninstaller are allowed to touch (keep this last)
+          (cd "$root" && find . -type f | sed 's|^\./||' > files.txt)
 
       - name: Package and test
         shell: pwsh

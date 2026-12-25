@@ -36,7 +36,6 @@ module CMem = import "standard/1/c/mem.oms";
 module CStr = import "standard/1/c/string.oms";
 module CFile = import "standard/1/c/file.oms";
 
-extern "C" fn _stricmp(a: char*, b: char*) => int;
 
 // ---------------------------------------------------------------------------------------------------------------
 // Request / Response
@@ -75,7 +74,7 @@ struct Request {
         let found: char* = nullptr;
         let i: u64 = 0;
         while (found == nullptr && i < this.headers.len) {
-            if (_stricmp(this.headers.data[i].name.cstr(), name) == 0) found = this.headers.data[i].value.cstr();
+            if (CN.netStricmp(this.headers.data[i].name.cstr(), name) == 0) found = this.headers.data[i].value.cstr();
             i = i + 1;
         }
         return found;
@@ -214,7 +213,7 @@ struct Response {
         let i: u64 = 0;
         let replaced: bool = false;
         while (!replaced && i < this.headers.len) {
-            if (_stricmp(this.headers.data[i].name.cstr(), name) == 0) {
+            if (CN.netStricmp(this.headers.data[i].name.cstr(), name) == 0) {
                 this.headers.data[i].value.set(value);
                 replaced = true;
             }
@@ -375,13 +374,13 @@ function writeResponse(sock: Net.Socket*, res: Response*, isHead: bool) => void 
     let i: u64 = 0;
     while (i < res.headers.len) {
         let nm: char* = res.headers.data[i].name.cstr();
-        if (_stricmp(nm, "Content-Length") != 0 && _stricmp(nm, "Connection") != 0) {
+        if (CN.netStricmp(nm, "Content-Length") != 0 && CN.netStricmp(nm, "Connection") != 0) {
             out.append(nm);
             out.append(": ");
             out.append(res.headers.data[i].value.cstr());
             out.append("\r\n");
         }
-        if (_stricmp(nm, "Content-Type") == 0) hasType = true;
+        if (CN.netStricmp(nm, "Content-Type") == 0) hasType = true;
         i = i + 1;
     }
     if (!hasType && res.body.len > 0 && !noBody) out.append("Content-Type: text/plain; charset=utf-8\r\n");
@@ -514,7 +513,7 @@ function parseRequest(srvp: void*, sock: Net.Socket*, req: Request*, status: int
         req.body.appendN(&raw.data[start], have);
         if (req.body.len < clen) {
             let ex: char* = req.header("expect");
-            if (ex != nullptr && _stricmp(ex, "100-continue") == 0) sock.sendStr("HTTP/1.1 100 Continue\r\n\r\n");
+            if (ex != nullptr && CN.netStricmp(ex, "100-continue") == 0) sock.sendStr("HTTP/1.1 100 Continue\r\n\r\n");
         }
         while (ok && req.body.len < clen) {
             let want: u64 = clen - req.body.len;
@@ -585,8 +584,7 @@ function dispatch(srvp: void*, req: Request*, res: Response*) => void {
 function handleConn(srvp: void*, sock: Net.Socket*) => void {
     let srv: HttpServer* = srvp as HttpServer*;
     let tmo: u32 = srv.timeoutMs;
-    CN.setsockopt(sock.s, 0xFFFF, 0x1006, &tmo as void*, 4);      // SO_RCVTIMEO
-    CN.setsockopt(sock.s, 0xFFFF, 0x1005, &tmo as void*, 4);      // SO_SNDTIMEO
+    CN.netSetTimeouts(sock.s, tmo);
     let req: Request;
     let res: Response;
     let status: int = 400;

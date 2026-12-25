@@ -1,0 +1,3 @@
+// Window corners / border colour are Windows 11 only: no-op here.
+let DEFAULT: u32 = 0;  let SQUARE: u32 = 1;  let ROUND: u32 = 2;  let SMALL: u32 = 3;
+function apply(corners: u32, border: u32) => void { }

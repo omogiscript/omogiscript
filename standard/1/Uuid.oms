@@ -3,13 +3,13 @@
 // No `return`/`break`/`continue` inside loop bodies (compiler quirk): loops use flags.
 module Str = import "standard/1/String.oms";
 module Bin = import "standard/1/Binary.oms";
+module CR = import "standard/1/c/random.oms";
 
-extern "C", "bcrypt.dll" fn BCryptGenRandom(alg: void*, buf: u8*, n: u32, flags: u32) => i32;
 extern "C" fn time(t: i64*) => i64;
 
 struct Uuid { b: [16]u8; }
 
-function randomBytes(p: u8*, n: u32) => bool { return BCryptGenRandom(nullptr, p, n, 2) == 0; }  // 2 = USE_SYSTEM_PREFERRED_RNG
+function randomBytes(p: u8*, n: u32) => bool { return CR.randomBytes(p, n); }
 
 function v4(out: Uuid*) => bool {
     if (!randomBytes(&out.b as u8*, 16)) return false;

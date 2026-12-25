@@ -27,5 +27,6 @@ compgen -G "$OUT/lib/libLLVM*" >/dev/null || { echo "libLLVM was not collected";
 
 printf '{ "tag": "%s" }\n' "$VERSION" > "$OUT/version.json"
 g++ -std=c++17 -O2 -static-libstdc++ -static-libgcc -o "$OUT/oms-update" "$ROOT/tools/update/oms_update.cpp"
+(cd "$OUT" && find . ! -type d | sed 's|^\./||' > files.txt)
 tar -czf "$ROOT/dist/$NAME.tar.gz" -C "$(dirname "$OUT")" "$NAME"
 ls -lh "$ROOT/dist/$NAME.tar.gz"

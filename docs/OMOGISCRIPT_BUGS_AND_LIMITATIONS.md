@@ -33,7 +33,7 @@ Companion to `OMOGISCRIPT_SYNTAX_GUIDE.md`. The prioritised to-do list (bugs, ga
 | LIM-001 | Closures cannot escape their creator (no heap environment yet) | medium | partly done: by-reference capture works (see guide §6) `move(a)` closures (statement and expression form, guide §6) can be returned. |
 | LIM-002 | `try/catch`: error state is not thread-safe under the JIT; 64-byte payload limit | medium | partly done: implemented; thread-local on native AOT builds |
 | LIM-003 | No `for-in`, ranges or `match` | low | done (guide §5) |
-| LIM-004 | Smart pointers parse only | low | planned |
+| LIM-004 | Smart pointers | low | partly done: `Unique/Shared/Weak` in `standard/1/Memory.oms`; `unique_ptr` names parse only |
 | LIM-005 | User-defined variadics rejected | low | open |
 | LIM-006 | Enum values must be integer literals | low | open |
 | LIM-007 | Bodies of uncalled generic functions are never checked | low | open |
@@ -172,7 +172,7 @@ let fp: fn(int) => int = M.twice;        // same
 | LIM-001 | Closures cannot escape the function that creates them | Nested functions DO capture enclosing locals now (by reference, environment on the creator's stack; `closure(T) => R` is a `{code, env}` pair). Still errors: returning a capturing closure, storing it in a struct field or global, passing it to a thread. Also open: capturing a method's `this`; a nested function calling a later-declared sibling. First cut written (untested): `move(a) function f(...) { ... }` copies the captured variables into arena `a`, and such a closure may be returned (probes `move01`..`move03`). Still open: struct fields and globals of closure type, the `let c = move(a) function(...)` form, a heap variant without an arena, capturing `this`. Workaround: pass values as parameters or use a plain `fn` plus a `void*` argument. |
 | LIM-002 | `try/catch` gaps | `try`/`catch`/`throw` are implemented (guide §5, `tests/misc/try_test.oms`). Open: (1) the error state (`__omogi_err_*`) is `thread_local` only in native AOT builds; under the JIT, UEFI and wasm it is a plain global, so `try` is not thread-safe there. (2) A thrown value must fit in 64 bytes. (3) A throw that escapes a thread entry function is not reported (the thread just returns). (4) `catch (e)` without a type is a parse error; `catch (e: string)` does not match a thrown string literal. |
 | LIM-003 | `for (n in list)`, ranges `0..3`, `match` | Built (guide §5). |
-| LIM-004 | `unique_ptr/shared_ptr/weak_ptr` | Parse only. |
+| LIM-004 | Smart pointers | Built as `Unique/Shared/Weak` (guide §7). Open: no use-after-`take()` check, no atomic `Shared`, no array or `List` storage, `a.take().get()` chains can leak. `unique_ptr/shared_ptr/weak_ptr` still parse only. |
 | LIM-005 | User-defined variadics | Rejected; only `extern "C"` variadics work. |
 | LIM-006 | Enum values are integer literals only | `1 << 2` and `A = K` (const) give `Enum values must be compile-time integers` (C02, E05). Negative and hex literals work (E01–E04). Flag enums need literal values. |
 | LIM-007 | Uncalled generic bodies are never checked | An error inside an unused `g<T>` is invisible (U04). Plain functions and methods are checked (U01, U03, U05, U06). |

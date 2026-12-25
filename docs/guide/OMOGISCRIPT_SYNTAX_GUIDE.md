@@ -147,7 +147,7 @@ include "x.oms";              // textual paste: names are unqualified, no dedup,
   5. **Overloads and literals**: the argument is typed by the parameter of the candidate being tried. A scalar literal cannot take a struct type, so `cross(2.0, a)` skips `cross(Vec2, Vec2)` and binds to `cross(Real, Vec2)` (§6) [test, probe_vec2_real.oms].
   6. **Naming helpers over a switchable alias**: use an `R` suffix (`absR`, `minR`, `sqrtR`), not overloads of the `double` names. Overloading `f32` versions onto `abs`/`min` collides as duplicate definitions when `Real` is switched to `f64` [code: Math.oms].
   7. Not covered yet: `Real` switched to `f64` end to end, and aliases of structs or generics (see the alias bullet above).
-- Generics: `List<i64>`, `Map<string, List<i64*>>`; `int`≡`i32` (`List<int>` is `List<i32>`). `unique_ptr/shared_ptr/weak_ptr` parse only.
+- Generics: `List<i64>`, `Map<string, List<i64*>>`; `int`≡`i32` (`List<int>` is `List<i32>`). `unique_ptr/shared_ptr/weak_ptr` parse only; use `Unique/Shared/Weak` from `standard/1/Memory.oms` (§7).
 - `nullptr` is for any pointer/ref/fnptr; `null` only for `T?` (`let p: T* = null` is an error). `T?` has `.value`, `.valueOr(d)`, `== null`, and `opt ?? fallback` (same as `.valueOr(fallback)`; the fallback is always evaluated; the left side must be a `T?`, anything else is a type error) [test 2026-12-11]. A `Str.String` converts to a `T?` [test, `probes/opt03_string_to_optional.oms` 5 of 5 pass, 2026-12-19]: `let n = s as int?; let v = (s as int?) ?? 7;` gives an empty optional for `"abc"` and 12 for `"12"`. `.value` on an empty `T?` returns 0 silently [test, S04g; `probes/opt01_empty_value.oms` 3 of 3 pass, 2026-12-19: an empty `int?` from `function none() => int?` gives `.value` 0, `valueOr(-1)` -1 and `?? 7` 7, with `some(0)` as the control]. `char*` text to `T?` is a compile error [test, `probes/opt02_text_var_rejected.oms` and `opt02_text_literal_rejected.oms`, both pass, 2026-12-19]: `text as int?` with a `char*` variable, and `"0" as int?` on a text literal, report `Cannot cast text (...) to 'int?'`, exit 1, nothing runs. A `char*` has no `can as` conversion. Put the text in a `Str.String` and cast that (above), or use `parseInt(&v)` / `toInt(fallback)` [author]. Before the fix both compiled silently and produced a value that was not an optional (`== null` false, `valueOr` and `??` returned the text). To get an empty optional in a test, return `null` from a function declared `=> int?`. **[gap, S04c]** `let o: int? = null;` types `o` as `Int32` (`Method '<null>.valueOr' not found`); an `int?` parameter or `let o: int? = 5;` works [test, S04e, S04f].
 - Implicit conversions: int to wider int, int to float, float to wider float, `char` as small int, `T[N]` to `T*`, `T` to `T?`. Narrowing is also accepted, with a warning (callout above).
 - Literals: `0xFF`, `"a\nb"`, `r"raw"`, `'&'`. Bare int is `int`, bare float is `double`. An int literal starts as `i8` and is retyped by context (`let x: i8 = 200` is -56; use `int`), while `let y = 200;` infers `int`. **Two untyped literals in one expression**: if either is outside the `int` range the expression is `i64` [test: `3217031168 + 512` prints 3217031680]. Safest form for a large constant: `const K: i64 = 3217031168;` then `K + 512` [test, no warning]; `let b: i64 = ...` and `let c: u32 = ...` also compile without warning [test].
@@ -286,7 +286,7 @@ let arr: Res* = new Res[2]("z");  delete[] arr;
   - Declare a named `struct` when the type appears in a function signature or field, or needs methods.
   - It is not a dictionary. For keys known only at run time, use `Map` or `StrMap`.
 - Default ctor/dtor are inserted independently. Destructors run on all exits in reverse order, members after owner; `List<T>` does NOT destroy its elements on `free()` [test, test_ownership B, 2026-12-19] (`probes/lst01_list_no_destructor.oms` 3 of 3 pass, 2026-12-19: `free()` on a list of three `Res` runs 0 destructors, while a scoped `Res` runs 1). Call `xs.destroyAll()` first: it runs every element's destructor once and empties the list, and a second `destroyAll()` or a later `free()` runs none [test, `probes/lst02_list_destroy_all.oms` 6 of 6 pass, 2026-12-20: three `Res` give 3 destructors]. A `T` with a destructor needs `constructor(o: T&)` to be stored in a list, since `push`, `insert`, `set` and `remove` take `T` by value (§12).
-- Returning a local by value is a move. Copying a struct with a destructor needs `constructor(o: Buf&)`, else pass a pointer.
+- Returning a local by value is a move. Copying a struct with a destructor that does something needs `constructor(o: Buf&)`: without one, `let b = a`, `b = a`, passing a variable by value and returning a global, field or element are compile errors, so pass a pointer. Assigning a new value (`a = Res(2)`) destroys the old one. A global initialised from another object is not checked.
 - `arena a { let s: Str.String(a); let n: Res* = new(a) Res("x"); }` frees at block end.
   - The parser lowers `arena a { body }` to `let __arena_a: Arena; let a: Arena* = &__arena_a; defer __arena_a.destroy(); { body }` [parser]: `a` is an ordinary `Arena*`, there is no region type and no escape check (§7 destructor scopes, S05b). `new(a) T` takes zeroed memory from the arena (64 KB blocks) and records `T`'s destructor if it has one; `destroy()` runs recorded destructors newest-first, then frees the blocks. 50 000 allocations stay stable [test, S05c].
 - Raw: `CMem.malloc(sizeof(T)) as T*` (defaults do not run; the memory is not zeroed), `CMem.free(p as void*)`. Raw `malloc`/`free` are errors inside `safe` (§18).
@@ -333,7 +333,29 @@ class Counter {
     - brace literals and the implicit base ctor call;
     - function-pointer fields called as methods (unchecked);
     - destruction order of top-level objects at program end: verified under the JIT with no `main`; with `main` and under AOT not yet run;
-- `trait` does not parse today [test]; use `interface`. Smart pointer library types are planned, not built.
+- `trait` does not parse today [test]; use `interface`. For smart pointers see below.
+
+### Smart pointers (`standard/1/Memory.oms`)
+`Unique<T>`, `Shared<T>` and `Weak<T>` are library structs; give them a pointer from `new` and they `delete` it [test, Linux only, `tests/ownership/s01_smart_pointers.oms`].
+```
+module M = import "standard/1/Memory.oms";
+
+let a = M.Unique<Res>(new Res(1));    // one owner
+let b = a.take();                     // b owns it, a is empty
+let s = M.Shared<Res>(new Res(2));    // counted owners
+let t = s;                            // s.useCount() == 2
+let w: M.Weak<Res>;
+w.watch(s);                           // does not keep it alive; breaks cycles
+let l = w.lock();                     // empty Shared if the object is gone
+```
+- `Unique`: `get isEmpty take release reset`. `Shared`: `get isEmpty useCount reset`. `Weak`: `watch expired lock reset`.
+- Lend to a function with a pointer: `function show(u: M.Unique<Res>*)`, called as `show(&a)`.
+- As a field (`struct Node { child: M.Unique<Res>; }`) it is freed with the struct. Move into it with `n.child = a.take();`.
+- `f(a.take())` and a bare `a.take();` free the object [code, untested]. A chain such as `a.take().get()` can leak: keep the result in a variable first.
+- After `take()` the old variable is empty and `get()` returns null; the compiler does not stop you using it.
+- `Shared` counts are not atomic: do not share one object between threads.
+- Assigning to such a field destroys the old value, so the struct must have been constructed (`let` or `new`, not raw `malloc`).
+- Store into arrays and `List` is not supported: a `Unique` there is not managed safely.
 
 **Operator overloading**: `can <op> (params) => ret { }` inside the struct or free-form (`Num can * (o: Num*) => int {}`; for generics spell `T` as declared). Ops: `+ - * / %` `== != < > <= >=` `& | ^ << >>` `! ~` `++ --` `+= -= *= /= %=` `[]` `[]=`. `!=` derives from `==`; unary vs binary is by param count. Pass operands as pointers (`a + &b`). `can []= (i: int, v: int)` supports `a[i] += v`. `a + b` with `b` a value needs a by-value overload `can + (o: T)`; with only `T*` overloads write `a + &b`.
 
@@ -477,7 +499,7 @@ extern "dependencies/glad/gl/bin/glad_gl.dll", "dependencies/glad/gl/bin/libglad
 - Also in `standard/1/` but not in the tiers above [code]: `Result` (generic struct `Result<T, E>` with `Result.ok<T, E>(v)`, `Result.err<T, E>(e)`, `isOk()`, `isErr()`, `unwrap()`, `unwrapErr()`; `E` cannot be inferred, so instantiate explicitly), `Vec`, `Spatial`, `Color`, `FileIo`, `FilePicker`, `Dialogs`, `Svg`, `StdExtra`, `ListF32` / `ListI64` / `ListU32` (the author plans to merge these into `List<T>` [author]), and the `Shaders/`, `Ui/` and `platform/` folders. Use `--doc-search` (§13) for signatures.
 - Benchmarks (cited in §0): harness in `benchmarks/`, run `run_bench.ps1`.
 
-Import pattern: `module X = import "standard/1/<File>.oms";` then `X.Type`, `X.fn()`; method-style calls on structs (`db.open(..)`, `srv.get(..)`). Not yet: smart pointer library types. Signatures are NOT listed here; use `--doc-show` (§13).
+Import pattern: `module X = import "standard/1/<File>.oms";` then `X.Type`, `X.fn()`; method-style calls on structs (`db.open(..)`, `srv.get(..)`). Smart pointers: `Memory.oms` (§7). Signatures are NOT listed here; use `--doc-show` (§13).
 
 **Behaviour notes** (what `--doc-show` cannot tell you)
 - **HttpServer**: handler is `fn(req: HS.Request*, res: HS.Response*) => void`, a local function. Register `serveStatic("/", dir)` LAST (catch-all GET). `listen(port)` blocks and returns false on bind failure: always check (it fails silently otherwise). One thread per connection, so guard shared globals with a Mutex. `Http.Response.finalUrl` leaks (small).
@@ -620,7 +642,7 @@ Open limits and defects:
 
 **Not yet built (packages, §19)**: `devDependencies` are read but not resolved; no sources other than GitHub tags, `--url` archives and local folders (no central registry, no plain `git` URLs); no solver across packages (you pick each of your own dependencies' versions, and a package sees only its own direct dependencies); no per-platform native manifest or build step; Git LFS files are not downloaded.
 
-**Not yet built**: traits, interface inheritance / generics / statics / default bodies / generic bounds (§7; interfaces and `can as` v1 are built), smart pointer library types, untyped lambda parameters `(x) => ...`, `private`/`protected` inheritance (§7), runtime safety checks (bounds, null, divide, overflow) and most of the static `safe` rules (§18). `try/catch` is experimental (§5). Ranges, `match`, `for-in` and classes are built (§5, §7).
+**Not yet built**: traits, interface inheritance / generics / statics / default bodies / generic bounds (§7; interfaces and `can as` v1 are built), untyped lambda parameters `(x) => ...`, `private`/`protected` inheritance (§7), runtime safety checks (bounds, null, divide, overflow) and most of the static `safe` rules (§18). `try/catch` is experimental (§5). Ranges, `match`, `for-in` and classes are built (§5, §7).
 
 
 ## 17. Editor tooling (VS Code extension: language server, formatter, debugger)

@@ -43,13 +43,14 @@ llvm::Value* IRGenerator::createReturn(llvm::Value* returnValue, llvm::Type* exp
     // Returning a local is still a move.
     if (returnValue) {
         auto* st = llvm::dyn_cast<llvm::StructType>(Builder->GetInsertBlock()->getParent()->getReturnType());
-        if (st && st->hasName() && findCopyConstructor(st->getName().str()) && findDestructor(st->getName().str())) {
+        if (st && st->hasName() && findDestructor(st->getName().str())) {
             llvm::Value* source = nullptr;
             if (returnValue->getType()->isPointerTy()) source = returnValue;
             else if (auto* load = llvm::dyn_cast<llvm::LoadInst>(returnValue)) source = load->getPointerOperand();
             if (source && !llvm::isa<llvm::AllocaInst>(source->stripPointerCasts())) {
                 if (returnValue->getType()->isPointerTy()) returnValue = Builder->CreateLoad(st, source);
                 returnValue = copyOwnedStruct(returnValue, st);
+                if (!returnValue) return nullptr;
             }
         }
     }
@@ -433,13 +434,14 @@ void IRGenerator::ensureOwningMembers(const std::string& structName) {
 
     struct Owned { unsigned index; llvm::Function* dtor; llvm::Function* copy; };
     std::vector<Owned> owned;
+    bool copyable = true;
     for (unsigned i = 0; i < st->getNumElements(); ++i) {
         auto* member = llvm::dyn_cast<llvm::StructType>(st->getElementType(i));
         if (!member || !member->hasName()) continue;
         llvm::Function* dtor = findDestructor(member->getName().str());
         if (!dtor) continue;
         llvm::Function* copy = findCopyConstructor(member->getName().str());
-        if (!copy) return;
+        if (!copy) copyable = false;
         owned.push_back({i, dtor, copy});
     }
     if (owned.empty()) return;
@@ -454,6 +456,7 @@ void IRGenerator::ensureOwningMembers(const std::string& structName) {
     for (auto it = owned.rbegin(); it != owned.rend(); ++it)   // reverse declaration order
         b.CreateCall(it->dtor, {b.CreateStructGEP(st, dtor->getArg(0), it->index)});
     b.CreateRetVoid();
+    if (!copyable) return;   // copying such a struct is a compile error, as for a declared destructor
 
     auto* copy = llvm::Function::Create(llvm::FunctionType::get(voidTy, {ptrTy, ptrTy}, false),
                                         llvm::Function::InternalLinkage, structName + ".__autocopy", mod);
@@ -480,6 +483,16 @@ llvm::Function* IRGenerator::findCopyConstructor(const std::string& structName) 
     return nullptr;
 }
 
+bool IRGenerator::ownsResources(llvm::StructType* st) {
+    if (!st || !st->hasName()) return false;
+    llvm::Function* dtor = findDestructor(st->getName().str());
+    if (!dtor) return false;
+    if (!dtor->hasFnAttribute("os.emptydtor")) return true;
+    for (llvm::Type* element : st->elements())   // members and the embedded base
+        if (ownsResources(llvm::dyn_cast<llvm::StructType>(element))) return true;
+    return false;
+}
+
 llvm::Value* IRGenerator::copyOwnedStruct(llvm::Value* value, llvm::Type* type) {
     auto* st = llvm::dyn_cast_or_null<llvm::StructType>(type);
     if (!value || !st || !st->hasName()) return value;
@@ -488,8 +501,16 @@ llvm::Value* IRGenerator::copyOwnedStruct(llvm::Value* value, llvm::Type* type) 
     if (!load) return value;
     llvm::Value* source = load->getPointerOperand();
     if (source->getName().starts_with("__anonymous_") || source->getName().starts_with("__ctor_tmp_")) return value;
+    if (!ownsResources(st)) return value;
     llvm::Function* copyCtor = findCopyConstructor(st->getName().str());
-    if (!copyCtor || !findDestructor(st->getName().str())) return value;
+    if (!copyCtor) {
+        const std::string type_ = st->getName().str();
+        console.reportError(
+            Console::SEMANTIC_ERROR,
+            "'" + type_ + "' has a destructor: copying it bit by bit would destroy it twice. "
+            "Define a copy constructor (`constructor(o: " + type_ + "&)`) or use a pointer.");
+        return nullptr;
+    }
 
     llvm::Function* fn = Builder->GetInsertBlock()->getParent();
     llvm::IRBuilder<> entry(&fn->getEntryBlock(), fn->getEntryBlock().begin());
@@ -518,6 +539,56 @@ llvm::Value* IRGenerator::storeableStruct(llvm::Value* value, llvm::Type* type) 
         unregisterDtorLocal(source);
     }
     return copyable && !temporary ? copyOwnedStruct(value, st) : value;
+}
+
+bool IRGenerator::storeOwnedField(llvm::Value*& value, llvm::Type* type, llvm::Value* fieldPtr) {
+    auto* st = llvm::dyn_cast_or_null<llvm::StructType>(type);
+    llvm::Function* dtor = st && st->hasName() ? findDestructor(st->getName().str()) : nullptr;
+    if (dtor && ownsResources(st) && !findCopyConstructor(st->getName().str())) {
+        llvm::Value* source = nullptr;
+        if (value->getType()->isPointerTy()) source = value;
+        else if (auto* load = llvm::dyn_cast<llvm::LoadInst>(value)) source = load->getPointerOperand();
+        if (source && !source->getName().starts_with("__anonymous_") && !source->getName().starts_with("__ctor_tmp_")) {
+            console.reportError(Console::SEMANTIC_ERROR, "'" + st->getName().str() +
+                "' cannot be copied into a field. Move it with take(), or assign a new value.");
+            return false;
+        }
+    }
+    value = storeableStruct(value, type);
+    if (dtor) Builder->CreateCall(dtor, { fieldPtr });   // the old value, after the new one has been made
+    return true;
+}
+
+void IRGenerator::destroyDiscarded(const std::shared_ptr<Expression>& expr, llvm::Value* value) {
+    // Only calls: an assignment also yields its value, which the target now owns.
+    if (!std::dynamic_pointer_cast<CallExpression>(expr) || currentBlockHasTerminator()) return;
+    auto* call = llvm::dyn_cast_or_null<llvm::CallInst>(value);
+    if (!call) return;
+    auto* st = llvm::dyn_cast<llvm::StructType>(call->getType());
+    if (!st || !ownsResources(st)) return;
+    llvm::Function* fn = Builder->GetInsertBlock()->getParent();
+    llvm::IRBuilder<> entry(&fn->getEntryBlock(), fn->getEntryBlock().begin());
+    llvm::AllocaInst* discarded = entry.CreateAlloca(st, nullptr, "discarded");
+    Builder->CreateStore(call, discarded);
+    Builder->CreateCall(findDestructor(st->getName().str()), { discarded });
+}
+
+bool IRGenerator::moveOwnedArgs(const std::vector<llvm::Value*>& args, llvm::FunctionType* fnTy) {
+    for (size_t i = 0; i < std::min<size_t>(args.size(), fnTy->getNumParams()); ++i) {
+        auto* st = llvm::dyn_cast<llvm::StructType>(fnTy->getParamType(i));
+        if (!st || !st->hasName() || !ownsResources(st) || findCopyConstructor(st->getName().str())) continue;
+        llvm::Value* source = nullptr;
+        if (args[i]->getType()->isPointerTy()) source = args[i];
+        else if (auto* load = llvm::dyn_cast<llvm::LoadInst>(args[i])) source = load->getPointerOperand();
+        if (!source) continue;   // a call result: nothing else owns it
+        if (!source->getName().starts_with("__anonymous_") && !source->getName().starts_with("__ctor_tmp_")) {
+            console.reportError(Console::SEMANTIC_ERROR, "'" + st->getName().str() +
+                "' cannot be copied into a parameter. Move it with take(), or pass a pointer.");
+            return false;
+        }
+        unregisterDtorLocal(source);
+    }
+    return true;
 }
 
 // `member = Temp(...)` / `arr[i] = local` moves the object into its new owner, which destroys it.

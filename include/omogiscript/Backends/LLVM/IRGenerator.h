@@ -384,6 +384,13 @@ public:
     llvm::Value* copyOwnedStruct(llvm::Value* value, llvm::Type* type);
     // Value to store into a field or element: copies an owned struct, moves a temporary.
     llvm::Value* storeableStruct(llvm::Value* value, llvm::Type* type);
+    // `x.field = value`: as storeableStruct, then destroys the field's old value. False after reporting an error.
+    bool storeOwnedField(llvm::Value*& value, llvm::Type* type, llvm::Value* fieldPtr);
+    bool ownsResources(llvm::StructType* st);   // false when destroying it does nothing
+    // A call used as a statement: destroys an owning struct it returned, which nothing else will.
+    void destroyDiscarded(const std::shared_ptr<Expression>& expr, llvm::Value* value);
+    // For virtual and function pointer calls: a by-value argument that cannot be copied now belongs to the callee.
+    bool moveOwnedArgs(const std::vector<llvm::Value*>& args, llvm::FunctionType* fnTy);
     void unregisterDtorLocal(llvm::Value* ptr);   // the value was moved elsewhere (member / element): its new owner destroys it
     void registerDefer(const std::shared_ptr<Expression>& action, SymbolTableType scope);   // `defer`
     void emitDtors(size_t fromDepth, llvm::Value* skip = nullptr);         // emit scopes top..fromDepth, does not pop them

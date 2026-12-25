@@ -1,0 +1,37 @@
+// s01: Unique, Shared, Weak
+module C = import "standard/1/Console.oms";
+module M = import "standard/1/Memory.oms";
+
+struct Res {
+    id: int;
+    constructor(n: int) { this.id = n; }
+    ~destructor() { C.println(`  freed ${this.id}`); }
+}
+
+struct Node { child: M.Unique<Res>; }
+
+// Borrow through a pointer.
+function show(u: M.Unique<Res>*) => void { C.println(`  id ${u.get().id}`); }
+
+function unique() => void {
+    let a = M.Unique<Res>(new Res(1));
+    show(&a);
+    let b = a.take();                       // b owns it, a is empty
+    let n: Node;
+    n.child = b.take();                     // now the node owns it
+    C.println(`  in node ${n.child.get().id}`);
+}
+
+function shared() => void {
+    let w: M.Weak<Res>;
+    {
+        let s = M.Shared<Res>(new Res(2));
+        let t = s;
+        C.println(`  owners ${s.useCount()}`);
+        w.watch(s);
+    }
+    C.println(`  gone ${w.expired()}`);
+}
+
+unique();
+shared();

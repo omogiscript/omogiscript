@@ -1,3 +1,10 @@
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="editors/vscode/icons/omogiscript-logo-dark.svg">
+    <img src="editors/vscode/icons/omogiscript-logo.svg" alt="OmogiScript logo" width="160">
+  </picture>
+</p>
+
 # OmogiScript
 
 **OmogiScript is a systems language that runs like a script.** A web browser, a web server, an operating system, game console emulators and a circuit simulator are all written in it.

@@ -1,4 +1,81 @@
-// Linux overlay of standard/1/Dialogs.oms: no native dialogs yet, every call behaves as "cancelled".
-function openFile(title: char*, desc: char*, pattern: char*) => char* { return ""; }
-function saveFile(title: char*, desc: char*, pattern: char*) => char* { return ""; }
-function pickFolder(title: char*) => char* { return ""; }
+// Linux overlay of standard/1/Dialogs.oms: uses zenity, or kdialog if zenity is missing.
+// Returns "" when cancelled or when neither is installed. No shell is involved, so titles need no quoting.
+// Each returned path is a small heap copy that is kept, as in the Windows version.
+module P = import "standard/1/Process.oms";
+module Str = import "standard/1/String.oms";
+module CMem = import "standard/1/c/mem.oms";
+
+// Runs exe; its printed path (without the newline) goes to res. Returns the exit code, 127 when exe is not installed.
+function runPicker(exe: char*, args: char**, res: char**) => int {
+    let ch: P.Child;
+    if (!P.spawnArgs(exe, args, P.SPAWN_STDOUT, &ch)) return -1;
+    let out: Str.String;
+    // stderr shares the pipe, so keep only the last line that is an absolute path
+    ch.readAll(&out);
+    let code: int = ch.wait();
+    ch.close();
+    if (code == 0 && out.data != nullptr) {
+        let start: u64 = 0;
+        let end: u64 = 0;
+        let i: u64 = 0;
+        let lineAt: u64 = 0;
+        while (i <= out.len) {
+            if (i == out.len || (out.data[i] as int) == 10) {
+                if (i > lineAt && (out.data[lineAt] as int) == 47) { start = lineAt; end = i; }
+                lineAt = i + 1;
+            }
+            i = i + 1;
+        }
+        if (end > start) {
+            let copy: u8* = CMem.malloc(end - start + 1) as u8*;
+            CMem.memcpy(copy as void*, (&out.data[start]) as void*, end - start);
+            copy[end - start] = 0 as u8;
+            res[0] = copy as char*;
+        }
+    }
+    return code;
+}
+
+// "*.ch8;*.rom" -> "*.ch8 *.rom"
+function spacedPattern(pattern: char*, out: Str.String*) => void {
+    let i: u64 = 0;
+    while ((pattern[i] as int) != 0) {
+        if ((pattern[i] as int) == 59) { out.appendChar(32 as char); } else { out.appendChar(pattern[i]); }
+        i = i + 1;
+    }
+}
+
+function pick(title: char*, desc: char*, pattern: char*, mode: int) => char* {    // 0 open, 1 save, 2 folder
+    let res: char* = "";
+    let t: Str.String;
+    t.append("--title="); t.append(title);
+    let f: Str.String;
+    f.append("--file-filter="); f.append(desc); f.append(" | ");
+    spacedPattern(pattern, &f);
+
+    let z: [8]char*;
+    let n: int = 0;
+    z[n] = "--file-selection"; n = n + 1;
+    z[n] = t.cstr(); n = n + 1;
+    if (mode == 1) { z[n] = "--save"; n = n + 1; z[n] = "--confirm-overwrite"; n = n + 1; }
+    if (mode == 2) { z[n] = "--directory"; n = n + 1; } else { z[n] = f.cstr(); n = n + 1; }
+    z[n] = nullptr;
+    if (runPicker("zenity", &z as char**, &res) != 127) return res;
+
+    let k: Str.String;
+    spacedPattern(pattern, &k);
+    k.append("|"); k.append(desc);
+    let a: [8]char*;
+    a[0] = "--title"; a[1] = title;
+    if (mode == 0) { a[2] = "--getopenfilename"; }
+    if (mode == 1) { a[2] = "--getsavefilename"; }
+    if (mode == 2) { a[2] = "--getexistingdirectory"; }
+    a[3] = ".";
+    if (mode == 2) { a[4] = nullptr; } else { a[4] = k.cstr(); a[5] = nullptr; }
+    runPicker("kdialog", &a as char**, &res);
+    return res;
+}
+
+function openFile(title: char*, desc: char*, pattern: char*) => char* { return pick(title, desc, pattern, 0); }
+function saveFile(title: char*, desc: char*, pattern: char*) => char* { return pick(title, desc, pattern, 1); }
+function pickFolder(title: char*) => char* { return pick(title, "", "", 2); }

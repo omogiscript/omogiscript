@@ -7,6 +7,7 @@
 module Str = import "standard/1/String.oms";
 module CMem = import "standard/1/c/mem.oms";
 module CStr = import "standard/1/c/string.oms";
+module COs = import "standard/1/c/os.oms";
 
 extern "C" fn popen(cmd: char*, mode: char*) => void*;
 extern "C" fn pclose(f: void*) => int;
@@ -15,7 +16,6 @@ extern "C" fn fgets(buf: char*, n: int, f: void*) => char*;
 extern "C" fn getenv(name: char*) => char*;
 extern "C" fn setenv(name: char*, value: char*, overwrite: int) => int;
 extern "C" fn getcwd(buf: char*, size: u64) => char*;
-extern "C" fn chdir_(path: char*) => int;
 extern "C" fn getpid() => int;
 extern "C" fn exit(code: int) => void;
 
@@ -70,7 +70,7 @@ function cwd(out: Str.String*) => bool {
     if (getcwd(&buf as char*, 1024) == nullptr) return false;
     return out.set(&buf as char*);
 }
-function chdir(path: char*) => bool { return chdir_(path) == 0; }
+function chdir(path: char*) => bool { return COs._chdir(path) == 0; }
 
 // ---------------------------------------------------------------------------------------------------------------
 // Child processes (POSIX). Same use as the Windows version:

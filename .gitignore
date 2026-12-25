@@ -15,7 +15,8 @@ zlib.make
 run_vkt.ps1
 /dist/
 dependencies/llvm/
-dependencies/ffmpeg/
+dependencies/ffmpeg/*
+!dependencies/ffmpeg/src/
 dependencies/openssl/
 dependencies/toolchain
 examples\programs\gb\data\

@@ -1,8 +1,5 @@
 <p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="editors/vscode/icons/omogiscript-logo-dark.svg">
-    <img src="editors/vscode/icons/omogiscript-logo.svg" alt="OmogiScript logo" width="160">
-  </picture>
+  <img src="editors/vscode/icons/omogiscript-logo-animated-loop.svg" alt="OmogiScript logo" width="160">
 </p>
 
 # OmogiScript
@@ -134,7 +131,7 @@ Results depend on the machine, OS and compiler versions. A December 2026 run (i7
 
 ## Editor support
 
-A VS Code extension provides a language server, formatter and debugger (hover, completion, go to definition, rename, outline). See section 17 of the syntax guide for installation.
+A VS Code extension provides a language server, formatter and debugger (hover, completion, go to definition, rename, outline). Install [OmogiScript Language Server](https://marketplace.visualstudio.com/items?itemName=omogiscript.omogiscript-langserver) from the Visual Studio Marketplace, search for "OmogiScript" in the Extensions view, or run `code --install-extension omogiscript.omogiscript-langserver`. The engine is a separate download (see [Install](#install)).
 
 Safety help is there when you want it: the extension shows safety hints by default (you can turn them off) and has a safety check action that runs `--safety-check`, and `safe` regions add stricter compile-time checks to the code you choose. These checks are partial, there are no runtime checks yet, and none of it guarantees memory safety.
 

@@ -9,6 +9,11 @@ void IRGenerator::generateFunctionBody(
     std::vector<std::shared_ptr<Expression>>& body,
     std::shared_ptr<SymbolTable<std::shared_ptr<Expression>, std::shared_ptr<Type>>> scope
 ) {
+    // An empty destructor (including the one the parser adds to a class) frees nothing: see ownsResources.
+    if (function && name.find(".destructor") != std::string::npos) {
+        if (body.empty()) function->addFnAttr("os.emptydtor");
+    }
+
     DEBUG_LOG("Generating body for function: " + function->getName().str());
     DEBUG_LOG("Function return type: " + debugType(function->getReturnType()));
 
@@ -162,10 +167,11 @@ void IRGenerator::generateFunctionBody(
             }
 
             // A by-value struct parameter owns its copy (createCall copied it through the copy constructor, or
-            // moved a temporary in), so the callee destroys it. Only structs that have both a destructor and a
-            // copy constructor: for the others the caller still owns the one real object.
+            // moved a temporary in), so the callee destroys it. A struct whose destructor does nothing and that has
+            // no copy constructor is left alone.
             if (auto* st = llvm::dyn_cast<llvm::StructType>(arg.getType()); st && st->hasName() &&
-                findDestructor(st->getName().str()) && findCopyConstructor(st->getName().str())) {
+                findDestructor(st->getName().str()) &&
+                (findCopyConstructor(st->getName().str()) || ownsResources(st))) {
                 registerDtorLocal(alloca, st);
             }
         }
@@ -373,6 +379,7 @@ void IRGenerator::generateFunctionBody(
         if (expr) {
             DEBUG_LOG("Generating code for expression: " + expr->toString());
             retVal = codegen(expr, localScope);
+            destroyDiscarded(expr, retVal);
         }
 
         if (vptrAfterFirstStmt) {   // step 6c: the explicit parent-constructor call was the first statement

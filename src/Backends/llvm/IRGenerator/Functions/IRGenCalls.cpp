@@ -148,7 +148,9 @@ llvm::Value* IRGenerator::createCall(
                             ? static_cast<llvm::Value*>(copy)
                             : Builder->CreateLoad(st, copy, "byval.arg");
                     }
-                } else if (!isTemporary) {
+                } else if (isTemporary) {
+                    if (ownsResources(st)) unregisterDtorLocal(srcPtr);   // moved into the callee
+                } else {
                     // Two owners of one resource (double free): not allowed. Moves (temporaries) and structs with a
                     // copy constructor are handled above; everything else must pass a pointer.
                     console.reportError(

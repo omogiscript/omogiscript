@@ -302,8 +302,18 @@ llvm::Value* IRGenerator::assignVariable(
         }
 
         if (statement->getValue() && !isConstant) {
+            const size_t dtorDepthBefore = dtorScopes_.size();
+            const size_t dtorCountBefore = dtorScopes_.empty() ? 0 : dtorScopes_.back().size();
             llvm::Value* newValue = codegen(statement->getValue(), scope);
             if (!newValue) return nullptr; // error already reported
+            // A temporary that this right-hand side just registered for destruction (`a = T(..)`).
+            llvm::Value* freshTemp = nullptr;
+            if (!dtorScopes_.empty() && dtorScopes_.size() == dtorDepthBefore &&
+                dtorScopes_.back().size() == dtorCountBefore + 1) {
+                const DtorLocal& added = dtorScopes_.back().back();
+                if (added.ptr && !added.deferred && added.ptr->stripPointerCasts() == newValue->stripPointerCasts())
+                    freshTemp = added.ptr;
+            }
             // closure(T) => R variable: a function name becomes { code, env }
             if (type == closureStructType()) {
                 if (auto* fn = llvm::dyn_cast<llvm::Function>(newValue)) {
@@ -337,15 +347,29 @@ llvm::Value* IRGenerator::assignVariable(
                 newValue = Builder->CreateLoad(type, newValue);
             }
             if (auto* st = llvm::dyn_cast_or_null<llvm::StructType>(type);
-                statement->isReassignment && st && st->hasName() && findCopyConstructor(st->getName().str())) {
+                statement->isReassignment && st && st->hasName()) {
                 if (llvm::Function* dtor = findDestructor(st->getName().str())) {
-                    llvm::Value* source = nullptr;
-                    if (auto* load = llvm::dyn_cast<llvm::LoadInst>(newValue)) source = load->getPointerOperand();
-                    const bool temporary = source && (source->getName().starts_with("__anonymous_") ||
-                                                      source->getName().starts_with("__ctor_tmp_"));
-                    newValue = copyOwnedStruct(newValue, type);
-                    Builder->CreateCall(dtor, { existingVar });
-                    if (temporary) unregisterDtorLocal(source);   // moved into the variable
+                    // Without a copy constructor, destroy only what this variable is known to own: a global,
+                    // or a local still on the scope-exit list (not a moved-from local or a borrowed parameter).
+                    bool owns = llvm::isa<llvm::GlobalVariable>(existingVar) ||
+                                findCopyConstructor(st->getName().str()) != nullptr;
+                    for (const auto& scopeLocals : dtorScopes_)
+                        for (const auto& e : scopeLocals)
+                            if (e.ptr && e.ptr->stripPointerCasts() == existingVar->stripPointerCasts()) owns = true;
+
+                    llvm::Value* source = freshTemp;
+                    if (auto* load = llvm::dyn_cast<llvm::LoadInst>(newValue); load && !source)
+                        source = load->getPointerOperand();
+                    const bool temporary = freshTemp || (source && (source->getName().starts_with("__anonymous_") ||
+                                                                    source->getName().starts_with("__ctor_tmp_")));
+                    if (!temporary) {
+                        newValue = copyOwnedStruct(newValue, type);
+                        if (!newValue) return nullptr;
+                    }
+                    if (owns) {
+                        Builder->CreateCall(dtor, { existingVar });
+                        if (temporary) unregisterDtorLocal(source);   // moved into the variable
+                    }
                 }
             }
             llvm::StoreInst* store = Builder->CreateStore(newValue, existingVar, isVolatile || volatileStorage.count(existingVar) > 0);
@@ -844,6 +868,7 @@ llvm::Value* IRGenerator::assignVariable(
             }
             
             if (!freshTemp) initValue = copyOwnedStruct(initValue, alloca->getAllocatedType());
+            if (!initValue) return nullptr;
             if (isVolatile || !storeBigAggregate(*Builder, initValue, alloca)) {
                 llvm::StoreInst* store = Builder->CreateStore(initValue, alloca, isVolatile);
                 store->setAlignment(align);

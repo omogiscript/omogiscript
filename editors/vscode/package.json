@@ -2,8 +2,8 @@
   "name": "omogiscript-langserver",
   "displayName": "OmogiScript Language Server",
   "description": "OmogiScript language support: highlighting, diagnostics, completion, hover, signature help, references, rename, workspace symbols, semantic tokens, run lenses, outline and path links",
-  "version": "0.6.0",
-  "publisher": "0m0g1",
+  "version": "0.0.1",
+  "publisher": "omogiscript",
   "repository": { "type": "git", "url": "https://github.com/omogiscript/omogiscript" },
   "icon": "icons/omogiscript-icon.png",
   "engines": {

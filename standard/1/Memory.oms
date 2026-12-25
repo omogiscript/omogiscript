@@ -1,0 +1,125 @@
+// standard/1/Memory.oms
+// Unique<T>, Shared<T>, Weak<T>. Give them a pointer from `new`; they `delete` it.
+// Counts are not atomic: do not share one object between threads.
+
+// One owner. Cannot be copied; use take() to hand it over.
+struct Unique<T> {
+    ptr: T* = nullptr;
+
+    constructor() { }
+    constructor(p: T*) { this.ptr = p; }
+    ~destructor() { this.reset(); }
+
+    get() => T* { return this.ptr; }
+    isEmpty() => bool { return this.ptr == nullptr; }
+
+    // Gives up ownership without deleting.
+    release() => T* {
+        let p: T* = this.ptr;
+        this.ptr = nullptr;
+        return p;
+    }
+
+    reset() => void {
+        let p: T* = this.release();
+        if (p != nullptr) delete p;
+    }
+
+    take() => Unique<T> {
+        let out = Unique<T>(this.release());
+        return out;
+    }
+}
+
+struct RefCounts {
+    strong: int = 0;
+    weak: int = 0;
+}
+
+// Many owners. The object is deleted when the last Shared goes.
+struct Shared<T> {
+    ptr: T* = nullptr;
+    counts: RefCounts* = nullptr;
+
+    constructor() { }
+    constructor(p: T*) {
+        if (p != nullptr) {
+            this.ptr = p;
+            this.counts = new RefCounts();
+            this.counts.strong = 1;
+        }
+    }
+    constructor(o: Shared<T>&) {
+        this.ptr = o.ptr;
+        this.counts = o.counts;
+        if (this.counts != nullptr) this.counts.strong = this.counts.strong + 1;
+    }
+    ~destructor() { this.reset(); }
+
+    get() => T* { return this.ptr; }
+    isEmpty() => bool { return this.ptr == nullptr; }
+    useCount() => int {
+        if (this.counts == nullptr) return 0;
+        return this.counts.strong;
+    }
+
+    reset() => void {
+        let c: RefCounts* = this.counts;
+        let p: T* = this.ptr;
+        this.counts = nullptr;
+        this.ptr = nullptr;
+        if (c == nullptr) return;
+        c.strong = c.strong - 1;
+        if (c.strong == 0) {
+            // Hold the counts while T's destructor runs: it may drop a Weak to itself.
+            c.weak = c.weak + 1;
+            delete p;
+            c.weak = c.weak - 1;
+            if (c.weak == 0) delete c;
+        }
+    }
+}
+
+// Watches a Shared object without keeping it alive.
+struct Weak<T> {
+    ptr: T* = nullptr;
+    counts: RefCounts* = nullptr;
+
+    constructor() { }
+    constructor(o: Weak<T>&) {
+        this.ptr = o.ptr;
+        this.counts = o.counts;
+        if (this.counts != nullptr) this.counts.weak = this.counts.weak + 1;
+    }
+    ~destructor() { this.reset(); }
+
+    // Start watching the object `s` owns.
+    watch(s: Shared<T>&) => void {
+        this.reset();
+        this.ptr = s.ptr;
+        this.counts = s.counts;
+        if (this.counts != nullptr) this.counts.weak = this.counts.weak + 1;
+    }
+
+    expired() => bool { return this.counts == nullptr || this.counts.strong == 0; }
+
+    // An owning Shared, empty if the object is gone.
+    lock() => Shared<T> {
+        let out = Shared<T>();
+        if (!this.expired()) {
+            out.ptr = this.ptr;
+            out.counts = this.counts;
+            this.counts.strong = this.counts.strong + 1;
+        }
+        return out;
+    }
+
+    reset() => void {
+        let c: RefCounts* = this.counts;
+        this.counts = nullptr;
+        this.ptr = nullptr;
+        if (c == nullptr) return;
+        c.weak = c.weak - 1;
+        if (c.weak == 0 && c.strong == 0) delete c;
+    }
+}

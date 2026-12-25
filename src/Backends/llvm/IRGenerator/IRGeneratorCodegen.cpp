@@ -1080,7 +1080,8 @@ llvm::Value* IRGenerator::codegenImpl(std::shared_ptr<Expression> value, SymbolT
                 }
             }
 
-            codegen(expr, scope);
+            llvm::Value* result = codegen(expr, scope);
+            destroyDiscarded(expr, result);
             // A void `return` has ended the block (a non-void one already returned above): whatever follows is
             // unreachable, and emitting it after the `ret` would make the block invalid IR.
             if (std::dynamic_pointer_cast<ReturnExpression>(expr)) break;
@@ -1661,6 +1662,7 @@ llvm::Value* IRGenerator::codegenImpl(std::shared_ptr<Expression> value, SymbolT
                     " argument(s) but " + std::to_string(args.size()) + " were provided", FileSpan{});
                 return nullptr;
             }
+            if (!moveOwnedArgs(args, fnTy)) return nullptr;
             for (size_t i = 0; i < std::min<size_t>(args.size(), fnTy->getNumParams()); ++i) {
                 llvm::Type* want = fnTy->getParamType(i);
                 if (args[i]->getType() == want) continue;
@@ -1780,6 +1782,7 @@ llvm::Value* IRGenerator::codegenImpl(std::shared_ptr<Expression> value, SymbolT
                 }
             }
             if (vfnTy && args.size() == vfnTy->getNumParams()) {
+                if (!moveOwnedArgs(args, vfnTy)) return nullptr;
                 bool castOk = true;
                 for (size_t i = 0; i < args.size(); ++i) {
                     llvm::Type* want = vfnTy->getParamType(i);

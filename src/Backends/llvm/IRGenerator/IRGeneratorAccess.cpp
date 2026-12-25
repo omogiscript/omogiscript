@@ -262,7 +262,7 @@ llvm::Value* IRGenerator::handleMemberAccess(
         // value before storing it into an aggregate-typed field (otherwise the pointer itself
         // would be written into the field).
         if (currentType->isStructTy()) {
-            valueToStore = storeableStruct(valueToStore, currentType);
+            if (!storeOwnedField(valueToStore, currentType, currentPtr)) return nullptr;
         } else if (currentType->isArrayTy() && valueToStore->getType()->isPointerTy()) {
             valueToStore = Builder->CreateLoad(currentType, valueToStore);
         }
@@ -370,7 +370,7 @@ llvm::Value* IRGenerator::handleArrowAccess(
             return nullptr;
         }
         // Aggregates are passed as addresses; load before storing into an aggregate field
-        if (fieldType->isStructTy()) valueToStore = storeableStruct(valueToStore, fieldType);
+        if (fieldType->isStructTy() && !storeOwnedField(valueToStore, fieldType, fieldPtr)) return nullptr;
         if (fieldType->isArrayTy() && valueToStore->getType()->isPointerTy()) {
             valueToStore = Builder->CreateLoad(fieldType, valueToStore);
         } else if (valueToStore->getType() != fieldType) {

@@ -14,7 +14,7 @@ mkdir -p "$OUT/lib" "$ROOT/dist"
 cp "$ENGINE" "$OUT/oms"
 cp -r "$ROOT/standard" "$ROOT/examples" "$OUT/"
 cp "$ROOT/LICENSE" "$ROOT/README.md" "$ROOT/THIRD_PARTY.md" "$ROOT/CHANGELOG.md" "$OUT/"
-for so in stb/bin/libstb.so lunasvg/bin/liblunasvg.so webp/bin/libomwebp.so; do
+for so in stb/bin/libstb.so lunasvg/bin/liblunasvg.so webp/bin/libomwebp.so miniaudio/libminiaudio.so; do
     mkdir -p "$OUT/dependencies/$(dirname "$so")"
     cp "$ROOT/dependencies/$so" "$OUT/dependencies/$so"
 done

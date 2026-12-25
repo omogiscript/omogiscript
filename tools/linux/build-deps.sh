@@ -8,6 +8,10 @@ mkdir -p dependencies/stb/bin dependencies/lunasvg/bin
 gcc -O2 -shared -fPIC -fvisibility=hidden -Wl,-soname,libstb.so -o dependencies/stb/bin/libstb.so \
     dependencies/stb/src/stb_impl.c -Idependencies/stb/include -lm
 
+mkdir -p dependencies/miniaudio
+gcc -O2 -shared -fPIC -fvisibility=hidden -Wl,-soname,libminiaudio.so -o dependencies/miniaudio/libminiaudio.so \
+    dependencies/miniaudio/miniaudio_dll.c -ldl -lm -lpthread
+
 cd dependencies/lunasvg
 L=src/lunasvg
 # The lunasvg sources are not in this repository; fetch them once.
@@ -29,4 +33,4 @@ rm -rf "$obj"
 cd ../webp
 mkdir -p bin
 gcc -O2 -shared -fPIC -Wl,-soname,libomwebp.so -o bin/libomwebp.so src/webp_impl.c -lwebp
-echo "built libstb.so, liblunasvg.so and libomwebp.so"
+echo "built libstb.so, libminiaudio.so, liblunasvg.so and libomwebp.so"

@@ -2,7 +2,7 @@
 // Android overlay of standard/1/c/fs.oms: the same Win32 names and struct layouts, implemented with POSIX (bionic).
 // Fs.oms reads WIN32_FIND_DATAA (attributes @0, cFileName @44) and WIN32_FILE_ATTRIBUTE_DATA (attributes @0,
 // last write FILETIME @20, size high @28, size low @32) by byte offset, so this file writes those layouts.
-// ARM64 ONLY: the struct stat offsets below (mode @16, size @48, mtime @88) are the aarch64 bionic layout. x86_64 differs.
+// struct stat: size @48 and mtime @88 on both arm64 and x86_64; mode is @16 (arm64) or @24 (x86_64), see modeOf.
 // GAP (see GAPS.md): the proper fix is an Fs.oms written against a small platform-neutral layer, not Win32 structs.
 
 module CMem = import "standard/1/c/mem.oms";
@@ -33,11 +33,26 @@ function badHandle() => void* {
     return b as void*;
 }
 
+// "/" is a directory: whichever offset says so is where this ABI keeps st_mode.
+let modeAt: int = 0;
+function modeOf(st: u8*) => u32 {
+    let mode: u32 = 0;
+    if (modeAt == 0) {
+        let root: [256]u8;
+        modeAt = 16;
+        if (stat("/", &root as u8*) == 0) {
+            CMem.memcpy(&mode as void*, &root[16] as void*, 4);
+            if ((mode & 0xF000) != 0x4000) modeAt = 24;
+        }
+    }
+    CMem.memcpy(&mode as void*, (&st[modeAt]) as void*, 4);
+    return mode;
+}
+
 function GetFileAttributesA(path: char*) => uint {
     let st: [256]u8;
     if (stat(path, &st as u8*) != 0) return INVALID_FILE_ATTRIBUTES;
-    let mode: u32 = 0;
-    CMem.memcpy(&mode as void*, &st[16] as void*, 4);
+    let mode: u32 = modeOf(&st as u8*);
     if ((mode & 0xF000) == 0x4000) return 0x10;           // S_IFDIR
     return 0x80;                                          // FILE_ATTRIBUTE_NORMAL
 }
@@ -45,10 +60,9 @@ function GetFileAttributesA(path: char*) => uint {
 function GetFileAttributesExA(path: char*, level: int, data: void*) => int {
     let st: [256]u8;
     if (stat(path, &st as u8*) != 0) return 0;
-    let mode: u32 = 0;
     let size: i64 = 0;
     let mtime: i64 = 0;
-    CMem.memcpy(&mode as void*, &st[16] as void*, 4);
+    let mode: u32 = modeOf(&st as u8*);
     CMem.memcpy(&size as void*, &st[48] as void*, 8);
     CMem.memcpy(&mtime as void*, &st[88] as void*, 8);
     let attrs: u32 = 0x80;

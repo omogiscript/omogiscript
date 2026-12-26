@@ -1,0 +1,144 @@
+// examples/programs/gb/cores/n64/plugin.oms
+// Nintendo 64.
+class N64Core : Core {
+    public ns: u64 = 0;
+    public frames: int = 0;
+    public override name() => char* { return "N64"; }
+    public override owns(path: char*) => bool { return extListed(N64.n64Extensions(), path); }
+    public override addFilter(out: Str.String*) => void { filterAdd(N64.n64Extensions(), out); }
+    public override zipPlatform(name: char*) => int { return 4; }
+    public override loadPath(path: char*, save: char*) => bool {
+        if (!n64Start(path)) { return false; }
+        loadN64Save(save);
+        return true;
+    }
+    public override loadZip(rom: u8*, n: u64, save: char*) => bool {
+        // the core boots from a file, so unpack into the data folder (one file, overwritten each time)
+        let tmp: Str.String;
+        dataRoot(&tmp);
+        tmp.append("/unzipped.z64");
+        let out: IO.File;
+        if (!out.open(tmp.cstr(), IO.MODE_WRITE)) { return false; }
+        out.writeBytes(rom as void*, n);
+        out.close();
+        return this.loadPath(tmp.cstr(), save);
+    }
+    public override flushBattery(save: char*, force: bool) => bool { return syncN64Save(save); }
+    public override restart(path: char*, save: char*, dbg: bool) => bool {
+        if (!n64Start(path)) { return false; }
+        loadN64Save(save);
+        N64.n64SetDebug(dbg);
+        return true;
+    }
+    public override stateSave(slot: int, n: int) => bool { return saveN64State(slot, n, nullptr, nullptr); }
+    public override stateLoad(slot: int, n: int) => int { return loadN64State(slot, n); }
+    public override thumbW() => int { return 160; }
+    public override thumbH() => int { return 120; }
+    public override snapshot(size: int*) => u8* { n64Thumb(); size[0] = 76800; return &PTHB[0]; }
+    public override setKey(i: int, down: bool) => void { N64.n64SetButton(i, down); }
+    public override keysDone(keys: int) => void {          // analog stick from bits 16-19 (opposite directions cancel)
+        let sx: int = 0;
+        let sy: int = 0;
+        if ((keys & 65536) != 0) { sx = sx + 80; }
+        if ((keys & 131072) != 0) { sx = sx - 80; }
+        if ((keys & 262144) != 0) { sy = sy + 80; }
+        if ((keys & 524288) != 0) { sy = sy - 80; }
+        N64.n64SetStick(sx, sy);
+    }
+    public override fastFrames() => int { return 2; }
+    public override topUpLevel() => int { return 4096; }
+    public override setDebug(on: bool) => void { N64.n64SetDebug(on); }
+    public override runFrame(ctx: void*) => void {
+        let c: EmuCtx* = ctx as EmuCtx*;
+        let mute: bool = c.mute.load() != 0;
+        let fast: bool = c.fast.load() != 0;
+        N64.n64SetSkipGfx(c.sndOk && !mute && !fast && SND_LEVEL < 1200);   // emergency only: a higher limit caused video jitter
+        let q0: u64 = Time.monotonicNs();
+        N64.n64Frame();
+        c.fm.lock();
+        n64Grab();
+        c.fm.unlock();
+        this.ns = this.ns + (Time.monotonicNs() - q0);
+        this.frames = this.frames + 1;
+        if (this.frames >= 60) {
+            if (LOG_EMU && c.log.load() != 0) {
+                Console.print("n64: average ms per frame "); Console.print((this.ns / 60000000) as int);
+                Console.print("  (needs <= 16 for full speed)  audio queue level="); Console.println(SND_LEVEL);
+            }
+            this.ns = 0;
+            this.frames = 0;
+        }
+    }
+    public override sound(ctx: void*, play: bool, fast: bool, mute: bool, paused: bool) => void {
+        let c: EmuCtx* = ctx as EmuCtx*;
+        let n4: int = N64.n64AudioCount();
+        if (n4 > 0) {
+            if (play) { sndPush(c, N64.n64AudioPtr(), n4); }
+            N64.n64AudioClear();                          // always clear, or AI_OUT fills up while muted / paused / fast
+        }
+    }
+    public override analog() => bool { return true; }
+    public override aliasPads() => void {                  // Z lights on its key, the D-pad keys light the arrows
+        PADN[25] = PADN[6]; PADN[26] = PADN[2]; PADN[27] = PADN[3]; PADN[28] = PADN[1]; PADN[29] = PADN[0];
+    }
+    public override keyCount() => int { return 16; }
+    public override frameTime() => double { return 0.0166667; }
+    public override slow() => bool { return true; }
+    public override screenW() => int { return 320; }
+    public override screenH() => int { return 240; }          // 4:3 whatever the real resolution is
+    public override picture(pen: C.Pen2D*, pal: int) => u32 { return pen.createImage(PSSHOW, PSW, PSH); }
+    public override overlay(pen: C.Pen2D*, ox: float, oy: float, w: float, h: float, dbg: bool) => void {
+        if (N64.n64Halted()) {
+            pen.fillRect(ox, oy + h - 22.0, w, 22.0, 0x000000C0);
+            pen.text(ox + 6.0, oy + h - 18.0, "N64 core stopped: unfinished feature, the console says which", 0xFF5050FF);
+            return;
+        }
+        if (dbg) {
+            let ds: Str.String;
+            ds.append("N64 frame ");
+            ds.appendInt(N64.n64Frames());
+            ds.append("  PC ");
+            ds.append(N64.n64PcStr());
+            ds.append("  ");
+            ds.appendInt(PSW);
+            ds.append("x");
+            ds.appendInt(PSH);
+            pen.fillRect(ox, oy + h - 22.0, w, 22.0, 0x000000C0);
+            pen.text(ox + 6.0, oy + h - 18.0, ds.cstr(), 0x00FF00FF);
+        }
+    }
+    public override nativeButton(u: int) => int {
+        let b: int = -1;
+        // bits of the N64 button mask (n64/n64_si_pif.oms): 15 A 14 B 13 Z 12 Start 11-8 D-pad U D L R, 5 L, 4 R, 3-0 C-U C-D C-L C-R.
+        // Actions 0-3 are the analog stick (handled separately, bits 16-19 of the key word), so they have no button bit here.
+        if (u == 4) { b = 15; }
+        if (u == 5) { b = 14; }
+        if (u == 6) { b = 13; }              // Select key / on-screen button = Z
+        if (u == 7) { b = 12; }
+        if (u == 8) { b = 5; }
+        if (u == 9) { b = 4; }
+        if (u == 21) { b = 3; }
+        if (u == 22) { b = 2; }
+        if (u == 23) { b = 1; }
+        if (u == 24) { b = 0; }
+        if (u == 25) { b = 13; }
+        if (u == 26) { b = 11; }
+        if (u == 27) { b = 10; }
+        if (u == 28) { b = 9; }
+        if (u == 29) { b = 8; }
+        return b;
+    }
+    public override layout() => void {
+        CT_PH = 312;
+        ctlAdd(CW_BUTTON, 8, "L", 0, 110, 40, CA_TL, 10, 8, CA_TL, 10, 8);
+        ctlAdd(CW_BUTTON, 9, "R", 0, 110, 40, CA_TR, 10, 8, CA_TR, 10, 8);
+        ctlAdd(CW_BUTTON, 6, "Z", 0, 110, 40, CA_TL, 10, 52, CA_TL, 10, 56);
+        ctlAdd(CW_BUTTON, 21, "C^", 0, 52, 40, CA_TC, 0 - 87, 52, CA_TC, 0 - 87, 8);
+        ctlAdd(CW_BUTTON, 22, "Cv", 0, 52, 40, CA_TC, 0 - 29, 52, CA_TC, 0 - 29, 8);
+        ctlAdd(CW_BUTTON, 23, "C<", 0, 52, 40, CA_TC, 29, 52, CA_TC, 29, 8);
+        ctlAdd(CW_BUTTON, 24, "C>", 0, 52, 40, CA_TC, 87, 52, CA_TC, 87, 8);
+        ctlAdd(CW_STICK, 0, "", 1, 150, 150, CA_TL, 30, 104, CA_BL, 30, 20);
+        ctlFace(4, 5, "A", "B", 104);
+        ctlAdd(CW_BUTTON, 7, "Start", 0, 110, 40, CA_BC, 0, 8, CA_BC, 0, 8);
+    }
+}

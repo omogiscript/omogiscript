@@ -1,0 +1,119 @@
+// examples/programs/gb/app/session/emu_thread.oms
+// [emu] examples/programs/gb/app/session/emu_thread.oms: emulation thread. Included by emu.oms (textual paste, order matters).
+function emuThread(arg: void*) => u32 {
+    let c: EmuCtx* = arg as EmuCtx*;
+    let last: u64 = Time.monotonicNs();
+    let acc: double = 0.0;
+    let saveAcc: double = 0.0;
+    let autoAcc: double = 0.0;
+    while (c.quit.load() == 0) {
+        let now: u64 = Time.monotonicNs();
+        let dt: double = ((now - last) as double) / 1000000000.0;
+        last = now;
+        let dms: int = (dt * 1000.0) as int;
+        if (dms > G_DTMAX) { G_DTMAX = dms; }
+        if (LOG_EMU && dt > 0.12 && c.log.load() != 0 && c.run.load() != 0) {
+            Console.print("emu: thread starved by the OS for ");
+            Console.print((dt * 1000.0) as int);
+            Console.println(" ms");
+        }
+        if (dt > 0.25) {
+            sndFlush(c);                     // this thread was starved: drop the queued sound and the frame backlog
+            acc = 0.0;
+        }
+        if (dt > 0.1) { dt = 0.1; }
+        let kind: int = (c.kind.load()) as int;
+        if (c.run.load() == 0 || kind == 0) {
+            acc = 0.0;
+            saveAcc = 0.0;
+            autoAcc = 0.0;
+            Thr.sleepMs(5);
+        } else {
+            let k: Core* = coreAt(kind);
+            let paused: bool = c.paused.load() != 0;
+            let fast: bool = c.fast.load() != 0;
+            let mute: bool = c.mute.load() != 0;
+            let todo: int = 0;
+            if (paused) {
+                acc = 0.0;
+            } else if (fast) {
+                todo = k.fastFrames();
+                acc = 0.0;
+            } else {
+                acc = acc + dt;
+                if (acc > 0.1) { acc = 0.1; }
+                // PS1: the SPU makes 735 frames per emulated frame, so one frame must last 735 / 44100 s (the shared 0.0167427 s
+                // delivered only 43897 of the 44100 frames/s). GB/GBA/GBC keep their own nominal frame time.
+                // All cores: the clock follows the sound queue level (target 2560 frames), so the audio device clock, the OS timer
+                // and thread jitter can never drain or overfill the queue. Speed changes by 3% at most; pitch is unchanged.
+                let frameEff: double = k.frameTime();
+                if (c.sndOk && !mute && SND_STATE == 0x1012) {
+                    let err: double = ((SND_LEVEL - 4096) as double) / 4096.0;
+                    if (err > 1.0) { err = 1.0; }
+                    if (err < -1.0) { err = -1.0; }
+                    frameEff = frameEff * (1.0 + 0.03 * err);
+                }
+                while (acc >= frameEff && todo < 4) {
+                    acc = acc - frameEff;
+                    todo = todo + 1;
+                }
+            }
+            // sound queue nearly dry: run a frame now instead of waiting for the clock (the core is faster than real time)
+            if (todo == 0 && !paused && !fast && c.sndOk && !mute && SND_LEVEL < k.topUpLevel()) { todo = 1; }
+            if (k.slow() && todo > 1 && !fast) { todo = 1; }     // never pile up slow frames while holding the lock
+            let t0: u64 = Time.monotonicNs();
+            c.em.lock();
+            let t1: u64 = Time.monotonicNs();
+            if (c.run.load() != 0 && ((c.kind.load()) as int) == kind) {
+                // buttons
+                let nkeys: int = k.keyCount();
+                let keys: int = (c.keys.load()) as int;
+                let ap: int = (c.applied.load()) as int;
+                if (keys != ap) {
+                    for (let i: int = 0; i < nkeys; i = i + 1) {
+                        let m: int = 1 << i;
+                        if ((keys & m) != (ap & m)) {
+                            k.setKey(i, (keys & m) != 0);
+                        }
+                    }
+                    k.keysDone(keys);
+                    c.applied.store(keys as i64);
+                }
+                // frames
+                let ffN: int = 0;
+                for (let f: int = 0; f < todo; f = f + 1) {
+                    k.runFrame(arg);
+                    // fast-forward: keep every 6th sample so the sound plays sped up instead of being dropped
+                    if (fast) { ffN = k.fastAudio(ffN); }
+                }
+                if (fast && ffN > 0 && c.sndOk && !mute) { sndPush(c, FFB, ffN); }
+                let play: bool = c.sndOk && !mute && !paused && !fast;
+                k.sound(arg, play, fast, mute, paused);
+                k.tick(dt);
+                // battery save every second when cart RAM changed; Auto state every 20 s
+                saveAcc = saveAcc + dt;
+                if (saveAcc >= 1.0) {
+                    saveAcc = 0.0;
+                    if (flushSave(c.gb, c.adv, kind, c.sp, false)) { c.toast.store(1); }
+                }
+                autoAcc = autoAcc + dt;
+                if (autoAcc >= 20.0) {
+                    autoAcc = 0.0;
+                    if (G_RESUME != 0 && !paused) {
+                        k.stateAuto(((c.slot.load()) as int));
+                    }
+                }
+            }
+            c.em.unlock();
+            let t2: u64 = Time.monotonicNs();
+            if (LOG_EMU && c.log.load() != 0) {
+                let waitMs: int = ((t1 - t0) / 1000000) as int;
+                let workMs: int = ((t2 - t1) / 1000000) as int;
+                if (waitMs > 20) { Console.print("emu: waited "); Console.print(waitMs); Console.println(" ms for the core lock (window thread held it)"); }
+                if (workMs > 30) { Console.print("emu: frames + saves took "); Console.print(workMs); Console.print(" ms, frames run "); Console.println(todo); }
+            }
+            Thr.sleepMs(1);                  // lets the window thread take the lock; also paces the loop
+        }
+    }
+    return 0;
+}

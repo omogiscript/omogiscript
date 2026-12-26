@@ -4,7 +4,7 @@
 // core file); emu/cores.oms picks the core from them. A path no core lists is tried as a Game Boy ROM.
 // PS1: no disc games or save states yet; basic SPU sound (no reverb). A BIOS at PS1_BIOS is used if present. Keys: Z = cross, X = circle,
 // W = triangle, D = square, A / S = L1 / R1, Q / E = L2 / R2. F10 saves a screenshot; debug mode logs speed and PC.
-// Adding a core: import it, give it an <name>Extensions() list (add it to emu/cores.oms), give it a platform id (setPlat / LPLAT), a ROM loader in loadGame(), a runFrame + video/audio
+// Adding a core: see cores/core_api.oms.
 // branch in the game screen and a saveState/loadState pair (see saveStateFile / loadStateFile). Sound goes through audio_al.oms.
 //
 // Run:    .\bin\Release-windows-x86_64\oms.exe examples/programs/gb/emu.oms
@@ -40,12 +40,12 @@ module IO = import "standard/1/IO.oms";
 module Str = import "standard/1/String.oms";
 module Time = import "standard/1/Time.oms";
 module C = import "standard/1/Canvas.oms";
-module GB = import "gb.oms";
-module GBA = import "gba.oms";
-module PS1 = import "ps1.oms";
-module N64 = import "n64.oms";               // Nintendo 64 core (n64.oms + n64/*.oms), kind 4
+module GB = import "cores/gb/gb.oms";
+module GBA = import "cores/gba/gba.oms";
+module PS1 = import "cores/ps1/ps1.oms";
+module N64 = import "cores/n64/n64.oms";               // Nintendo 64 core (cores/n64/), kind 4
 module UI = import "standard/1/Ui.oms";
-module Audio = import "audio_al.oms";
+module Audio = import "app/platform/audio_al.oms";
 module D = import "standard/1/Dialogs.oms";
 module Fs = import "standard/1/Fs.oms";
 module L = import "standard/1/List.oms";
@@ -57,30 +57,37 @@ module Perm = import "standard/1/Permissions.oms";
 module Thr = import "standard/1/Thread.oms";
 
 
-include "examples/programs/gb/emu/settings.oms";
-include "examples/programs/gb/emu/palettes.oms";
-include "examples/programs/gb/emu/rom_io.oms";
-include "examples/programs/gb/emu/data_dir.oms";
-include "examples/programs/gb/emu/cores.oms";
-include "examples/programs/gb/emu/core_gb.oms";      // new
-include "examples/programs/gb/emu/core_gba.oms";     // new
-include "examples/programs/gb/emu/core_ps1.oms";     // new
-include "examples/programs/gb/emu/core_n64.oms"; 
-include "examples/programs/gb/emu/archive.oms";
-include "examples/programs/gb/emu/game_load.oms";
-include "examples/programs/gb/emu/library_data.oms";
-include "examples/programs/gb/emu/keybinds.oms";
-include "examples/programs/gb/emu/library.oms";
-include "examples/programs/gb/emu/thumbs.oms";
-include "examples/programs/gb/emu/states.oms";
-include "examples/programs/gb/emu/input_map.oms";
-include "examples/programs/gb/emu/scan.oms";
-include "examples/programs/gb/emu/browser.oms";     // in-app file / folder browser (Android has no system dialog)
-include "examples/programs/gb/emu/profiles.oms";
-include "examples/programs/gb/emu/ui_helpers.oms";
-include "examples/programs/gb/emu/controls.oms";    // data-driven on-screen controls (per-core layouts)
-include "examples/programs/gb/emu/audio_debug.oms";
-include "examples/programs/gb/emu/emu_thread.oms";
+include "./app/storage/settings.oms";
+include "./app/ui/palettes.oms";
+include "./app/storage/rom_io.oms";
+include "./app/storage/data_dir.oms";
+include "./cores/core_api.oms";
+include "./cores/registry.oms";
+include "./cores/gb/frontend.oms";      // new
+include "./cores/gba/frontend.oms";     // new
+include "./cores/ps1/frontend.oms";     // new
+include "./cores/n64/frontend.oms"; 
+include "./app/library/archive.oms";
+include "./app/library/game_load.oms";
+include "./app/library/library_data.oms";
+include "./app/input/keybinds.oms";
+include "./app/library/library.oms";
+include "./app/library/thumbs.oms";
+include "./app/session/states.oms";
+include "./app/input/input_map.oms";
+include "./app/library/scan.oms";
+include "./app/ui/browser.oms";     // in-app file / folder browser (Android has no system dialog)
+include "./app/ui/profiles.oms";
+include "./app/ui/ui_helpers.oms";
+include "./app/ui/controls.oms";    // data-driven on-screen controls (per-core layouts)
+include "./app/session/audio_debug.oms";
+let G_DTMAX: int = 0;          // debug: longest gap between emulation loops
+include "./cores/gb/plugin.oms";
+include "./cores/gba/plugin.oms";
+include "./cores/ps1/plugin.oms";
+include "./cores/n64/plugin.oms";
+include "./cores/plugins.oms";
+include "./app/session/emu_thread.oms";
 
 function argIs(a: char*, b: char*) => bool {
     let i: int = 0;
@@ -98,6 +105,7 @@ function main(argc: int, argv: char**) => int {
     initPalettes();
     let gb: GB.GameBoy;
     let adv: GBA.GameBoyAdvance;
+    registerCores(&gb, &adv);
     let savePath: Str.String;
     let sub: Str.String;
 
@@ -115,7 +123,7 @@ function main(argc: int, argv: char**) => int {
         if (argIs(av, "--debug") || argIs(av, "-debug") || argIs(av, "debug")) { dbg = true; } else { startPath = av; }
     }
     let dbgFromCli: bool = dbg;               // --debug given: show the Debug button in the title bar
-    adv.setDebug(dbg);
+    for (let ci: int = 1; ci <= CORE_N; ci = ci + 1) { CORES[ci].setDebug(dbg); }
     if (dbg) { Console.setLogging(true); Console.setCapture(true); }
     if (dbg) { Console.println("emu.oms debug mode: F9 toggle, D = OAM dump, K = state dump, I = missing SWI info"); }
     let launchSlot: int = -1;
@@ -617,12 +625,10 @@ function main(argc: int, argv: char**) => int {
             if (win.keyPressed(298) || dbgB.clicked) {
                 dbg = !dbg;
                 if (dbg) { dbgB.setText("Debug: ON"); } else { dbgB.setText("Debug: off"); }
-                adv.setDebug(dbg);
                 Console.setLogging(dbg);                // off = nothing printed anywhere
                 Console.setCapture(dbg);                // on = kept for the Log screen
                 ctx.em.lock();
-                PS1.ps1SetDebug(dbg);
-                N64.n64SetDebug(dbg);
+                for (let ci: int = 1; ci <= CORE_N; ci = ci + 1) { CORES[ci].setDebug(dbg); }
                 ctx.em.unlock();
                 if (dbg) { toastTxt = "Debug mode ON (see Log in the library)"; } else { toastTxt = "Debug mode off"; }
                 toastT = 2.0;
@@ -664,8 +670,7 @@ function main(argc: int, argv: char**) => int {
                 gameFile(launchSlot, "saves", ".sav", &savePath);
                 ctx.em.lock();
                 kind = loadGame(&gb, &adv, pathAt(launchSlot), &savePath);
-                if (kind == 3) { PS1.ps1SetDebug(dbg); }
-                if (kind == 4) { N64.n64SetDebug(dbg); }
+                if (kind != 0) { coreAt(kind).setDebug(dbg); }
                 ctx.em.unlock();
                 if (kind != 0) {
                     curSlot = launchSlot;
@@ -676,8 +681,7 @@ function main(argc: int, argv: char**) => int {
                     LPLAYS[curSlot] = LPLAYS[curSlot] + 1;
                     LLAST[curSlot] = nowS;
                     libSave();
-                    gb.audioClear();
-                    adv.audioClear();
+                    clearAllAudio();
                     sndFlush(&ctx);
                     prevKeys = 0;
                     paused = false;
@@ -703,14 +707,8 @@ function main(argc: int, argv: char**) => int {
                     if (G_RESUME != 0 && stateExists(curSlot, 0)) {
                         if (loadStateFile(curSlot, 0, kind, &gb, &adv) == 1) {
                             // the battery save file is the truth for cart RAM / flash: the Auto state can be up to 20 s older
-                            if (kind == 2) {
-                                loadGbaSave(&adv, savePath.cstr());
-                            } else if (kind == 1 && gb.battery && gb.ramBytes > 0) {
-                                let rp0: u8* = gb.ramPtr();
-                                for (let i: int = 0; i < gb.ramBytes; i = i + 1) { rp0[i] = SAVEBUF[i]; }
-                            }
-                            gb.audioClear();
-                            adv.audioClear();
+                            coreAt(kind).afterResume(savePath.cstr());
+                            clearAllAudio();
                             sndFlush(&ctx);
                             acc = 0.0;
                             toastTxt = "Resumed where you left off";
@@ -1007,6 +1005,7 @@ function main(argc: int, argv: char**) => int {
                                 if (plat == 2) { pn = "GBA"; cs = "background-color: #2F7BD9; color: #ffffff; padding: 4px 10px; border-radius: 8px;"; }
                                 if (plat == 3) { pn = "PS1"; cs = "background-color: #5A5F6E; color: #ffffff; padding: 4px 10px; border-radius: 8px;"; }
                                 if (plat == 4) { pn = "N64"; cs = "background-color: #2E8B57; color: #ffffff; padding: 4px 10px; border-radius: 8px;"; }
+                                if (plat > 4) { pn = coreAt(plat).name(); cs = "background-color: #5A5F6E; color: #ffffff; padding: 4px 10px; border-radius: 8px;"; }
                                 chip.setText(pn);
                                 chip.setStyle(cs);
                                 sub.clear();
@@ -1336,8 +1335,7 @@ function main(argc: int, argv: char**) => int {
                         ctx.em.lock();
                         let lr2: int = loadStateFile(curSlot, i, kind, &gb, &adv);
                         if (lr2 == 1) {
-                            gb.audioClear();
-                            adv.audioClear();
+                            clearAllAudio();
                         }
                         ctx.em.unlock();
                         toastS.clear();
@@ -1387,7 +1385,7 @@ function main(argc: int, argv: char**) => int {
                             let ist: char* = "width: 138px; height: 124px; margin-left: 14px;";
                             let iw: int = 138;
                             let ih: int = 124;
-                            if (kind == 2) { ist = "width: 166px; height: 111px; margin-top: 6px;"; iw = 166; ih = 111; }
+                            if (coreAt(kind).screenW() == 240) { ist = "width: 166px; height: 111px; margin-top: 6px;"; iw = 166; ih = 111; }
                             sim2.imgId = stTex[i];
                             sim2.imgW = iw;
                             sim2.imgH = ih;
@@ -1433,22 +1431,7 @@ function main(argc: int, argv: char**) => int {
                 }
                 if (resetB.clicked || win.keyPressed(BIND[14])) {
                     ctx.em.lock();
-                    if (kind == 4) {
-                        if (!n64Start(pathAt(curSlot))) { toastTxt = "Could not restart"; toastT = 2.0; }
-                        else { loadN64Save(savePath.cstr()); N64.n64SetDebug(dbg); }
-                    } else if (kind == 3) {
-                        if (!psStart(pathAt(curSlot))) { toastTxt = "Could not restart"; toastT = 2.0; }
-                        PS1.ps1SetDebug(dbg);
-                    } else if (kind == 2) {
-                        adv.reset();
-                    } else {
-                        syncSave(&gb, savePath.cstr(), false);
-                        gb.reset();
-                        if (gb.battery && gb.ramBytes > 0) {
-                            let rp: u8* = gb.ramPtr();
-                            for (let i: int = 0; i < gb.ramBytes; i = i + 1) { rp[i] = SAVEBUF[i]; }
-                        }
-                    }
+                    if (!coreAt(kind).restart(pathAt(curSlot), savePath.cstr(), dbg)) { toastTxt = "Could not restart"; toastT = 2.0; }
                     ctx.applied.store(0);
                     ctx.em.unlock();
                     sndFlush(&ctx);
@@ -1479,7 +1462,7 @@ function main(argc: int, argv: char**) => int {
                     }
                 }
 
-                if ((kind == 3 || kind == 4) && win.keyPressed(299)) {
+                if (coreAt(kind).slow() && win.keyPressed(299)) {
                     let shp: Str.String;
                     dataRoot(&shp);
                     shp.append("/ps1_shot.bmp");
@@ -1523,8 +1506,7 @@ function main(argc: int, argv: char**) => int {
                     ctx.em.lock();
                     let lr: int = loadStateFile(curSlot, STSLOT, kind, &gb, &adv);
                     if (lr == 1) {
-                        gb.audioClear();
-                        adv.audioClear();
+                        clearAllAudio();
                     }
                     ctx.em.unlock();
                     if (lr == 1) {
@@ -1565,10 +1547,8 @@ function main(argc: int, argv: char**) => int {
                     gMid.height = midH as float;
                     gMid.dirty();
                 }
-                let scrW: int = 160;
-                let scrH: int = 144;
-                if (kind == 2) { scrW = 240; scrH = 160; }
-                if (kind == 3 || kind == 4) { scrW = 320; scrH = 240; }    // 4:3 whatever the PS1 / N64 resolution is
+                let scrW: int = coreAt(kind).screenW();
+                let scrH: int = coreAt(kind).screenH();
                 let areaW: float = wW as float;
                 let areaH: float = midH as float;
                 let sc: float = (areaW - 16.0) / (scrW as float);      // 8px margin each side: the 6px bezel is drawn outside the picture
@@ -1579,17 +1559,13 @@ function main(argc: int, argv: char**) => int {
                 let ox: float = (areaW - w) / 2.0;
                 let oy: float = ((tbH + TOP_PAD) as float) + (areaH - h) / 2.0;
 
-                if (kind == 2 && dbg && win.keyPressed(68)) { adv.dumpOam(); }
-                if (kind == 2 && dbg && win.keyPressed(75)) { adv.dumpState(); }
-                if (kind == 2 && dbg && win.keyPressed(73)) { Console.print("last missing swi: "); Console.print(adv.lastSwi); Console.print("  missed calls: "); Console.println(adv.swiMiss); }
-                let nkeys: int = 8;
-                if (kind >= 2) { nkeys = 10; }
+                if (dbg) { coreAt(kind).debugKeys(win); }
                 let cur: int = 0;
                 for (let u: int = 0; u < NACT; u = u + 1) {
                     let nb0: int = nativeBit(kind, u);          // -1 for the non-button actions 10..16
                     if (nb0 >= 0 && win.keyDown(BIND[u])) { cur = cur | (1 << nb0); }
                 }
-                if (kind == 4) {                              // analog stick = bits 16-19 (right, left, up, down)
+                if (coreAt(kind).analog()) {                  // analog stick = bits 16-19 (right, left, up, down)
                     if (win.keyDown(BIND[0])) { cur = cur | 65536; }
                     if (win.keyDown(BIND[1])) { cur = cur | 131072; }
                     if (win.keyDown(BIND[2])) { cur = cur | 262144; }
@@ -1649,61 +1625,15 @@ function main(argc: int, argv: char**) => int {
 
                 // the previous frame's image was already presented: free it, then make this one
                 if (img != 0) { pen.freeImage(img); }
-                if (kind == 3 || kind == 4) { ctx.fm.lock(); } else { ctx.em.lock(); }
-                if (kind == 3 || kind == 4) {
-                    img = pen.createImage(PSSHOW, PSW, PSH);
-                } else if (kind == 2) {
-                    img = pen.createImage(adv.framebuffer(), 240, 160);   // already RGBA
-                } else if (gb.cgb) {
-                    img = pen.createImage(gb.framebufferRgba(), 160, 144);   // Game Boy Color: already RGBA
-                } else {
-                    let fb: u8* = gb.framebuffer();
-                    let po: int = pal * 12;
-                    for (let i: int = 0; i < 23040; i = i + 1) {
-                        let sv: int = fb[i];
-                        let o: int = i * 4;
-                        let q: int = po + sv * 3;
-                        PIX[o] = PAL[q];
-                        PIX[o + 1] = PAL[q + 1];
-                        PIX[o + 2] = PAL[q + 2];
-                        PIX[o + 3] = 255 as u8;
-                    }
-                    img = pen.createImage(PIX, 160, 144);
-                }
-                if (kind == 3 || kind == 4) { ctx.fm.unlock(); } else { ctx.em.unlock(); }
+                let slowCore: bool = coreAt(kind).slow();
+                if (slowCore) { ctx.fm.lock(); } else { ctx.em.lock(); }
+                img = coreAt(kind).picture(pen, pal);
+                if (slowCore) { ctx.fm.unlock(); } else { ctx.em.unlock(); }
                 pen.fillRect(ox - 6.0, oy - 6.0, w + 12.0, h + 12.0, 0x000000FF);
                 if (light) { pen.rect(ox - 6.0, oy - 6.0, w + 12.0, h + 12.0, 1.0, 0xB9BFD8FF); } else { pen.rect(ox - 6.0, oy - 6.0, w + 12.0, h + 12.0, 1.0, 0x34344CFF); }
                 pen.image(img, ox, oy, w, h);
                 if (paused) { pen.textScaled(ox + 10.0, oy + 8.0, "PAUSED", 0xFFFFFFFF, 2.0); }
-                if (dbg && kind == 3) {
-                    let ds: Str.String;
-                    ds.append("PS1 frame ");
-                    ds.appendInt(PS1.ps1Frames());
-                    ds.append("  PC ");
-                    ds.append(PS1.ps1PcStr());
-                    ds.append("  ");
-                    ds.appendInt(PSW);
-                    ds.append("x");
-                    ds.appendInt(PSH);
-                    pen.fillRect(ox, oy + h - 22.0, w, 22.0, 0x000000C0);
-                    pen.text(ox + 6.0, oy + h - 18.0, ds.cstr(), 0x00FF00FF);
-                }
-                if (kind == 4 && N64.n64Halted()) {
-                    pen.fillRect(ox, oy + h - 22.0, w, 22.0, 0x000000C0);
-                    pen.text(ox + 6.0, oy + h - 18.0, "N64 core stopped: unfinished feature, the console says which", 0xFF5050FF);
-                } else if (dbg && kind == 4) {
-                    let ns: Str.String;
-                    ns.append("N64 frame ");
-                    ns.appendInt(N64.n64Frames());
-                    ns.append("  PC ");
-                    ns.append(N64.n64PcStr());
-                    ns.append("  ");
-                    ns.appendInt(PSW);
-                    ns.append("x");
-                    ns.appendInt(PSH);
-                    pen.fillRect(ox, oy + h - 22.0, w, 22.0, 0x000000C0);
-                    pen.text(ox + 6.0, oy + h - 18.0, ns.cstr(), 0x00FF00FF);
-                }
+                coreAt(kind).overlay(pen, ox, oy, w, h, dbg);
 
                 if (goLib) {
                     ctx.em.lock();
@@ -1716,8 +1646,7 @@ function main(argc: int, argv: char**) => int {
                     LSECS[curSlot] = LSECS[curSlot] + (playAcc as int);
                     playAcc = 0.0;
                     libSave();
-                    gb.audioClear();
-                    adv.audioClear();
+                    clearAllAudio();
                     sndFlush(&ctx);
                     kind = 0;
                     curSlot = -1;

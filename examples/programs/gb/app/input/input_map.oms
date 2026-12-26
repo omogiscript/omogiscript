@@ -1,0 +1,27 @@
+// examples/programs/gb/app/input/input_map.oms
+// [emu] examples/programs/gb/app/input/input_map.oms: texture clear, native pad bit mapping. Included by emu.oms (textual paste, order matters).
+function clearTex(pen: C.Pen2D*) => void {
+    for (let j: int = 0; j < 48; j = j + 1) {
+        if (TEXI[j] != 0) { pen.freeImage(TEXI[j]); }
+        TEXI[j] = 0;
+        TEXS[j] = -1;
+    }
+}
+
+// Universal button ids: 0 Right 1 Left 2 Up 3 Down 4 A 5 B 6 Select 7 Start 8 L 9 R, PS1 only: 17 Triangle 18 Square 19 L2 20 R2. Returns the core's joypad index, -1 if none.
+function nativeBit(kind: int, u: int) => int {
+    return coreAt(kind).nativeButton(u);
+}
+
+function padHit(n: UI.Node*) => bool {
+    return n.active || (n.hover && G_MOUSE);
+}
+
+function padBit(kind: int, u: int, n: UI.Node*) => int {
+    let m: int = 0;
+    if (n.active || (n.hover && G_MOUSE)) {
+        let b: int = nativeBit(kind, u);
+        if (b >= 0) { m = 1 << b; }
+    }
+    return m;
+}

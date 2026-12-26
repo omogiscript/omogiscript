@@ -1,0 +1,25 @@
+// examples/programs/gb/cores/ps1/ps1.oms
+// ps1.oms  PlayStation 1 core, imported by emu.oms as `module PS1 = import "ps1.oms";` (public API at the end of ps1/ps1_main.oms). `include` is a textual paste with no hoisting, so this order is the dependency order:
+// gpu before timers (dotDiv) and dma (gp0Write); spu / pad / cdrom before dma and bus; gte before cpu; bus last before cpu.
+module Console = import "standard/1/Console.oms";
+module Str = import "standard/1/String.oms";
+module IO = import "standard/1/IO.oms";           // IO.File: BIOS / EXE reads (ps1_loader) and CD images (ps1_cdrom)
+
+include "ps1_mem.oms";
+include "ps1_irq.oms";
+include "ps1_gpu.oms";
+include "ps1_timers.oms";
+include "ps1_spu.oms";
+include "ps1_pad.oms";
+include "ps1_cdrom.oms";
+include "ps1_mdec.oms";
+include "ps1_dma.oms";
+include "ps1_gte.oms";
+include "ps1_bus.oms";
+include "ps1_cpu.oms";
+include "ps1_loader.oms";
+include "ps1_main.oms";
+include "ps1_state.oms";
+
+// File types this core opens (";" separated, lower case). The front end finds games with this list (emu/cores.oms).
+function ps1Extensions() => char* { return ".psexe;.psx;.exe;.bin;.iso"; }

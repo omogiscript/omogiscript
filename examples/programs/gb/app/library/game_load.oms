@@ -1,0 +1,28 @@
+// examples/programs/gb/app/library/game_load.oms
+// [emu] examples/programs/gb/app/library/game_load.oms: loadGame / flushSave. Included by emu.oms (textual paste, order matters).
+// Loads a ROM into the matching core. Returns 0 = failed, else the Core id. The caller sets savePath first (gameFile()).
+function loadGame(gb: GB.GameBoy*, adv: GBA.GameBoyAdvance*, path: char*, savePath: Str.String*) => int {
+    let kind: int = 0;
+    if (isZipPath(path)) {
+        let zn: u64 = 0;
+        let plat: int = -1;
+        let rom: u8* = zipRom(path, &zn, &plat);
+        if (rom != nullptr) {
+            let id: int = plat;                  // platforms 0 and 1 are both the first core
+            if (id < 1) { id = 1; }
+            if (coreAt(id).loadZip(rom, zn, savePath.cstr())) { kind = id; }
+            CMem.free(rom as void*);
+        }
+    } else {
+        let id: int = coreOf(path);
+        if (id != 0) {
+            if (coreAt(id).loadPath(path, savePath.cstr())) { kind = id; }
+        }
+    }
+    return kind;
+}
+
+function flushSave(gb: GB.GameBoy*, adv: GBA.GameBoyAdvance*, kind: int, path: char*, force: bool) => bool {
+    if (kind == 0) { return false; }
+    return coreAt(kind).flushBattery(path, force);
+}

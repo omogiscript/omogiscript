@@ -834,38 +834,46 @@ llvm::Value* IRGenerator::codegenImpl(std::shared_ptr<Expression> value, SymbolT
 
                 if (auto member = std::dynamic_pointer_cast<MemberAccessExpression>(e)) {
                     if (member->index < 0 || !member->expr) {
-                        console.reportError(Console::SEMANTIC_ERROR, "Cannot take the address of member '" + member->member + "': unresolved member index", FileSpan{});
+                        console.reportError(Console::SEMANTIC_ERROR, "Cannot take the address of member '" + member->member + "': unresolved member index", member->getSpan());
                         return nullptr;
                     }
 
                     auto baseOmogiType = member->expr->getType();
                     if (!baseOmogiType) {
-                        console.reportError(Console::TYPE_ERROR, "Cannot take the address of member '" + member->member + "': base has no type", FileSpan{});
+                        console.reportError(Console::TYPE_ERROR, "Cannot take the address of member '" + member->member + "': base has no type", member->getSpan());
                         return nullptr;
                     }
 
                     llvm::Value* baseAddr = addressOf(member->expr);
                     if (!baseAddr) return nullptr;
 
+                    // A reference (`o: Item&`) names the same struct as its referent, and like a pointer it
+                    // is a plain address at IR level: look through it before looking for the struct.
                     std::shared_ptr<Type> structOmogiType = baseOmogiType;
-                    if (baseOmogiType->isPointer()) {
-                        structOmogiType = baseOmogiType->getPointeeType();
-                        // A pointer-typed base: 'baseAddr' is either the pointer itself (a direct
-                        // function argument such as 'this') or the storage holding the pointer.
-                        if (!llvm::isa<llvm::Argument>(baseAddr)) {
-                            baseAddr = Builder->CreateLoad(
-                                llvm::PointerType::get(*Context, 0), baseAddr, "ref.base");
-                        }
+                    bool baseIsAddress = false;
+                    while (structOmogiType && structOmogiType->isReference()) {
+                        structOmogiType = structOmogiType->getReferencedType();
+                        baseIsAddress = true;
+                    }
+                    if (structOmogiType && structOmogiType->isPointer()) {
+                        structOmogiType = structOmogiType->getPointeeType();
+                        baseIsAddress = true;
+                    }
+                    // 'baseAddr' is either the address itself (a direct function argument such as 'this')
+                    // or the storage holding it.
+                    if (baseIsAddress && !llvm::isa<llvm::Argument>(baseAddr)) {
+                        baseAddr = Builder->CreateLoad(
+                            llvm::PointerType::get(*Context, 0), baseAddr, "ref.base");
                     }
 
                     auto* structType = llvm::dyn_cast_or_null<llvm::StructType>(resolveLLVMType(structOmogiType));
                     if (!structType) {
-                        console.reportError(Console::TYPE_ERROR, "Cannot take the address of member '" + member->member + "': base is not a struct", FileSpan{});
+                        console.reportError(Console::TYPE_ERROR, "Cannot take the address of member '" + member->member + "': base is not a struct", member->getSpan());
                         return nullptr;
                     }
                     if ((unsigned)member->index >= structType->getNumElements()) {
                         console.reportError(Console::SEMANTIC_ERROR, "Member index " + std::to_string(member->index) + " out of range for '" +
-                                      member->member + "'", FileSpan{});
+                                      member->member + "'", member->getSpan());
                         return nullptr;
                     }
                     return Builder->CreateStructGEP(structType, baseAddr, (unsigned)member->index,

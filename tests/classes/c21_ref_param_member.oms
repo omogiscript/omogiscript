@@ -1,0 +1,28 @@
+// Calling a method on a struct member reached through a reference (`o.name.cstr()` with `o: Item&`).
+module Test = import "standard/1/Test.oms";
+module Str = import "standard/1/String.oms";
+module L = import "standard/1/List.oms";
+
+struct Item {
+    name: Str.String;
+    constructor() { }
+    constructor(o: Item&) { this.name.set(o.name.cstr()); }
+}
+
+function nameLength(o: Item&) => u64 { return o.name.length(); }
+
+function main() => int {
+    let a: Item;
+    a.name.set("widget");
+
+    let b: Item = a;
+    Test.check(b.name.length() == (6 as u64), "c21", "copy constructor reads a member through Item&");
+    Test.check(nameLength(a) == (6 as u64), "c21", "method on a member of a reference parameter");
+
+    let xs: L.List<Item>;
+    xs.push(a);
+    let c: Item = xs.at(0 as u64);
+    Test.check(c.name.length() == (6 as u64), "c21", "struct survives a List round trip");
+    xs.free();
+    return Test.summary();
+}

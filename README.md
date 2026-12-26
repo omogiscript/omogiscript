@@ -135,8 +135,17 @@ oms file.oms                      # run (JIT)
 oms file.oms --watch              # restart on change; use for servers
 oms --make -o out.exe file.oms    # native build (-O 0..3)
 oms --target linux --make -o out file.oms
-oms --target uefi --make -o out.efi file.oms --run   # build a UEFI app and boot it in QEMU
+oms --target uefi --make file.oms                    # build a UEFI app (see below)
 ```
+
+**UEFI apps** need `lld-link`, LLVM's linker for PE binaries, even on Linux. Add `--run` to boot the app in QEMU, which also needs UEFI firmware and a display. On Ubuntu 24.04:
+
+```bash
+sudo apt-get install -y lld qemu-system-x86 ovmf
+oms --target uefi --make --entry efi_main --run examples/systems/serial_hello.oms
+```
+
+With `--run`, leave out `-o`, or point it inside an `EFI/BOOT/` folder. If `lld-link` is not on your PATH, pass `--toolchain <folder containing lld-link>`.
 
 Use a C library by importing its header:
 

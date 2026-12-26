@@ -1,5 +1,5 @@
 // UEFI smoke test for Serial.oms.
-//   os --target uefi --make -o serial_hello.efi --entry efi_main --run serial_hello.oms
+//   oms --target uefi --make --entry efi_main --run serial_hello.oms
 // (options before the file; --run boots it in QEMU. Output appears on QEMU's serial port.)
 include "standard/1/Serial.oms";
 

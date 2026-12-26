@@ -915,17 +915,24 @@ int64_t parseInteger(const std::string& str, int base) {
     }
 }
 
+// Never throws: a byte that is not part of a valid UTF-8 sequence (e.g. from a `\xE9` escape) is taken as the
+// code point of the same value.
 std::u32string utf8ToUtf32(const std::string& str) {
-    // Simplified implementation; consider using a library like utf8cpp for robust UTF-8 to UTF-32 conversion
     std::u32string result;
-    for (size_t i = 0; i < str.size(); ++i) {
-        uint32_t codepoint = static_cast<unsigned char>(str[i]);
-        if (codepoint <= 0x7F) {
-            result.push_back(codepoint);
-        } else {
-            // Handle multi-byte UTF-8 sequences (placeholder)
-            result.push_back('?');
+    for (size_t i = 0; i < str.size();) {
+        const unsigned char lead = static_cast<unsigned char>(str[i]);
+        const int length = (lead & 0xE0) == 0xC0 ? 2 : (lead & 0xF0) == 0xE0 ? 3 : (lead & 0xF8) == 0xF0 ? 4 : 1;
+        uint32_t codepoint = length == 1 ? lead : lead & (0xFF >> (length + 1));
+        bool valid = i + length <= str.size();
+        for (int k = 1; valid && k < length; ++k) {
+            const unsigned char next = static_cast<unsigned char>(str[i + k]);
+            valid = (next & 0xC0) == 0x80;
+            codepoint = (codepoint << 6) | (next & 0x3F);
         }
+        const uint32_t lowest = length == 2 ? 0x80 : length == 3 ? 0x800 : length == 4 ? 0x10000 : 0;
+        valid = valid && codepoint >= lowest && codepoint <= 0x10FFFF && (codepoint < 0xD800 || codepoint > 0xDFFF);
+        result.push_back(valid ? codepoint : lead);
+        i += valid ? length : 1;
     }
     return result;
 }
@@ -1054,16 +1061,7 @@ bool isValidUTF8(const std::string& str) {
 }
 
 std::string utf32ToUtf8(const std::u32string& str) {
-    // Simplified; consider using utf8cpp
-    std::string result;
-    for (char32_t c : str) {
-        if (c <= 0x7F) {
-            result += static_cast<char>(c);
-        } else {
-            result += '?';
-        }
-    }
-    return result;
+    return utf32_to_utf8(str);
 }
 
 uint32_t getUnicodeCategory(uint32_t codepoint) {

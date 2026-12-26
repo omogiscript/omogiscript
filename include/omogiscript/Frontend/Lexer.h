@@ -191,7 +191,7 @@ private:
     // Unicode support
     bool isUnicodeIdentifierStart(uint32_t codepoint) const;
     bool isUnicodeIdentifierContinuation(uint32_t codepoint) const;
-    uint32_t parseUnicodeEscape();
+    uint32_t parseUnicodeEscape(char type);
     std::string utf32ToUtf8(uint32_t codepoint);
     
     // String processing utilities

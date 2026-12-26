@@ -139,7 +139,7 @@ Token Lexer::parseStringLiteral() {
                     break;
                 }
                 case 'u': case 'U': {
-                    uint32_t codepoint = parseUnicodeEscape();
+                    uint32_t codepoint = parseUnicodeEscape(next);
                     if (codepoint == 0xFFFFFFFF) {
                         return finalizeToken(TokenTypes::Invalid);
                     }
@@ -256,7 +256,7 @@ Token Lexer::parseCharacterLiteral() {
                 break;
             }
             case 'u': case 'U': {
-                uint32_t codepoint = parseUnicodeEscape();
+                uint32_t codepoint = parseUnicodeEscape(next);
                 if (codepoint == 0xFFFFFFFF) {
                     return finalizeToken(TokenTypes::Invalid);
                 }
@@ -275,6 +275,12 @@ Token Lexer::parseCharacterLiteral() {
     } else {
         literalValue += current;
         advance();
+        // A non-ASCII character is several bytes in the source: take all of them.
+        while ((static_cast<unsigned char>(current) & 0xC0) == 0xC0 && !isAtEnd() &&
+               (static_cast<unsigned char>(getCurrentChar()) & 0xC0) == 0x80) {
+            literalValue += getCurrentChar();
+            advance();
+        }
     }
 
     if (isAtEnd() || getCurrentChar() != '\'') {
@@ -399,6 +405,15 @@ Token Lexer::parseTemplateString(bool continuation) {
             return finalizeToken(continuation ? TokenTypes::TemplateMiddle : TokenTypes::TemplateHead);
         }
 
+        if (getCurrentChar() == '\\' && (peek() == 'u' || peek() == 'U')) {
+            const char type = peek();
+            advance(2);
+            const uint32_t codepoint = parseUnicodeEscape(type);
+            if (codepoint == 0xFFFFFFFF) return finalizeToken(TokenTypes::Invalid);
+            value += utf32ToUtf8(codepoint);
+            continue;
+        }
+
         if (getCurrentChar() == '\\') {
             char n = peek();
             char out = 0;
@@ -438,11 +453,10 @@ Token Lexer::parseTemplateString(bool continuation) {
     return finalizeToken(TokenTypes::Invalid);
 }
 
-uint32_t Lexer::parseUnicodeEscape() {
+// Called with the `\u` or `\U` already consumed.
+uint32_t Lexer::parseUnicodeEscape(char type) {
     size_t startLine = line_;
     size_t startColumn = column_;
-    char type = getCurrentChar(); // u or U
-    advance();
     int needed = (type == 'u' ? 4 : 8);
     uint32_t codepoint = 0;
 
@@ -466,6 +480,13 @@ uint32_t Lexer::parseUnicodeEscape() {
                 FileSpan{startLine, startColumn, line_, column_, sourceFilePath_});
             return 0xFFFFFFFF;
         }
+    }
+    if (codepoint > 0x10FFFF || (codepoint >= 0xD800 && codepoint <= 0xDFFF)) {
+        console.reportError(Console::ErrorType::SYNTAX_ERROR,
+            "Invalid Unicode escape sequence",
+            "That is not a Unicode character (surrogates and values above 10FFFF are not allowed)",
+            FileSpan{startLine, startColumn, line_, column_, sourceFilePath_});
+        return 0xFFFFFFFF;
     }
     return codepoint;
 }

@@ -103,4 +103,4 @@ examples/**/*.exe
 examples/**/*.so
 examples/**/*.apk
 examples/**/*.ll
-examples/**/*.db
+examples/**/*.dbdependencies/harfbuzz/

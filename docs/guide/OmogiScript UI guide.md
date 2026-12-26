@@ -117,6 +117,10 @@ The same node tree can draw to a terminal. Start with `ui.initTui(80, 24)`, call
 - `<input type="color">` holds `#rrggbb` in `getValue()`. It raises `EV_INPUT` while picking and `EV_CHANGE` when the picker closes.
 - `<img src="file.png">` loads PNG, JPG, BMP, TGA, GIF and SVG from disk. Web addresses are not fetched. Set `ui.ev.loadImages = false` if you load images yourself.
 
+## The root element
+
+`flex-direction` needs `display: flex`, as in a browser. For a simple vertical screen, use `let col = ui.root().column();` and add to `col`.
+
 ## CSS that works
 
 **Selectors:** tag, `.class`, `#id`, `*`, attributes, comma lists, descendant, `>`, `+`, `~`. Pseudo-classes: `:hover`, `:focus`, `:active`, `:checked`, `:disabled`, `:enabled`, `:not()`, `:nth-child()`, `:first-child`, `:last-child`, `:only-child`, `:empty`, `:first-of-type`, `:last-of-type`, `:link`, `:root`.

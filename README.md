@@ -48,20 +48,33 @@ oms hello.oms
 
 ## Install
 
-**Prebuilt (Windows x64 and Linux x86_64).** Download the newest build from [Releases](https://github.com/omogiscript/omogiscript/releases), unzip it and run `oms`. Add the folder to your PATH to use it from any terminal. Builds marked "Pre-release" are nightlies. Native builds (`--make`) also need a C toolchain.
+**Prebuilt (Windows x64 and Linux x86_64).** Download from [Releases](https://github.com/omogiscript/omogiscript/releases). Builds marked "Pre-release" are nightlies. Under "Assets", pick `omogiscript-<tag>-linux-x86_64.tar.gz` or `omogiscript-<tag>-windows-x64.zip`, plus `SHA256SUMS.txt`.
 
-**Linux libraries.** The download does not include these. On Ubuntu 24.04:
+### Linux
+
+Tested on Ubuntu 24.04. The binaries need glibc 2.38 or newer, so Ubuntu 22.04 and Debian 12 are too old. Other distributions are untested and need the equivalent packages.
+
+1. Install the libraries. Console programs run without the graphics ones (GLFW, shaderc and so on).
 
 ```bash
-sudo apt-get install -y libcurl4t64 libxml2 libglfw3 libgl1 libvulkan1 libshaderc1 libwebp7
+sudo apt-get update
+sudo apt-get install -y curl libcurl4t64 libxml2 libglfw3 libgl1 libvulkan1 libshaderc1 libwebp7
 sudo apt-get install -y gcc g++    # for --make
 ```
 
-If a program stops with `Failed to load dynamic library 'libglfw.so.3'` (or `libshaderc.so.1`), install the first line.
+2. Download, verify and extract. Replace the tag with the release you want.
 
-**Add `oms` to your PATH.** Run these from inside the extracted folder, and keep the folder where it is afterwards.
+```bash
+TAG=nightly-2026-12-26-cae37fe
+URL=https://github.com/omogiscript/omogiscript/releases/download/$TAG
+curl -LO $URL/omogiscript-$TAG-linux-x86_64.tar.gz
+curl -LO $URL/SHA256SUMS.txt
+sha256sum -c --ignore-missing SHA256SUMS.txt
+tar -xzf omogiscript-$TAG-linux-x86_64.tar.gz
+cd omogiscript-$TAG-linux-x86_64
+```
 
-Linux (bash; for zsh use `~/.zshrc`):
+3. Add the folder to your PATH and check it works (bash; for zsh use `~/.zshrc`).
 
 ```bash
 echo "export PATH=\"$PWD:\$PATH\"" >> ~/.bashrc
@@ -69,12 +82,20 @@ source ~/.bashrc
 oms --version
 ```
 
-Windows (PowerShell), then open a new terminal and run `oms --version`:
+If `--make` finds no compiler, builds that include automatic linker setup offer to install one, or you can run `oms --setup linux`.
+
+### Windows
+
+1. Download the `.zip` and `SHA256SUMS.txt`, and compare the hash shown by `Get-FileHash <zip file>` with the one listed.
+2. Extract the zip and open PowerShell in the folder that contains `oms.exe`.
+3. Add it to your PATH, then open a new terminal and run `oms --version`.
 
 ```powershell
 $user = [Environment]::GetEnvironmentVariable("Path", "User")
 [Environment]::SetEnvironmentVariable("Path", "$user;$PWD", "User")
 ```
+
+Native builds (`--make`) also need a C toolchain.
 
 **Windows installer.** You can build one with `tools/installer/build-installer.ps1` (needs Inno Setup 6). Its "Add OmogiScript to PATH" option sets up PATH for you.
 

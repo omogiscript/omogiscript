@@ -26,7 +26,9 @@ struct Font {
         this.file = CMem.malloc(n as u64) as u8*;
         fread(this.file as void*, 1, n as u64, f);
         fclose(f);
-        if (T.stbtt_InitFont(&this.info as void*, this.file, 0) == 0) return false;
+        let at: int = -1;                                       // start of the first font (.ttc holds several)
+        if (n >= 12) at = T.stbtt_GetFontOffsetForIndex(this.file, 0);
+        if (at < 0 || T.stbtt_InitFont(&this.info as void*, this.file, at) == 0) { this.free(); return false; }
         this.setSize(pixelHeight);
         return true;
     }

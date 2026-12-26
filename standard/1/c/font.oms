@@ -8,4 +8,8 @@ extern "dependencies/stb/bin/stb.dll", "dependencies/stb/bin/libstb.so" {
     fn stbtt_GetFontVMetrics(info: void*, asc: int*, desc: int*, gap: int*) => void;
     fn stbtt_GetCodepointBitmap(info: void*, sx: float, sy: float, cp: int, w: int*, h: int*, xo: int*, yo: int*) => u8*;
     fn stbtt_FreeBitmap(bm: u8*, ud: void*) => void;
+    fn stbtt_ScaleForMappingEmToPixels(info: void*, px: float) => float;
+    fn stbtt_GetFontOffsetForIndex(data: u8*, index: int) => int;
+    fn stbtt_FindGlyphIndex(info: void*, cp: int) => int;
+    fn stbtt_GetCodepointKernAdvance(info: void*, a: int, b: int) => int;
 }

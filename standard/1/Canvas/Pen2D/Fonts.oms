@@ -1,0 +1,301 @@
+// standard/1/Canvas/Pen2D/Fonts.oms  (fragment, inside struct Pen2D)
+// Your own TTF / OTF fonts: any size, any code point the font has, kerning, fallback fonts, alignment and wrapping.
+// Glyphs are rasterised the first time they are used into 1024 x 1024 cache pages (at most 4).
+// Sizes are em sizes in framebuffer pixels (CSS font-size). No shaping: right-to-left and complex scripts
+// (Arabic, Indic...) do not join or reorder, and colour emoji are not drawn.
+
+    // returns a font id (1..16), or 0 when the file cannot be read or is not a TrueType / OpenType font
+    loadFont(path: char*) => int {
+        if (this.fontCount >= 16) return 0;
+        let f: Fnt.Font* = CMem.malloc(sizeof(Fnt.Font)) as Fnt.Font*;
+        if (f == nullptr) return 0;
+        CMem.memset(f as void*, 0, sizeof(Fnt.Font));
+        if (!f.load(path, 16.0)) { f.free(); CMem.free(f as void*); return 0; }
+        this.fonts[this.fontCount] = f;
+        this.fontCount = this.fontCount + 1;
+        return this.fontCount;
+    }
+
+    // a font to try when another lacks a character (CJK, symbols...). Tried in the order added, up to 8.
+    addFallbackFont(font: int) => void {
+        if (font < 1 || font > this.fontCount || this.fallbackCount >= 8) return;
+        this.fallbacks[this.fallbackCount] = font; this.fallbackCount = this.fallbackCount + 1;
+    }
+
+    // make textProp (and so all of Ui's text) use loaded fonts. bold = 0 keeps `regular` for bold text. 0, 0 restores the built-in font.
+    setUiFont(regular: int, bold: int) => void {
+        this.uiFont = 0; this.uiFontBold = 0;
+        if (regular >= 1 && regular <= this.fontCount) { this.uiFont = regular; this.uiFontBold = regular; }
+        if (this.uiFont != 0 && bold >= 1 && bold <= this.fontCount) this.uiFontBold = bold;
+    }
+
+    hasGlyph(font: int, cp: int) => bool { return FT.stbtt_FindGlyphIndex(&this.fonts[font - 1].info as void*, cp) != 0; }
+
+    // the font that draws cp: the asked one, else the first fallback that has it, else the asked one (its "missing" box)
+    fontFor(font: int, cp: int) => int {
+        if (this.hasGlyph(font, cp)) return font;
+        let found: int = 0;
+        for (let i: int = 0; i < this.fallbackCount; i++) {
+            if (found == 0 && this.hasGlyph(this.fallbacks[i], cp)) found = this.fallbacks[i];
+        }
+        if (found == 0) return font;
+        return found;
+    }
+
+    emScale(font: int, px: float) => float { return FT.stbtt_ScaleForMappingEmToPixels(&this.fonts[font - 1].info as void*, px); }
+
+    // distance from one code point's origin to the next, kerned against `next` when both come from the same font
+    advanceOf(font: int, used: int, cp: int, next: int, px: float) => float {
+        let info: void* = &this.fonts[used - 1].info as void*;
+        let adv: int = 0; let lsb: int = 0;
+        FT.stbtt_GetCodepointHMetrics(info, cp, &adv, &lsb);
+        if (next > 31 && this.fontFor(font, next) == used) adv = adv + FT.stbtt_GetCodepointKernAdvance(info, cp, next);
+        return (adv as float) * this.emScale(used, px);
+    }
+
+    // width of one line: s[from .. from + len)
+    spanWidth(font: int, s: char*, from: int, len: int, px: float) => float {
+        let w: float = 0.0;
+        let i: int = from; let end: int = from + len;
+        while (i < end) {
+            let n: int = 1;
+            let cp: int = this.cpAt(s, i, &n);
+            let next: int = 0; let nn: int = 1;
+            if (i + n < end) next = this.cpAt(s, i + n, &nn);
+            if (cp == 9) w = w + px * 2.0;
+            else if (cp >= 32) w = w + this.advanceOf(font, this.fontFor(font, cp), cp, next, px);
+            i = i + n;
+        }
+        return w;
+    }
+
+    // ---- measuring ----
+    measureText(font: int, s: char*, px: float) => float {
+        if (font < 1 || font > this.fontCount) return 0.0;
+        let best: float = 0.0; let from: int = 0; let i: int = 0; let more: bool = true;
+        while (more) {
+            if (s[i] as int == 0 || s[i] as int == 10) {
+                let w: float = this.spanWidth(font, s, from, i - from, px);
+                if (w > best) best = w;
+                if (s[i] as int == 0) more = false;
+                from = i + 1;
+            }
+            i = i + 1;
+        }
+        return best;
+    }
+    fontAscent(font: int, px: float) => float {
+        if (font < 1 || font > this.fontCount) return 0.0;
+        return (this.fonts[font - 1].ascent as float) * this.emScale(font, px);
+    }
+    fontDescent(font: int, px: float) => float {                       // positive, below the baseline
+        if (font < 1 || font > this.fontCount) return 0.0;
+        return (0 - this.fonts[font - 1].descent) as float * this.emScale(font, px);
+    }
+    fontLineHeight(font: int, px: float) => float {
+        if (font < 1 || font > this.fontCount) return 0.0;
+        return this.fontAscent(font, px) + this.fontDescent(font, px) + (this.fonts[font - 1].lineGap as float) * this.emScale(font, px);
+    }
+
+    // ---- glyph cache ----
+    clearGlyphs() => void {
+        if (this.glyphCache != nullptr) CMem.memset(this.glyphCache as void*, 0, (GLYPH_SLOTS as u64) * sizeof(CachedGlyph));
+        this.glyphUsed = 0; this.pageCount = 0; this.packX = 0; this.packY = 0; this.packRow = 0; this.glyphsFull = false;
+        for (let p: int = 0; p < 4; p++) {
+            if (this.pagePx[p] != nullptr) CMem.memset(this.pagePx[p] as void*, 0, (PAGE_DIM * PAGE_DIM * 4) as u64);
+            this.pageDirty[p] = false;
+        }
+    }
+
+    newPage() => bool {
+        let p: int = this.pageCount;
+        if (p >= 4) return false;
+        if (this.pagePx[p] == nullptr) {
+            this.pagePx[p] = CMem.malloc((PAGE_DIM * PAGE_DIM * 4) as u64) as u8*;
+            if (this.pagePx[p] == nullptr) return false;
+            CMem.memset(this.pagePx[p] as void*, 0, (PAGE_DIM * PAGE_DIM * 4) as u64);
+        }
+        if (this.pageImg[p] == 0) this.pageImg[p] = this.createImage(this.pagePx[p], PAGE_DIM, PAGE_DIM);
+        if (this.pageImg[p] == 0) return false;
+        this.pageCount = p + 1; this.packX = 1; this.packY = 1; this.packRow = 0;
+        return true;
+    }
+
+    // the cached glyph for (font, size, code point), rasterising it on first use; nullptr when the cache is full
+    glyphOf(font: int, size: int, cp: int) => CachedGlyph* {
+        if (this.glyphCache == nullptr) {
+            this.glyphCache = CMem.malloc((GLYPH_SLOTS as u64) * sizeof(CachedGlyph)) as CachedGlyph*;
+            if (this.glyphCache == nullptr) return nullptr;
+            this.clearGlyphs();
+        }
+        let h: int = ((cp % 100003) * 31 + size * 7919 + font * 131) % GLYPH_SLOTS;
+        while (this.glyphCache[h].font != 0 && !(this.glyphCache[h].font == font && this.glyphCache[h].size == size && this.glyphCache[h].cp == cp))
+            h = (h + 1) % GLYPH_SLOTS;
+        let e: CachedGlyph* = &this.glyphCache[h];
+        if (e.font != 0) return e;
+        if (this.glyphUsed >= GLYPH_SLOTS * 3 / 4) { this.glyphsFull = true; return nullptr; }
+
+        let f: Fnt.Font* = this.fonts[font - 1];
+        f.scale = this.emScale(font, size as float);
+        let g: Fnt.Glyph;
+        g.bitmap = nullptr; g.w = 0; g.h = 0; g.xoff = 0; g.yoff = 0; g.advance = 0;
+        f.glyph(cp, &g);
+        let gw: int = 0; let gh: int = 0;
+        if (g.bitmap != nullptr && g.w > 0 && g.h > 0 && g.w < PAGE_DIM - 2 && g.h < PAGE_DIM - 2) { gw = g.w; gh = g.h; }
+        if (gw > 0) {
+            if (this.pageCount == 0 && !this.newPage()) { f.freeGlyph(&g); return nullptr; }
+            if (this.packX + gw + 1 > PAGE_DIM) { this.packX = 1; this.packY = this.packY + this.packRow + 1; this.packRow = 0; }
+            if (this.packY + gh + 1 > PAGE_DIM && !this.newPage()) { this.glyphsFull = true; f.freeGlyph(&g); return nullptr; }
+            let page: int = this.pageCount - 1;
+            let px: u8* = this.pagePx[page];
+            for (let yy: int = 0; yy < gh; yy++) {
+                for (let xx: int = 0; xx < gw; xx++) {
+                    let o: int = ((this.packY + yy) * PAGE_DIM + this.packX + xx) * 4;
+                    px[o] = 255 as u8; px[o + 1] = 255 as u8; px[o + 2] = 255 as u8; px[o + 3] = g.bitmap[yy * gw + xx];
+                }
+            }
+            e.page = page; e.x = this.packX; e.y = this.packY; e.w = gw; e.h = gh; e.xo = g.xoff; e.yo = g.yoff;
+            this.packX = this.packX + gw + 1;
+            if (gh > this.packRow) this.packRow = gh;
+            this.pageDirty[page] = true;
+        }
+        f.freeGlyph(&g);
+        e.font = font; e.size = size; e.cp = cp;
+        this.glyphUsed = this.glyphUsed + 1;
+        return e;
+    }
+
+    // new glyphs reach the GPU once per frame, before anything is drawn
+    uploadGlyphs() => void {
+        for (let p: int = 0; p < 4; p++) {
+            if (this.pageDirty[p]) { this.updateImage(this.pageImg[p], this.pagePx[p], PAGE_DIM, PAGE_DIM); this.pageDirty[p] = false; }
+        }
+    }
+
+    freeFonts() => void {
+        for (let i: int = 0; i < this.fontCount; i++) { this.fonts[i].free(); CMem.free(this.fonts[i] as void*); }
+        this.fontCount = 0; this.fallbackCount = 0; this.uiFont = 0; this.uiFontBold = 0;
+        for (let p: int = 0; p < 4; p++) { if (this.pagePx[p] != nullptr) CMem.free(this.pagePx[p] as void*); this.pagePx[p] = nullptr; this.pageImg[p] = 0; }
+        if (this.glyphCache != nullptr) CMem.free(this.glyphCache as void*);
+        this.glyphCache = nullptr; this.pageCount = 0;
+    }
+
+    // ---- drawing ----
+    // one line with its baseline at `base`, starting at x
+    drawSpan(font: int, x: float, base: float, s: char*, from: int, len: int, px: float, c: u32) => void {
+        // rasterise at the size it will have on screen, so scaled text stays sharp
+        let det: float = this.xfA * this.xfD - this.xfB * this.xfC;
+        if (det < 0.0) det = 0.0 - det;
+        let zoom: float = msqrt(det);
+        if (zoom <= 0.0) return;
+        let size: int = (px * zoom + 0.5) as int;
+        if (size < 1) size = 1;
+        if (size > 200) size = 200;
+        let k: float = px / (size as float);                          // cache pixels -> local units
+        let upright: bool = this.xfB == 0.0 && this.xfC == 0.0 && this.xfA == 1.0 && this.xfD == 1.0;
+        let pen: float = x;
+        let i: int = from; let end: int = from + len;
+        while (i < end) {
+            let n: int = 1;
+            let cp: int = this.cpAt(s, i, &n);
+            let next: int = 0; let nn: int = 1;
+            if (i + n < end) next = this.cpAt(s, i + n, &nn);
+            if (cp == 9) pen = pen + px * 2.0;
+            else if (cp >= 32) {
+                let used: int = this.fontFor(font, cp);
+                let e: CachedGlyph* = this.glyphOf(used, size, cp);
+                if (e != nullptr && e.w > 0) {
+                    let gx: float = pen + (e.xo as float) * k;
+                    let gy: float = base + (e.yo as float) * k;
+                    if (upright) { gx = snap(gx + this.xfE) - this.xfE; gy = snap(gy + this.xfF) - this.xfF; }
+                    let d: float = PAGE_DIM as float;
+                    this.quad(gx, gy, (e.w as float) * k, (e.h as float) * k, (e.x as float) / d, (e.y as float) / d,
+                              ((e.x + e.w) as float) / d, ((e.y + e.h) as float) / d, c, this.pageImg[e.page], 0);
+                }
+                pen = pen + this.advanceOf(font, used, cp, next, px);
+            }
+            i = i + n;
+        }
+    }
+
+    // where a line starts and where its baseline goes, under textAlign and textBaseline
+    alignedX(x: float, w: float) => float {
+        if (this.textAlign == ALIGN_CENTER) return x - w * 0.5;
+        if (this.textAlign == ALIGN_RIGHT) return x - w;
+        return x;
+    }
+    baselineY(font: int, y: float, px: float) => float {
+        let a: float = this.fontAscent(font, px); let d: float = this.fontDescent(font, px);
+        if (this.textBaseline == BASE_TOP) return y + a;
+        if (this.textBaseline == BASE_MIDDLE) return y + (a - d) * 0.5;
+        if (this.textBaseline == BASE_BOTTOM) return y - d;
+        return y;
+    }
+
+    // '\n' starts a new line. x and y mean what textAlign and textBaseline say (first line).
+    drawText(font: int, x: float, y: float, s: char*, px: float, c: u32) => void {
+        if (font < 1 || font > this.fontCount || s == nullptr || px <= 0.0) return;
+        let wrapped: bool = this.exactBegin();
+        let base: float = this.baselineY(font, y, px);
+        let from: int = 0; let i: int = 0; let more: bool = true;
+        while (more) {
+            if (s[i] as int == 0 || s[i] as int == 10) {
+                let w: float = 0.0;
+                if (this.textAlign != ALIGN_LEFT) w = this.spanWidth(font, s, from, i - from, px);
+                this.drawSpan(font, this.alignedX(x, w), base, s, from, i - from, px, c);
+                base = base + this.fontLineHeight(font, px);
+                if (s[i] as int == 0) more = false;
+                from = i + 1;
+            }
+            i = i + 1;
+        }
+        this.exactEnd(wrapped);
+    }
+
+    // Word wraps inside the box x .. x + maxW with its top at y; textAlign places each line in the box.
+    // Breaks at spaces, between CJK characters, and inside a word only when it is wider than the box.
+    // Returns the height used. draw = false only measures.
+    wrapText(font: int, x: float, y: float, maxW: float, s: char*, px: float, c: u32, draw: bool) => float {
+        if (font < 1 || font > this.fontCount || s == nullptr || px <= 0.0 || maxW <= 0.0) return 0.0;
+        let wrapped: bool = false;
+        if (draw) wrapped = this.exactBegin();
+        let lh: float = this.fontLineHeight(font, px);
+        let base: float = y + this.fontAscent(font, px);
+        let lines: int = 0; let from: int = 0; let more: bool = true;
+        while (more) {
+            let i: int = from; let w: float = 0.0; let brk: int = -1; let done: bool = false;
+            while (!done) {
+                if (s[i] as int == 0 || s[i] as int == 10) done = true;
+                else {
+                    let n: int = 1;
+                    let cp: int = this.cpAt(s, i, &n);
+                    if (cp >= 11904 && cp < 64256 && i > from) brk = i;          // CJK: may break before
+                    let step: float = px * 2.0;
+                    if (cp != 9) step = this.advanceOf(font, this.fontFor(font, cp), cp, 0, px);
+                    if (w + step > maxW && i > from && cp != 32) done = true;
+                    else {
+                        w = w + step; i = i + n;
+                        if (cp == 32 || cp == 45) brk = i;
+                    }
+                }
+            }
+            let end: int = i; let next: int = i;
+            let ch: int = s[i] as int;
+            if (ch == 0) more = false;
+            else if (ch == 10) next = i + 1;
+            else if (brk > from) { end = brk; next = brk; }
+            let len: int = end - from;
+            while (len > 0 && s[from + len - 1] as int == 32) len = len - 1;
+            if (draw) {
+                let lw: float = this.spanWidth(font, s, from, len, px);
+                let lx: float = x;
+                if (this.textAlign == ALIGN_CENTER) lx = x + (maxW - lw) * 0.5;
+                else if (this.textAlign == ALIGN_RIGHT) lx = x + maxW - lw;
+                this.drawSpan(font, lx, base + (lines as float) * lh, s, from, len, px, c);
+            }
+            lines = lines + 1;
+            from = next;
+        }
+        if (draw) this.exactEnd(wrapped);
+        return (lines as float) * lh;
+    }

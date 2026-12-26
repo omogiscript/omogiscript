@@ -1167,6 +1167,25 @@ std::shared_ptr<Expression> AssignVariable::express(SymbolTableType scope) {
         }
     }
 
+    // `nullptr` stored in a function-typed variable must not retype it to a data pointer, or a later
+    // `g(1)` says g is not callable. Keep the function type on the null.
+    if (result && (std::dynamic_pointer_cast<NullPointerExpression>(result) ||
+                   std::dynamic_pointer_cast<NullExpression>(result))) {
+        std::shared_ptr<Type> target = type;
+        if (isReassign) {
+            auto prev = scope->get(variable);
+            target = prev ? prev->getType() : nullptr;
+        }
+        if (target && target->isPointer() && target->getPointeeType() && target->getPointeeType()->isFunction()) {
+            target = target->getPointeeType();
+        }
+        if (target && target->isFunction()) {
+            auto fnNull = std::make_shared<NullExpression>(target);
+            fnNull->setSpan(this->getSpan());
+            result = fnNull;
+        }
+    }
+
     if (isReassign) {
         std::shared_ptr<Expression> prevValue = scope->get(variable);
         if (prevValue) { rebindUserTypeName(result->getType(), scope); rebindUserTypeName(prevValue->getType(), scope); }

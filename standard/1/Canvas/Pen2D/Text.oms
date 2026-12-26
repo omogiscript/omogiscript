@@ -154,6 +154,10 @@
 
     // width of s[from .. from + len) at font size px (em, in px). '\n' is ignored (layout splits lines before it gets here)
     textWidthProp(s: char*, from: int, len: int, px: float, bold: bool) => float {
+        if (this.uiFont != 0) {
+            let f: int = this.uiFont; if (bold) f = this.uiFontBold;
+            return this.spanWidth(f, s, from, len, px);
+        }
         let set: int = F.propPick(&this.prop, px, bold);
         if (set < 0) return (len as float) * px * 0.5;
         let w: float = 0.0;
@@ -181,6 +185,11 @@
         this.exactEnd(wrapped);
     }
     textPropRaw(x: float, y: float, s: char*, len: int, c: u32, px: float, bold: bool) => void {
+        if (this.uiFont != 0) {                                       // same box as below: capitals centred in px * 1.125
+            let f: int = this.uiFont; if (bold) f = this.uiFontBold;
+            this.drawSpan(f, x, snap(y + px * 0.5625 + px * 0.35), s, 0, len, px, c);
+            return;
+        }
         let set: int = F.propPick(&this.prop, px, bold);
         if (set < 0) return;
         let sc: float = px / (this.prop.size[set] as float);

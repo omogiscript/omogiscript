@@ -180,6 +180,28 @@ pen.endLayer();
 - Vulkan blends in linear light, so translucent colours look a little lighter there than on OpenGL.
 - CSS `box-shadow` with a blur uses `shadowRect`.
 
+## Your own fonts
+
+```
+let body: int = pen.loadFont("fonts/Inter-Regular.otf");     // once; 0 = failed
+let cjk: int = pen.loadFont("fonts/NotoSansCJK-Regular.ttc");
+pen.addFallbackFont(cjk);
+pen.setUiFont(body, 0);                                      // Ui uses it too
+
+pen.textAlign = C.ALIGN_CENTER;
+pen.drawText(body, 320.0, 40.0, title, 24.0, 0xFFFFFFFF);
+pen.textAlign = C.ALIGN_LEFT;
+let used: float = pen.wrapText(body, 16.0, 60.0, 300.0, para, 16.0, 0xFFFFFFFF, true);
+```
+
+- TTF, OTF and TTC (first face). Load bold and italic as separate fonts.
+- Sizes are em sizes in framebuffer pixels. Multiply by your display scale.
+- `measureText`, `fontAscent`, `fontDescent`, `fontLineHeight` measure. `wrapText(..., false)` returns the height without drawing.
+- `pen.textBaseline`: `C.BASE_ALPHABETIC` (default), `BASE_TOP`, `BASE_MIDDLE`, `BASE_BOTTOM`.
+- No right-to-left or complex script shaping, and no colour emoji.
+- Text must be UTF-8 at run time (from files or input). The compiler currently turns non-ASCII characters in string literals into `?`.
+- `text` and `textScaled` still use the bitmap font. Widgets and text boxes are still ASCII.
+
 ## Widgets
 
 | Create | Read each frame |

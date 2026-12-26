@@ -1,3 +1,7 @@
+module Fnt = import "standard/1/Font.oms";
+module FT = import "standard/1/c/font.oms";
+struct CachedGlyph { font: int; size: int; cp: int; page: int; x: int; y: int; w: int; h: int; xo: int; yo: int; }
+
 extern "C" fn powf(x: float, y: float) => float;
 function cpow(x: float, y: float) => float { return powf(x, y); }
 
@@ -31,6 +35,10 @@ struct Pen2D {
     pbo: u32[2]; pboSize: u64[2]; pboOut: u8*[2]; pboW: int[2]; pboH: int[2]; pboAt: int = 0;
     mapRange: fn(u32, i64, i64, u32) => void* = nullptr; unmapBuffer: fn(u32) => int = nullptr;
     swMode: int = 0;
+    fonts: Fnt.Font*[16]; fontCount: int = 0; fallbacks: int[8]; fallbackCount: int = 0; uiFont: int = 0; uiFontBold: int = 0;
+    glyphCache: CachedGlyph* = nullptr; glyphUsed: int = 0; glyphsFull: bool = false;
+    pagePx: u8*[4]; pageImg: u32[4]; pageDirty: bool[4]; pageCount: int = 0; packX: int = 0; packY: int = 0; packRow: int = 0;
+    textAlign: int = 0; textBaseline: int = 0;
     glIds: u32[256]; glW: int[256]; glH: int[256];       // GL image sizes, for imageRect and updateImage
     w: int = 0; ht: int = 0;
     clipStack: int* = nullptr;          // 16 levels x 4 ints
@@ -78,6 +86,7 @@ struct Pen2D {
     include "standard/1/Canvas/Pen2D/Path.oms";
     include "standard/1/Canvas/Pen2D/Effects.oms";
     include "standard/1/Canvas/Pen2D/Offscreen.oms";
+    include "standard/1/Canvas/Pen2D/Fonts.oms";
     include "standard/1/Canvas/Pen2D/Text.oms";
     include "standard/1/Canvas/Pen2D/TextFit.oms";
     include "standard/1/Canvas/Pen2D/Widgets.oms";

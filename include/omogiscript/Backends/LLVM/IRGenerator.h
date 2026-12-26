@@ -394,7 +394,9 @@ public:
     // Stops the program with "error: <what> at file:line" unless `ok`.
     void emitRuntimeCheck(llvm::Value* ok, const std::string& what, const FileSpan& span);
     FileSpan divisionCheckSpan_{};   // set around one createBinaryExpression that must check its divisor
-    bool checkDivision_ = false;
+    bool checkDivision_ = false;   // also covers the shift count of that expression
+    FileSpan callCheckSpan_{};     // set around one createCall that must check for a null target
+    bool checkCall_ = false;
     void unregisterDtorLocal(llvm::Value* ptr);   // the value was moved elsewhere (member / element): its new owner destroys it
     void registerDefer(const std::shared_ptr<Expression>& action, SymbolTableType scope);   // `defer`
     void emitDtors(size_t fromDepth, llvm::Value* skip = nullptr);         // emit scopes top..fromDepth, does not pop them

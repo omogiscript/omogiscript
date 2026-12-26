@@ -176,6 +176,11 @@ llvm::Value* IRGenerator::createCall(
     llvm::CallInst* call = nullptr;
     
     if (auto* func = llvm::dyn_cast<llvm::Function>(funcValue)) {
+        // Interface dispatch: args[0] is { object, table }; a null interface has no table.
+        if (checkCall_ && func->hasFnAttribute("os.ifacedispatch") && !args.empty() && args[0]->getType()->isStructTy()) {
+            emitRuntimeCheck(Builder->CreateIsNotNull(Builder->CreateExtractValue(args[0], {1})),
+                             "call through a null interface", callCheckSpan_);
+        }
         call = Builder->CreateCall(func, args);
     } else {
         llvm::Value* loadedFuncPtr = nullptr;
@@ -206,6 +211,8 @@ llvm::Value* IRGenerator::createCall(
             loadedFuncPtr = funcValue;
         }
         
+        if (checkCall_ && loadedFuncPtr->getType()->isPointerTy())
+            emitRuntimeCheck(Builder->CreateIsNotNull(loadedFuncPtr), "call through a null function pointer", callCheckSpan_);
         call = Builder->CreateCall(funcType, loadedFuncPtr, args);
     }
 

@@ -23,7 +23,7 @@ OmogiScript is proven by what is written in it.
 |---|---|---|
 | **Web browser** | Own HTML parser, CSS engine, network loader and JavaScript engine, drawn through the standard UI library. Renders real pages such as the godotengine.org homepage. | `examples/graphics/osbrowser/` |
 | **Operating system** | A UEFI OS with a window manager and apps (terminal, text editor, file explorer, system monitor, settings, about). Boots in QEMU. | `examples/systems/mini_os/` |
-| **omsgrep** | A grep clone. Ships next to the engine and is used to search the standard library and source. | `examples/programs/omsgrep/` |
+| **omsgrep** | A grep clone. Ships next to the engine on Windows and is used to search the standard library and source. | `examples/programs/omsgrep/` |
 | **Web server and site** | A pharmacy stock and sales site with user roles, served by the standard `HttpServer` module and stored in SQLite. | `examples/programs/pharmacy/` |
 | **Emulators** | Game Boy, Game Boy Color, Game Boy Advance, PS1 and N64 cores behind one front end. The whole suite runs on Android. | `examples/programs/gb/` |
 | **[cerqts](https://github.com/omogiscript/cerqts)** | A circuit simulator for building your own Arduinos, CPUs and computers: draw a circuit, write a sketch and run both together. Includes an ATmega328P (AVR) core, analog parts, logic parts, a sketch editor and serial monitor, and chips you design yourself that nest at any depth. Also runs on Android. Examples include an 8-bit computer built from logic parts and a small game console. | separate repository |
@@ -149,12 +149,13 @@ Safety help is there when you want it: the extension shows safety hints by defau
 | See what is left to fix | [`KNOWN_ISSUES.md`](docs/KNOWN_ISSUES.md) |
 | See what changed | [`CHANGELOG.md`](CHANGELOG.md) |
 
-You do not need to memorise the standard library. Ask the engine, or search it with `omsgrep`:
+You do not need to memorise the standard library. Ask the engine, or search it with `grep` (Linux) or the bundled `omsgrep` (Windows):
 
 ```
 oms --doc-show standard/1/Console.oms
 oms --doc-search standard/1/std.oms <name>
-omsgrep -rn "Vec2" standard/1
+grep -rn "Vec2" standard/1       # Linux
+omsgrep -rn "Vec2" standard/1    # Windows
 ```
 
 ### Using an AI assistant

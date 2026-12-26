@@ -1,6 +1,6 @@
 /// Smoke test for gb.oms. Needs no ROM file: it assembles a tiny 32 KB ROM in memory.
 /// The ROM prints "O5K" over the serial port using LD, LDH, ADD, CALL and RET.
-/// Run from the folder that holds gb.oms:   os test_gb.oms
+/// Run from the folder that holds gb.oms:   oms test_gb.oms
 
 module Console = import "standard/1/Console.oms";
 module GB = import "gb.oms";

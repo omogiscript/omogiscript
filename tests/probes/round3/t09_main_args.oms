@@ -3,7 +3,7 @@ function check(name: char*, got: i64, want: i64) => void {
     if (got == want) { Console.println(`${name} ok`); }
     else { Console.println(`${name} FAIL got ${got} want ${want}`); }
 }
-// Guide open probe: extra script args reach main. Run: os t09_main_args.oms alpha beta
+// Guide open probe: extra script args reach main. Run: oms t09_main_args.oms alpha beta
 // Want argc = 3, argv[1] = alpha, argv[2] = beta.
 function main(argc: int, argv: char**) => int {
     Console.println(`argc = ${argc}`);

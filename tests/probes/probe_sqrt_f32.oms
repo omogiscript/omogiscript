@@ -1,6 +1,6 @@
 // probe_sqrt_f32.oms: finds a native f32 sqrt so sqrtR can drop the f64 round trip.
 // Try each candidate one at a time (comment the others out). Then run
-//   os --emit-ir -O 3 -o sqrt.ll probe_sqrt_f32.oms
+//   oms --emit-ir -O 3 -o sqrt.ll probe_sqrt_f32.oms
 // and look in sqrt.ll for `llvm.sqrt.f32` or `sqrtss`; `fpext` / `sqrt.f64` / `fptrunc` means the round trip is still there.
 module CMath = import "standard/1/c/math.oms";
 module Console = import "standard/1/Console.oms";

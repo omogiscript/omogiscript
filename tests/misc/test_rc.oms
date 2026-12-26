@@ -1,4 +1,4 @@
-/// Smoke test for Rc.oms. Run from the folder that holds Rc.oms:   os test_rc.oms
+/// Smoke test for Rc.oms. Run from the folder that holds Rc.oms:   oms test_rc.oms
 
 module Console = import "standard/1/Console.oms";
 module R = import "Rc.oms";

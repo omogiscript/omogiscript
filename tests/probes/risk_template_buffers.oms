@@ -1,4 +1,4 @@
-// Run: os risk_template_buffers.oms
+// Run: oms risk_template_buffers.oms
 // Documents the backtick-template footgun (guide section 4) with numbers, so editor code that builds
 // status-bar or gutter text knows the safe forms. Read the printed lines. Nothing asserts.
 //   1: an inline template kept as a pointer, then 20 more inline templates. Guide says OVERWRITTEN.

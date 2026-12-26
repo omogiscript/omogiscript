@@ -1,4 +1,4 @@
-// Run: os risk_owning_copy.oms
+// Run: oms risk_owning_copy.oms
 // Documents the owning-value hazards from guide section 16 so textkit's rules rest on a recorded result.
 // Nothing asserts and nothing is freed (a double free is the hazard). Read the printed lines.
 //

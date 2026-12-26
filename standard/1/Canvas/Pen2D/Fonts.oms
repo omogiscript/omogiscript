@@ -53,8 +53,120 @@
         return (adv as float) * this.emScale(used, px);
     }
 
+    // true when the line holds right-to-left or complex script and HarfBuzz is there to shape it
+    needsShaping(s: char*, from: int, len: int) => bool {
+        let found: bool = false;
+        let i: int = from;
+        while (i < from + len && !found) {
+            let n: int = 1;
+            if (((s[i] as int) & 255) >= 128) { let cp: int = this.cpAt(s, i, &n); found = HB.isComplex(cp); }
+            i = i + n;
+        }
+        return found && this.hb.load();
+    }
+
+    // HarfBuzz's handle for a loaded font, made on first use
+    hbFont(font: int) => void* {
+        let at: int = font - 1;
+        if (this.hbFonts[at] == nullptr) {
+            let f: Fnt.Font* = this.fonts[at];
+            let blob: void* = this.hb.blobCreate(f.file, f.bytes, 1, nullptr, nullptr);      // 1 = read only
+            let face: void* = this.hb.faceCreate(blob, 0);
+            this.hbUpem[at] = (this.hb.faceUpem(face) as int) as float;
+            let hf: void* = this.hb.fontCreate(face);
+            this.hb.fontSetFuncs(hf);
+            this.hbFonts[at] = hf;
+        }
+        return this.hbFonts[at];
+    }
+
+    // One line: split into runs of one direction, font and script, put the runs in visual order, shape each.
+    // Draws when `draw`; always returns the width.
+    shapeLine(font: int, x: float, base: float, s: char*, from: int, len: int, px: float, c: u32, size: int, k: float, draw: bool) => float {
+        if (len <= 0) return 0.0;
+        let cps: int* = CMem.malloc((len as u64) * 4) as int*;
+        let at: int* = CMem.malloc(((len + 1) as u64) * 4) as int*;       // byte offset of each code point, from `from`
+        let n: int = 0; let i: int = from;
+        while (i < from + len) {
+            let used: int = 1;
+            cps[n] = this.cpAt(s, i, &used); at[n] = i - from;
+            n = n + 1; i = i + used;
+        }
+        at[n] = len;
+        let level: int* = CMem.malloc((n as u64) * 4) as int*;
+        HB.bidiLevels(cps, n, level);
+
+        // runs: first code point of each, its font and level
+        let start: int* = CMem.malloc(((n + 1) as u64) * 4) as int*;
+        let face: int* = CMem.malloc((n as u64) * 4) as int*;
+        let runs: int = 0; let script: int = 0; let cur: int = 0;
+        for (let p: int = 0; p < n; p++) {
+            let cp: int = cps[p];
+            let sc: int = HB.scriptOf(cp);
+            let use: int = 0;
+            if (sc == 0 && cur != 0 && (this.hasGlyph(cur, cp) || (cp >= 0x200B && cp <= 0x200F))) use = cur;   // marks and spaces stay with their text
+            else use = this.fontFor(font, cp);
+            let split: bool = p == 0 || level[p] != level[p - 1] || use != cur || (sc != 0 && script != 0 && sc != script);
+            if (split) { start[runs] = p; face[runs] = use; runs = runs + 1; script = 0; }
+            if (sc != 0) script = sc;
+            cur = use;
+        }
+        start[runs] = n;
+
+        // visual order: from the highest level down, reverse each stretch of runs at or above it
+        let order: int* = CMem.malloc((runs as u64) * 4) as int*;
+        let top: int = 0;
+        for (let r: int = 0; r < runs; r++) { order[r] = r; if (level[start[r]] > top) top = level[start[r]]; }
+        for (let l: int = top; l >= 1; l--) {
+            let a: int = 0;
+            while (a < runs) {
+                if (level[start[order[a]]] < l) { a = a + 1; continue; }
+                let b: int = a; while (b + 1 < runs && level[start[order[b + 1]]] >= l) b = b + 1;
+                let lo: int = a; let hi: int = b;
+                while (lo < hi) { let t: int = order[lo]; order[lo] = order[hi]; order[hi] = t; lo = lo + 1; hi = hi - 1; }
+                a = b + 1;
+            }
+        }
+
+        let pen: float = x;
+        for (let o: int = 0; o < runs; o++) {
+            let r: int = order[o];
+            let used: int = face[r];
+            let hf: void* = this.hbFont(used);
+            let unit: float = px / this.hbUpem[used - 1];
+            let a: int = at[start[r]]; let b: int = at[start[r + 1]];
+            this.hb.bufferClear(this.hb.buffer);
+            this.hb.addUtf8(this.hb.buffer, &s[from], len, a as u32, b - a);     // the whole line is context for joining
+            let dir: int = 4; if ((level[start[r]] & 1) != 0) dir = 5;           // LTR, RTL
+            this.hb.setDirection(this.hb.buffer, dir);
+            this.hb.guess(this.hb.buffer);
+            this.hb.shape(hf, this.hb.buffer, nullptr, 0);
+            let count: u32 = 0;
+            let info: HB.GlyphInfo* = this.hb.infos(this.hb.buffer, &count);
+            let pos: HB.GlyphPos* = this.hb.positions(this.hb.buffer, &count);
+            for (let g: int = 0; g < (count as int); g++) {
+                if (draw) {
+                    let e: CachedGlyph* = this.glyphOf(used, size, BY_INDEX + (info[g].glyph as int));
+                    if (e != nullptr && e.w > 0) {
+                        let gx: float = pen + (pos[g].xOffset as float) * unit + (e.xo as float) * k;
+                        let gy: float = base - (pos[g].yOffset as float) * unit + (e.yo as float) * k;
+                        if (this.xfA == 1.0 && this.xfD == 1.0 && this.xfB == 0.0 && this.xfC == 0.0) { gx = snap(gx + this.xfE) - this.xfE; gy = snap(gy + this.xfF) - this.xfF; }
+                        let d: float = PAGE_DIM as float;
+                        this.quad(gx, gy, (e.w as float) * k, (e.h as float) * k, (e.x as float) / d, (e.y as float) / d,
+                                  ((e.x + e.w) as float) / d, ((e.y + e.h) as float) / d, c, this.pageImg[e.page], 0);
+                    }
+                }
+                pen = pen + (pos[g].xAdvance as float) * unit;
+            }
+        }
+        CMem.free(cps as void*); CMem.free(at as void*); CMem.free(level as void*);
+        CMem.free(start as void*); CMem.free(face as void*); CMem.free(order as void*);
+        return pen - x;
+    }
+
     // width of one line: s[from .. from + len)
     spanWidth(font: int, s: char*, from: int, len: int, px: float) => float {
+        if (this.needsShaping(s, from, len)) return this.shapeLine(font, 0.0, 0.0, s, from, len, px, 0, 0, 0.0, false);
         let w: float = 0.0;
         let i: int = from; let end: int = from + len;
         while (i < end) {
@@ -139,7 +251,8 @@
         f.scale = this.emScale(font, size as float);
         let g: Fnt.Glyph;
         g.bitmap = nullptr; g.w = 0; g.h = 0; g.xoff = 0; g.yoff = 0; g.advance = 0;
-        f.glyph(cp, &g);
+        if (cp >= BY_INDEX) g.bitmap = FT.stbtt_GetGlyphBitmap(&f.info as void*, f.scale, f.scale, cp - BY_INDEX, &g.w, &g.h, &g.xoff, &g.yoff);
+        else f.glyph(cp, &g);
         let gw: int = 0; let gh: int = 0;
         if (g.bitmap != nullptr && g.w > 0 && g.h > 0 && g.w < PAGE_DIM - 2 && g.h < PAGE_DIM - 2) { gw = g.w; gh = g.h; }
         if (gw > 0) {
@@ -173,6 +286,9 @@
     }
 
     freeFonts() => void {
+        for (let i: int = 0; i < this.fontCount; i++) {
+            if (this.hbFonts[i] != nullptr) { this.hb.fontDestroy(this.hbFonts[i]); this.hbFonts[i] = nullptr; }
+        }
         for (let i: int = 0; i < this.fontCount; i++) { this.fonts[i].free(); CMem.free(this.fonts[i] as void*); }
         this.fontCount = 0; this.fallbackCount = 0; this.uiFont = 0; this.uiFontBold = 0;
         for (let p: int = 0; p < 4; p++) { if (this.pagePx[p] != nullptr) CMem.free(this.pagePx[p] as void*); this.pagePx[p] = nullptr; this.pageImg[p] = 0; }
@@ -193,6 +309,7 @@
         if (size > 200) size = 200;
         let k: float = px / (size as float);                          // cache pixels -> local units
         let upright: bool = this.xfB == 0.0 && this.xfC == 0.0 && this.xfA == 1.0 && this.xfD == 1.0;
+        if (this.needsShaping(s, from, len)) { this.shapeLine(font, x, base, s, from, len, px, c, size, k, true); return; }
         let pen: float = x;
         let i: int = from; let end: int = from + len;
         while (i < end) {
@@ -333,6 +450,13 @@
                                             "/system/fonts/DroidSansFallback.ttf", "/System/Library/Fonts/AppleSDGothicNeo.ttc"));
         this.addFallbackFont(this.firstFont("C:/Windows/Fonts/seguisym.ttf", "/usr/share/fonts/truetype/noto/NotoSansSymbols2-Regular.ttf",
                                             "/system/fonts/NotoSansSymbols-Regular-Subsetted.ttf", "/System/Library/Fonts/Apple Symbols.ttf"));
+        // Arabic, Hebrew, Indic and Thai, where the fonts above lack them
+        this.addFallbackFont(this.firstFont("C:/Windows/Fonts/Nirmala.ttf", "/usr/share/fonts/truetype/noto/NotoSansDevanagari-Regular.ttf",
+                                            "/system/fonts/NotoSansDevanagari-Regular.ttf", "/System/Library/Fonts/Kohinoor.ttc"));
+        this.addFallbackFont(this.firstFont("C:/Windows/Fonts/LeelawUI.ttf", "/usr/share/fonts/truetype/noto/NotoSansThai-Regular.ttf",
+                                            "/system/fonts/NotoSansThai-Regular.ttf", "/System/Library/Fonts/Thonburi.ttc"));
+        this.addFallbackFont(this.firstFont("C:/Windows/Fonts/tahoma.ttf", "/usr/share/fonts/truetype/noto/NotoSansArabic-Regular.ttf",
+                                            "/system/fonts/NotoNaskhArabic-Regular.ttf", "/System/Library/Fonts/GeezaPro.ttc"));
         return true;
     }
     firstFont(a: char*, b: char*, c: char*, d: char*) => int {

@@ -1,4 +1,4 @@
-// Run: os risk_utf8_math.oms
+// Run: oms risk_utf8_math.oms
 // Probes the integer rules a Utf8 module depends on: u8 promotion, shifts, masks, comparisons.
 // Expected: all checks pass. A FAIL names the exact rule (narrow-operand shifts, u8 compare against literals).
 

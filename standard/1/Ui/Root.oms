@@ -237,7 +237,7 @@ struct Ui {
             sheetUpdateMedia(&this.sheet);
             cascadeNode(root, &this.base, &this.sheet, &this.ctx, false);
             if ((root.st.bg & 0xFF) == 0) root.st.bg = this.themeBg;
-            root.st.display = DP_BLOCK;
+            if (root.st.display == DP_NONE || root.st.display == DP_INLINE || root.st.display == DP_INLINE_BLOCK) root.st.display = DP_BLOCK;   // flex and grid on the root are kept
             this.styleModals();
         }
         if (root.dirtyLayout) {

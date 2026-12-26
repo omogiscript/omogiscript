@@ -1,4 +1,4 @@
-// Run: os risk_fn_table.oms      (needs risk_fn_table_mod.oms in the same folder)
+// Run: oms risk_fn_table.oms      (needs risk_fn_table_mod.oms in the same folder)
 // Probes the fn-table Highlighter: module-qualified fn used as a value, assignment to a fn field,
 // call through a struct value, through a pointer, from a List element, and a default (null) fn field.
 // A compile error here points at the exact unsupported form (the plan assumes all of these work).

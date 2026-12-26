@@ -412,16 +412,19 @@ std::shared_ptr<Expression> ForLoop::express(SymbolTableType scope) {
     if (condition) {
         conditionExpr = condition->express(localScope);
         if (!conditionExpr) {
-            console.reportError(
-                Console::RUNTIME_ERROR,
-                "Failed to evaluate for loop condition",
-                "To resolve this:\n"
-                "1. Check condition expression validity\n"
-                "2. Verify condition evaluates to boolean\n"
-                "3. Add debug output for condition\n"
-                "4. Check variable references",
-                condition->getSpan()
-            );
+            // A failed condition has normally said why already; only speak up if nothing did.
+            if (console.getErrorCount() == 0) {
+                console.reportError(
+                    Console::RUNTIME_ERROR,
+                    "Failed to evaluate for loop condition",
+                    "To resolve this:\n"
+                    "1. Check condition expression validity\n"
+                    "2. Verify condition evaluates to boolean\n"
+                    "3. Add debug output for condition\n"
+                    "4. Check variable references",
+                    condition->getSpan()
+                );
+            }
             return nullptr;
         }
     }

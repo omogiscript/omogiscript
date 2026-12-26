@@ -3,30 +3,30 @@ include "standard/1/c/console.oms";
 include "standard/1/c/os.oms";
 
 function panic(msg: char*) => void {
-    fflush(stdout);
-    fputs("panic: ", stderr);
-    fputs(msg, stderr);
-    fputs("\n", stderr);
-    fflush(stderr);
+    fflush(stdout());
+    fputs("panic: ", stderr());
+    fputs(msg, stderr());
+    fputs("\n", stderr());
+    fflush(stderr());
     exit(1);
 }
 
 function assert(cond: bool, msg: char*) => void {
     if (!cond) {
-        fflush(stdout);
-        fputs("assertion failed: ", stderr);
-        fputs(msg, stderr);
-        fputs("\n", stderr);
-        fflush(stderr);
+        fflush(stdout());
+        fputs("assertion failed: ", stderr());
+        fputs(msg, stderr());
+        fputs("\n", stderr());
+        fflush(stderr());
         exit(1);
     }
 }
 
 // Inlined (does not call panic) as a workaround for the 'panic' lookup failure.
 function unreachable() => void {
-    fflush(stdout);
-    fputs("panic: unreachable code reached\n", stderr);
-    fflush(stderr);
+    fflush(stdout());
+    fputs("panic: unreachable code reached\n", stderr());
+    fflush(stderr());
     exit(1);
 }
 

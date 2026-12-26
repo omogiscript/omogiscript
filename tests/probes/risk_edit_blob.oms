@@ -1,4 +1,4 @@
-// Run: os risk_edit_blob.oms
+// Run: oms risk_edit_blob.oms
 // Probes the undo design: plain-struct Edit records (with a nested Pos) in a List<Edit>, whose
 // inserted/removed text lives in ONE blob List<u8>, applied and undone with insert/removeAt.
 // Index arguments are plain ints on purpose; if the compiler rejects an int index for insert,

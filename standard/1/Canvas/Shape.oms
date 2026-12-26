@@ -1,0 +1,181 @@
+// standard/1/Canvas/Shape.oms
+// Complex text: HarfBuzz for shaping (loaded when first needed; no HarfBuzz = text is drawn unshaped) and a compact
+// bidirectional reordering pass for right-to-left text.
+// Bidi covers the implicit rules (letters, numbers, neutrals, marks, LRM / RLM). Explicit embeddings and isolates
+// are ignored.
+module DL = import "standard/1/c/dl.oms";
+module CMem = import "standard/1/c/mem.oms";
+
+struct GlyphInfo { glyph: u32; mask: u32; cluster: u32; var1: u32; var2: u32; }
+struct GlyphPos { xAdvance: int; yAdvance: int; xOffset: int; yOffset: int; var1: u32; }
+
+struct HarfBuzz {
+    tried: bool = false; ok: bool = false; lib: void* = nullptr; buffer: void* = nullptr;
+    blobCreate: fn(u8*, u32, int, void*, void*) => void* = nullptr;
+    faceCreate: fn(void*, u32) => void* = nullptr;
+    faceUpem: fn(void*) => u32 = nullptr;
+    fontCreate: fn(void*) => void* = nullptr;
+    fontSetFuncs: fn(void*) => void = nullptr;
+    fontDestroy: fn(void*) => void = nullptr;
+    bufferCreate: fn() => void* = nullptr;
+    bufferClear: fn(void*) => void = nullptr;
+    addUtf8: fn(void*, char*, int, u32, int) => void = nullptr;
+    setDirection: fn(void*, int) => void = nullptr;
+    guess: fn(void*) => void = nullptr;
+    shape: fn(void*, void*, void*, u32) => void = nullptr;
+    infos: fn(void*, u32*) => GlyphInfo* = nullptr;
+    positions: fn(void*, u32*) => GlyphPos* = nullptr;
+
+    find(name: char*) => void* {
+        let p: void* = DL.GetProcAddress(this.lib, name);
+        if (p == nullptr) this.ok = false;
+        return p;
+    }
+
+    load() => bool {
+        if (this.tried) return this.ok;
+        this.tried = true;
+        this.lib = DL.LoadLibraryA("dependencies/harfbuzz/bin/libharfbuzz.so");
+        if (this.lib == nullptr) this.lib = DL.LoadLibraryA("libharfbuzz.so.0");          // Linux system package
+        if (this.lib == nullptr) this.lib = DL.LoadLibraryA("libharfbuzz.so");            // Android, bundled
+        if (this.lib == nullptr) this.lib = DL.LoadLibraryA("dependencies/harfbuzz/bin/harfbuzz.dll");
+        if (this.lib == nullptr) this.lib = DL.LoadLibraryA("harfbuzz.dll");
+        if (this.lib == nullptr) this.lib = DL.LoadLibraryA("libharfbuzz-0.dll");         // MSYS2
+        if (this.lib == nullptr) return false;
+        this.ok = true;
+        this.blobCreate = this.find("hb_blob_create") as fn(u8*, u32, int, void*, void*) => void*;
+        this.faceCreate = this.find("hb_face_create") as fn(void*, u32) => void*;
+        this.faceUpem = this.find("hb_face_get_upem") as fn(void*) => u32;
+        this.fontCreate = this.find("hb_font_create") as fn(void*) => void*;
+        this.fontSetFuncs = this.find("hb_ot_font_set_funcs") as fn(void*) => void;
+        this.fontDestroy = this.find("hb_font_destroy") as fn(void*) => void;
+        this.bufferCreate = this.find("hb_buffer_create") as fn() => void*;
+        this.bufferClear = this.find("hb_buffer_clear_contents") as fn(void*) => void;
+        this.addUtf8 = this.find("hb_buffer_add_utf8") as fn(void*, char*, int, u32, int) => void;
+        this.setDirection = this.find("hb_buffer_set_direction") as fn(void*, int) => void;
+        this.guess = this.find("hb_buffer_guess_segment_properties") as fn(void*) => void;
+        this.shape = this.find("hb_shape") as fn(void*, void*, void*, u32) => void;
+        this.infos = this.find("hb_buffer_get_glyph_infos") as fn(void*, u32*) => GlyphInfo*;
+        this.positions = this.find("hb_buffer_get_glyph_positions") as fn(void*, u32*) => GlyphPos*;
+        if (this.ok) this.buffer = this.bufferCreate();
+        return this.ok;
+    }
+}
+
+// does this code point need shaping or reordering?
+function isComplex(cp: int) => bool {
+    return (cp >= 0x0300 && cp < 0x0370) || (cp >= 0x0590 && cp < 0x10A0) || (cp >= 0x1780 && cp < 0x1800)
+        || (cp >= 0x200C && cp <= 0x200F) || (cp >= 0xFB1D && cp < 0xFE00) || (cp >= 0xFE70 && cp < 0xFF00);
+}
+
+// coarse script of a code point; 0 = shared (spaces, digits, punctuation, combining marks)
+function scriptOf(cp: int) => int {
+    if (cp < 65) return 0;
+    if (cp < 0x0250) { if ((cp > 90 && cp < 97) || (cp > 122 && cp < 192)) return 0; return 1; }
+    if (cp >= 0x0300 && cp < 0x0370) return 0;
+    if (cp >= 0x0590 && cp < 0x0600) return 2;                                   // Hebrew
+    if ((cp >= 0x0600 && cp < 0x0700) || (cp >= 0x0750 && cp < 0x0780) || (cp >= 0x08A0 && cp < 0x0900) || (cp >= 0xFB50 && cp < 0xFF00)) return 3;   // Arabic
+    if (cp >= 0x0900 && cp < 0x0E00) return 10 + (cp - 0x0900) / 128;            // Indic blocks
+    if (cp >= 0x2000 && cp < 0x2070) return 0;
+    return 100 + cp / 256;
+}
+
+// ---- bidi ----
+let BT_L: int = 0; let BT_R: int = 1; let BT_AL: int = 2; let BT_EN: int = 3; let BT_AN: int = 4; let BT_NSM: int = 5; let BT_N: int = 6;
+
+function bidiType(cp: int) => int {
+    if (cp >= 48 && cp <= 57) return BT_EN;
+    if (cp < 65) return BT_N;
+    if (cp < 128) { if ((cp >= 91 && cp <= 96) || cp >= 123) return BT_N; return BT_L; }
+    if (cp == 0x200E) return BT_L;
+    if (cp == 0x200F) return BT_R;
+    if ((cp >= 0x0300 && cp < 0x0370) || (cp >= 0x0591 && cp <= 0x05BD) || cp == 0x05BF || cp == 0x05C1 || cp == 0x05C2
+        || (cp >= 0x0610 && cp <= 0x061A) || (cp >= 0x064B && cp <= 0x065F) || cp == 0x0670 || (cp >= 0x06D6 && cp <= 0x06DC)
+        || (cp >= 0x06DF && cp <= 0x06E4) || (cp >= 0x08D3 && cp < 0x0900)) return BT_NSM;
+    if (cp >= 0x0590 && cp < 0x0600) return BT_R;
+    if ((cp >= 0x0660 && cp <= 0x0669) || cp == 0x066B || cp == 0x066C) return BT_AN;
+    if (cp >= 0x06F0 && cp <= 0x06F9) return BT_EN;
+    if (cp == 0x060C) return BT_N;
+    if ((cp >= 0x0600 && cp < 0x0900) || (cp >= 0xFB50 && cp < 0xFE00) || (cp >= 0xFE70 && cp < 0xFF00)) return BT_AL;
+    if (cp >= 0xFB1D && cp < 0xFB50) return BT_R;
+    if ((cp >= 160 && cp < 192) || (cp >= 0x2000 && cp < 0x2070) || (cp >= 0x20A0 && cp < 0x20D0) || (cp >= 0x3000 && cp < 0x3040)) return BT_N;
+    return BT_L;
+}
+
+// cp[0..n) -> level[0..n). Returns the paragraph level (1 = the first strong letter is right-to-left).
+function bidiLevels(cp: int*, n: int, level: int*) => int {
+    if (n <= 0) return 0;
+    let t: int* = CMem.malloc((n as u64) * 4) as int*;
+    let base: int = -1;
+    for (let i: int = 0; i < n; i++) {
+        t[i] = bidiType(cp[i]);
+        if (base < 0 && t[i] <= BT_AL) { if (t[i] == BT_L) base = 0; else base = 1; }
+    }
+    if (base < 0) base = 0;
+    let baseType: int = BT_L; if (base == 1) baseType = BT_R;
+    // marks take the type before them; numbers depend on the last strong letter; separators join numbers
+    let prev: int = baseType; let strong: int = baseType;
+    for (let i: int = 0; i < n; i++) {
+        if (t[i] == BT_NSM) t[i] = prev;
+        if (t[i] <= BT_AL) strong = t[i];
+        if (t[i] == BT_EN && strong == BT_AL) t[i] = BT_AN;
+        prev = t[i];
+    }
+    for (let i: int = 0; i < n; i++) {
+        let c: int = cp[i];
+        if (i > 0 && i < n - 1 && (c == 46 || c == 44 || c == 58 || c == 47 || c == 45) && t[i - 1] == t[i + 1] && (t[i - 1] == BT_EN || t[i - 1] == BT_AN)) t[i] = t[i - 1];
+        if ((c == 37 || c == 36 || c == 8364 || c == 163) && ((i > 0 && t[i - 1] == BT_EN) || (i < n - 1 && t[i + 1] == BT_EN))) t[i] = BT_EN;
+    }
+    for (let i: int = 0; i < n; i++) { if (t[i] == BT_AL) t[i] = BT_R; }
+    strong = baseType;
+    for (let i: int = 0; i < n; i++) {
+        if (t[i] == BT_L || t[i] == BT_R) strong = t[i];
+        if (t[i] == BT_EN && strong == BT_L) t[i] = BT_L;
+    }
+    // bracket pairs take one direction together, so "(abc)" stays wrapped inside right-to-left text
+    for (let o: int = 0; o < n; o++) {
+        let shut: int = 0;
+        if (cp[o] == 40) shut = 41; else if (cp[o] == 91) shut = 93; else if (cp[o] == 123) shut = 125;
+        if (shut == 0 || t[o] != BT_N) continue;
+        let q: int = -1; let depth: int = 0;
+        for (let j: int = o + 1; j < n && q < 0; j++) {
+            if (cp[j] == cp[o]) depth = depth + 1;
+            else if (cp[j] == shut) { if (depth == 0) q = j; else depth = depth - 1; }
+        }
+        if (q < 0) continue;
+        let same: bool = false; let other: bool = false;
+        for (let j: int = o + 1; j < q; j++) {
+            if (t[j] == BT_N) continue;
+            let d: int = BT_R; if (t[j] == BT_L) d = BT_L;
+            if (d == baseType) same = true; else other = true;
+        }
+        if (!same && !other) continue;
+        let use: int = baseType;
+        if (!same) {                                            // only the other direction inside: follow the text before
+            let before: int = baseType;
+            for (let j: int = o - 1; j >= 0; j--) { if (t[j] != BT_N) { before = BT_R; if (t[j] == BT_L) before = BT_L; break; } }
+            if (before != baseType) use = before;
+        }
+        t[o] = use; t[q] = use;
+    }
+    // neutrals take the direction of both neighbours when they agree (numbers count as right-to-left), else the base
+    let i: int = 0;
+    while (i < n) {
+        if (t[i] != BT_N) { i = i + 1; continue; }
+        let j: int = i; while (j < n && t[j] == BT_N) j = j + 1;
+        let before: int = baseType; if (i > 0) { before = BT_R; if (t[i - 1] == BT_L) before = BT_L; }
+        let after: int = baseType; if (j < n) { after = BT_R; if (t[j] == BT_L) after = BT_L; }
+        let use: int = baseType; if (before == after) use = before;
+        for (let k: int = i; k < j; k++) t[k] = use;
+        i = j;
+    }
+    for (let k: int = 0; k < n; k++) {
+        level[k] = base;
+        if (base == 0) { if (t[k] == BT_R) level[k] = 1; else if (t[k] == BT_EN || t[k] == BT_AN) level[k] = 2; }
+        else if (t[k] != BT_R) level[k] = 2;
+    }
+    let e: int = n - 1;
+    while (e >= 0 && (cp[e] == 32 || cp[e] == 9)) { level[e] = base; e = e - 1; }
+    CMem.free(t as void*);
+    return base;
+}

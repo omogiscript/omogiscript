@@ -412,6 +412,12 @@ void LLVMAOTBackend::execute(const std::vector<std::shared_ptr<Statement>>& stat
         irGen->printAssembly(irGen->getModule().get());
     }
 
+    // Never write (or link) an output for a program with errors: the file would run, silently skipping
+    // whatever failed to generate.
+    if (const int errors = console.getErrorCount(); errors > 0) {
+        throw CompilationFailed(std::to_string(errors) + " error(s) reported; no output was written");
+    }
+
     linkerDependencies = irGen->getLinkDependencies();
     emitToFile(config);
     // Libraries named by file on the link line are inputs too.

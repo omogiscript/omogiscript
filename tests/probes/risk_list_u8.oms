@@ -1,4 +1,4 @@
-// Run: os risk_list_u8.oms
+// Run: oms risk_list_u8.oms
 // M0 probe. Same Line layout as risk_list_struct.oms but with List<u8> text and bytes >= 128 (UTF-8).
 // Part A (u8) must pass 8/8. Part B documents char vs u8: a FAIL in part B is the finding, not a bug in the probe.
 

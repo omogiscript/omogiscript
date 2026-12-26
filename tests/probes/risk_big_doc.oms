@@ -1,4 +1,4 @@
-// Run: powershell  Measure-Command { os risk_big_doc.oms }
+// Run: powershell  Measure-Command { oms risk_big_doc.oms }
 // Measures the one-allocation-per-line layout at scale: 100000 lines x 40 bytes (4 million pushes),
 // then a middle insert (memmove of the whole Line array) and a full free.
 // Expected: all checks pass. Record the wall time and, if you can, peak memory (Task Manager).

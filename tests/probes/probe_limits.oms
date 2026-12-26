@@ -1,4 +1,4 @@
-// probe_limits.oms - run: os probe_limits.oms
+// probe_limits.oms - run: oms probe_limits.oms
 // Expect every line to print "ok". Any FAIL = a compiler gap; send me the output.
 module Console = import "standard/1/Console.oms";
 

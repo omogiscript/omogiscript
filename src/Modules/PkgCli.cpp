@@ -396,7 +396,7 @@ std::optional<PackageManifest> currentManifest() {
     std::string error;
     auto m = findManifest(fs::current_path().string(), error);
     if (!m) {
-        std::cerr << (error.empty() ? "error: no omogi.json found here or in a parent folder (run `os pkg init`)" : "error: " + error) << "\n";
+        std::cerr << (error.empty() ? "error: no omogi.json found here or in a parent folder (run `oms pkg init`)" : "error: " + error) << "\n";
     }
     return m;
 }
@@ -422,7 +422,7 @@ Args parseArgs(int argc, char* argv[], int first) {
 }
 
 void usage(std::ostream& out) {
-    out << "Usage: os pkg <command>\n"
+    out << "Usage: oms pkg <command>\n"
            "  init [name] [--lib]                           create a program, or with --lib a publishable library\n"
            "  add <alias> --path <folder> [--package <name>] add a local dependency\n"
            "  add <alias> --url <https .tar.gz>             download a dependency\n"
@@ -434,8 +434,8 @@ void usage(std::ostream& out) {
            "  tree [--json]                                 show the dependency tree\n"
            "  install [--locked]                            check dependencies and write omogi.lock.json\n"
            "                                                (--locked: only verify it)\n"
-           "Shortcuts: `os pckg` = `os pkg`; `os i` / `os install` = `os pkg install`;\n"
-           "           `os i github:user/repo` adds it\n";
+           "Shortcuts: `oms pckg` = `oms pkg`; `oms i` / `oms install` = `oms pkg install`;\n"
+           "           `oms i github:user/repo` adds it\n";
 }
 
 // ---------------------------------------------------------------------------
@@ -480,13 +480,13 @@ int cmdInit(const Args& args) {
             "}\n");
     }
     if (lib) std::cout << "created omogi.json (" << name << "@0.1.0) and src/mod.oms\n"
-                       << "publish it with: os pkg publish 0.1.0\n";
+                       << "publish it with: oms pkg publish 0.1.0\n";
     else std::cout << "created omogi.json (" << name << "@0.1.0) and src/main.oms\n"
-                   << "run it with: os src/main.oms\n";
+                   << "run it with: oms src/main.oms\n";
     return 0;
 }
 
-// os pkg gitignore [--check]: add whatever build output / cache patterns the project's .gitignore is missing.
+// oms pkg gitignore [--check]: add whatever build output / cache patterns the project's .gitignore is missing.
 int cmdGitIgnore(const Args& args) {
     for (const auto& flag : args.flags)
         if (flag != "--check") { std::cerr << "error: unknown option " << flag << "\n"; return 2; }
@@ -504,8 +504,8 @@ int cmdGitIgnore(const Args& args) {
 int cmdAdd(const Args& args) {
     const bool hub = args.positional.size() > 2 && args.positional[2].rfind("github:", 0) == 0;
     if (args.positional.size() < 2 || args.options.count("--path") + args.options.count("--url") + hub != 1) {
-        std::cerr << "usage: os pkg add <alias> --path <folder> [--package <name>]\n"
-                     "   or: os pkg add <alias> --url <https .tar.gz>\n";
+        std::cerr << "usage: oms pkg add <alias> --path <folder> [--package <name>]\n"
+                     "   or: oms pkg add <alias> --url <https .tar.gz>\n";
         return 2;
     }
     const std::string alias = args.positional[1];
@@ -517,8 +517,8 @@ int cmdAdd(const Args& args) {
     auto manifest = currentManifest();
     if (!manifest) return 1;
     if (manifest->dependencies.count(alias) || manifest->devDependencies.count(alias)) {
-        std::cerr << "error: dependency '" << alias << "' already exists. Give the new one another name: os i <alias> github:user/repo\n"
-                     "       or remove the old one first: os pkg remove " << alias << "\n";
+        std::cerr << "error: dependency '" << alias << "' already exists. Give the new one another name: oms i <alias> github:user/repo\n"
+                     "       or remove the old one first: oms pkg remove " << alias << "\n";
         return 1;
     }
 
@@ -585,7 +585,7 @@ int cmdAdd(const Args& args) {
 }
 
 int cmdRemove(const Args& args) {
-    if (args.positional.size() < 2) { std::cerr << "usage: os pkg remove <alias>\n"; return 2; }
+    if (args.positional.size() < 2) { std::cerr << "usage: oms pkg remove <alias>\n"; return 2; }
     const std::string alias = args.positional[1];
     auto manifest = currentManifest();
     if (!manifest) return 1;
@@ -638,7 +638,7 @@ void walkTree(const PackageManifest& m, const std::string& prefix, TreeState& st
         std::error_code ec;
         const fs::path dir = dependencyDir(m, dep, st.root);
         if (!fs::is_directory(dir, ec)) {
-            line(alias + (dep.kind == Dependency::Kind::Url ? "  NOT DOWNLOADED (run `os pkg install`)" : "  MISSING folder " + dir.string()));
+            line(alias + (dep.kind == Dependency::Kind::Url ? "  NOT DOWNLOADED (run `oms pkg install`)" : "  MISSING folder " + dir.string()));
             ++st.problems;
             continue;
         }
@@ -916,7 +916,7 @@ int cmdInstall(const Args& args) {
     st.claimed[manifest->name + "@" + (manifest->version.empty() ? "0" : manifest->version)] = rootKey;
     walkTree(*manifest, "", st, false);
     if (st.problems) {
-        std::cout << st.problems << " problem(s); run `os pkg tree` for details\n";
+        std::cout << st.problems << " problem(s); run `oms pkg tree` for details\n";
         return 1;
     }
 
@@ -931,7 +931,7 @@ int cmdInstall(const Args& args) {
         auto old = Lockfile::read(file, error);
         if (!old) { std::cerr << "error: " << error << "\n"; return 1; }
         if (lockDifferences(*old, now)) {
-            std::cerr << "error: omogi.lock.json is out of date (run `os pkg install`)\n";
+            std::cerr << "error: omogi.lock.json is out of date (run `oms pkg install`)\n";
             return 1;
         }
         std::cout << "ok: " << now.packages.size() << " package(s) match omogi.lock.json\n";
@@ -1239,13 +1239,13 @@ int cmdPublish(const Args& args) {
     if (git("tag " + tag) != 0) return fail("git tag failed");
     if (git("push --atomic origin HEAD refs/tags/" + tag) != 0) {
         git("tag -d " + tag);
-        return fail("push failed; the version commit is kept. Fix it, then run `os pkg publish " + next.str() + "`");
+        return fail("push failed; the version commit is kept. Fix it, then run `oms pkg publish " + next.str() + "`");
     }
     std::cout << "published " << manifest->name << "@" << next.str() << "\n";
     static const std::regex hub(R"(github\.com[:/]([^/]+/[^/]+?)(\.git)?/?$)");
     std::smatch m;
     if (std::regex_search(origin, m, hub))
-        std::cout << "others add it with: os pkg add <alias> github:" << m[1].str() << "@" << tag << "\n";
+        std::cout << "others add it with: oms pkg add <alias> github:" << m[1].str() << "@" << tag << "\n";
     return 0;
 }
 
@@ -1262,7 +1262,7 @@ int cmdUpdate(const Args& args) {
             one.positional = {"update", name};
             if (const int rc = cmdUpdate(one)) return rc;
         }
-        if (!ranged) std::cout << "no dependency has a version range; use: os pkg update <alias> [tag]\n";
+        if (!ranged) std::cout << "no dependency has a version range; use: oms pkg update <alias> [tag]\n";
         return 0;
     }
     const std::string alias = args.positional[1];
@@ -1301,7 +1301,7 @@ int cmdUpdate(const Args& args) {
 } // namespace
 
 int runPkgCli(int argc, char* argv[]) {
-    // argv[0] = program, argv[1] = "pkg" or "pckg", argv[2] = command. `os install` / `os i` have the command in argv[1].
+    // argv[0] = program, argv[1] = "pkg" or "pckg", argv[2] = command. `oms install` / `oms i` have the command in argv[1].
     const std::string first = argv[1];
     const int start = (first == "install" || first == "i") ? 1 : 2;
     if (argc <= start) { usage(std::cout); return 2; }

@@ -9,8 +9,8 @@ Engine::parseArguments(int argc, char* argv[]) noexcept {
         return std::unexpected("Too many arguments (" + std::to_string(argc - 1) + " given, the limit is " + std::to_string(MAX_ARGS) + ").");
     }
 
-    // `os pkg <command>` (alias `pckg`) and the shortcuts `os install` / `os i`: package manager. Only as the
-    // FIRST argument, so `os main.oms pkg` still passes `pkg` to the script.
+    // `oms pkg <command>` (alias `pckg`) and the shortcuts `oms install` / `oms i`: package manager. Only as the
+    // FIRST argument, so `oms main.oms pkg` still passes `pkg` to the script.
     if (argc > 1) {
         const std::string_view first = argv[1];
         if (first == "pkg" || first == "pckg" || first == "install" || first == "i") {
@@ -35,7 +35,7 @@ Engine::parseArguments(int argc, char* argv[]) noexcept {
         std::string_view arg(argv[i]);
 
         // Once a source file is given, every remaining token belongs to the script, including a "--"
-        // (`os main.oms -- -n file` must hand "--" to the script so it can end its own options).
+        // (`oms main.oms -- -n file` must hand "--" to the script so it can end its own options).
         if (fileSpecified) {
             for (int j = i; j < argc; ++j)
                 config.scriptArgs.emplace_back(argv[j]);

@@ -1,5 +1,5 @@
 // Probe: copying a struct that holds a List gives an independent list (the old bug shared the inner list).
-// ASSUMPTION: the List import path/alias below; check with `os --doc-search` and adjust if it differs.
+// ASSUMPTION: the List import path/alias below; check with `oms --doc-search` and adjust if it differs.
 module Test = import "standard/1/Test.oms";
 module L = import "standard/1/List.oms";
 

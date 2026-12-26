@@ -1,4 +1,4 @@
-// Run: os risk_list_struct.oms
+// Run: oms risk_list_struct.oms
 // Tests the Line-layout risks for textkit. Every failure prints one FAIL line.
 
 module L = import "standard/1/List.oms";

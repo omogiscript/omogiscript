@@ -121,15 +121,20 @@ std::shared_ptr<Expression> CharacterLiteral::express(SymbolTableType scope) {
 
     std::shared_ptr<Expression> result;
 
+    // A `char` is one byte. Values up to 0xFF are stored as that byte (so '\xE9' works); anything larger used to
+    // be cut to its first UTF-8 byte.
+    auto fitsInByte = [&]() {
+        if (value <= 0xFF || isRawCharUnit(value)) return true;
+        console.reportError(Console::TYPE_ERROR, "This character does not fit in a one-byte `char`",
+            "To resolve this:\n1. Use a string: \"...\"\n2. Or declare it as char16 or char32", getSpan());
+        return false;
+    };
+
     if (!type) {
         DEBUG_LOG("Creating a char literal");
         type = Type::createPrimitiveType(Kind::Char);
-        if (isRawCharUnit(value)) {
-            result = std::make_shared<Primitive<char>>(static_cast<char>(value & 0xFF));
-        } else {
-            auto utf8 = utf32_to_utf8(std::u32string(1, value));
-            result = std::make_shared<Primitive<char>>(utf8[0]);
-        }
+        if (!fitsInByte()) return nullptr;
+        result = std::make_shared<Primitive<char>>(static_cast<char>(value & 0xFF));
         result->setSpan(this->getSpan());
         return result;
     }
@@ -167,12 +172,8 @@ std::shared_ptr<Expression> CharacterLiteral::express(SymbolTableType scope) {
 
     if (type->isChar(8)) {
         DEBUG_LOG("Creating UTF-8 char");
-        if (isRawCharUnit(value)) {
-            result = std::make_shared<Primitive<char>>(static_cast<char>(value & 0xFF));
-        } else {
-            std::string utf8_value = utf32_to_utf8(std::u32string(1, value));
-            result = std::make_shared<Primitive<char>>(utf8_value[0]);
-        }
+        if (!fitsInByte()) return nullptr;
+        result = std::make_shared<Primitive<char>>(static_cast<char>(value & 0xFF));
     }
     else if (type->isChar(16)) {
         DEBUG_LOG("Creating UTF-16 char");

@@ -5,7 +5,7 @@ Status (2026-12-19): stable syntax, compiler in beta; the `safe` feature is part
 
 Version: 0.0.1 (README, `Engine::VERSION` and the installer scripts agree as of 2026-12-13).
 
-The package manager (`oms pkg`, §19) is described from the author's `PACKAGES.md` and tagged `[author]`; it has not been tested end to end yet.
+The package manager (`oms pkg`, §19) is described from the author's `PACKAGES.md` and tagged `[author]`; it has been tested end to end.
 
 **This file holds what is verified or stated by the author.** Tags show how each claim is known (see Tags in §1). Claims tagged `[code]` come from reading the source, not running it. Safety work in progress (plan, open decisions, next steps) lives in `OMOGISCRIPT_SAFETY_CONTEXT.txt`, which points back to this guide for verified behaviour; probe ids `sNN` (e.g. `S04g`, `s15b`) are safety probes recorded there.
 

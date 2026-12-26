@@ -59,6 +59,23 @@ sudo apt-get install -y gcc g++    # for --make
 
 If a program stops with `Failed to load dynamic library 'libglfw.so.3'` (or `libshaderc.so.1`), install the first line.
 
+**Add `oms` to your PATH.** Run these from inside the extracted folder, and keep the folder where it is afterwards.
+
+Linux (bash; for zsh use `~/.zshrc`):
+
+```bash
+echo "export PATH=\"$PWD:\$PATH\"" >> ~/.bashrc
+source ~/.bashrc
+oms --version
+```
+
+Windows (PowerShell), then open a new terminal and run `oms --version`:
+
+```powershell
+$user = [Environment]::GetEnvironmentVariable("Path", "User")
+[Environment]::SetEnvironmentVariable("Path", "$user;$PWD", "User")
+```
+
 **Windows installer.** You can build one with `tools/installer/build-installer.ps1` (needs Inno Setup 6). Its "Add OmogiScript to PATH" option sets up PATH for you.
 
 To build the engine from source instead, follow [`docs/compiler/buildinstructions.md`](docs/compiler/buildinstructions.md). LLVM is not in the repository (`dependencies/llvm` is git-ignored), so you have to supply it. The engine is built as `oms.exe`. Add that folder to your PATH.

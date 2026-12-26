@@ -1,7 +1,0 @@
-"Machine","Tool","Build_ms"
-"0M0G1","C (gcc.exe -O3 -march=native)","786"
-"0M0G1","go (build)","1132"
-"0M0G1","rust (build)","1092"
-"0M0G1","java (build)","1090"
-"0M0G1","dotnet (build incl. restore)","5095"
-"0M0G1","OS AOT (--make -O 3, one exe for all benches)","28"

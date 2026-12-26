@@ -50,6 +50,15 @@ oms hello.oms
 
 **Prebuilt (Windows x64 and Linux x86_64).** Download the newest build from [Releases](https://github.com/omogiscript/omogiscript/releases), unzip it and run `oms`. Add the folder to your PATH to use it from any terminal. Builds marked "Pre-release" are nightlies. Native builds (`--make`) also need a C toolchain.
 
+**Linux libraries.** The download does not include these. On Ubuntu 24.04:
+
+```bash
+sudo apt-get install -y libcurl4t64 libxml2 libglfw3 libgl1 libvulkan1 libshaderc1 libwebp7
+sudo apt-get install -y gcc g++    # for --make
+```
+
+If a program stops with `Failed to load dynamic library 'libglfw.so.3'` (or `libshaderc.so.1`), install the first line.
+
 **Windows installer.** You can build one with `tools/installer/build-installer.ps1` (needs Inno Setup 6). Its "Add OmogiScript to PATH" option sets up PATH for you.
 
 To build the engine from source instead, follow [`docs/compiler/buildinstructions.md`](docs/compiler/buildinstructions.md). LLVM is not in the repository (`dependencies/llvm` is git-ignored), so you have to supply it. The engine is built as `oms.exe`. Add that folder to your PATH.

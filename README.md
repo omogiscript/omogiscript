@@ -86,8 +86,8 @@ Set `OMS_NO_UPDATE_CHECK=1` to turn off the update notice. Builds you compile yo
 ```
 oms file.oms                      # run (JIT)
 oms file.oms --watch              # restart on change; use for servers
-oms file.oms --make -o out.exe    # native build (-O 0..3)
-oms file.oms --target linux --make -o out
+oms --make -o out.exe file.oms    # native build (-O 0..3)
+oms --target linux --make -o out file.oms
 oms --target uefi --make -o out.efi file.oms --run   # build a UEFI app and boot it in QEMU
 ```
 
@@ -111,7 +111,7 @@ module Json = import "json";
 ## Why OmogiScript
 
 - **Script-like:** `oms file.oms` runs through the JIT. No build system needed. `--watch` restarts on change.
-- **Native:** `oms file.oms --make -o out.exe` builds ahead of time through LLVM (`-O 0..3`). Targets: windows, linux, macos, android, ios, wasm, uefi.
+- **Native:** `oms --make -o out.exe file.oms` builds ahead of time through LLVM (`-O 0..3`). Targets: windows, linux, macos, android, ios, wasm, uefi.
 - **C and C++ interop:** import a header and call the library directly, including templates and overloaded functions. No binding code to write. (C++ exceptions and non-trivial classes are untested.)
 - **App UIs with CSS:** the standard UI library has its own CSS subset engine with flexbox, a limited grid and `@media` queries that re-apply on resize.
 - **Android from one command:** builds a signed APK, installs it and launches it. The emulator suite and the cerqts circuit simulator run on Android.

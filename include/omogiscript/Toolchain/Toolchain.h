@@ -87,6 +87,13 @@ struct SetupOptions {
 // 4 = download/extract failed, 5 = sdkmanager failed.
 int setupAndroid(const Locations& loc, const SetupOptions& opt, std::ostream& out, std::istream& in);
 
+// The Zig used as a fallback C++ linker on Linux x86_64 (run as `zig c++`).
+Path zigPath(const Path& bundledDir);
+
+// Installs it under bundledDir, asking first unless assumeYes. 0 = ready, 1 = not installed
+// (status only), 3 = declined or cannot ask, 4 = download/verify/extract failed.
+int setupLinux(const Path& bundledDir, bool assumeYes, bool statusOnly, std::ostream& out, std::istream& in);
+
 // Streaming SHA-256 of a file as lowercase hex; empty string and `error` set on failure.
 std::string sha256File(const Path& file, std::string& error);
 

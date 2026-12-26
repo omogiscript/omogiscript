@@ -1,4 +1,4 @@
-// probe_overload_quiet.oms: run with  os probe_overload_quiet.oms        (expect: 17 passed, 0 failed)
+// probe_overload_quiet.oms: run with  oms probe_overload_quiet.oms        (expect: 17 passed, 0 failed)
 // Covers the silent overload probe (Console::QuietScope) and the stamping fixes in CallLookup.cpp:
 //  (1) scalar literal against struct overloads, both positions   (2) exact beats compatible
 //  (3) struct vs scalar, either declaration order                (4) arity

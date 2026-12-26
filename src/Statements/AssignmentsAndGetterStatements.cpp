@@ -506,6 +506,10 @@ std::shared_ptr<Expression> GetVariable::express(SymbolTableType scope) {
                                 declaredLaterSuggestion(name, *later), getSpan());
             return nullptr;
         }
+        // '__reN' holds the end of a `for (i in a..<b)` range. It is only missing when `b` itself failed,
+        // and that error has already been reported: don't add one about a name the user never wrote.
+        if (name.rfind("__re", 0) == 0 && console.getErrorCount() > 0) return nullptr;
+
         std::string suggestion = "To resolve this:\n"
                                "1. Check spelling of '" + name + "'\n"
                                "2. Verify symbol is declared\n"

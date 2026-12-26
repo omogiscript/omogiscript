@@ -1,4 +1,4 @@
-// probe_vec2_real.oms: run with  os probe_vec2_real.oms
+// probe_vec2_real.oms: run with  oms probe_vec2_real.oms
 // Checks, in order: (1) the Real alias and Math.Real as a field type, (2) by-value Vec2 operators,
 // (3) overloaded cross, (4) the *R helpers. If it fails to compile, the first error tells you which
 // assumption is wrong; the fallbacks are listed at the bottom.

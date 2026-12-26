@@ -1,4 +1,4 @@
-// probe_overload_cascade.oms: this file is MEANT to fail to compile. Run  os probe_overload_cascade.oms
+// probe_overload_cascade.oms: this file is MEANT to fail to compile. Run  oms probe_overload_cascade.oms
 // Checks that an argument that fails on its own, inside an overloaded call, is reported once.
 // Expected: ONE located error about the private constructor of Q (the `new` message may be poor, see the guide, §7),
 // and NO trailing "Failed to create instance of 'Q'" and no "Invalid assignment value" / "Invalid inferred type".

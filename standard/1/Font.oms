@@ -14,6 +14,7 @@ struct Glyph { bitmap: u8*; w: int; h: int; xoff: int; yoff: int; advance: int; 
 struct Font {
     info: [256]u8;        // stbtt_fontinfo (opaque, generously sized)
     file: u8* = nullptr;
+    bytes: u32 = 0;               // size of the file
     scale: float = 0.0;
     ascent: int = 0; descent: int = 0; lineGap: int = 0;
 
@@ -23,6 +24,7 @@ struct Font {
         fseek(f, 0, 2);
         let n: i64 = ftell(f);
         fseek(f, 0, 0);
+        this.bytes = n as u32;
         this.file = CMem.malloc(n as u64) as u8*;
         fread(this.file as void*, 1, n as u64, f);
         fclose(f);

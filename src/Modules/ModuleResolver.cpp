@@ -296,7 +296,7 @@ public:
         if (dep.kind == Dependency::Kind::Url) {
             depRoot = packageStoreDir(packages_->rootDir(), dep.integrity);
             if (!verified(depRoot, dep.integrity)) {
-                tried.push_back("  dependency '" + alias + "': not downloaded or modified (run `os pkg install`)");
+                tried.push_back("  dependency '" + alias + "': not downloaded or modified (run `oms pkg install`)");
                 return std::nullopt;
             }
         }

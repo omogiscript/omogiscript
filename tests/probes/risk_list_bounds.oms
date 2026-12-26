@@ -1,4 +1,4 @@
-// Run: os risk_list_bounds.oms <case>      case = 1..5, one fresh process per case
+// Run: oms risk_list_bounds.oms <case>      case = 1..5, one fresh process per case
 // The guide marks List<T> bad-index behaviour as unprobed. Each case may crash: that IS the result.
 // Record for each case: printed output, or exit code / hang. Nothing here asserts.
 //   1 ptr(5) on a list of 3        prints nullptr or a pointer (then reads it)
@@ -12,7 +12,7 @@ module L = import "standard/1/List.oms";
 
 function main(argc: int, argv: char**) => int {
     if (argc < 2) {
-        Console.println("usage: os risk_list_bounds.oms <1-5>");
+        Console.println("usage: oms risk_list_bounds.oms <1-5>");
         return 2;
     }
     let c: int = argv[1][0] as int;

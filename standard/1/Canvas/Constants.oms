@@ -54,3 +54,4 @@ let LAYER_TEX: u32 = 0xFFFF0000; let MAX_LAYERS: int = 4;
 let ALIGN_LEFT: int = 0; let ALIGN_CENTER: int = 1; let ALIGN_RIGHT: int = 2;
 let BASE_ALPHABETIC: int = 0; let BASE_TOP: int = 1; let BASE_MIDDLE: int = 2; let BASE_BOTTOM: int = 3;
 let GLYPH_SLOTS: int = 8192; let PAGE_DIM: int = 1024;
+let BY_INDEX: int = 0x2000000;          // cache key: a shaped glyph index, not a code point

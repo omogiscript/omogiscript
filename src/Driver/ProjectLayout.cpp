@@ -14,7 +14,7 @@ namespace Omogiscript::ProjectLayout {
 
 namespace {
 
-constexpr const char* kHeader = "# --- Omogiscript build output and caches (os pkg gitignore) ---";
+constexpr const char* kHeader = "# --- Omogiscript build output and caches (oms pkg gitignore) ---";
 
 std::string lower(std::string s) {
     for (char& c : s) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));

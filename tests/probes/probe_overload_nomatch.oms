@@ -1,4 +1,4 @@
-// probe_overload_nomatch.oms: this file is MEANT to fail to compile. Run  os probe_overload_nomatch.oms
+// probe_overload_nomatch.oms: this file is MEANT to fail to compile. Run  oms probe_overload_nomatch.oms
 // and check the console output by eye. Expected after the QuietScope change:
 //   - ONE error group from the first-ranked candidate (here "Cannot cast a char* to a P" at the "no" literal),
 //   - then exactly one "No matching overload found for 'bad'" on the call,

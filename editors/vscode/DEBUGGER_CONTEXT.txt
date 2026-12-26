@@ -165,7 +165,7 @@ E3 BACKENDS:
 
 == WHAT IS KNOWN (v3, from the third batch of files + the user's console output) ==
 VERSIONS: `oms --version` -> "Omogiscript version 1.0.0" (the VERSION constant lives in include\omogiscript\Engine.h).
- `llvm-config --version` -> 23.1.5 (NEWER than Claude's training knowledge: DO NOT write DIBuilder code from memory; check the real
+ `llvm-config --version` -> 23.1.5 (DO NOT write DIBuilder code from memory; check the real
  headers in dependencies\llvm\include\llvm\IR\DIBuilder.h, DebugInfoMetadata.h, and Module flags; at least DbgRecord-era API (LLVM 19+) applies:
  DIBuilder::insertDeclare returns DbgInstPtr, no dbg.declare intrinsics). Ask the user to paste the signatures of createCompileUnit, createFile,
  createFunction, createLexicalBlock, createAutoVariable/createParameterVariable, insertDeclare, createBasicType, createPointerType,

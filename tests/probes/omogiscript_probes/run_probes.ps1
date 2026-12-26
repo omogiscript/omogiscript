@@ -2,7 +2,7 @@
 #   .\run_probes.ps1                      # all probes
 #   .\run_probes.ps1 -Filter "T0*"        # subset
 #   .\run_probes.ps1 -Os ".\path\oms.exe"
-# Writes results.md next to this script. Paste results.md back to Claude.
+# Writes results.md next to this script.
 
 param(
     [string]$Os = ".\bin\Release-windows-x86_64\oms.exe",

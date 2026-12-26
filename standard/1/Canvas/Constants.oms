@@ -11,7 +11,7 @@ let WK_SLIDER: int = 2;
 let WK_LABEL: int = 3;
 let WK_TEXTBOX: int = 4;
 let MAX_WIDGETS: int = 256;
-let TEXTBOX_CAP: int = 128;
+let TEXTBOX_CAP: int = 512;      // bytes (UTF-8), including the NUL
 
 let UI_IDLE: u32 = 0x3A3A46FF;
 let UI_HOT: u32 = 0x4A4A5CFF;

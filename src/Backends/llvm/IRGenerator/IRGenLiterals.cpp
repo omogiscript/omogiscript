@@ -59,6 +59,12 @@ llvm::Value* IRGenerator::codegenPrimitive(std::shared_ptr<Expression> value, Sy
         DEBUG_LOG("Creating and int8 char from Primitive<char>");
         return createChar(charPrimitive->getValue());
     
+    } else if (auto char16Primitive = std::dynamic_pointer_cast<Primitive<char16_t>>(value)) {
+        return Builder->getInt16(static_cast<uint16_t>(char16Primitive->getValue()));
+
+    } else if (auto char32Primitive = std::dynamic_pointer_cast<Primitive<char32_t>>(value)) {
+        return Builder->getInt32(static_cast<uint32_t>(char32Primitive->getValue()));
+
     } else if (auto stringPrimitiveUTF8 = std::dynamic_pointer_cast<Primitive<std::string>>(value)) {
         DEBUG_LOG("Creating UTF-8 string from Primitive<std::string>");
         return createUTF8String(stringPrimitiveUTF8->getValue());

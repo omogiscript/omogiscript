@@ -731,6 +731,10 @@ llvm::Value* IRGenerator::codegenImpl(std::shared_ptr<Expression> value, SymbolT
             if (src->getType()->getIntegerBitWidth() == 1)
                 return Builder->CreateZExtOrTrunc(src, destType, "bool.cast");
             const bool srcUns = isUnsignedOmogiType(castExpr->targetExpr->getType());
+            // `(a + b) as i8` written by the programmer cuts on purpose.
+            if (castExpr->explicitCast) narrowSums_.erase(src);
+            else if (destType->getIntegerBitWidth() < src->getType()->getIntegerBitWidth())
+                checkNarrowing(src, destType->getIntegerBitWidth());
             return Builder->CreateIntCast(src, destType, /*isSigned=*/!srcUns, "int.cast");
         }
         return generateCast(src, destType);
@@ -1523,6 +1527,13 @@ llvm::Value* IRGenerator::codegenImpl(std::shared_ptr<Expression> value, SymbolT
         bool uns = isUnsignedOmogiType(binary->left->getType()) || isUnsignedOmogiType(binary->right->getType());
         checkDivision_ = SafeRegions::runtimeChecks(binary->getSpan());
         divisionCheckSpan_ = binary->getSpan();
+        narrowResultBits_ = 0;
+        if (auto resultType = binary->getType(); resultType && resultType->isInteger() && !uns) {
+            llvm::Type* lowered = resolveLLVMType(resultType);
+            if (lowered && lowered->isIntegerTy() && lowered->getIntegerBitWidth() < 32) {
+                narrowResultBits_ = lowered->getIntegerBitWidth();
+            }
+        }
         llvm::Value* result = createBinaryExpression(lhs, binary->op.getType(), rhs, uns);
         checkDivision_ = false;
         return result;

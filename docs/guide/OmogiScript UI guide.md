@@ -113,7 +113,7 @@ The same node tree can draw to a terminal. Start with `ui.initTui(80, 24)`, call
 
 ## Text area, color input and images
 
-- `textarea` is multi-line with soft wrap. `rows` and `cols` set its size. Ctrl+C copies all of it and Ctrl+V pastes; there is no text selection yet. The wheel scrolls it when the app passes wheel input to `ui.wheel`.
+- `textarea` is multi-line with soft wrap. `rows` and `cols` set its size. It supports selection, copy, cut, paste, undo and redo, as do text inputs. The wheel scrolls it when the app passes wheel input to `ui.wheel`.
 - `<input type="color">` holds `#rrggbb` in `getValue()`. It raises `EV_INPUT` while picking and `EV_CHANGE` when the picker closes.
 - `<img src="file.png">` loads PNG, JPG, BMP, TGA, GIF and SVG from disk. Web addresses are not fetched. Set `ui.ev.loadImages = false` if you load images yourself.
 

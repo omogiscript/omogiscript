@@ -15,6 +15,7 @@ struct PenInput {
     typed: char* = nullptr;             // NUL-terminated chars typed this frame
     backspace: bool = false;            // backspace/del/arrows/home/end are key-repeat events
     enter: bool = false;
+    undo: bool = false; redo: bool = false;
     kDel: bool = false;
     left: bool = false; right: bool = false; up: bool = false; kDown: bool = false;   // (mouse button is `down`)
     kHome: bool = false; kEnd: bool = false;
@@ -27,6 +28,7 @@ struct PenInput {
 
 // One struct for every widget kind (no polymorphism needed). Read the state fields, call setText to change text.
 struct Widget {
+    log: UndoLog* = nullptr;            // textbox undo history
     kind: int = 0;
     x: float = 0.0; y: float = 0.0; w: float = 0.0; h: float = 0.0;
     text: char* = nullptr;              // label/button/checkbox caption; textbox: its own editable buffer

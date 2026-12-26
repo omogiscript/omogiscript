@@ -424,7 +424,7 @@ struct Events {
         this.focus = n;
         if (n != nullptr) { n.focus = true; n.markPaint(); this.push(EV_FOCUS, n); }
         if (niIs(old)) old.markStyle();                                  // so :focus rules apply and clear
-        if (niIs(n)) { n.caret = niCap(n); niClampCaret(n); n.niReveal = true; n.markStyle(); }   // caret to the end
+        if (niIs(n)) { n.caret = niCap(n); niClampCaret(n); n.anc = n.caret; n.niReveal = true; n.markStyle(); }   // caret to the end
     }
 
     // ---- native text input ----
@@ -451,43 +451,105 @@ struct Events {
 
     niType() => void {
         let f: Node* = this.focus;
-        if (!niIs(f)) return;
+        if (!niIs(f) || this.win.ctrlDown() && !this.win.altDown()) return;      // AltGr is Ctrl+Alt on Windows
         let t: char* = this.win.typedText();
-        let i: int = 0; let edited: bool = false;
-        while (t[i] as int != 0) { if (niInsert(f, t[i])) edited = true; i = i + 1; }
-        if (edited) this.niEdited(f);
+        let nb: int = strLen(t);
+        if (nb == 0) return;
+        niClampCaret(f);
+        let letter: int = 1;
+        if (f.caret != f.anc || t[0] as int == 32) letter = 0;
+        niSave(f, letter);
+        if (niInsertText(f, t, nb)) {
+            if (t[0] as int != 32) f.undoLog.lastKind = 1;            // typing over a selection starts a new run
+            f.undoLog.edited(f.caret); this.niEdited(f);
+        }
     }
 
-    // editing keys (GLFW: Enter 257, Backspace 259, Delete 261, Right 262, Left 263, Home 268, End 269, keypad Enter 335)
+    niMoveTo(f: Node*, at: int) => void {
+        f.caret = at;
+        if (!this.win.shiftDown()) f.anc = at;
+        niClampCaret(f);
+        if (!this.win.shiftDown()) f.anc = f.caret;
+        f.markPaint();
+    }
+
+    niCopy(f: Node*) => void {
+        if (f.caret == f.anc || f.itype == IT_PASSWORD) return;
+        let s: char* = niBuffer(f);
+        let a: int = f.anc; let b: int = f.caret;
+        if (b < a) { a = f.caret; b = f.anc; }
+        let keep: char = s[b];
+        s[b] = 0 as char;
+        this.win.setClipboard(&s[a]);
+        s[b] = keep;
+    }
+
+    // editing keys (GLFW: Enter 257, Backspace 259, Delete 261, Right 262, Left 263, Down 264, Up 265, Home 268, End 269, keypad Enter 335)
     niKey(k: int) => void {
         let f: Node* = this.focus;
         if (!niIs(f)) return;
         niClampCaret(f);
         f.niReveal = true;
-        if (f.ctl == CK_TEXTAREA) {
-            if (k == 257 || k == 335) { if (niInsert(f, 10 as char)) this.niEdited(f); return; }
-            if (k == 265 || k == 264) { f.niHit = 2; f.niHY = 1.0; if (k == 265) f.niHY = -1.0; f.markPaint(); return; }
-            if (k == 268) { f.niHit = 3; f.markPaint(); return; }
-            if (k == 269) { f.niHit = 4; f.markPaint(); return; }
-            if (this.win.ctrlDown() && k == 67) { this.win.setClipboard(niBuffer(f)); return; }     // Ctrl+C: whole text
-            if (this.win.ctrlDown() && k == 86) {                                                   // Ctrl+V
-                let t: char* = this.win.clipboardText();
-                let i: int = 0; let edited: bool = false;
-                while (t != nullptr && t[i] as int != 0) {
-                    let ch: int = t[i] as int;
-                    if (ch == 10 || (ch >= 32 && ch < 127)) { if (niInsert(f, t[i])) edited = true; }
-                    i = i + 1;
-                }
-                if (edited) this.niEdited(f);
-                return;
-            }
+        let s: char* = niBuffer(f);
+        let ctrl: bool = this.win.ctrlDown() && !this.win.altDown();
+        let shift: bool = this.win.shiftDown();
+        let area: bool = f.ctl == CK_TEXTAREA;
+
+        if (ctrl && k == 65) { f.anc = 0; f.caret = strLen(s); f.markPaint(); return; }          // Ctrl+A
+        if (ctrl && (k == 67 || k == 88)) {                                                     // Ctrl+C, Ctrl+X
+            this.niCopy(f);
+            if (k == 88 && f.caret != f.anc && f.itype != IT_PASSWORD) { niSave(f, 0); niDeleteSel(f); this.niEdited(f); }
+            return;
         }
-        if (k == 259) { if (niErase(f, f.caret - 1)) { f.caret = f.caret - 1; this.niEdited(f); } }
-        else if (k == 261) { if (niErase(f, f.caret)) this.niEdited(f); }
-        else if (k == 262) { f.caret = f.caret + 1; niClampCaret(f); f.markPaint(); }
-        else if (k == 263) { f.caret = f.caret - 1; niClampCaret(f); f.markPaint(); }
-        else if (k == 268) { f.caret = 0; f.markPaint(); }
-        else if (k == 269) { f.caret = NI_CAP; niClampCaret(f); f.markPaint(); }
+        if (ctrl && k == 86) {                                                                  // Ctrl+V
+            let t: char* = this.win.clipboardText();
+            if (t != nullptr && t[0] as int != 0) {
+                niSave(f, 0);
+                if (niInsertText(f, t, strLen(t))) this.niEdited(f);
+            }
+            return;
+        }
+        if (ctrl && (k == 90 || k == 89)) {                                                     // Ctrl+Z, Ctrl+Y, Ctrl+Shift+Z
+            if (niRestore(f, k == 89 || shift)) this.niEdited(f);
+            return;
+        }
+        if (area && (k == 257 || k == 335)) {
+            niSave(f, 0);
+            let nl: char[2]; nl[0] = 10 as char; nl[1] = 0 as char;
+            if (niInsertText(f, &nl[0], 1)) this.niEdited(f);
+            return;
+        }
+        if (area && (k == 265 || k == 264)) { f.niHit = 2; f.niHY = 1.0; if (k == 265) f.niHY = -1.0; f.niKeep = shift; f.markPaint(); return; }
+        if (area && !ctrl && (k == 268 || k == 269)) { f.niHit = 3; if (k == 269) f.niHit = 4; f.niKeep = shift; f.markPaint(); return; }
+
+        if (k == 259 || k == 261) {
+            let len: int = strLen(s);
+            if (f.caret == f.anc && ((k == 259 && f.caret == 0) || (k == 261 && f.caret >= len))) return;
+            niSave(f, 0);
+            if (!niDeleteSel(f)) {
+                if (k == 259) {
+                    let a: int = C.u8Prev(s, f.caret);
+                    if (ctrl) a = niWordLeft(s, f.caret);
+                    niRemove(f, a, f.caret);
+                } else {
+                    let b: int = C.u8Next(s, f.caret);
+                    if (ctrl) b = niWordRight(s, f.caret);
+                    niRemove(f, f.caret, b);
+                }
+            }
+            this.niEdited(f);
+        }
+        else if (k == 262 || k == 263) {
+            let at: int = f.caret;
+            if (!shift && f.caret != f.anc) {                         // collapse to the end the arrow points at
+                if ((k == 263) == (f.anc < f.caret)) at = f.anc;
+            }
+            else if (k == 263) { if (ctrl) at = niWordLeft(s, at); else at = C.u8Prev(s, at); }
+            else { if (ctrl) at = niWordRight(s, at); else at = C.u8Next(s, at); }
+            this.niMoveTo(f, at);
+        }
+        else if (k == 268) this.niMoveTo(f, 0);
+        else if (k == 269) this.niMoveTo(f, strLen(s));
         else if ((k == 257 || k == 335) && this.win.keyPressed(k)) {      // submit once, not on auto-repeat
             f.submitted = true;
             let form: Node* = this.formOf(f);
@@ -679,7 +741,10 @@ struct Events {
                 while (f != nullptr && !isFocusable(f)) f = f.parent;
                 if (f != nullptr) { if (f.wd == nullptr) this.setFocus(f); }
                 else if (this.focus != nullptr && this.focus.wd == nullptr) this.setFocus(nullptr);
-                if (target.ctl == CK_TEXTAREA && !target.disabled) { target.niHit = 1; target.niHX = mx; target.niHY = my; target.niReveal = true; target.markPaint(); }
+                if (niIs(target) && !target.disabled) {
+                    target.niHit = 1; target.niHX = mx; target.niHY = my; target.niReveal = true; target.markPaint();
+                    target.niKeep = this.win.shiftDown(); target.niWord = this.win.doubleClicked(); target.niDrag = !target.niWord;
+                }
             }
         }
         // release
@@ -696,6 +761,13 @@ struct Events {
 
         this.niValidate(root);
         this.niType();
+        let drag: Node* = this.focus;                               // drag to select inside a native field
+        if (niIs(drag) && drag.niDrag) {
+            if (!this.win.mouseDown()) drag.niDrag = false;
+            else if (!this.win.mousePressed() && (drag.niHX != mx || drag.niHY != my)) {
+                drag.niHit = 1; drag.niHX = mx; drag.niHY = my; drag.niKeep = true; drag.niReveal = true; drag.markPaint();
+            }
+        }
 
         // keys: every key press/repeat goes to the focused element (or the root)
         let k: int = C.KEY_FIRST;

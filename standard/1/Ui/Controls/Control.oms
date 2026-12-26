@@ -57,6 +57,7 @@ function niBuffer(n: Node*) => char* {
             while (i < niCap(n) - 1 && src[i] as int != 0) { n.edBuf[i] = src[i]; i = i + 1; }
         }
         n.edBuf[i] = 0 as char;
+        if (n.undoLog != nullptr) n.undoLog.clear();                 // a new value from the program: old history is wrong
         if (n.ownsText) strFree(n.text);
         n.ownsText = false;
         n.text = n.edBuf;
@@ -64,43 +65,99 @@ function niBuffer(n: Node*) => char* {
     return n.edBuf;
 }
 
+// caret and anchor stay inside the text and on character boundaries
 function niClampCaret(n: Node*) => void {
     let len: int = 0;
     if (n.text != nullptr) len = strLen(n.text);
     if (n.caret > len) n.caret = len;
     if (n.caret < 0) n.caret = 0;
+    if (n.anc > len) n.anc = len;
+    if (n.anc < 0) n.anc = 0;
+    while (n.caret > 0 && n.caret < len && C.u8Cont(n.text, n.caret)) n.caret = n.caret - 1;
+    while (n.anc > 0 && n.anc < len && C.u8Cont(n.text, n.anc)) n.anc = n.anc - 1;
 }
 
-// insert one printable ASCII char at the caret; false when the buffer is full
-function niInsert(n: Node*, ch: char) => bool {
+function niSave(n: Node*, kind: int) => void {
+    if (n.undoLog == nullptr) {
+        n.undoLog = CMem.malloc(sizeof(C.UndoLog)) as C.UndoLog*;
+        CMem.memset(n.undoLog as void*, 0, sizeof(C.UndoLog));
+    }
+    n.undoLog.record(niBuffer(n), n.caret, kind);
+}
+
+// remove bytes [a, b)
+function niRemove(n: Node*, a: int, b: int) => void {
+    let s: char* = niBuffer(n);
+    let len: int = strLen(s);
+    let k: int = b - a;
+    for (let i: int = a; i + k <= len; i++) s[i] = s[i + k];
+    n.caret = a; n.anc = a;
+}
+
+function niDeleteSel(n: Node*) => bool {
+    if (n.caret == n.anc) return false;
+    if (n.caret < n.anc) niRemove(n, n.caret, n.anc); else niRemove(n, n.anc, n.caret);
+    return true;
+}
+
+// replace the selection with the UTF-8 in t (nb bytes), keeping only whole characters that fit.
+// Newlines are kept in a textarea only. Returns true when the text changed.
+function niInsertText(n: Node*, t: char*, nb: int) => bool {
     let s: char* = niBuffer(n);
     niClampCaret(n);
-    let len: int = strLen(s);
-    if (len >= niCap(n) - 1) return false;
-    let i: int = len;
-    while (i >= n.caret) { s[i + 1] = s[i]; i = i - 1; }
-    s[n.caret] = ch;
-    n.caret = n.caret + 1;
-    return true;
+    let changed: bool = niDeleteSel(n);
+    let i: int = 0;
+    while (i < nb) {
+        let j: int = C.u8Next(t, i);
+        let c: int = (t[i] as int) & 255;
+        let ok: bool = (c >= 32 && c != 127) || (c == 10 && n.ctl == CK_TEXTAREA);
+        let len: int = strLen(s);
+        let k: int = j - i;
+        if (ok && len + k <= niCap(n) - 1) {
+            for (let p: int = len; p >= n.caret; p--) s[p + k] = s[p];
+            for (let q: int = 0; q < k; q++) s[n.caret + q] = t[i + q];
+            n.caret = n.caret + k; n.anc = n.caret; changed = true;
+        }
+        i = j;
+    }
+    return changed;
 }
 
-// remove the char at index at; false when there is none
-function niErase(n: Node*, at: int) => bool {
+function niRestore(n: Node*, redo: bool) => bool {
+    if (n.undoLog == nullptr) return false;
+    let at: int = 0; let t: char* = nullptr;
+    if (redo) t = n.undoLog.redo(niBuffer(n), n.caret, &at); else t = n.undoLog.undo(niBuffer(n), n.caret, &at);
+    if (t == nullptr) return false;
     let s: char* = niBuffer(n);
-    let len: int = strLen(s);
-    if (at < 0 || at >= len) return false;
-    let i: int = at;
-    while (i < len) { s[i] = s[i + 1]; i = i + 1; }
+    let i: int = 0;
+    while (t[i] as int != 0 && i < niCap(n) - 1) { s[i] = t[i]; i = i + 1; }
+    s[i] = 0 as char;
+    n.caret = at; niClampCaret(n); n.anc = n.caret;
+    CMem.free(t as void*);
     return true;
 }
 
-// password display: one '*' per char, in a second per-node buffer
+// word boundaries for Ctrl+arrows and double-click
+function niWordLeft(s: char*, i: int) => int {
+    let j: int = i;
+    while (j > 0 && !C.isWordCh(s[j - 1] as int)) j = j - 1;
+    while (j > 0 && C.isWordCh(s[j - 1] as int)) j = j - 1;
+    return j;
+}
+function niWordRight(s: char*, i: int) => int {
+    let j: int = i;
+    while (s[j] as int != 0 && C.isWordCh(s[j] as int)) j = j + 1;
+    while (s[j] as int != 0 && !C.isWordCh(s[j] as int)) j = j + 1;
+    return j;
+}
+
+// password display: one '*' per character, in a second per-node buffer
 function niMask(n: Node*, len: int) => char* {
     if (n.edMask == nullptr) n.edMask = CMem.malloc(NI_CAP as u64) as char*;
-    let k: int = len;
-    if (k > NI_CAP - 1) k = NI_CAP - 1;
-    let i: int = 0;
-    while (i < k) { n.edMask[i] = 42 as char; i = i + 1; }
+    let k: int = 0;
+    for (let i: int = 0; i < len && k < NI_CAP - 1; i++) {
+        if (!C.u8Cont(n.text, i)) { n.edMask[k] = 42 as char; k = k + 1; }
+    }
     n.edMask[k] = 0 as char;
     return n.edMask;
 }

@@ -195,10 +195,15 @@ struct Window {
     // The OS applies the keyboard layout, Shift, AltGr and auto-repeat. Only ASCII 32..126 is kept:
     // the font atlas and the text box cannot handle anything else yet.
     addChar(cp: u32) => void {
-        if (cp >= 32 && cp <= 126 && this.nchars < 30) {
-            this.chars[this.nchars] = cp as char;
-            this.nchars = this.nchars + 1;
-        }
+        if (cp < 32 || (cp >= 127 && cp < 160) || cp > 0x10FFFF || this.nchars > 26) return;
+        let n: int = 1; let lead: u32 = cp;                          // store as UTF-8
+        if (cp >= 0x10000) { n = 4; lead = 240 | (cp >> 18); }
+        else if (cp >= 0x800) { n = 3; lead = 224 | (cp >> 12); }
+        else if (cp >= 128) { n = 2; lead = 192 | (cp >> 6); }
+        this.chars[this.nchars] = lead as char;
+        for (let k: int = 1; k < n; k++)
+            this.chars[this.nchars + k] = (128 | ((cp >> (((n - 1 - k) * 6) as u32)) & 63)) as char;
+        this.nchars = this.nchars + n;
     }
     // copies the pending characters to out (room for 31), NUL-terminates, clears; returns how many
     takeChars(out: char*) => int {

@@ -90,6 +90,11 @@
                 else {
                     let rep: char* = this.foldText(cp);
                     let ri: int = 0; let draw: bool = true;
+                    if (cp > 160 && this.uiFont != 0) {
+                        this.drawSpan(this.uiFont, px, snap(py + 12.0 * scale), s, i, ul, 13.0 * scale, c);
+                        px = px + gw * (this.cellsOf(cp) as float);
+                        draw = false;
+                    }
                     while (draw) {
                         let ch: int = cp;
                         if (rep != nullptr) { ch = rep[ri] as int; }
@@ -120,6 +125,8 @@
         }
     }
 
+    cellsOf(cp: int) => int { if ((cp >= 11904 && cp < 55216) || (cp >= 65281 && cp < 65377)) return 2; return 1; }
+
     textWidth(s: char*, scale: float) => float {
         let n: int = 0; let best: int = 0;
         let i: int = 0; let more: bool = true;
@@ -131,7 +138,8 @@
                 if (cp == 10) { n = 0; }
                 else {
                     let rep: char* = this.foldText(cp);
-                    if (rep == nullptr) n = n + 1; else n = n + this.foldLen(rep);
+                    if (cp > 160 && this.uiFont != 0) n = n + this.cellsOf(cp);
+                    else if (rep == nullptr) n = n + 1; else n = n + this.foldLen(rep);
                     if (n > best) best = n;
                 }
                 i = i + ul;

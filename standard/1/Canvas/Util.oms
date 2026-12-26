@@ -1,3 +1,5 @@
+module CMem = import "standard/1/c/mem.oms";
+
 function copyBytes(dst: u8*, src: u8*, n: u64) => void {
     let i: u64 = 0;
     while (i < n) { dst[i] = src[i]; i = i + 1; }
@@ -23,7 +25,8 @@ function snap(v: float) => float {
 }
 
 function isWordCh(c: int) => bool {
-    return (c >= 48 && c <= 57) || (c >= 65 && c <= 90) || (c >= 97 && c <= 122) || c == 95;
+    // bytes of non-ASCII characters (negative when char is signed) count as letters
+    return c < 0 || c >= 128 || (c >= 48 && c <= 57) || (c >= 65 && c <= 90) || (c >= 97 && c <= 122) || c == 95;
 }
 
 function catStr(a: char*, b: char*) => char* {
@@ -40,4 +43,72 @@ function slen(s: char*) => int {
     let n: int = 0;
     while (s[n] as int != 0) { n = n + 1; }
     return n;
+}
+
+// ---- UTF-8: positions are byte offsets that always sit on a character boundary ----
+function u8Cont(s: char*, i: int) => bool { return ((s[i] as int) & 192) == 128; }
+function u8Next(s: char*, i: int) => int {
+    if (s[i] as int == 0) return i;
+    let j: int = i + 1;
+    while (s[j] as int != 0 && u8Cont(s, j)) j = j + 1;
+    return j;
+}
+function u8Prev(s: char*, i: int) => int {
+    if (i <= 0) return 0;
+    let j: int = i - 1;
+    while (j > 0 && u8Cont(s, j)) j = j - 1;
+    return j;
+}
+
+// ---- undo / redo of a text field: whole-text snapshots, typing runs merged ----
+function undoCopy(s: char*) => char* {
+    let n: int = 0; while (s[n] as int != 0) n = n + 1;
+    let r: char* = CMem.malloc((n + 1) as u64) as char*;
+    for (let i: int = 0; i <= n; i++) r[i] = s[i];
+    return r;
+}
+struct UndoLog {
+    back: char*[64]; backAt: int[64]; nback: int = 0;
+    fwd: char*[64]; fwdAt: int[64]; nfwd: int = 0;
+    lastKind: int = 0; lastAt: int = -1;
+
+    // call BEFORE changing the text. kind 1 = typing a letter (merged while the caret carries on), 0 = anything else
+    record(s: char*, caret: int, kind: int) => void {
+        if (kind == 1 && this.lastKind == 1 && caret == this.lastAt && this.nback > 0) return;
+        if (this.nback >= 64) {
+            CMem.free(this.back[0] as void*);
+            for (let i: int = 0; i < 63; i++) { this.back[i] = this.back[i + 1]; this.backAt[i] = this.backAt[i + 1]; }
+            this.nback = 63;
+        }
+        this.back[this.nback] = undoCopy(s); this.backAt[this.nback] = caret; this.nback = this.nback + 1;
+        this.clearRedo();
+        this.lastKind = kind;
+    }
+    // call AFTER the change, with the new caret
+    edited(caret: int) => void { this.lastAt = caret; }
+
+    // the previous (or next) text, or nullptr. The caller copies it and then frees it with CMem.free.
+    undo(now: char*, caret: int, outCaret: int*) => char* {
+        if (this.nback == 0) return nullptr;
+        if (this.nfwd < 64) { this.fwd[this.nfwd] = undoCopy(now); this.fwdAt[this.nfwd] = caret; this.nfwd = this.nfwd + 1; }
+        this.nback = this.nback - 1; this.lastKind = 0;
+        *outCaret = this.backAt[this.nback];
+        return this.back[this.nback];
+    }
+    redo(now: char*, caret: int, outCaret: int*) => char* {
+        if (this.nfwd == 0) return nullptr;
+        if (this.nback < 64) { this.back[this.nback] = undoCopy(now); this.backAt[this.nback] = caret; this.nback = this.nback + 1; }
+        this.nfwd = this.nfwd - 1; this.lastKind = 0;
+        *outCaret = this.fwdAt[this.nfwd];
+        return this.fwd[this.nfwd];
+    }
+    clearRedo() => void {
+        for (let i: int = 0; i < this.nfwd; i++) CMem.free(this.fwd[i] as void*);
+        this.nfwd = 0;
+    }
+    clear() => void {
+        for (let i: int = 0; i < this.nback; i++) CMem.free(this.back[i] as void*);
+        this.nback = 0; this.lastKind = 0;
+        this.clearRedo();
+    }
 }

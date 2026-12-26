@@ -25,6 +25,40 @@
         wd.cur = wd.cur + 1; wd.anc = wd.cur;
     }
 
+    // inserts whole characters only, so a full box never ends in half of one
+    tbInsertText(wd: Widget*, s: char*, n: int) => void {
+        let i: int = 0;
+        while (i < n) {
+            let j: int = u8Next(s, i);
+            let c: int = (s[i] as int) & 255;
+            if (c >= 32 && c != 127 && wd.len + (j - i) <= TEXTBOX_CAP - 1) {
+                for (let k: int = i; k < j; k++) this.tbInsertChar(wd, s[k]);
+            }
+            i = j;
+        }
+    }
+
+    tbSave(wd: Widget*, kind: int) => void {
+        if (wd.log == nullptr) {
+            wd.log = CMem.malloc(sizeof(UndoLog)) as UndoLog*;
+            CMem.memset(wd.log as void*, 0, sizeof(UndoLog));
+        }
+        wd.log.record(wd.text, wd.cur, kind);
+    }
+
+    tbRestore(wd: Widget*, redo: bool) => bool {
+        if (wd.log == nullptr) return false;
+        let at: int = 0; let t: char* = nullptr;
+        if (redo) t = wd.log.redo(wd.text, wd.cur, &at); else t = wd.log.undo(wd.text, wd.cur, &at);
+        if (t == nullptr) return false;
+        let n: int = 0;
+        while (t[n] as int != 0 && n < TEXTBOX_CAP - 1) { wd.text[n] = t[n]; n = n + 1; }
+        wd.text[n] = 0 as char; wd.len = n;
+        wd.cur = clampi(at, 0, n); wd.anc = wd.cur;
+        CMem.free(t as void*);
+        return true;
+    }
+
     tbWordL(wd: Widget*, from: int) => int {
         let j: int = from;
         while (j > 0 && !isWordCh(wd.text[j - 1] as int)) { j = j - 1; }
@@ -49,19 +83,21 @@
 
     // Character index under the mouse.
     tbIndexAt(wd: Widget*) => int {
-        let gw: float = F.GLYPH_W as float;
         let rel: float = this.inp.mx - (wd.x + 6.0) + wd.scrollX;
-        let idx: int = 0;
-        if (rel > 0.0) idx = ((rel + gw * 0.5) / gw) as int;
-        return clampi(idx, 0, wd.len);
+        let i: int = 0;
+        while (i < wd.len) {
+            let j: int = u8Next(wd.text, i);
+            if ((this.uiW(wd.text, 0, i) + this.uiW(wd.text, 0, j)) * 0.5 > rel) return i;
+            i = j;
+        }
+        return i;
     }
 
     // Keep the caret inside the visible part of the box.
     tbScroll(wd: Widget*) => void {
-        let gw: float = F.GLYPH_W as float;
         let view: float = wd.w - 12.0;
-        let total: float = (wd.len as float) * gw;
-        let cp: float = (wd.cur as float) * gw;
+        let total: float = this.uiW(wd.text, 0, wd.len);
+        let cp: float = this.uiW(wd.text, 0, wd.cur);
         if (total + 2.0 <= view) { wd.scrollX = 0.0; }
         else {
             if (cp - wd.scrollX > view - 2.0) wd.scrollX = cp - view + 2.0;
@@ -124,45 +160,51 @@
         }
         if (this.inp.selAll) { wd.anc = 0; wd.cur = wd.len; moved = true; }
 
+        if (this.inp.undo && this.tbRestore(wd, false)) edited = true;
+        if (this.inp.redo && this.tbRestore(wd, true)) edited = true;
+
         // clipboard
         if ((this.inp.copy || this.inp.cut) && wd.cur != wd.anc) {
             this.clipSet(wd);
-            if (this.inp.cut) { this.tbDeleteSel(wd); edited = true; }
+            if (this.inp.cut) { this.tbSave(wd, 0); this.tbDeleteSel(wd); edited = true; }
         }
         if (this.inp.paste) this.clipPull();
         if (this.inp.paste && this.clip != nullptr && this.clipLen > 0) {
+            this.tbSave(wd, 0);
             this.tbDeleteSel(wd);
-            let pi: int = 0;
-            while (pi < this.clipLen) {
-                let pc: int = this.clip[pi] as int;
-                if (pc >= 32 && pc <= 126) this.tbInsertChar(wd, this.clip[pi]);
-                pi = pi + 1;
-            }
+            this.tbInsertText(wd, this.clip, this.clipLen);
             edited = true;
         }
 
         // typing replaces the selection
         if (this.inp.typed != nullptr && this.inp.typed[0] as int != 0) {
+            let tn: int = 0; while (this.inp.typed[tn] as int != 0) tn = tn + 1;
+            let letter: int = 1;
+            if (wd.cur != wd.anc || this.inp.typed[0] as int == 32) letter = 0;
+            this.tbSave(wd, letter);
             this.tbDeleteSel(wd);
-            let k: int = 0;
-            while (this.inp.typed[k] as int != 0) { this.tbInsertChar(wd, this.inp.typed[k]); k = k + 1; }
+            this.tbInsertText(wd, this.inp.typed, tn);
+            if (this.inp.typed[0] as int != 32) wd.log.lastKind = 1;
+            wd.log.edited(wd.cur);
             edited = true;
         }
 
         // deletion (ctrl = whole word)
-        if (this.inp.backspace) {
+        if (this.inp.backspace && (wd.cur != wd.anc || wd.cur > 0)) {
+            this.tbSave(wd, 0);
             if (this.tbDeleteSel(wd)) { edited = true; }
             else if (wd.cur > 0) {
-                let a: int = wd.cur - 1;
+                let a: int = u8Prev(wd.text, wd.cur);
                 if (ct) a = this.tbWordL(wd, wd.cur);
                 this.tbRemove(wd, a, wd.cur);
                 wd.cur = a; wd.anc = a; edited = true;
             }
         }
-        if (this.inp.kDel) {
+        if (this.inp.kDel && (wd.cur != wd.anc || wd.cur < wd.len)) {
+            this.tbSave(wd, 0);
             if (this.tbDeleteSel(wd)) { edited = true; }
             else if (wd.cur < wd.len) {
-                let b: int = wd.cur + 1;
+                let b: int = u8Next(wd.text, wd.cur);
                 if (ct) b = this.tbWordR(wd, wd.cur);
                 this.tbRemove(wd, wd.cur, b);
                 edited = true;
@@ -173,7 +215,7 @@
         if (this.inp.left) {
             if (!sh && wd.cur != wd.anc) { wd.cur = imin(wd.cur, wd.anc); wd.anc = wd.cur; }
             else {
-                let n: int = wd.cur - 1;
+                let n: int = u8Prev(wd.text, wd.cur);
                 if (ct) n = this.tbWordL(wd, wd.cur);
                 if (n < 0) n = 0;
                 wd.cur = n;
@@ -184,7 +226,7 @@
         if (this.inp.right) {
             if (!sh && wd.cur != wd.anc) { wd.cur = imax(wd.cur, wd.anc); wd.anc = wd.cur; }
             else {
-                let n2: int = wd.cur + 1;
+                let n2: int = u8Next(wd.text, wd.cur);
                 if (ct) n2 = this.tbWordR(wd, wd.cur);
                 if (n2 > wd.len) n2 = wd.len;
                 wd.cur = n2;

@@ -70,6 +70,14 @@ llvm::Value* IRGenerator::createUnaryExpression(llvm::Value* operand, TokenTypes
     return nullptr;
 }
 
+void IRGenerator::checkNarrowing(llvm::Value* value, unsigned destBits) {
+    auto sum = narrowSums_.find(value);
+    if (sum == narrowSums_.end() || destBits > sum->second.first) return;
+    llvm::Value* back = Builder->CreateSExt(
+        Builder->CreateTrunc(value, Builder->getIntNTy(sum->second.first)), value->getType());
+    emitRuntimeCheck(Builder->CreateICmpEQ(back, value), "integer overflow", sum->second.second);
+}
+
 llvm::Value* IRGenerator::createBinaryExpression(llvm::Value* left, TokenTypes op, llvm::Value* right, bool isUnsigned) {
     if (!left || !right) {
         console.reportError(Console::SEMANTIC_ERROR, "Invalid binary operation.", FileSpan{});
@@ -319,6 +327,10 @@ llvm::Value* IRGenerator::createBinaryExpression(llvm::Value* left, TokenTypes o
         llvm::Value* result = Builder->CreateExtractValue(pair, 0, "checkedtmp");
         emitRuntimeCheck(Builder->CreateNot(Builder->CreateExtractValue(pair, 1)), "integer overflow",
                          divisionCheckSpan_);
+        if (narrowResultBits_ && narrowResultBits_ < left->getType()->getIntegerBitWidth() &&
+            !llvm::isa<llvm::Constant>(result)) {
+            narrowSums_[result] = {narrowResultBits_, divisionCheckSpan_};
+        }
         return result;
     }
 

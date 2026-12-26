@@ -26,7 +26,8 @@ function themeAdd(sheet: Sheet*) => void {
     sheetParse(sheet, "button.danger:hover { opacity: 0.88; }");
     sheetParse(sheet, "button.ghost { background-color: transparent; border-color: transparent; }");
     sheetParse(sheet, "button.ghost:hover { background-color: var(--control-hover); }");
-    sheetParse(sheet, "input, textarea { height: 32px; min-width: 0px; }");
+    sheetParse(sheet, "input { height: 32px; min-width: 0px; }");
+    sheetParse(sheet, "textarea { min-width: 0px; padding: 4px 8px; }");      // height comes from rows=
     sheetParse(sheet, "input[type=checkbox], input[type=radio] { width: 16px; height: 16px; flex-shrink: 0; margin-right: 8px; border: 1px solid var(--muted); border-radius: 4px; background-color: var(--field); color: var(--accent); cursor: pointer; }");
     sheetParse(sheet, "input[type=radio] { border-radius: 8px; }");
     sheetParse(sheet, "input[type=range] { height: 20px; }");

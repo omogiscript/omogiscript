@@ -21,7 +21,7 @@
     }
 
     // Width a button needs for this caption: the text plus UI_PAD_X on both sides, on whole pixels.
-    autoWidth(text: char*) => float { return snap(this.textWidth(text, 1.0)) + 2.0 * UI_PAD_X; }
+    autoWidth(text: char*) => float { return snap(this.uiStrW(text)) + 2.0 * UI_PAD_X; }
 
     // A button that sizes itself to its caption (UI_BTN_H tall). Call setWidgetText, not setText, to change the caption later.
     createButtonAuto(text: char*, x: float, y: float) => Widget* {
@@ -33,8 +33,8 @@
     // Re-measures a button / checkbox / label from its current caption.
     fitWidget(wd: Widget*) => void {
         if (wd.kind == WK_BUTTON) { wd.w = this.autoWidth(wd.text); }
-        else if (wd.kind == WK_CHECKBOX) { wd.w = 22.0 + 8.0 + this.textWidth(wd.text, 1.0); }
-        else if (wd.kind == WK_LABEL) { wd.w = this.textWidth(wd.text, 1.0); wd.h = this.textHeight(1.0); }
+        else if (wd.kind == WK_CHECKBOX) { wd.w = 22.0 + 8.0 + this.uiStrW(wd.text); }
+        else if (wd.kind == WK_LABEL) { wd.w = this.uiStrW(wd.text); wd.h = this.textHeight(1.0); }
     }
 
     // Changes the caption; widgets created auto-sized (createButtonAuto, createCheckbox, createLabel) are re-measured.
@@ -45,7 +45,7 @@
 
     createCheckbox(text: char*, x: float, y: float) => Widget* {
         let c: Widget* = this.addWidget(WK_CHECKBOX, x, y, 22.0, 22.0);
-        if (c != nullptr) { c.text = text; c.w = 22.0 + 8.0 + this.textWidth(text, 1.0); c.autoW = true; }
+        if (c != nullptr) { c.text = text; c.w = 22.0 + 8.0 + this.uiStrW(text); c.autoW = true; }
         return c;
     }
 
@@ -56,7 +56,7 @@
     }
 
     createLabel(text: char*, x: float, y: float) => Widget* {
-        let l: Widget* = this.addWidget(WK_LABEL, x, y, this.textWidth(text, 1.0), this.textHeight(1.0));
+        let l: Widget* = this.addWidget(WK_LABEL, x, y, this.uiStrW(text), this.textHeight(1.0));
         if (l != nullptr) { l.text = text; l.autoW = true; }
         return l;
     }

@@ -180,6 +180,11 @@ std::shared_ptr<Expression> CharacterLiteral::express(SymbolTableType scope) {
         if (isRawCharUnit(value)) {
             result = std::make_shared<Primitive<char16_t>>(static_cast<char16_t>(value & 0xFFFF));
         } else {
+            if (value > 0xFFFF) {
+                console.reportError(Console::TYPE_ERROR, "This character does not fit in a `char16`",
+                    "To resolve this:\n1. Declare it as char32, or use a string", getSpan());
+                return nullptr;
+            }
             std::u16string utf16_value = utf32_to_utf16(std::u32string(1, value));
             result = std::make_shared<Primitive<char16_t>>(utf16_value[0]);
         }

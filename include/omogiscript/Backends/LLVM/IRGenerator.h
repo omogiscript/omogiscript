@@ -1,4 +1,5 @@
 #pragma once
+#include <unordered_map>
 
 #include <unordered_set>
 #include <omogiscript/Core/Core.h>
@@ -395,6 +396,11 @@ public:
     void emitRuntimeCheck(llvm::Value* ok, const std::string& what, const FileSpan& span);
     FileSpan divisionCheckSpan_{};   // set around one createBinaryExpression that must check its divisor
     bool checkDivision_ = false;   // also covers the shift count of that expression
+    // Checked i8 / i16 arithmetic runs in a wider type. Its result is checked where it is cut down to the small
+    // type, so `(a + b) as int` or `a + b > 150` stay valid. Value: the narrow width and where the sum is.
+    unsigned narrowResultBits_ = 0;
+    std::unordered_map<llvm::Value*, std::pair<unsigned, FileSpan>> narrowSums_;
+    void checkNarrowing(llvm::Value* value, unsigned destBits);
     FileSpan callCheckSpan_{};     // set around one createCall that must check for a null target
     bool checkCall_ = false;
     void unregisterDtorLocal(llvm::Value* ptr);   // the value was moved elsewhere (member / element): its new owner destroys it

@@ -328,7 +328,9 @@ std::shared_ptr<Expression> ASTCast::express(SymbolTableType scope) {
         }
     } else {
         // Normal cast expression fallback
-        result = std::make_shared<CastExpression>(valueResult, targetType);
+        auto written = std::make_shared<CastExpression>(valueResult, targetType);
+        written->explicitCast = true;
+        result = written;
     }
 
     result->setSpan(this->getSpan());

@@ -40,6 +40,8 @@ struct Node {
     valueDirty: bool = false;          // app changed value/checked/text: push into the widget next frame
     selIndex: int = 0;                 // select: chosen option
     caret: int = 0; edBuf: char* = nullptr; edMask: char* = nullptr;   // native text input (Controls/Control.oms)
+    anc: int = 0; niKeep: bool = false; niWord: bool = false; niDrag: bool = false;   // selection anchor .. caret
+    undoLog: C.UndoLog* = nullptr;
     niScroll: float = 0.0; niMax: float = 0.0; niReveal: bool = false;   // textarea scroll; reveal = follow the caret
     niHit: int = 0; niHX: float = 0.0; niHY: float = 0.0;              // caret request resolved by Paint: 1 click, 2 up/down, 3 home, 4 end
     imgSrc: char* = nullptr;                                           // src that was loaded into imgId (owned by the Events cache)
@@ -163,6 +165,7 @@ struct Node {
         if (this.ownsText) strFree(this.text);
         if (this.edBuf != nullptr) CMem.free(this.edBuf as void*);
         if (this.edMask != nullptr) CMem.free(this.edMask as void*);
+        if (this.undoLog != nullptr) { this.undoLog.clear(); CMem.free(this.undoLog as void*); }
         CMem.free(this as void*);
     }
 

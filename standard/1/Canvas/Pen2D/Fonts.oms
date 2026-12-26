@@ -299,3 +299,46 @@
         if (draw) this.exactEnd(wrapped);
         return (lines as float) * lh;
     }
+
+    // ---- text in widgets and text boxes: the loaded UI font when there is one, else the 8x16 bitmap font ----
+    uiW(s: char*, from: int, len: int) => float {
+        if (this.uiFont != 0) return this.spanWidth(this.uiFont, s, from, len, 14.0);
+        let n: int = 0;
+        for (let i: int = from; i < from + len; i++) { if (!u8Cont(s, i)) n = n + 1; }
+        return (n * F.GLYPH_W) as float;
+    }
+    uiStrW(s: char*) => float {
+        if (this.uiFont == 0) return this.textWidth(s, 1.0);
+        let n: int = 0; while (s[n] as int != 0) n = n + 1;
+        return this.spanWidth(this.uiFont, s, 0, n, 14.0);
+    }
+    uiText(x: float, y: float, s: char*, c: u32) => void {
+        if (this.uiFont == 0) { this.text(x, y, s, c); return; }
+        let n: int = 0; while (s[n] as int != 0) n = n + 1;
+        this.drawSpan(this.uiFont, x, snap(y + 13.0), s, 0, n, 14.0, c);
+    }
+
+    // Loads fonts that ship with the operating system and makes them the UI font, with CJK and symbol fallbacks,
+    // so no font files are needed. Returns false when none of the known ones is there.
+    useSystemFonts() => bool {
+        let reg: int = this.firstFont("C:/Windows/Fonts/segoeui.ttf", "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+                                      "/system/fonts/Roboto-Regular.ttf", "/System/Library/Fonts/Supplemental/Arial.ttf");
+        if (reg == 0) return false;
+        let bold: int = this.firstFont("C:/Windows/Fonts/segoeuib.ttf", "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
+                                       "/system/fonts/Roboto-Bold.ttf", "/System/Library/Fonts/Supplemental/Arial Bold.ttf");
+        this.setUiFont(reg, bold);
+        this.addFallbackFont(this.firstFont("C:/Windows/Fonts/msyh.ttc", "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc",
+                                            "/system/fonts/NotoSansCJK-Regular.ttc", "/System/Library/Fonts/PingFang.ttc"));
+        this.addFallbackFont(this.firstFont("C:/Windows/Fonts/malgun.ttf", "/usr/share/fonts/truetype/droid/DroidSansFallbackFull.ttf",
+                                            "/system/fonts/DroidSansFallback.ttf", "/System/Library/Fonts/AppleSDGothicNeo.ttc"));
+        this.addFallbackFont(this.firstFont("C:/Windows/Fonts/seguisym.ttf", "/usr/share/fonts/truetype/noto/NotoSansSymbols2-Regular.ttf",
+                                            "/system/fonts/NotoSansSymbols-Regular-Subsetted.ttf", "/System/Library/Fonts/Apple Symbols.ttf"));
+        return true;
+    }
+    firstFont(a: char*, b: char*, c: char*, d: char*) => int {
+        let f: int = this.loadFont(a);
+        if (f == 0) f = this.loadFont(b);
+        if (f == 0) f = this.loadFont(c);
+        if (f == 0) f = this.loadFont(d);
+        return f;
+    }

@@ -542,6 +542,7 @@ llvm::Value* IRGenerator::generateCast(llvm::Value* src, llvm::Type* destType, b
             }
             return Builder->CreateZExt(src, destType, "zext");
         } else if (destBits < srcBits) {
+            checkNarrowing(src, destBits);
             return Builder->CreateTrunc(src, destType, "trunc");
         } else {
             return src;

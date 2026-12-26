@@ -332,6 +332,14 @@ struct Painter {
     // Native text input: text or placeholder and the caret, clipped to the padding box. The CSS box is already
     // painted by paintNode; a default box is drawn only when CSS gives neither background nor border.
     // Scrolls just far enough to keep the caret visible. Monospace: one advance per char.
+    // where byte offset `at` of the real text falls in what is shown
+    niShownAt(s: char*, at: int, mask: bool) => int {
+        if (!mask) return at;
+        let c: int = 0;
+        for (let i: int = 0; i < at; i++) { if (!C.u8Cont(s, i)) c = c + 1; }
+        return c;
+    }
+
     paintInput(n: Node*, x: float, y: float, op: float) => void {
         let b: Box* = &n.box; let st: Style* = &n.st;
         let noBorder: bool = st.bt <= 0.0 && st.br <= 0.0 && st.bb <= 0.0 && st.bl <= 0.0;
@@ -354,7 +362,23 @@ struct Painter {
         if (caret > len) caret = len;
         let shown: char* = s;
         if (len > 0 && n.itype == IT_PASSWORD) shown = niMask(n, len);
-        let cx: float = this.txtW(shown, 0, caret, st);              // caret offset from the start of the text
+        // byte offsets in `shown`: a password shows one '*' per character
+        let mask: bool = shown != s;
+        let shownLen: int = strLen(shown);
+        if (n.niHit != 0 && len > 0) {
+            let was: float = 0.0;
+            if (n.focus) was = maxF(this.txtW(shown, 0, this.niShownAt(s, caret, mask), st) + 2.0 - tw, 0.0);
+            let at: int = this.taCol(shown, 0, shownLen, n.niHX - tx + was, st);
+            if (mask) { let b2: int = 0; for (let c: int = 0; c < at; c++) b2 = C.u8Next(s, b2); at = b2; }
+            n.caret = at; caret = at;
+            if (!n.niKeep) n.anc = at;
+            if (n.niWord) {
+                n.anc = niWordLeft(s, at); n.caret = at; while (n.caret < len && C.isWordCh(s[n.caret] as int)) n.caret = n.caret + 1;
+                caret = n.caret;
+            }
+        }
+        n.niHit = 0; n.niWord = false;
+        let cx: float = this.txtW(shown, 0, this.niShownAt(s, caret, mask), st);      // caret offset from the start of the text
         let scroll: float = 0.0;
         if (n.focus) scroll = maxF(cx + 2.0 - tw, 0.0);
 
@@ -364,6 +388,11 @@ struct Painter {
             let hint: char* = n.getAttr("placeholder");
             if (hint != nullptr) this.text(tx, ty, hint, 0, strLen(hint), st.fontPx, fadeColor(DEF_DIM, op), 0);
         } else {
+            let other: int = n.anc; if (other > len) other = len;
+            if (n.focus && other != caret) {
+                let ax: float = this.txtW(shown, 0, this.niShownAt(s, other, mask), st);
+                this.fill(tx - scroll + minF(ax, cx), ty, maxF(ax, cx) - minF(ax, cx), st.fontPx, fadeColor(0x5B7CFA80, op));
+            }
             this.text(tx - scroll, ty, shown, 0, strLen(shown), st.fontPx, fadeColor(st.color, op), 0);
         }
         if (n.focus) this.fill(tx - scroll + cx, ty, 1.0, st.fontPx, fadeColor(st.color, op));
@@ -416,13 +445,14 @@ struct Painter {
     taEnd(s: char*, from: int, len: int, tw: float, st: Style*) => int {
         let j: int = from; let w: float = 0.0; let space: int = -1;
         while (j < len && s[j] as int != 10) {
-            w = w + this.txtW(s, j, 1, st);
+            let nx: int = C.u8Next(s, j);
+            w = w + this.txtW(s, j, nx - j, st);
             if (w > tw && j > from) {
                 if (space >= 0) return space + 1;
                 return j;
             }
             if (s[j] as int == 32) space = j;
-            j = j + 1;
+            j = nx;
         }
         return j;
     }
@@ -431,9 +461,10 @@ struct Painter {
     taCol(s: char*, from: int, end: int, px: float, st: Style*) => int {
         let j: int = from; let w: float = 0.0;
         while (j < end) {
-            let cw: float = this.txtW(s, j, 1, st);
+            let nx: int = C.u8Next(s, j);
+            let cw: float = this.txtW(s, j, nx - j, st);
             if (w + cw * 0.5 > px) return j;
-            w = w + cw; j = j + 1;
+            w = w + cw; j = nx;
         }
         return j;
     }
@@ -459,6 +490,12 @@ struct Painter {
         let tx: float = x + b.bl + b.pl; let ty: float = y + b.bt + b.pt;
         let tw: float = b.cw - 2.0; let th: float = b.ch;
         if (tw <= 0.0 || th <= 0.0) return;
+        if ((st.bg & 0xFF) == 0 && st.bt <= 0.0 && st.bl <= 0.0) {     // no CSS look: draw a field, like a text input
+            let edge: u32 = DEF_RULE;
+            if (n.focus) edge = DEF_ACCENT;
+            this.fill(x, y, b.w, b.h, fadeColor(edge, op));
+            this.fill(x + 1.0, y + 1.0, b.w - 2.0, b.h - 2.0, fadeColor(0x2A2A33FF, op));
+        }
         let s: char* = n.text;
         if (s == nullptr) s = ctlCaption(n);
         let len: int = strLen(s);
@@ -485,7 +522,15 @@ struct Painter {
                 }
             }
         }
-        n.niHit = 0;
+        if (n.niHit != 0 && !n.niKeep) n.anc = n.caret;
+        if (n.niWord) {
+            n.anc = niWordLeft(s, n.caret);
+            while (n.caret < len && C.isWordCh(s[n.caret] as int)) n.caret = n.caret + 1;
+        }
+        n.niHit = 0; n.niWord = false;
+        if (n.anc > len) n.anc = len;
+        let selA: int = n.anc; let selB: int = n.caret;
+        if (selB < selA) { selA = n.caret; selB = n.anc; }
 
         let lines: int = this.taFind(s, len, tw, st, -1, len) + 1;
         let row: int = this.taFind(s, len, tw, st, -1, n.caret);
@@ -509,6 +554,14 @@ struct Painter {
             let end: int = this.taEnd(s, from, len, tw, st);
             let ly: float = ty + (i as float) * lh - n.niScroll;
             if (ly + lh > ty && ly < ty + th) {
+                if (n.focus && selB > selA && selA <= end && selB > from) {
+                    let a0: int = selA; if (a0 < from) a0 = from;
+                    let b0: int = selB; if (b0 > end) b0 = end;
+                    let x0: float = tx + this.txtW(s, from, a0 - from, st);
+                    let wsel: float = this.txtW(s, a0, b0 - a0, st);
+                    if (selB > end) wsel = wsel + st.fontPx * 0.4;          // the line break is selected too
+                    this.fill(x0, ly, wsel, lh, fadeColor(0x5B7CFA80, op));
+                }
                 if (end > from) this.text(tx, ly, s, from, end - from, st.fontPx, fadeColor(st.color, op), 0);
                 if (n.focus && i == row) this.fill(tx + this.txtW(s, from, n.caret - from, st), ly, 1.0, st.fontPx, fadeColor(st.color, op));
             }

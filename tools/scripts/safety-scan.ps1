@@ -4,7 +4,7 @@
 
 .DESCRIPTION
   Array bounds, `.value` null checks and enum-match checks already exist in --safety-check, so they are
-  not scanned here. This looks for the other classes in OMOGISCRIPT_SAFETY_CONTEXT.txt: divide/modulo,
+  not scanned here. This looks for the other classes: divide/modulo,
   shifts, narrowing casts, pointer use, uninitialised variables, escaping locals, overflow hot spots,
   leaks, swallowed errors, huge stack arrays, dead code.
 

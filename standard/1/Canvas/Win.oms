@@ -255,6 +255,8 @@ struct Win {
         this.pen.inp.copy = ctrl && this.keyPressed(GK_C);
         this.pen.inp.cut = ctrl && this.keyRepeat(GK_X);
         this.pen.inp.paste = ctrl && this.keyRepeat(GK_V);
+        this.pen.inp.undo = ctrl && !this.pen.inp.shift && this.keyRepeat(90);                       // Ctrl+Z
+        this.pen.inp.redo = ctrl && (this.keyRepeat(89) || (this.pen.inp.shift && this.keyRepeat(90)));   // Ctrl+Y, Ctrl+Shift+Z
         this.pen.inp.dbl = this.dblClick;
         this.pen.inp.time = W.time();
         this.pen.updateWidgets();

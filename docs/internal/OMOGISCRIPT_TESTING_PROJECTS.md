@@ -357,7 +357,7 @@ Impact:    blocks beginners / annoying / rare
 ```
 
 Then sort it:
-- **Bug** (compiler does the wrong thing): add to `OMOGISCRIPT_BUGS_AND_LIMITATIONS.md` as `BUG-nnn`.
+- **Bug** (compiler does the wrong thing): add to `docs/KNOWN_ISSUES.md` with a short example.
 - **Unverified behaviour** you can't yet explain: `OMOGISCRIPT_OPEN_PROBES.md` as `P<n>`.
 - **Missing feature**: decide to build, defer, or document as "not yet built" in the syntax guide (section 16).
 - **Confusing error or docs gap**: fix the message or the guide. These are the cheapest wins and matter most for first impressions.

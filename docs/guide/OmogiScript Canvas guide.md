@@ -199,8 +199,13 @@ let used: float = pen.wrapText(body, 16.0, 60.0, 300.0, para, 16.0, 0xFFFFFFFF, 
 - `measureText`, `fontAscent`, `fontDescent`, `fontLineHeight` measure. `wrapText(..., false)` returns the height without drawing.
 - `pen.textBaseline`: `C.BASE_ALPHABETIC` (default), `BASE_TOP`, `BASE_MIDDLE`, `BASE_BOTTOM`.
 - No right-to-left or complex script shaping, and no colour emoji.
-- Text must be UTF-8 at run time (from files or input). The compiler currently turns non-ASCII characters in string literals into `?`.
-- `text` and `textScaled` still use the bitmap font. Widgets and text boxes are still ASCII.
+- `pen.useSystemFonts()` loads the operating system's fonts (with CJK and symbol fallbacks) as the UI font, so you need no font files. It returns false if none is found.
+- With a UI font set, widgets and text boxes use it. `text` and `textScaled` keep their fixed-width cells and take only characters the bitmap font lacks from it.
+- Non-ASCII string literals need a compiler newer than the 26 December nightly `cae37fe`.
+
+## Editing text
+
+Text boxes, `Ui` inputs and `textarea` take any typed Unicode, with mouse and keyboard selection, Ctrl+A/C/X/V, Ctrl+Z, Ctrl+Y or Ctrl+Shift+Z, and Ctrl+arrows by word. Positions are byte offsets into UTF-8. A `Canvas` text box holds 511 bytes. Setting a value from code clears a `Ui` field's undo history.
 
 ## Widgets
 
@@ -218,7 +223,7 @@ let save = pen.createButtonAuto("Save", 16.0, 16.0);   // before the loop
 if (save.pressed) { /* save */ }
 ```
 
-- Up to 256 per pen. A textbox holds 127 characters.
+- Up to 256 per pen. A textbox holds 511 bytes of UTF-8.
 - Never pass an inline backtick template as a widget caption or tooltip: the widget keeps the pointer.
 - Widgets are drawn in `present()`, on top of everything you drew.
 - Captions of buttons, checkboxes and labels are not copied, so the string must stay alive. Change them with `pen.setWidgetText`.

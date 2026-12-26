@@ -198,7 +198,9 @@ let used: float = pen.wrapText(body, 16.0, 60.0, 300.0, para, 16.0, 0xFFFFFFFF, 
 - Sizes are em sizes in framebuffer pixels. Multiply by your display scale.
 - `measureText`, `fontAscent`, `fontDescent`, `fontLineHeight` measure. `wrapText(..., false)` returns the height without drawing.
 - `pen.textBaseline`: `C.BASE_ALPHABETIC` (default), `BASE_TOP`, `BASE_MIDDLE`, `BASE_BOTTOM`.
-- No right-to-left or complex script shaping, and no colour emoji.
+- Right-to-left and complex scripts (Arabic, Hebrew, Indic, Thai) are shaped and reordered when HarfBuzz is found: the system package on Linux, `dependencies/harfbuzz/bin/harfbuzz.dll` on Windows, a bundled `libharfbuzz.so` on Android. Without it they draw unshaped.
+- Shaping applies to `drawText`, `wrapText` and UI-font text, not to `text` or `textScaled`. Editing those scripts puts the caret in the wrong place. Bidi embeddings and isolates are ignored.
+- No colour emoji.
 - `pen.useSystemFonts()` loads the operating system's fonts (with CJK and symbol fallbacks) as the UI font, so you need no font files. It returns false if none is found.
 - With a UI font set, widgets and text boxes use it. `text` and `textScaled` keep their fixed-width cells and take only characters the bitmap font lacks from it.
 - Non-ASCII string literals need a compiler newer than the 26 December nightly `cae37fe`.

@@ -16,6 +16,10 @@
 #include <system_error>
 #include <thread>
 
+#ifdef __linux__
+#include <unistd.h>
+#endif
+
 namespace Omogiscript::Toolchain {
 
 namespace fs = std::filesystem;
@@ -736,6 +740,67 @@ std::string sha256File(const Path& file, std::string& error) {
     }
     if (in.bad()) { error = "read error on " + file.string(); return {}; }
     return h.finish();
+}
+
+namespace {
+constexpr const char* kZigVersion = "0.17.1";
+constexpr const char* kZigSha256 = "3581863e3cbcfd0fce0efc682ce7e9e93da96668a977791d356a26d2a7e9b17a";
+}
+
+Path zigPath(const Path& bundledDir) {
+    return bundledDir / (std::string("zig-x86_64-linux-") + kZigVersion) / "zig";
+}
+
+int setupLinux(const Path& bundledDir, bool assumeYes, bool statusOnly, std::ostream& out, std::istream& in) {
+#if !defined(__linux__) || !defined(__x86_64__)
+    (void)bundledDir; (void)assumeYes; (void)statusOnly; (void)in;
+    out << "Automatic linker setup is only available on Linux x86_64.\n";
+    return 4;
+#else
+    std::error_code ec;
+    const Path zig = zigPath(bundledDir);
+    if (fs::is_regular_file(zig, ec)) { out << "Zig is installed: " << zig.string() << "\n"; return 0; }
+    if (statusOnly) { out << "Zig is not installed. Run: oms --setup linux\n"; return 1; }
+
+    if (!assumeYes) {
+        if (!isatty(STDIN_FILENO) || !isatty(STDOUT_FILENO)) {
+            out << "Not asking without a terminal. Run: oms --setup linux --yes\n";
+            return 3;
+        }
+        out << "Download Zig " << kZigVersion << " (about 57 MB) to " << bundledDir.string() << "? [Y/n] " << std::flush;
+        std::string answer;
+        if (!std::getline(in, answer) || !(answer.empty() || answer == "y" || answer == "Y" || answer == "yes")) {
+            out << "Not installed.\n";
+            return 3;
+        }
+    }
+
+    const std::string name = std::string("zig-x86_64-linux-") + kZigVersion;
+    // A private work folder, so a broken download never looks installed.
+    const Path work = bundledDir / (".omogiscript-download-zig-" + std::to_string(getpid()));
+    fs::remove_all(work, ec);
+    fs::create_directories(work, ec);
+    if (ec) { out << "Cannot write to " << bundledDir.string() << " (set OMOGISCRIPT_TOOLCHAIN_DIR).\n"; return 4; }
+    auto fail = [&](const std::string& why) {
+        out << why << "\n";
+        std::error_code ignore;
+        fs::remove_all(work, ignore);
+        return 4;
+    };
+
+    const Path archive = work / (name + ".tar.xz");
+    const std::string url = std::string("https://ziglang.org/download/") + kZigVersion + "/" + name + ".tar.xz";
+    if (!download(url, archive, out)) return fail("Download failed (is curl installed?): " + url);
+    std::string error;
+    if (sha256File(archive, error) != kZigSha256) return fail("Checksum mismatch, not installing. " + error);
+    if (run({"tar", "-xJf", plain(archive), "-C", plain(work)}, {}, out) != 0)
+        return fail("Could not extract (are tar and xz installed?).");
+    fs::rename(work / name, bundledDir / name, ec);
+    if (ec && !fs::is_regular_file(zig)) return fail("Could not move Zig into place: " + ec.message());
+    fs::remove_all(work, ec);
+    out << "Installed " << zig.string() << "\n";
+    return 0;
+#endif
 }
 
 Path defaultBundledDir(const Path& engineRoot, const Path& exeDir) {

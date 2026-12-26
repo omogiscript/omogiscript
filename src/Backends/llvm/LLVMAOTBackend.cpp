@@ -24,6 +24,7 @@
 #include <thread>
 #include <chrono>
 #include <fstream>
+#include <iostream>
 #include <iomanip>
 
 namespace fs = std::filesystem;
@@ -232,7 +233,12 @@ bool LLVMAOTBackend::isLinkerAvailable(const std::string& linker, const Config& 
         "which " + linker + " >/dev/null 2>&1";
 #endif
     if (!config.toolchainPath.empty()) {
-        cmd = "\"" + config.toolchainPath + "/" + linker + "\"" + cmd.substr(linker.length());
+        std::error_code ec;
+        fs::path inFolder = fs::path(config.toolchainPath) / linker;
+#ifdef _WIN32
+        inFolder += ".exe";
+#endif
+        if (fs::is_regular_file(inFolder, ec)) return true;   // otherwise fall back to PATH
     }
     return std::system(cmd.c_str()) == 0;
 }
@@ -1237,6 +1243,44 @@ void LLVMAOTBackend::linkExecutable(const std::string& objFile, const std::strin
         linkerOptions.insert(linkerOptions.begin() + at, {bundled, std::move(args)});
     }
 
+    // Use the full path for anything found in the --toolchain folder.
+    if (!config.toolchainPath.empty()) {
+        for (auto& option : linkerOptions) {
+            std::error_code ec;
+            fs::path inFolder = fs::absolute(fs::path(config.toolchainPath) / option.first, ec);
+#ifdef _WIN32
+            inFolder += ".exe";
+#endif
+            if (fs::is_regular_file(inFolder, ec)) option.first = inFolder.string();
+        }
+    }
+
+#if defined(__linux__) && defined(__x86_64__)
+    // Last resort: our own Zig, installed on demand (asks first).
+    if (config.resolveTargetOS() == TargetOS::Linux) {
+        static int anchor = 0;
+        const fs::path exeDir = fs::path(llvm::sys::fs::getMainExecutable(nullptr, &anchor)).parent_path();
+        const fs::path dir = Toolchain::defaultBundledDir(toolchainRoot(), exeDir);
+        const fs::path zig = Toolchain::zigPath(dir);
+        std::error_code ec;
+        bool haveOther = false;
+        for (const auto& option : linkerOptions) {
+            if ((fs::path(option.first).is_absolute() && fs::exists(option.first, ec)) ||
+                isLinkerAvailable(option.first, config)) { haveOther = true; break; }
+        }
+        if (!haveOther && !fs::is_regular_file(zig, ec)) {
+            std::cout << "No C++ linker found.\n";
+            const char* yes = std::getenv("OMOGISCRIPT_ASSUME_YES");
+            Toolchain::setupLinux(dir, yes && std::string(yes) == "1", false, std::cout, std::cin);
+        }
+        if (fs::is_regular_file(zig, ec)) {
+            auto args = buildLinkerArgs(exeFile, objFile, additionalLibs, defaultLibs, config);
+            args.insert(args.begin(), "c++");
+            linkerOptions.push_back({fs::absolute(zig).string(), std::move(args)});
+        }
+    }
+#endif
+
     bool linked = false;
     std::vector<std::string> cmds, errors, triedLinkers;
 
@@ -1280,6 +1324,7 @@ void LLVMAOTBackend::linkExecutable(const std::string& objFile, const std::strin
             report << linker << " ";
         }
         report << "\n\n";
+        if (triedLinkers.empty()) report << "No linker found. Install g++ or clang++, or on Linux run: oms --setup linux\n";
         for (size_t i = 0; i < triedLinkers.size(); ++i) {
             report << "Linker: " << triedLinkers[i] << "\n"
                    << "Command: " << cmds[i] << "\n"

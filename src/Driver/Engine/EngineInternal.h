@@ -274,7 +274,7 @@ int runSetupCommand(int argc, char* argv[], int& i, const Config& config, std::s
     for (int j = i + 1; j < argc; ++j) {
         const std::string_view a = argv[j];
         if (a == "--status") options.statusOnly = true;
-        else if (a == "--accept-licenses") options.acceptLicenses = true;
+        else if (a == "--accept-licenses" || a == "--yes") options.acceptLicenses = true;
         else if (a == "--android-sdk" || a == "--toolchain") {
             if (j + 1 >= argc) { error = std::string(a) + " needs a folder path."; return -1; }
             (a == "--android-sdk" ? loc.explicitSdk : loc.explicitNdk) = argv[++j];
@@ -291,8 +291,7 @@ int runSetupCommand(int argc, char* argv[], int& i, const Config& config, std::s
 
     if (what == "android") return tc::setupAndroid(loc, options, std::cout, std::cin);
     if (what == "linux") {
-        std::cout << "--setup linux is not implemented yet (it will download the Zig cross-linker).\n";
-        return 1;
+        return tc::setupLinux(loc.bundledDir, options.acceptLicenses, options.statusOnly, std::cout, std::cin);
     }
     error = "--setup: unknown target '" + what + "'. Use: android or linux.";
     return -1;

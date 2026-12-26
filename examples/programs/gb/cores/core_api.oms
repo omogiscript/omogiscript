@@ -1,0 +1,75 @@
+// examples/programs/gb/cores/core_api.oms
+// What the app knows about an emulator. To add one: write cores/<name>/plugin.oms with a class
+// that extends Core, include it in emu.oms and register it in cores/plugins.oms.
+class Core {
+    public id: int = 0;              // set by addCore(). Saved in the library, so never reorder the built-in ones.
+
+    // files
+    public virtual name() => char* { return "?"; }
+    public virtual owns(path: char*) => bool { return false; }
+    public virtual addFilter(out: Str.String*) => void { }
+    public virtual zipPlatform(name: char*) => int { return -1; }        // -1 = not loadable from a zip
+    public virtual loadPath(path: char*, save: char*) => bool { return false; }
+    public virtual loadZip(rom: u8*, n: u64, save: char*) => bool { return false; }
+    public virtual flushBattery(save: char*, force: bool) => bool { return false; }
+    public virtual restart(path: char*, save: char*, dbg: bool) => bool { return true; }
+
+    // save states
+    public virtual stateSave(slot: int, n: int) => bool { return false; }
+    public virtual stateLoad(slot: int, n: int) => int { return 0; }     // 1 loaded, 0 empty, -1 unusable
+    public virtual stateAuto(slot: int) => void { this.stateSave(slot, 0); }
+    public virtual afterResume(save: char*) => void { }
+    public virtual thumbW() => int { return 160; }
+    public virtual thumbH() => int { return 144; }
+    public virtual snapshot(size: int*) => u8* { size[0] = 0; return nullptr; }
+
+    // running (ctx is the EmuCtx*)
+    public virtual keyCount() => int { return 8; }
+    public virtual setKey(i: int, down: bool) => void { }
+    public virtual keysDone(keys: int) => void { }
+    public virtual frameTime() => double { return 0.0167427; }
+    public virtual fastFrames() => int { return 6; }
+    public virtual topUpLevel() => int { return 0; }                     // run a frame early below this sound level
+    public virtual slow() => bool { return false; }                      // heavy core: one frame per tick, own picture lock
+    public virtual runFrame(ctx: void*) => void { }
+    public virtual fastAudio(ffN: int) => int { return ffN; }
+    public virtual sound(ctx: void*, play: bool, fast: bool, mute: bool, paused: bool) => void { }
+    public virtual tick(dt: double) => void { }
+    public virtual clearAudio() => void { }
+    public virtual setDebug(on: bool) => void { }
+
+    // screen and input
+    public virtual screenW() => int { return 160; }
+    public virtual screenH() => int { return 144; }
+    public virtual picture(pen: C.Pen2D*, pal: int) => u32 { return 0; }
+    public virtual overlay(pen: C.Pen2D*, ox: float, oy: float, w: float, h: float, dbg: bool) => void { }
+    public virtual debugKeys(win: C.Win*) => void { }
+    public virtual nativeButton(u: int) => int { return -1; }
+    public virtual analog() => bool { return false; }
+    public virtual layout() => void { }
+    public virtual aliasPads() => void { }
+}
+
+let CORES: Core*[16];
+let CORE_N: int = 0;
+
+function addCore(c: Core*) => void {
+    CORE_N = CORE_N + 1;
+    c.id = CORE_N;
+    CORES[CORE_N] = c;
+}
+
+// id 0 means "no game"; callers that only need defaults get the first core.
+function coreAt(id: int) => Core* {
+    if (id < 1 || id > CORE_N) { return CORES[1]; }
+    return CORES[id];
+}
+
+// Library platforms: 0 GB and 1 GBC are core 1, from 2 up the platform is the core id.
+function coreForPlat(plat: int) => Core* {
+    return coreAt(plat);
+}
+
+function clearAllAudio() => void {
+    for (let i: int = 1; i <= CORE_N; i = i + 1) { CORES[i].clearAudio(); }
+}

@@ -1,0 +1,156 @@
+// examples/programs/gb/cores/ps1/plugin.oms
+// PlayStation.
+class Ps1Core : Core {
+    public psNs: u64 = 0;
+    public psN: int = 0;
+    public psMaxNs: u64 = 0;
+    public override name() => char* { return "PS1"; }
+    public override owns(path: char*) => bool { return extListed(PS1.ps1Extensions(), path); }
+    public override addFilter(out: Str.String*) => void { filterAdd(PS1.ps1Extensions(), out); }
+    public override loadPath(path: char*, save: char*) => bool {
+        if (!psStart(path)) { return false; }
+        loadPs1Card(save);
+        return true;
+    }
+    public override flushBattery(save: char*, force: bool) => bool { return syncPs1Card(save); }
+    public override restart(path: char*, save: char*, dbg: bool) => bool {
+        let ok: bool = psStart(path);
+        PS1.ps1SetDebug(dbg);
+        return ok;
+    }
+    public override stateSave(slot: int, n: int) => bool { return savePs1State(slot, n, nullptr, nullptr); }
+    public override stateLoad(slot: int, n: int) => int { return loadPs1State(slot, n); }
+    public override stateAuto(slot: int) => void { ps1AutoState(slot, nullptr, nullptr); }
+    public override thumbW() => int { return 160; }
+    public override thumbH() => int { return 120; }
+    public override snapshot(size: int*) => u8* { psThumb(); size[0] = 76800; return &PTHB[0]; }
+    public override setKey(i: int, down: bool) => void { PS1.ps1SetButton(i, down); }
+    public override fastFrames() => int { return 4; }
+    public override topUpLevel() => int { return 2048; }
+    public override setDebug(on: bool) => void { PS1.ps1SetDebug(on); }
+    public override runFrame(ctx: void*) => void {
+        let c: EmuCtx* = ctx as EmuCtx*;
+        let mute: bool = c.mute.load() != 0;
+        let fast: bool = c.fast.load() != 0;
+        let paused: bool = c.paused.load() != 0;
+        let p0: u64 = Time.monotonicNs();
+        PS1.ps1Frame();
+        let fns: u64 = Time.monotonicNs() - p0;
+        this.psNs = this.psNs + fns;
+        if (fns > this.psMaxNs) { this.psMaxNs = fns; }
+        this.psN = this.psN + 1;
+        c.fm.lock();
+        psGrab();
+        c.fm.unlock();
+        if (this.psN >= 60) {
+            if (LOG_EMU && c.log.load() != 0) {
+                Console.print("SNDDBG pushes="); Console.print(SND_PUSHES);
+                Console.print(" offered="); Console.print(SND_OFFERED);
+                Console.print(" accepted="); Console.print(SND_ACCEPTED);
+                Console.print(" emptyQueue="); Console.print(SND_EMPTY);
+                Console.print(" flushes="); Console.print(SND_FLUSHES);
+                Console.print(" alState="); Console.print(SND_STATE);
+                Console.print(" level="); Console.print(SND_LEVEL);
+                Console.print(" plays="); Console.print(SND_PLAYS);
+                Console.print(" alErrN="); Console.print(SND_ERRN);
+                Console.print(" alErr="); Console.print(SND_ERR);
+                Console.print(" errSite="); Console.print(SND_ESITE);
+                Console.print(" uqErr="); Console.print(SND_EUQ);
+                Console.print(" bufErr="); Console.print(SND_EBUF);
+                Console.print(" qErr="); Console.print(SND_EQ);
+                Console.print(" playErr="); Console.print(SND_EPL);
+                Console.print(" direct="); Console.print(SND_ERRD);
+                Console.print(" spat="); Console.print(SND_ERRS);
+                Console.print(" sndOk="); if (c.sndOk) { Console.print("1"); } else { Console.print("0"); }
+                Console.print(" mute="); if (mute) { Console.print("1"); } else { Console.print("0"); }
+                Console.print(" fast="); if (fast) { Console.print("1"); } else { Console.print("0"); }
+                Console.print(" paused="); if (paused) { Console.print("1"); } else { Console.print("0"); }
+                Console.print(" spuN="); Console.print(PS1.spuAudioCount());
+                Console.print("\n");
+                Console.print("TIMEDBG maxFrameMs="); Console.print((this.psMaxNs / 1000000) as int);
+                Console.print(" maxLoopMs="); Console.print(G_DTMAX);
+                Console.print("\n");
+                Console.print("ps1: average ms per frame ");
+                Console.print((this.psNs / 60000000) as int);
+                Console.print("   PC = ");
+                PS1.ps1PrintPC();
+            }
+            this.psNs = 0;
+            this.psN = 0;
+            this.psMaxNs = 0;
+            G_DTMAX = 0;
+        }
+    }
+    public override sound(ctx: void*, play: bool, fast: bool, mute: bool, paused: bool) => void {
+        let c: EmuCtx* = ctx as EmuCtx*;
+        let np: int = PS1.spuAudioCount();
+        if (np > 0) {
+            if (WAV_CAP) { wavCapture(PS1.spuAudioPtr(), np); }
+            if (TONE_TEST) {
+                let tn: int = toneFill(np);
+                if (play) { sndPush(c, TONEBUF, tn); }
+            } else if (fast) {
+                // fast-forward: every 4th stereo frame of the (up to 4) frames run this tick, played sped up
+                if (c.sndOk && !mute && !paused) {
+                    let fn4: int = decimate(PS1.spuAudioPtr(), np, 4, 0);
+                    if (fn4 > 0) { sndPush(c, FFB, fn4); }
+                }
+            } else {
+                if (play) { sndPush(c, PS1.spuAudioPtr(), np); }
+            }
+            PS1.spuAudioClear();
+        }
+    }
+    public override keyCount() => int { return 16; }
+    public override frameTime() => double { return 0.0166667; }
+    public override slow() => bool { return true; }
+    public override screenW() => int { return 320; }
+    public override screenH() => int { return 240; }          // 4:3 whatever the real resolution is
+    public override picture(pen: C.Pen2D*, pal: int) => u32 { return pen.createImage(PSSHOW, PSW, PSH); }
+    public override overlay(pen: C.Pen2D*, ox: float, oy: float, w: float, h: float, dbg: bool) => void {
+        if (dbg) {
+            let ds: Str.String;
+            ds.append("PS1 frame ");
+            ds.appendInt(PS1.ps1Frames());
+            ds.append("  PC ");
+            ds.append(PS1.ps1PcStr());
+            ds.append("  ");
+            ds.appendInt(PSW);
+            ds.append("x");
+            ds.appendInt(PSH);
+            pen.fillRect(ox, oy + h - 22.0, w, 22.0, 0x000000C0);
+            pen.text(ox + 6.0, oy + h - 18.0, ds.cstr(), 0x00FF00FF);
+        }
+    }
+    public override nativeButton(u: int) => int {
+        let b: int = -1;
+        if (u == 0) { b = 5; }
+        if (u == 1) { b = 7; }
+        if (u == 2) { b = 4; }
+        if (u == 3) { b = 6; }
+        if (u == 4) { b = 14; }              // A = cross
+        if (u == 5) { b = 13; }              // B = circle
+        if (u == 6) { b = 0; }
+        if (u == 7) { b = 3; }
+        if (u == 8) { b = 10; }              // L1
+        if (u == 9) { b = 11; }              // R1
+        if (u == 17) { b = 12; }             // Triangle
+        if (u == 18) { b = 15; }             // Square
+        if (u == 19) { b = 8; }              // L2
+        if (u == 20) { b = 9; }              // R2
+        return b;
+    }
+    public override layout() => void {
+        CT_PH = 316;
+        ctlAdd(CW_BUTTON, 8, "L1", 0, 110, 40, CA_TL, 10, 8, CA_TL, 10, 8);
+        ctlAdd(CW_BUTTON, 9, "R1", 0, 110, 40, CA_TR, 10, 8, CA_TR, 10, 8);
+        ctlAdd(CW_BUTTON, 19, "L2", 0, 110, 40, CA_TL, 10, 52, CA_TL, 10, 56);
+        ctlAdd(CW_BUTTON, 20, "R2", 0, 110, 40, CA_TR, 10, 52, CA_TR, 10, 56);
+        ctlAdd(CW_DPAD, 0, "", 0, 200, 164, CA_TL, 10, 100, CA_BL, 12, 8);
+        ctlAdd(CW_BUTTON, 17, "Tri", 1, 76, 76, CA_TR, 96, 100, CA_BR, 98, 92);
+        ctlAdd(CW_BUTTON, 4, "X", 1, 76, 76, CA_TR, 10, 100 + 0, CA_BR, 12, 92);
+        ctlAdd(CW_BUTTON, 5, "O", 1, 76, 76, CA_TR, 96, 180, CA_BR, 98, 12);
+        ctlAdd(CW_BUTTON, 18, "Sq", 1, 76, 76, CA_TR, 10, 180, CA_BR, 12, 12);
+        ctlSelStart(6, "Select", "Start");
+    }
+}

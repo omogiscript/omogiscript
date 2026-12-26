@@ -1,0 +1,91 @@
+// examples/programs/gb/cores/gba/plugin.oms
+// Game Boy Advance.
+class GbaCore : Core {
+    public m: GBA.GameBoyAdvance* = nullptr;
+    public override name() => char* { return "GBA"; }
+    public override owns(path: char*) => bool { return extListed(GBA.gbaExtensions(), path); }
+    public override addFilter(out: Str.String*) => void { filterAdd(GBA.gbaExtensions(), out); }
+    public override zipPlatform(name: char*) => int { return 2; }
+    public boot(n: int, save: char*) => bool {
+        if (!this.m.romReady(n)) { return false; }
+        loadGbaSave(this.m, save);
+        return true;
+    }
+    public override loadPath(path: char*, save: char*) => bool {
+        let n: int = loadGbaFile(this.m, path);
+        if (n <= 0) { return false; }
+        return this.boot(n, save);
+    }
+    public override loadZip(rom: u8*, n: u64, save: char*) => bool {
+        if (n > (33554432 as u64)) { return false; }
+        CMem.memcpy(this.m.romPtr() as void*, rom as void*, n);
+        return this.boot(n as int, save);
+    }
+    public override flushBattery(save: char*, force: bool) => bool { return syncGbaSave(this.m, save); }
+    public override restart(path: char*, save: char*, dbg: bool) => bool { this.m.reset(); return true; }
+    public override afterResume(save: char*) => void { loadGbaSave(this.m, save); }
+    public override stateSave(slot: int, n: int) => bool {
+        let stamp: i64 = Time.unixSeconds() as i64;
+        let sn: int = this.m.saveState(STBUF, stamp);
+        return writeCartState(slot, n, this.id, sn);
+    }
+    public override stateLoad(slot: int, n: int) => int {
+        let sz: int = 0;
+        let res: int = readCartState(slot, n, &sz);
+        if (res == -1 && sz > 0) {
+            if (this.m.loadState(STBUF, sz)) { res = 1; }
+        }
+        return res;
+    }
+    public override thumbW() => int { return 240; }
+    public override thumbH() => int { return 160; }
+    public override snapshot(size: int*) => u8* { size[0] = 153600; return this.m.framebuffer(); }
+    public override keyCount() => int { return 10; }
+    public override setKey(i: int, down: bool) => void { this.m.setKey(i, down); }
+    public override runFrame(ctx: void*) => void { this.m.runFrame(280896); }     // 228 lines of 1232 clocks
+    public override fastAudio(ffN: int) => int {
+        let r: int = decimate(this.m.audioPtr(), this.m.audioCount(), 6, ffN);
+        this.m.audioClear();
+        return r;
+    }
+    public override sound(ctx: void*, play: bool, fast: bool, mute: bool, paused: bool) => void {
+        let c: EmuCtx* = ctx as EmuCtx*;
+        let ga: int = this.m.audioCount();
+        if (ga > 0) {
+            if (play) { sndPush(c, this.m.audioPtr(), ga); }
+            this.m.audioClear();
+        }
+    }
+    public override clearAudio() => void { this.m.audioClear(); }
+    public override setDebug(on: bool) => void { this.m.setDebug(on); }
+    public override screenW() => int { return 240; }
+    public override screenH() => int { return 160; }
+    public override picture(pen: C.Pen2D*, pal: int) => u32 { return pen.createImage(this.m.framebuffer(), 240, 160); }
+    public override debugKeys(win: C.Win*) => void {
+        if (win.keyPressed(68)) { this.m.dumpOam(); }
+        if (win.keyPressed(75)) { this.m.dumpState(); }
+        if (win.keyPressed(73)) { Console.print("last missing swi: "); Console.print(this.m.lastSwi); Console.print("  missed calls: "); Console.println(this.m.swiMiss); }
+    }
+    public override nativeButton(u: int) => int {
+        let b: int = -1;
+        if (u == 0) { b = 4; }
+        if (u == 1) { b = 5; }
+        if (u == 2) { b = 6; }
+        if (u == 3) { b = 7; }
+        if (u == 4) { b = 0; }
+        if (u == 5) { b = 1; }
+        if (u == 6) { b = 2; }
+        if (u == 7) { b = 3; }
+        if (u == 8) { b = 9; }
+        if (u == 9) { b = 8; }
+        return b;
+    }
+    public override layout() => void {
+        CT_PH = 276;
+        ctlAdd(CW_BUTTON, 8, "L", 0, 110, 40, CA_TL, 10, 8, CA_TL, 10, 8);
+        ctlAdd(CW_BUTTON, 9, "R", 0, 110, 40, CA_TR, 10, 8, CA_TR, 10, 8);
+        ctlAdd(CW_DPAD, 0, "", 0, 200, 164, CA_TL, 10, 56, CA_BL, 12, 8);
+        ctlFace(4, 5, "A", "B", 56);
+        ctlSelStart(6, "Select", "Start");
+    }
+}

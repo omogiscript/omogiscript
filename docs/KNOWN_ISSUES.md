@@ -27,6 +27,16 @@ class B : private A { }
 C.println(`${new B().x}`);   // prints 7
 ```
 
+**`w.lock().get()` leaks a reference.** The count stays one too high, so the object is never freed.
+
+```
+let s = M.Shared<R>(new R());
+let w = M.Weak<R>();
+w.watch(s);
+w.lock().get();
+C.println(`${s.useCount()}`);   // 2, should be 1
+```
+
 ## Errors on code that should work
 
 **`nullptr` cannot be passed to an `fn(...)` parameter.**
@@ -47,8 +57,20 @@ C.println(S());
 
 **Three ownership tests do not compile** (`o05`, `o08`, `x07` in `tests/ownership`): they join strings with `+`, which `char*` does not support.
 
+**A generic type from a module cannot be used inside another one.** `L.List<M.Unique<R>>()` is a syntax error.
+
+**A closure cannot be stored in a struct field,** even a `move(a)` one.
+
+## Not checked
+
+- An uncalled generic function body is never checked, so errors in it stay hidden.
+
 ## Not built yet
 
 - `trait`
 - Generic bounds: `<T: int | float>`
 - Untyped lambdas: `(x) => x + 1`
+- `safe` on class methods
+- Your own variadic functions (only `extern` ones take `...`)
+- Enum values written as expressions: `A = 1 << 2`
+- Calling a function before it is declared, without a prototype

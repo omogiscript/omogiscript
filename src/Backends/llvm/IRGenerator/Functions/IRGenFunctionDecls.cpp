@@ -65,6 +65,11 @@ llvm::Function* IRGenerator::registerFunction(
         DEBUG_LOG("Resolved parameter type: " + type->toString() + " to LLVM type: " + debugType(llvmType));
     }
 
+    // Same for a function-typed return: `=> fn(int) => int` hands back a function pointer.
+    if (returnType->isFunctionTy()) {
+        returnType = llvm::PointerType::getUnqual(*Context);
+    }
+
     DEBUG_LOG("Resolved return type LLVM: " + debugType(returnType));
 
     // A closure return type is allowed: `return f;` is checked in createReturn (closureEnvIsStack) so only a

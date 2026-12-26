@@ -167,6 +167,7 @@ static llvm::Function* defineAtomicIntrinsic(
         }
         llvm::Value* result = db.CreateCall(llvm::FunctionType::get(retTy, calleeParams, false), target, callArgs);
         if (retTy->isVoidTy()) db.CreateRetVoid(); else db.CreateRet(result);
+        dfn->addFnAttr("os.ifacedispatch");
         return dfn;
     }
     const std::string atomicPrefix = "atomic_";
@@ -1222,6 +1223,20 @@ llvm::Value* IRGenerator::codegenImpl(std::shared_ptr<Expression> value, SymbolT
                 return unary->isPrefix ? newVal : operandVal;
             }
         }
+        // Signed `++`, `--` and `-x` overflow at the ends of the range, like `+ - *`.
+        {
+            const TokenTypes uop = unary->op.getType();
+            const auto span = unary->getSpan().hasPosition() ? unary->getSpan() : unary->operand->getSpan();
+            if (operandVal && operandVal->getType()->isIntegerTy() && operandVal->getType()->getIntegerBitWidth() > 1 &&
+                (uop == TokenTypes::Increment || uop == TokenTypes::Decrement || uop == TokenTypes::Minus) &&
+                !isUnsignedOmogiType(unary->operand->getType()) && SafeRegions::runtimeChecks(span)) {
+                const unsigned bits = operandVal->getType()->getIntegerBitWidth();
+                const llvm::APInt limit = uop == TokenTypes::Increment ? llvm::APInt::getSignedMaxValue(bits)
+                                                                       : llvm::APInt::getSignedMinValue(bits);
+                emitRuntimeCheck(Builder->CreateICmpNE(operandVal, llvm::ConstantInt::get(*Context, limit)),
+                                 "integer overflow", span);
+            }
+        }
         return createUnaryExpression(operandVal, unary->op.getType(), !unary->isPrefix);
     }
 
@@ -1702,6 +1717,8 @@ llvm::Value* IRGenerator::codegenImpl(std::shared_ptr<Expression> value, SymbolT
                 }
                 args[i] = casted;
             }
+            if (SafeRegions::runtimeChecks(call->getSpan()))
+                emitRuntimeCheck(Builder->CreateIsNotNull(calleeVal), "call through a null function pointer", call->getSpan());
             return Builder->CreateCall(fnTy, calleeVal, args);
         }
         
@@ -1827,7 +1844,10 @@ llvm::Value* IRGenerator::codegenImpl(std::shared_ptr<Expression> value, SymbolT
 
         if (call->instanceName.empty()) {
             DEBUG_LOG("Creating a normal call for " + call->calleeName);
+            checkCall_ = SafeRegions::runtimeChecks(call->getSpan());
+            callCheckSpan_ = call->getSpan();
             llvm::Value* callResult = createCall(call->calleeName, args, call->functionTypeName);
+            checkCall_ = false;
             for (auto* a : args) unsignedValues.erase(a);   // unsigned marks only live for this call's casts
             // createCall reports argument mismatches without a location; name the call that failed.
             if (!callResult && call->getType() && !call->getType()->isVoidLike()) {

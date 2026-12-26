@@ -1,5 +1,6 @@
     // ---- backends: draw everything recorded this frame ----
     flush() => void {
+        this.uploadGlyphs();
         if (this.backend == API_VULKAN) { this.flushVulkan(); }
         else if (this.backend == API_SOFTWARE) { this.flushSoftware(); }
         else { this.flushGL(); }

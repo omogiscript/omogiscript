@@ -297,6 +297,31 @@ llvm::Value* IRGenerator::createBinaryExpression(llvm::Value* left, TokenTypes o
         }
     }
 
+    if (checkDivision_ && (op == TokenTypes::ShiftLeft || op == TokenTypes::ShiftRight) &&
+        left->getType()->isIntegerTy() && right->getType() == left->getType()) {
+        checkDivision_ = false;
+        const unsigned bits = left->getType()->getIntegerBitWidth();
+        // Unsigned compare, so a negative count fails too.
+        emitRuntimeCheck(Builder->CreateICmpULT(right, llvm::ConstantInt::get(right->getType(), bits)),
+                         "shift count out of range", divisionCheckSpan_);
+    }
+
+    // Signed overflow stops the program where checks are on. Unsigned arithmetic wraps by design.
+    if (checkDivision_ && !isUnsigned &&
+        (op == TokenTypes::Plus || op == TokenTypes::Minus || op == TokenTypes::Multiply) &&
+        left->getType()->isIntegerTy() && right->getType() == left->getType() &&
+        left->getType()->getIntegerBitWidth() > 1) {
+        checkDivision_ = false;
+        const llvm::Intrinsic::ID id = op == TokenTypes::Plus    ? llvm::Intrinsic::sadd_with_overflow
+                                       : op == TokenTypes::Minus ? llvm::Intrinsic::ssub_with_overflow
+                                                                 : llvm::Intrinsic::smul_with_overflow;
+        llvm::Value* pair = Builder->CreateBinaryIntrinsic(id, left, right);
+        llvm::Value* result = Builder->CreateExtractValue(pair, 0, "checkedtmp");
+        emitRuntimeCheck(Builder->CreateNot(Builder->CreateExtractValue(pair, 1)), "integer overflow",
+                         divisionCheckSpan_);
+        return result;
+    }
+
     switch (op) {
         // Arithmetic
         case TokenTypes::Plus:

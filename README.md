@@ -143,13 +143,13 @@ OmogiScript is for work that spans several jobs: scripts, native programs, UIs, 
 
 ## Performance
 
-**Fast:** in a December 2026 run of 14 benchmarks (i7-1165G7, Windows, best of 5, C built with gcc), geomean slowdown versus C was 0.98x (AOT) and 1.01x (JIT). On the same run Rust was 1.24x, Go 1.38x, .NET 1.43x, Java 1.48x and Node 2.42x. Read that as level with C, not faster: without `editdist` and `mandelbrot`, where the gcc build is unusually slow, the AOT figure is about 1.07x. This is one machine, and some timings vary widely between runs. Setup and caveats are in [`benchmarks/BENCHMARKS.md`](benchmarks/BENCHMARKS.md).
+**Fast:** on 14 small benchmarks on one Windows laptop (i7-1165G7, December 2026), ahead-of-time builds ran about level with C: a geomean of 1.06x the time of clang and 0.98x the time of gcc. In the gcc run, Rust was 1.24x, Go 1.38x, .NET 1.43x, Java 1.48x and Node 2.42x. Without `editdist` and `mandelbrot`, where the gcc build is unusually slow, OmogiScript is about 1.07x gcc. These are mostly loops and arrays, so they do not show how a large application performs. Setup and caveats are in [`benchmarks/BENCHMARKS.md`](benchmarks/BENCHMARKS.md).
 
 The benchmark suite is in [`benchmarks/`](benchmarks/): 14 benchmarks (fib, sieve, nbody, spectral, fannkuch, trees, mandelbrot, matmul, collatz, sort, hash, queens, editdist, crc32) in one OmogiScript program, `bench.oms`, taking the benchmark and size as arguments. Every run checks its own answer and prints PASS, FAIL or N/A. `benchmarks/run_bench.ps1` runs OmogiScript (JIT and AOT) against a C reference built with gcc or clang at `-O3 -march=native`, and against whichever of Python, JavaScript, Go, Rust, C# and Java are installed; each language's output must match C.
 
 Results depend on the machine, OS and compiler versions, so run the suite on your own machine to compare. In the run above, OmogiScript AOT was slowest relative to C on `fannkuch` (1.4x), `queens` (1.2x) and `trees` (1.15x), and faster than C on `editdist`, `mandelbrot`, `sort`, `matmul`, `sieve` and `crc32`.
 
-A second set, `benchmarks/run_more.ps1`, compares with C++ built with clang. There OmogiScript is slower at building strings (about 4x), a contended mutex (3.2x), map lookups (2x), calls through function pointers (1.8x), string search (1.6x) and printing (1.4x). Several of these compare the two standard libraries as much as the two compilers.
+A second set, `benchmarks/run_more.ps1`, compares with C++ built with clang. In its latest run OmogiScript was level or faster on most tests, including building and searching strings and a contended mutex, and slower on calls through function pointers (1.8x) and map lookups (1.6x).
 
 ## Editor support
 

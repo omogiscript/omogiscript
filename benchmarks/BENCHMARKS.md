@@ -107,6 +107,28 @@ Python was not part of this run.
 
 Raw numbers are committed as `bench_results_<machine>.csv`, `bench_langs_<machine>.csv` and `bench_build_<machine>.csv`, so several machines can be compared.
 
+## Against clang
+
+clang and OmogiScript both use LLVM, so this comparison leaves out the differences between gcc and LLVM. Same machine, December 2026: `clang -O3 -march=native` and `oms --make -O 3`, the two programs run alternately, best of 5, whole-process wall time. This was a separate session from the table above, so compare ratios, not milliseconds.
+
+| Benchmark | C, clang (ms) | OmogiScript AOT (ms) | AOT / C |
+|---|---|---|---|
+| fib | 312 | 266 | 0.85 |
+| sieve | 886 | 910 | 1.03 |
+| nbody | 2431 | 2798 | 1.15 |
+| spectral | 1487 | 1655 | 1.11 |
+| fannkuch | 1899 | 1975 | 1.04 |
+| trees | 7638 | 8935 | 1.17 |
+| mandelbrot | 1145 | 1377 | 1.20 |
+| matmul | 229 | 255 | 1.11 |
+| collatz | 475 | 460 | 0.97 |
+| sort | 772 | 830 | 1.08 |
+| hash | 96 | 96 | 1.00 |
+| queens | 185 | 182 | 0.98 |
+| editdist | 334 | 395 | 1.18 |
+| crc32 | 186 | 185 | 0.99 |
+| **geomean** | | | **1.06x** |
+
 ## Rules for publishing a number
 
 1. Run on a quiet machine, power plugged in, no other heavy programs.

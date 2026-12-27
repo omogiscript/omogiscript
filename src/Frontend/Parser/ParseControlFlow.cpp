@@ -23,8 +23,9 @@ struct SwitchNestingReset {
     explicit SwitchNestingReset(int& s) : slot(s), saved(s) { slot = 0; }
     ~SwitchNestingReset() { slot = saved; }
 };
-int nextDesugarId() { static int id = 0; return ++id; }
 } // namespace
+
+int nextDesugarId() { static int id = 0; return ++id; }   // also used by ParseExpression.cpp
 
 std::shared_ptr<Statement> Parser::parseForLoop() {
     SwitchNestingReset loopScope(switchNesting_);

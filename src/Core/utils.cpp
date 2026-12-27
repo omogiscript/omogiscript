@@ -4,6 +4,11 @@
 #include <omogiscript/omogiscript_pch.h>
 #include <cstdlib>
 #include <filesystem>
+#ifdef _WIN32
+#define WIN32_LEAN_AND_MEAN
+#define NOMINMAX
+#include <windows.h>
+#endif
 namespace fs = std::filesystem;
 
 namespace Omogiscript {
@@ -35,6 +40,20 @@ std::string latestEdition(const std::filesystem::path& root) {
     return best;
 }
 
+// The running executable's own path. argv[0] is just "oms" when launched via PATH.
+static fs::path selfExecutablePath() {
+#ifdef _WIN32
+    wchar_t buf[32768];
+    const DWORD n = GetModuleFileNameW(nullptr, buf, 32768);
+    return (n > 0 && n < 32768) ? fs::path(std::wstring(buf, n)) : fs::path();
+#elif defined(__linux__)
+    std::error_code ec;
+    return fs::read_symlink("/proc/self/exe", ec);   // empty on error
+#else
+    return {};
+#endif
+}
+
 fs::path findToolchainRoot(const char* argv0) {
     std::error_code ec;
 
@@ -45,8 +64,11 @@ fs::path findToolchainRoot(const char* argv0) {
     }
 
     // 2. Walk up from the executable until we see standard/.
-    fs::path exe = fs::canonical(argv0, ec);
-    if (ec) exe = fs::absolute(argv0, ec);
+    fs::path exe = selfExecutablePath();
+    if (exe.empty()) {
+        exe = fs::canonical(argv0, ec);
+        if (ec) exe = fs::absolute(argv0, ec);
+    }
     for (fs::path p = exe.parent_path(); !p.empty(); p = p.parent_path()) {
         if (fs::is_directory(p / "standard", ec)) return p;
         if (p == p.parent_path()) break;   // reached filesystem root

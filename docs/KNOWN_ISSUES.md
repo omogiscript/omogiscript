@@ -45,8 +45,14 @@ C.println(S());
 
 - An uncalled generic function body is not type-checked. Only calls to unknown functions in it give a warning.
 
+## Generic functions
+
+- Type inference fails when the argument is a generic struct: `function f<U>(a: U*)` with a `B<i64>` argument gives "Callable 'f' not found".
+- Explicit type arguments fail with two type parameters: `r<i64, N>(n, 0)` gives "Callable not found"; let the types be inferred.
+
 ## Not built yet
 
+- Generic interfaces: no default methods, no inheritance, and one declared in an imported module cannot be used (`can M.Container<i64>` is a syntax error).
 - Generic type unions: `<T: int | float>`. Interface bounds (`<T can Shape>`) work on functions, structs and classes; several go as `<T can A + B>`; the body check follows a `T` returned by `this.method()` or a generic function, but not one returned through another object, an array or a smart pointer.
 - Untyped lambdas: `(x) => x + 1`
 - `safe` on class methods

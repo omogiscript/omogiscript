@@ -1498,6 +1498,7 @@ void checkInterfaceConformance(SymbolTableType scope) {
         std::unordered_set<std::string> promisedOnce;
 
         for (const auto& interfaceName : entry.second) {
+            if (interfaceName.find('<') != std::string::npos) continue;   // `can I<T>`: checked on each instance
             if (!promisedOnce.insert(interfaceName).second) {
                 console.reportError(
                     Console::SEMANTIC_ERROR,
@@ -1574,9 +1575,9 @@ void checkInterfaceConformance(SymbolTableType scope) {
             if (!problems.empty()) {
                 console.reportError(
                     Console::SEMANTIC_ERROR,
-                    "Type '" + typeName + "' does not implement interface '" + interfaceName + "':" + problems,
+                    "Type '" + typeName + "' does not implement interface '" + interfaceDisplayName(interfaceName) + "':" + problems,
                     "To resolve this:\n1. Add or fix the listed method(s) in '" + typeName + "'\n"
-                    "2. Or remove `can " + interfaceName + "` from '" + typeName + "'",
+                    "2. Or remove `can " + interfaceDisplayName(interfaceName) + "` from '" + typeName + "'",
                     FileSpan{});
             }
         }

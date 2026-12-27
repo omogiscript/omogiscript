@@ -208,6 +208,8 @@ parameterType Parser::parseTypeParametersForDeclaration() {
             if (constraintList.empty() && currentToken.getType() == TokenTypes::Identifier &&
                 currentToken.getValue() == "can") {
                 eat(TokenTypes::Identifier);
+                for (const auto& p : typeParams) typeParamsInScope().push_back(p.first);
+                typeParamsInScope().push_back(typeName);
                 // `Shape` or `M.Shape`; `A + B` is stored as "A+B".
                 auto interfaceName = [&](const char* expected) {
                     std::string name = currentToken.getValue();
@@ -224,6 +226,7 @@ parameterType Parser::parseTypeParametersForDeclaration() {
                     eat(TokenTypes::Plus);
                     iface += "+" + interfaceName("Expected an interface name after '+'.");
                 }
+                typeParamsInScope().clear();
                 constraintList.push_back({"can", iface});
             }
 
@@ -300,6 +303,16 @@ static uint64_t arraySizeFromToken(const Token& t) {
 // inner list; the outer list then closes using this pending half instead of eating a token.
 static int pendingCloseAngles = 0;
 static int parseTypeDepth = 0;
+
+// For a `<...>` list parsed outside parseType (the arguments after `can Container`): keeps the pending half of a `>>`
+// alive between the arguments. closeOuterTypeList returns true when an inner list already ate this list's `>`.
+void openOuterTypeList() { ++parseTypeDepth; }
+bool closeOuterTypeList() {
+    const bool closed = pendingCloseAngles > 0;
+    if (closed) --pendingCloseAngles;
+    if (--parseTypeDepth == 0) pendingCloseAngles = 0;
+    return closed;
+}
 
 std::vector<std::string> Parser::parseType() {
     struct DepthGuard {
@@ -761,6 +774,7 @@ std::vector<std::string> Parser::parseType() {
             } else if (currentToken.getType() == TokenTypes::ShiftRight) {
                 eat(TokenTypes::ShiftRight);
                 pendingCloseAngles = 1;
+                return dataTypes;   // a suffix after `>>` (`A<B<T>>*`) belongs to the outer list
             } else {
                 prevColumn = currentToken.getColumn();
                 eat(TokenTypes::GreaterThan, "Expected '>' to close generic type arguments.");

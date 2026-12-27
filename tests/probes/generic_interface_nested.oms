@@ -1,0 +1,10 @@
+// Expected: 7, then 7
+module C = import "standard/1/Console.oms";
+struct Box<T> { v: T; }
+interface Container<T> { get() => T; }
+struct Holder can Container<Box<i64>> { get() => Box<i64> { let b: Box<i64>; b.v = 7; return b; } }
+function read<U can Container<Box<i64>>>(c: U&) => i64 { let b = c.get(); return b.v; }
+function show(c: Container<Box<i64>>*) => void { let b = c.get(); C.println(`${b.v}`); }
+let h: Holder;
+C.println(`${read(h)}`);
+show(&h);

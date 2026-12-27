@@ -397,7 +397,9 @@ class Sq : Base can A, B { ... }                  // base class plus several int
 - Downcast `s as Circle*` is an unchecked `as` (j04b) and is rejected inside `safe` (j04).
 
 **Known gaps** (design decisions are made; these are unbuilt or unpolished):
-- Not built: generic interfaces, static members.
+- Generic interfaces: `interface Container<T> { get() => T; }`, then `can Container<i64>` on a type or in a bound, and `Container<i64>*` as a pointer type. The argument may be a type parameter after `can`: `struct Box<T> can Container<T>`, `function f<T, U can Container<T>>(...)`. Declare the interface first, in the same file.
+- Not built for generic interfaces: default methods, inheritance, using one imported from another module, `Container<T>*` with a type parameter. A type parameter bound to a generic type (`Box<i64>` for `T` in `can Container<T>`) is untested.
+- Not built: static members.
 - Generic bounds: `function f<T can Shape>(a: T*)`, `struct Box<T can Shape>`, `class Box<T can A + B>`. A type used for `T` must declare `can`. Bodies may only use the interface's methods on a `T` (parameters, locals, `this.field`, and a `T` returned by `this.method()` or a generic function). A function you pass a `T` to does not need the bound; its concrete type is checked when it is instantiated.
 - Two overloads that each need a conversion: the first is taken silently, no ambiguity error (e05).
 - Module-qualified and generic type names are not matched by the interface registry. Generic hooks and imported types were only recorded as running (e03, e04). Struct by-value parameters through `I*` are untested.
@@ -646,7 +648,7 @@ Open limits and defects:
 
 **Not yet built (packages, §19)**: `devDependencies` are read but not resolved; no sources other than GitHub tags, `--url` archives and local folders (no central registry, no plain `git` URLs); no solver across packages (you pick each of your own dependencies' versions, and a package sees only its own direct dependencies); no per-platform native manifest or build step; Git LFS files are not downloaded.
 
-**Not yet built**: interface generics / statics (§7; interfaces, `can as` v1, interface inheritance and generic bounds are built), untyped lambda parameters `(x) => ...`, `private`/`protected` inheritance (§7), runtime safety checks beyond those in §18, and most of the static `safe` rules (§18). Ranges, `match`, `for-in` and classes are built (§5, §7).
+**Not yet built**: interface statics, and parts of generic interfaces (§7; interfaces, `can as` v1, interface inheritance, generic bounds and generic interfaces are built), untyped lambda parameters `(x) => ...`, `private`/`protected` inheritance (§7), runtime safety checks beyond those in §18, and most of the static `safe` rules (§18). Ranges, `match`, `for-in` and classes are built (§5, §7).
 
 
 ## 17. Editor tooling (VS Code extension: language server, formatter, debugger)

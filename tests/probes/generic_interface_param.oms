@@ -1,0 +1,17 @@
+// Expected: 7, 7, 7, 5
+module C = import "standard/1/Console.oms";
+interface Container<T> { get() => T; }
+interface Shape { area() => i64; }
+struct Box<T> can Container<T>, Shape { v: T; get() => T { return this.v; } area() => i64 { return 5; } }
+function read<T, U can Container<T>>(c: U&, sample: T) => T { return c.get(); }
+function show(c: Container<i64>*) => void { C.println(`${c.get()}`); }
+function area(s: Shape*) => i64 { return s.area(); }
+struct Num can Container<i64> { x: i64; get() => i64 { return 7; } }
+let n: Num;
+let z: i64 = 0;
+let b: Box<i64>;
+b.v = 7;
+C.println(`${b.get()}`);
+C.println(`${read(n, z)}`);
+show(&b);
+C.println(`${area(&b)}`);

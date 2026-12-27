@@ -624,6 +624,40 @@ static std::shared_ptr<Type> copyTypeForField(const std::shared_ptr<Type>& t) {
     return t;
 }
 
+std::vector<std::string> splitOn(const std::string& s, const std::string& sep) {
+    std::vector<std::string> out;
+    size_t pos = 0;
+    while (true) {
+        size_t nx = s.find(sep, pos);
+        if (nx == std::string::npos) { out.push_back(s.substr(pos)); break; }
+        out.push_back(s.substr(pos, nx - pos));
+        pos = nx + sep.size();
+    }
+    return out;
+}
+namespace {
+// `Container<T>` with T bound to i64 -> the registered instance `Container_i64`. A plain name is returned unchanged.
+std::string concreteInterface(const std::string& spec, const std::vector<std::pair<std::string, std::shared_ptr<Type>>>& bound) {
+    if (spec.find('<') == std::string::npos) return spec;
+    std::vector<std::string> tokens;
+    std::string word;
+    auto flush = [&]() {
+        if (word.empty()) return;
+        for (const auto& [param, type] : bound)
+            if (word == param && type) { word = type->isPrimitive() ? mangleTypeName(type) : type->toString(); break; }
+        tokens.push_back(word);
+        word.clear();
+    };
+    for (char c : spec) {
+        if (c == '<' || c == '>' || c == ',') { flush(); tokens.emplace_back(1, c); }
+        else if (c != ' ') word += c;
+    }
+    flush();
+    const auto type = std::dynamic_pointer_cast<UserDefinedType>(resolveType(tokens));
+    return type ? type->name : spec;
+}
+} // namespace
+
 bool GenericInstantiator::ensureInstance(const std::shared_ptr<UserDefinedType>& udt) {
     if (!udt || udt->templateName.empty() || udt->typeArgs.empty()) return false;
 
@@ -675,7 +709,12 @@ bool GenericInstantiator::ensureInstance(const std::shared_ptr<UserDefinedType>&
         for (const auto& [unused, other] : templates())
             for (const auto& p : other.typeParams)
                 if (p.first == argName) placeholder = true;
-        if (!placeholder && !checkBounds(tmpl.name, tmpl.typeParams[i].first, c[0][1], udt->typeArgs[i], declared))
+        std::vector<std::pair<std::string, std::shared_ptr<Type>>> bound;
+        for (size_t k = 0; k < tmpl.typeParams.size(); ++k) bound.push_back({tmpl.typeParams[k].first, udt->typeArgs[k]});
+        std::string wanted;
+        for (const auto& one : splitOn(c[0][1], "+"))
+            wanted += (wanted.empty() ? "" : "+") + (placeholder ? one : concreteInterface(one, bound));
+        if (!placeholder && !checkBounds(tmpl.name, tmpl.typeParams[i].first, wanted, udt->typeArgs[i], declared))
             return false;
     }
 
@@ -691,6 +730,24 @@ bool GenericInstantiator::ensureInstance(const std::shared_ptr<UserDefinedType>&
         return true;
     }
     instances()[instName] = true;               // mark first: guards self-referential templates
+
+    // `struct Box<T> can I, J<T>`: the instance makes the same promises, with T filled in.
+    {
+        std::vector<std::pair<std::string, std::shared_ptr<Type>>> bound;
+        bool placeholder = false;
+        for (size_t k = 0; k < tmpl.typeParams.size(); ++k) {
+            bound.push_back({tmpl.typeParams[k].first, udt->typeArgs[k]});
+            if (!udt->typeArgs[k]) { placeholder = true; continue; }
+            for (const auto& [unused, other] : templates())
+                for (const auto& p : other.typeParams)
+                    if (p.first == udt->typeArgs[k]->toString()) placeholder = true;
+        }
+        const auto promised = typeInterfaces().find(tmpl.name);
+        if (!placeholder && promised != typeInterfaces().end()) {
+            const std::vector<std::string> specs = promised->second;   // copy: the map changes below
+            for (const auto& spec : specs) typeInterfaces()[instName].push_back(concreteInterface(spec, bound));
+        }
+    }
 
     DEBUG_LOG("[ensureInstance] Marked '" + instName + "' as in-progress; template='" +
           tmpl.name + "', scope='" + tmpl.scope->getName() + "'");
@@ -914,17 +971,6 @@ std::string bareName(const std::string& n) {
     const auto dot = n.rfind('.');
     return dot == std::string::npos ? n : n.substr(dot + 1);
 }
-std::vector<std::string> splitOn(const std::string& s, const std::string& sep) {
-    std::vector<std::string> out;
-    size_t pos = 0;
-    while (true) {
-        size_t nx = s.find(sep, pos);
-        if (nx == std::string::npos) { out.push_back(s.substr(pos)); break; }
-        out.push_back(s.substr(pos, nx - pos));
-        pos = nx + sep.size();
-    }
-    return out;
-}
 // Inverse of Parser::generateSpecializedNameForDecleration for one parameter: "i32_ptr" -> {"i32","*"}.
 // Arrays and dotted names are not decodable from this spelling and are rejected.
 bool decodeSpelling(const std::string& piece, SymbolTableType scope, std::vector<std::string>& tokens) {
@@ -993,6 +1039,7 @@ bool GenericInstantiator::boundFailed(const std::string& callee) {
     return false;
 }
 
+
 bool GenericInstantiator::checkBounds(const std::string& owner, const std::string& param, const std::string& bounds,
                                       std::shared_ptr<Type> concrete, const FileSpan& span) {
     if (bounds.empty() || !concrete) return true;
@@ -1012,8 +1059,8 @@ bool GenericInstantiator::checkBounds(const std::string& owner, const std::strin
             for (const auto& m : iface->second.methods) methods += (methods.empty() ? "" : ", ") + m.name + "()";
         console.reportError(Console::SEMANTIC_ERROR,
             "'" + typeName + "' cannot be used as '" + param + "' in '" + owner + "': it does not declare 'can " +
-                bound + "'",
-            "Declare `can " + bound + "` on '" + typeName + "'" + (methods.empty() ? "" : " and give it: " + methods),
+                interfaceDisplayName(bound) + "'",
+            "Declare `can " + interfaceDisplayName(bound) + "` on '" + typeName + "'" + (methods.empty() ? "" : " and give it: " + methods),
             span);
         failedBounds().insert(bareName(owner));
         return false;
@@ -1028,7 +1075,7 @@ void GenericInstantiator::checkBoundBody(const std::string& name, const std::sha
                            const std::vector<std::pair<std::string, std::shared_ptr<Type>>>& fields) {
     std::set<std::string> allowed;   // method names of every interface in `A+B`
     for (const auto& one : splitOn(bound, "+")) {
-        const auto iface = interfaceRegistry().find(canonicalInterfaceName(one));
+        const auto iface = interfaceRegistry().find(canonicalInterfaceName(one.substr(0, one.find('<'))));
         if (iface == interfaceRegistry().end()) {
             console.reportError(Console::SEMANTIC_ERROR, "Unknown interface '" + one + "' in '" + name + "'",
                                 "Declare `interface " + one + " { ... }`", decl->getSpan());
@@ -1263,7 +1310,12 @@ bool GenericInstantiator::ensureFunctionInstanceByCallee(const std::string& call
 
     // `T can Shape`: the concrete type (or what it points to) must declare the interface.
     for (size_t i = 0; i < tmpl.decl->typeParams.size() && i < typeArgs.size(); ++i) {
-        if (!checkBounds(tmpl.name, tmpl.paramNames[i], tmpl.decl->typeParams[i].second, typeArgs[i],
+        std::vector<std::pair<std::string, std::shared_ptr<Type>>> bound;
+        for (size_t k = 0; k < tmpl.paramNames.size() && k < typeArgs.size(); ++k) bound.push_back({tmpl.paramNames[k], typeArgs[k]});
+        std::string wanted;
+        for (const auto& one : splitOn(tmpl.decl->typeParams[i].second, "+"))
+            wanted += (wanted.empty() ? "" : "+") + concreteInterface(one, bound);
+        if (!checkBounds(tmpl.name, tmpl.paramNames[i], wanted, typeArgs[i],
                          tmpl.decl->getSpan()))
             return false;
     }

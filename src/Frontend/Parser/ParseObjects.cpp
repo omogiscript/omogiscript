@@ -97,6 +97,11 @@ std::shared_ptr<Type> substituteTypeParam(const std::shared_ptr<Type>& type, con
 std::vector<std::shared_ptr<Statement>>& pendingInterfaceThunks() { static std::vector<std::shared_ptr<Statement>> v; return v; }
 // Set when the `>>` of `<U can Container<i64>>` was eaten here, so the type parameter list is already closed.
 bool g_boundClosedTypeParams = false;
+std::vector<std::string>& typeParamsInScope() { static std::vector<std::string> v; return v; }
+std::string interfaceDisplayName(const std::string& name) {
+    const auto found = interfaceRegistry().find(name);
+    return found != interfaceRegistry().end() && !found->second.display.empty() ? found->second.display : name;
+}
 std::map<std::string, InterfaceInfo>& interfaceRegistry() { static std::map<std::string, InterfaceInfo> m; return m; }
 std::map<std::string, std::vector<std::string>>& typeInterfaces() { static std::map<std::string, std::vector<std::string>> m; return m; }
 // ---- Stage C2a accessors (used by the IR generator and the conformance pass) ----
@@ -765,7 +770,12 @@ bool instantiateGenericInterface(const std::string& base, const std::string& nam
         for (size_t i = 0; i < args.size(); ++i) type = substituteTypeParam(type, templ.typeParams[i], args[i]);
         return type;
     };
-    InterfaceInfo instance{name, templ.methods, {}};
+    InterfaceInfo instance;
+    instance.name = name;
+    instance.methods = templ.methods;
+    instance.display = templ.name + "<";
+    for (size_t i = 0; i < args.size(); ++i) instance.display += (i ? ", " : "") + args[i]->toString();
+    instance.display += ">";
     for (auto& method : instance.methods) {
         for (auto& p : method.paramTypes) p = apply(p);
         method.returnType = apply(method.returnType);
@@ -957,6 +967,9 @@ std::vector<std::string> Parser::parseCanInterfaceList() {
     return names;
 }
 
+void openOuterTypeList();    // ParseTypes.cpp
+bool closeOuterTypeList();
+
 std::string Parser::parseInterfaceArgs(const std::string& name) {
     auto& reg = interfaceRegistry();
     const auto found = reg.find(canonicalInterfaceName(name));
@@ -974,9 +987,11 @@ std::string Parser::parseInterfaceArgs(const std::string& name) {
     }
     eat(TokenTypes::LessThan);
     std::vector<std::string> tokens{name, "<"};
+    openOuterTypeList();
     while (true) {
         const auto arg = parseType();
         if (arg.empty()) {
+            closeOuterTypeList();
             console.reportError(Console::SYNTAX_ERROR, "Expected a type argument for '" + name + "'.", errorSpanAtCurrentToken());
             return name;
         }
@@ -986,8 +1001,17 @@ std::string Parser::parseInterfaceArgs(const std::string& name) {
         eat(TokenTypes::Comma);
     }
     tokens.push_back(">");
-    if (currentToken.getType() == TokenTypes::ShiftRight) { eat(TokenTypes::ShiftRight); g_boundClosedTypeParams = true; }
+    if (closeOuterTypeList()) {}   // `Container<Box<i64>>`: the inner `>>` closed this list too
+    else if (currentToken.getType() == TokenTypes::ShiftRight) { eat(TokenTypes::ShiftRight); g_boundClosedTypeParams = true; }
     else eat(TokenTypes::GreaterThan, "Expected '>' after the type arguments.");
+    // `can Container<T>`: T is not a type yet. Keep the spelling; each instance of the generic resolves it.
+    const auto& params = typeParamsInScope();
+    for (size_t i = 2; i < tokens.size(); ++i) {
+        if (std::find(params.begin(), params.end(), tokens[i]) == params.end()) continue;
+        std::string spec;
+        for (const auto& token : tokens) spec += token;
+        return spec;
+    }
     const auto type = std::dynamic_pointer_cast<UserDefinedType>(resolveType(tokens));
     return type ? type->name : name;
 }
@@ -1028,7 +1052,9 @@ std::shared_ptr<Statement> Parser::parseStruct() {
 
     std::vector<std::string> promisedByStruct;
     {   // `struct S can A, B {`
+        for (const auto& p : typeParams) typeParamsInScope().push_back(p.first);
         promisedByStruct = parseCanInterfaceList();
+        typeParamsInScope().clear();
         addPromises(structName, promisedByStruct);
     }
 

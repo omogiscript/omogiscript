@@ -1,0 +1,7 @@
+// Expected: one error, N does not declare 'can Container<bool>'
+interface Container<T> { get() => T; }
+struct N can Container<i64> { get() => i64 { return 7; } }
+function read<T, U can Container<T>>(c: U&, sample: T) => T { return c.get(); }
+let n: N;
+let z: bool = false;
+read(n, z);

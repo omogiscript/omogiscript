@@ -235,9 +235,12 @@ struct InterfaceMethodSig {
 struct InterfaceInfo {
     std::string name;
     std::vector<InterfaceMethodSig> methods;
+    std::string display;                             // `Container<i64>` for an instance named `Container_i64`
     std::vector<std::string> typeParams;             // `interface Container<T>`: the template, not usable without arguments
 };
 void normalizeInterfacePromises();
+std::vector<std::string>& typeParamsInScope();                                  // names a `can I<...>` argument may defer on
+std::string interfaceDisplayName(const std::string& name);                      // `Container_i64` -> `Container<i64>`
 std::vector<std::shared_ptr<Statement>>& pendingInterfaceThunks();
 std::string canonicalInterfaceName(const std::string& n);
 std::map<std::string, InterfaceInfo>& interfaceRegistry();                      // interface name -> signatures

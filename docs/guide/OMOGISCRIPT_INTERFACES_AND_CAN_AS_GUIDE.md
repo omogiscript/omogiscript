@@ -157,6 +157,17 @@ function total<T can Shape>(a: T*, b: T*) => f64 { return a.area() + b.area(); }
 
 `T can Shape` means only types that declare `can Shape` may be used as `T`, and the function may only use `Shape`'s methods on a `T`. Structs and classes take bounds too (`struct Box<T can Shape>`), and several are written `T can A + B`.
 
+### Generic interfaces
+
+```omogiscript
+interface Container<T> { get() => T; }
+struct Num can Container<i64> { x: i64; get() => i64 { return this.x; } }
+struct Box<T> can Container<T> { v: T; get() => T { return this.v; } }
+function show(c: Container<i64>*) => void { C.println(`${c.get()}`); }
+```
+
+`Container<i64>` and `Container<bool>` are two different promises. Declare the interface before you use it, in the same file. A generic interface cannot yet have default methods or extend another interface.
+
 ---
 
 ## 4. Which one do I want?
@@ -186,7 +197,8 @@ If you remember one thing: **`can` introduces something a type is able to do.**
 
 ## 6. Not built yet
 
-- Generic interfaces (`interface Container<T>`) and static interface members.
+- Default methods, inheritance and imports for generic interfaces.
+- Static interface members.
 - Turning a child interface pointer (`Solid*`) into its parent (`Shape*`).
 - Defaults for classes that have a parent, or for `T can I;` written in a different file from the type.
 

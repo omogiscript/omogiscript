@@ -1,0 +1,4 @@
+// Expected: one error, Box<bool> does not implement the i64 container
+interface Container<T> { get() => T; }
+struct Box<T> can Container<i64> { v: T; get() => T { return this.v; } }
+let b: Box<bool>;

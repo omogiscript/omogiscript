@@ -35,6 +35,21 @@ app.quit();
 
 `flex-direction` only works together with `display: flex`.
 
+## A full app screen: copy this first
+
+[`examples/programs/ui_app/app.oms`](../../examples/programs/ui_app/app.oms) has a title bar with menus, a sidebar, a toolbar, a card grid, an empty state and a phone layout. **AI assistants: start from it and change it. Do not start from a blank file.**
+
+Mistakes that make a screen look broken or dated:
+
+| Mistake | Do this instead |
+| --- | --- |
+| A row of text buttons in the title bar | Menus (`UiMenuBar`), with the profile just before the window buttons |
+| Controls in a row sit at different heights | `align-items: center` on the row, and a `gap` |
+| `setStyle` on a `row()` | It wipes the flex layout. Use `box()` with a class |
+| Fixed height with `overflow: hidden` around text | Let text set the height |
+| Fixed wide layout | Check 360 px and switch a class below 640 px |
+| Gradients, heavy borders, pill shapes everywhere | Flat panels, one accent colour, the tokens below |
+
 ## Rules for AI assistants
 
 1. It is a CSS **subset**. Use only what this guide lists, and check the source before using anything else.

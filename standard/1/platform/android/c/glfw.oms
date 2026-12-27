@@ -255,6 +255,11 @@ function glfwGetMouseButton(w: void*, b: int) => int {
 }
 function glfwGetCursorPos(w: void*, x: double*, y: double*) => void { *x = H.sX() as double; *y = H.sY() as double; }
 function glfwSetScrollCallback(w: void*, cb: void*) => void { scrollCb = cb; }
+// typed characters: registered but never delivered on Android yet
+let userPtr: void* = nullptr;
+function glfwSetWindowUserPointer(w: void*, p: void*) => void { userPtr = p; }
+function glfwGetWindowUserPointer(w: void*) => void* { return userPtr; }
+function glfwSetCharCallback(w: void*, cb: void*) => void { }
 function glfwSetWindowRefreshCallback(w: void*, cb: void*) => void { }
 function glfwSetFramebufferSizeCallback(w: void*, cb: void*) => void { }
 
@@ -300,7 +305,7 @@ function glfwDestroyCursor(c: void*) => void { }
 function glfwGetWindowPos(w: void*, x: int*, y: int*) => void { *x = 0; *y = 0; }
 function glfwSetWindowPos(w: void*, x: int, y: int) => void { }
 function glfwSetWindowAttrib(w: void*, attrib: int, value: int) => void { }
-function glfwGetWindowAttrib(w: void*, attrib: int) => int { return 0; }
+function glfwGetWindowAttrib(w: void*, attrib: int) => int { if (attrib == 0x0002000B) return 1; return 0; }
 function glfwIconifyWindow(w: void*) => void { }
 function glfwMaximizeWindow(w: void*) => void { }
 function glfwRestoreWindow(w: void*) => void { }

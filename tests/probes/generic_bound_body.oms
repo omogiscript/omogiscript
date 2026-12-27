@@ -1,0 +1,3 @@
+// Expected: 3 errors (field, unknown method, operator) although f is never called.
+interface Shape { area() => i64; }
+function f<T can Shape>(a: T*, b: T) => i64 { let q = a.x; a.draw(); let z = b + b; return a.area(); }

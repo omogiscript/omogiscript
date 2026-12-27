@@ -1,0 +1,123 @@
+// examples/programs/ui_app/app.oms
+// A complete app screen to copy: title bar with menus and a profile circle, sidebar, toolbar,
+// card grid, empty state and a narrow (phone) layout. Run: oms examples/programs/ui_app/app.oms
+module C = import "standard/1/Canvas.oms";
+module UI = import "standard/1/Ui.oms";
+module Sys = import "standard/1/Sys.oms";
+
+let app: C.Canvas;
+app.init();
+let win = app.createWindow("Shelf", 960, 600);
+let ui: UI.Ui;
+ui.init(win);
+UI.uiSetNativeInput(true);                     // so CSS applies to text boxes
+ui.setTheme(0xE8ECF8FF, 0x0E1016FF);
+
+// ---------- title bar: menus, search, then the profile just before the window buttons ----------
+let bar: UI.TitleBar;
+bar.init(&ui, win, ui.root(), "Shelf");        // first, so it stays on top
+let phone: bool = Sys.platform()[0] == 97;     // 'a' = android
+if (phone) { bar.setMobile(true); }
+
+let mFile: UI.UiMenu; mFile.add("Add item", 1); mFile.add("Exit", 2);
+let mView: UI.UiMenu; mView.add("Show all", 3); mView.add("Show none", 4);
+let mAll: UI.UiMenu;  mAll.addSub("File", &mFile); mAll.addSub("View", &mView);
+let menus: UI.UiMenuBar;
+menus.init(&ui, bar.content);
+if (phone) { menus.add("Menu", &mAll); }
+else { menus.add("File", &mFile); menus.add("View", &mView); }
+
+let search: UI.Node* = bar.content.input();
+search.setAttr("placeholder", "Search");
+search.setAttr("class", "search");
+let gap: UI.Node* = bar.content.box();
+gap.setAttr("class", "grow");
+let avatar: UI.Node* = bar.content.box();
+avatar.setAttr("class", "avatar");
+avatar.setAttr("data-nodrag", "1");
+avatar.label("P");
+
+// ---------- styles: every size lives here, so one class change switches the layout ----------
+// After bar.init, so these override the title bar's defaults.
+ui.addCss(".tb { height: 48px; align-items: center; }");
+ui.addCss(".search { width: 180px; height: 32px; }");
+ui.addCss(".grow { flex-grow: 1; }");
+ui.addCss(".avatar { display: flex; align-items: center; justify-content: center; width: 30px; height: 30px; border-radius: 15px; background-color: #3563d9; margin-right: 8px; flex-shrink: 0; cursor: pointer; }");
+// box() + display: flex, not row(): a class can then change the direction
+ui.addCss(".page { display: flex; height: calc(100vh - 48px); }");
+ui.addCss(".side { display: flex; flex-direction: column; width: 160px; flex-shrink: 0; padding: 8px; gap: 4px; background-color: #12141c; }");
+ui.addCss(".main { display: flex; flex-direction: column; flex-grow: 1; min-width: 0px; min-height: 0px; padding: 16px; gap: 12px; }");
+ui.addCss(".narrow { flex-direction: column; }");
+ui.addCss(".narrow .side { flex-direction: row; width: auto; }");
+ui.addCss(".tools { display: flex; align-items: center; gap: 8px; }");
+ui.addCss(".cards { display: flex; flex-wrap: wrap; align-content: flex-start; gap: 12px; flex-grow: 1; min-height: 0px; overflow: auto; }");
+ui.addCss(".item { display: flex; flex-direction: column; width: 200px; padding: 10px; gap: 8px; background-color: #161923; border: 1px solid #2a2f40; border-radius: 10px; }");
+ui.addCss(".item:hover { background-color: #1e2230; }");
+ui.addCss(".narrow .item { width: 160px; }");
+ui.addCss(".cover { height: 110px; border-radius: 7px; background-color: #0e1016; }");
+// no fixed height on text: a fixed height with overflow hidden cuts off g, y and p
+ui.addCss(".name { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; line-height: 20px; }");
+ui.addCss(".muted { color: #9a9ab0; }");
+
+// ---------- tree ----------
+let page: UI.Node* = ui.root().box();
+let side: UI.Node* = page.box();
+side.setAttr("class", "side");
+let allB: UI.Node* = side.button("All");
+let noneB: UI.Node* = side.button("Empty");
+
+let body: UI.Node* = page.box();
+body.setAttr("class", "main");
+let tools: UI.Node* = body.box();
+tools.setAttr("class", "tools");
+let count: UI.Node* = tools.label("");
+count.setAttr("class", "muted");
+let space: UI.Node* = tools.box();
+space.setAttr("class", "grow");
+let addB: UI.Node* = tools.button("Add item");
+addB.setAttr("class", "primary");              // one primary button per screen
+
+let empty: UI.Node* = body.label("Nothing here yet. Use Add item.");
+empty.setAttr("class", "muted");
+let cards: UI.Node* = body.box();
+cards.setAttr("class", "cards");
+let card: UI.Node*[12];
+for (i in 0..<12) {                            // create once, then show and hide
+    let c: UI.Node* = cards.box();
+    c.setAttr("class", "item");
+    let cover: UI.Node* = c.box();
+    cover.setAttr("class", "cover");
+    let name: UI.Node* = c.label("A long item name that needs an ellipsis");
+    name.setAttr("class", "name");
+    c.button("Open");
+    card[i] = c;
+}
+
+let shown: int = 3;
+let dirty: bool = true;
+let narrow: bool = false;
+
+while (app.frame()) {
+    ui.frame();
+    bar.update();
+    menus.update();
+    let picked: int = ui.menuPicked();         // read once per frame
+    if (picked == 2) { win.close(); }
+    if ((addB.clicked || picked == 1) && shown < 12) { shown++; dirty = true; }
+    if (allB.clicked || picked == 3) { shown = 3; dirty = true; }
+    if (noneB.clicked || picked == 4) { shown = 0; dirty = true; }
+
+    if ((win.width() < 640) != narrow) { narrow = !narrow; dirty = true; }
+    if (dirty) {
+        dirty = false;
+        if (narrow) { page.setAttr("class", "page narrow"); } else { page.setAttr("class", "page"); }
+        for (i in 0..<12) {
+            if (i < shown) { card[i].removeAttr("hidden"); } else { card[i].setAttr("hidden", "hidden"); }
+        }
+        if (shown == 0) { empty.removeAttr("hidden"); } else { empty.setAttr("hidden", "hidden"); }
+        count.setText(`${shown} items`);
+    }
+    app.present();
+}
+ui.destroy();
+app.quit();

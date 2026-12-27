@@ -771,10 +771,13 @@ std::shared_ptr<Statement> Parser::parseFunctionDeclaration(
         // not enforced for such a function.
         const bool anyUnconstrained = std::any_of(types.begin(), types.end(),
             [](const auto& tp) { return tp.second.empty(); });
-        if (anyUnconstrained) {
+        auto isBound = [](const auto& tp) { return !tp.second.empty() && tp.second[0].size() == 2 && tp.second[0][0] == "can"; };
+        const bool anyBound = std::any_of(types.begin(), types.end(), isBound);
+        if (anyUnconstrained || anyBound) {
             auto tmplDecl = std::make_shared<FunctionDeclaration>(name, parameters, body, returnType);
             tmplDecl->isGenericTemplate = true;
-            for (const auto& tp : types) tmplDecl->typeParams.emplace_back(tp.first, std::string());
+            for (const auto& tp : types)
+                tmplDecl->typeParams.emplace_back(tp.first, isBound(tp) ? tp.second[0][1] : std::string());
             tmplDecl->setPosition(startToken, currentToken);
             tmplDecl->setSpan(span);
             return tmplDecl;

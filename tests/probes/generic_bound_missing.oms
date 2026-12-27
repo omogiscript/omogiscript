@@ -1,0 +1,7 @@
+// Expected: error, P does not declare `can Shape`.
+module C = import "standard/1/Console.oms";
+interface Shape { area() => i64; }
+struct P { x: i64; }
+function f<T can Shape>(a: T*) => i64 { return a.area(); }
+let p: P;
+C.println(`${f(&p)}`);

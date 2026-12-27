@@ -57,6 +57,10 @@ public:
     // functions that were never called (their bodies are not type-checked, there is no concrete T).
     static void checkUncalledTemplates();
 
+    // `f<T can I>`: reports anything done to a T parameter that interface I does not provide.
+    static void checkBoundBody(const std::string& name, const std::shared_ptr<FunctionDeclaration>& decl,
+                               const std::string& param, const std::string& bound);
+
     static std::string applyNameSubstitution(const std::string& name,
                                              const std::vector<GenericBinding>& bindings);
 

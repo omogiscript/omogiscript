@@ -161,6 +161,33 @@ function main(argc: int, argv: char**) => int {
     lTools.gap = 6.0;
     lTools.grow = 1.0;
     lTools.style("align-items: center;");
+    // ---------- menus (desktop). Each item's id is what ui.menuPicked() returns ----------
+    let mPrefs: UI.UiMenu;
+    mPrefs.add("Controls", 5); mPrefs.add("Switch profile", 6);
+    let mFile: UI.UiMenu;                          // library screen
+    mFile.add("Add game", 1); mFile.add("Scan folder", 2); mFile.addSub("Preferences", &mPrefs); mFile.add("Exit", 4);
+    let mGFile: UI.UiMenu;                         // in a game
+    mGFile.add("Back to library", 3); mGFile.add("Exit", 4);
+    let mEmu: UI.UiMenu;
+    mEmu.add("Pause / resume", 10); mEmu.add("Reset", 11); mEmu.add("Fast forward", 12);
+    mEmu.add("Save states", 13); mEmu.add("Sound on / off", 14);
+    let mView: UI.UiMenu;
+    mView.add("Sort games", 23); mView.add("Light / dark theme", 22);
+    let mGView: UI.UiMenu;
+    mGView.add("Change colours", 20); mGView.add("Touch pad on / off", 21); mGView.add("Light / dark theme", 22);
+    let mHelp: UI.UiMenu;
+    mHelp.add("Debug on / off", 30); mHelp.add("Show log", 31);
+    let mbLib: UI.UiMenuBar;
+    let mbGame: UI.UiMenuBar;
+    let mAll: UI.UiMenu;                           // phone: everything under one title
+    let mGAll: UI.UiMenu;
+    mbLib.init(&ui, lTools);
+    if (isAndroid) {
+        mAll.addSub("File", &mFile); mAll.addSub("View", &mView); mAll.addSub("Help", &mHelp);
+        mbLib.add("Menu", &mAll);
+    } else {
+        mbLib.add("File", &mFile); mbLib.add("View", &mView); mbLib.add("Help", &mHelp);
+    }
     let searchIn: UI.Node* = lTools.input();
     searchIn.width = 170.0;
     searchIn.height = 28.0;
@@ -204,6 +231,7 @@ function main(argc: int, argv: char**) => int {
     let rmB: UI.Node*[48];
     let imN: UI.Node*[48];
     let phN: UI.Node*[48];
+    let thN: UI.Node*[48];
     let ttlN: UI.Node*[48];
     let chipN: UI.Node*[48];
     let metaN: UI.Node*[48];
@@ -250,6 +278,7 @@ function main(argc: int, argv: char**) => int {
             rmB[j] = xb;
             imN[j] = im;
             phN[j] = ph;
+            thN[j] = th;
             ttlN[j] = tl;
             chipN[j] = chip;
             metaN[j] = meta;
@@ -288,7 +317,7 @@ function main(argc: int, argv: char**) => int {
             card.setStyle("width: 180px; height: 150px; padding: 18px 0px 0px 0px; margin-bottom: 16px;");
             card.setAttr("class", "pcard");
             let av: UI.Node* = card.box();
-            av.setStyle(avStyle(i));
+            av.setStyle(avStyle(i, 58));
             let ini: UI.Node* = av.label("");
             ini.setAttr("class", "u-ini");
             let nm: UI.Node* = card.label("");
@@ -481,6 +510,13 @@ function main(argc: int, argv: char**) => int {
     gTools.gap = 6.0;
     gTools.grow = 1.0;
     let backB: UI.Node* = iconBtn(gTools, "tbb tbicon", "examples/programs/gb/assets/icons/back.svg");
+    mbGame.init(&ui, gTools);
+    if (isAndroid) {
+        mGAll.addSub("File", &mGFile); mGAll.addSub("Emulation", &mEmu); mGAll.addSub("View", &mGView); mGAll.addSub("Help", &mHelp);
+        mbGame.add("Menu", &mGAll);
+    } else {
+        mbGame.add("File", &mGFile); mbGame.add("Emulation", &mEmu); mbGame.add("View", &mGView); mbGame.add("Help", &mHelp);
+    }
     let gTitle: UI.Node* = gTools.label("");
     gTitle.grow = 1.0;
     gTitle.setStyle("font-size: 15px; font-weight: bold; padding: 3px 8px; min-width: 0px; overflow: hidden; white-space: nowrap;");
@@ -504,14 +540,10 @@ function main(argc: int, argv: char**) => int {
     let loadB: UI.Node* = tbBtn(gTools, "Load");
     loadB.setAttr("hidden", "hidden");
     let padB: UI.Node* = tbBtn(gTools, "Pad");
-    let menuB: UI.Node* = iconBtn(gTools, "tbb tbicon", "examples/programs/gb/assets/icons/more.svg");
-    let menuItems: char*[5];                       // must stay alive while the menu is open
-    menuItems[0] = "Reset game"; menuItems[1] = "Change colours"; menuItems[2] = "Touch pad on / off";
-    menuItems[3] = "Debug on / off"; menuItems[4] = "Light / dark theme";
-    let menuOpen: bool = false;
     let barIdle: double = 0.0;                     // seconds since the pointer was last near the top (in a game)
     let barLast: u64 = Time.monotonicNs();
     let barHidden: bool = false;
+    let narrow: bool = false;                      // phone or small window
     gTools.setAttr("hidden", "hidden");
     let gSpc: UI.Node* = tools.box();
     gSpc.grow = 1.0;
@@ -528,7 +560,19 @@ function main(argc: int, argv: char**) => int {
         moreB.setAttr("hidden", "hidden");
         resetB.setAttr("hidden", "hidden"); palB.setAttr("hidden", "hidden"); padB.setAttr("hidden", "hidden");
     }
-    if (isAndroid) { menuB.setAttr("hidden", "hidden"); }
+    // profile circle, just before the window buttons
+    let avB: UI.Node* = lTools.box();
+    avB.setAttr("class", "avatar");
+    avB.setAttr("data-nodrag", "1");
+    let avL: UI.Node* = avB.label("P");
+    avL.setAttr("class", "avatar-t");
+    let mUser: UI.UiMenu;
+    mUser.add("Switch profile", 6); mUser.add("Controls", 5);
+    // the menus replace these
+    profBtn.setAttr("hidden", "hidden"); addB.setAttr("hidden", "hidden"); scanB.setAttr("hidden", "hidden");
+    ctrlB.setAttr("hidden", "hidden"); logB.setAttr("hidden", "hidden"); muteB.setAttr("hidden", "hidden");
+    fastB.setAttr("hidden", "hidden"); saveB.setAttr("hidden", "hidden");
+    moreB.setAttr("hidden", "hidden");
     let sunB: UI.Node* = tools.box();
     sunB.width = 34.0;
     sunB.height = 28.0;
@@ -626,6 +670,7 @@ function main(argc: int, argv: char**) => int {
         if (win.isOpen) {
             ui.frame();
             let tipOn: bool = false;
+            if (isAndroid) { tipOn = true; }          // no tooltips on touch: they would stick after a tap
             tipFor(tip, cAll, "All games", true, &tipOn);
             for (p in 0..<CORE_N + 1) { tipFor(tip, cPlat[p], coreAt(p).label(p), true, &tipOn); }
             tipFor(tip, cFav, "Favourites", true, &tipOn);
@@ -637,8 +682,8 @@ function main(argc: int, argv: char**) => int {
             tipFor(tip, muteB, "Sound on / off", false, &tipOn);
             tipFor(tip, fastB, "Fast forward", false, &tipOn);
             tipFor(tip, saveB, "Save states", false, &tipOn);
-            tipFor(tip, menuB, "More", false, &tipOn);
-            if (!tipOn) { tip.setAttr("hidden", "hidden"); }
+            tipFor(tip, avB, "Profile", false, &tipOn);
+            if (!tipOn || isAndroid) { tip.setAttr("hidden", "hidden"); }
             bar.update();
             let pen: C.Pen2D* = win.context2d();
             let now: u64 = Time.monotonicNs();
@@ -652,26 +697,84 @@ function main(argc: int, argv: char**) => int {
             let inGame: bool = gTools.getAttr("hidden") == nullptr;
             let barDt: double = ((now - barLast) as double) / 1000000000.0;
             barLast = now;
-            if (!inGame || isAndroid || menuOpen || (win.my >= 0.0 && win.my < 60.0)) { barIdle = 0.0; } else { barIdle = barIdle + barDt; }
+            if (!inGame || isAndroid || ui.ev.ctx.isOpen() || (win.my >= 0.0 && win.my < 60.0)) { barIdle = 0.0; } else { barIdle = barIdle + barDt; }
             let hideBar: bool = barIdle >= 2.0;
             if (hideBar != barHidden) {
                 barHidden = hideBar;
                 if (barHidden) { bar.node.setAttr("hidden", "hidden"); } else { bar.node.removeAttr("hidden"); }
             }
-            if (!isAndroid) {
-                if (inGame) { bar.title.setAttr("hidden", "hidden"); dbgB.setAttr("hidden", "hidden"); sunB.setAttr("hidden", "hidden"); }
-                else { bar.title.removeAttr("hidden"); dbgB.removeAttr("hidden"); sunB.removeAttr("hidden"); }
-            }
+            if (inGame || isAndroid) { bar.title.setAttr("hidden", "hidden"); } else { bar.title.removeAttr("hidden"); }
+            dbgB.setAttr("hidden", "hidden"); sunB.setAttr("hidden", "hidden");
+            mbLib.update();
+            mbGame.update();
+            if (avB.clicked) { ui.openMenuTree(avB.box.x, avB.box.y + avB.box.h, &mUser); }
             let picked: int = ui.menuPicked();
-            if (menuB.clicked) {
-                ui.openMenu(menuB.box.x, menuB.box.y + menuB.box.h, &menuItems[0], 5);
-                menuOpen = true;
-            } else if (menuOpen && (picked >= 0 || win.mousePressed())) {
-                menuOpen = false;
-            }
+            if (picked == 4) { win.close(); }
             let tbH: int = bar.height();
             if (barHidden) { tbH = 0; }
             let wH: int = winH - tbH - TOP_PAD;   // height below the title bar (all layout maths)
+            if ((wW < 640) != narrow) {
+                narrow = wW < 640;
+                let cardS: char* = "width: 240px; height: 274px; padding: 10px;";
+                let thS: char* = "width: 218px; height: 164px; border-radius: 6px; overflow: hidden;";
+                let ttlS: char* = "display: block; width: 218px; overflow: hidden; text-overflow: ellipsis; font-size: 15px; line-height: 20px; font-weight: bold; white-space: nowrap;";
+                let phS: char* = "display: block; width: 218px; text-align: center; font-size: 28px; padding: 64px 0px;";
+                if (narrow) {
+                    cardS = "width: 168px; height: 220px; padding: 10px;";
+                    thS = "width: 146px; height: 110px; border-radius: 6px; overflow: hidden;";
+                    ttlS = "display: block; width: 146px; overflow: hidden; text-overflow: ellipsis; font-size: 15px; line-height: 20px; font-weight: bold; white-space: nowrap;";
+                    phS = "display: block; width: 146px; text-align: center; font-size: 24px; padding: 40px 0px;";
+                    libScr.setAttr("class", "libn"); side.setAttr("class", "siden");
+                    searchIn.width = 100.0;
+                } else {
+                    libScr.setAttr("class", "lib"); side.setAttr("class", "side");
+                    searchIn.width = 170.0;
+                }
+                for (j in 0..<48) {
+                    rowN[j].setStyle(cardS);
+                    thN[j].setStyle(thS);
+                    ttlN[j].setStyle(ttlS);
+                    phN[j].setStyle(phS);
+                    let fbw: float = 56.0;
+                    if (narrow) { fbw = 42.0; }
+                    favB[j].width = fbw;
+                }
+                // profile screen
+                let cw: int = 520;
+                if (narrow) { cw = wW - 16; }
+                prC.width = cw as float;
+                let tst: Str.String;
+                tst.set("display: block; width: ");
+                tst.appendInt(cw);
+                tst.append("px; text-align: center; font-size: 26px; font-weight: bold; padding: 24px 0px 6px 0px;");
+                prTitle.setStyle(tst.cstr());
+                tst.set("display: block; width: ");
+                tst.appendInt(cw);
+                tst.append("px; text-align: center; font-size: 13px; padding: 0px 0px 20px 0px;");
+                prSub.setStyle(tst.cstr());
+                prHint.setStyle(tst.cstr());
+                tst.set("width: ");
+                tst.appendInt(cw);
+                tst.append("px; padding: 14px 10px 14px 10px;");
+                prAddBox.setStyle(tst.cstr());
+                let niw: int = cw - 190;
+                if (niw > 340) { niw = 340; }
+                nameIn.width = niw as float;
+                addPB.width = 150.0;
+                for (i in 0..<6) {
+                    if (narrow) {
+                        profBN[i].setStyle("width: 100px; height: 150px; padding: 18px 0px 0px 0px; margin-bottom: 8px;");
+                        profNmN[i].setStyle("display: block; width: 100px; height: 40px; text-align: center; font-size: 15px; font-weight: bold; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 10px 0px 0px 0px;");
+                    } else {
+                        profBN[i].setStyle("width: 180px; height: 150px; padding: 18px 0px 0px 0px; margin-bottom: 16px;");
+                        profNmN[i].setStyle("display: block; width: 180px; height: 40px; text-align: center; font-size: 18px; font-weight: bold; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 10px 0px 0px 0px;");
+                    }
+                    let ml: int = 58;
+                    if (narrow) { ml = 18; }
+                    profAvN[i].setStyle(avStyle(i, ml));
+                }
+                rebind = true;
+            }
             dbgFrame++;
             if (dbgFrame <= 5 || dbgFrame % 120 == 0) {
                 let dm: Str.String;
@@ -689,7 +792,7 @@ function main(argc: int, argv: char**) => int {
             }
             let goLib: bool = false;
 
-            if (win.keyPressed(298) || dbgB.clicked || picked == 3) {
+            if (win.keyPressed(298) || dbgB.clicked || picked == 30) {
                 dbg = !dbg;
                 if (dbg) { dbgB.setText("Debug: ON"); } else { dbgB.setText("Debug: off"); }
                 Console.setLogging(dbg);                // off = nothing printed anywhere
@@ -710,7 +813,7 @@ function main(argc: int, argv: char**) => int {
                     dbgB.setAttr("hidden", "hidden"); scanB.setAttr("hidden", "hidden"); ctrlB.setAttr("hidden", "hidden");
                 }
             }
-            if (sunB.clicked || picked == 4) {
+            if (sunB.clicked || picked == 22) {
                 light = !light;
                 applyTheme(&ui, root, light);
                 iconDirty = true;
@@ -766,7 +869,7 @@ function main(argc: int, argv: char**) => int {
                     gTools.removeAttr("hidden");
                     gSpc.setAttr("hidden", "hidden");
                     if (padOn) { padRow.removeAttr("hidden"); } else { padRow.setAttr("hidden", "hidden"); }
-                    saveB.removeAttr("hidden");
+                    
                     lastPadSig = -1;                      // rebuild the on-screen controls for this core
                     screen = 1;
                     STSLOT = 1;
@@ -858,7 +961,7 @@ function main(argc: int, argv: char**) => int {
                 let typing: bool = searchIn.focus;
                 if (win.keyPressed(256)) { win.close(); }
 
-                if (profBtn.clicked) {
+                if (profBtn.clicked || picked == 6) {
                     libSave();
                     screen = 2;
                     profDirty = true;
@@ -869,9 +972,9 @@ function main(argc: int, argv: char**) => int {
                 }
                 if (dbg != logShown) {
                     logShown = dbg;
-                    if (dbg) { logB.removeAttr("hidden"); } else { logB.setAttr("hidden", "hidden"); }
+                    logB.setAttr("hidden", "hidden");
                 }
-                if (logB.clicked) {
+                if (logB.clicked || (picked == 31 && dbg)) {
                     libSave();
                     screen = 6;
                     lgOff = 0;
@@ -881,7 +984,7 @@ function main(argc: int, argv: char**) => int {
                     gSpc.removeAttr("hidden");
                     lgScr.removeAttr("hidden");
                 }
-                if (ctrlB.clicked) {
+                if (ctrlB.clicked || picked == 5) {
                     libSave();
                     screen = 3;
                     ctrlWait = -1;
@@ -896,11 +999,11 @@ function main(argc: int, argv: char**) => int {
                     if (cPlat[p].clicked) { G_FILT = platFilter(p); viewDirty = true; }
                 }
                 if (cFav.clicked) { G_FILT = 3; viewDirty = true; }
-                if (sortB.clicked) { G_SORT = (G_SORT + 1) % 3; viewDirty = true; }
+                if (sortB.clicked || picked == 23) { G_SORT = (G_SORT + 1) % 3; viewDirty = true; }
                 if (searchIn.changed) { viewDirty = true; }
 
-                if ((addB.clicked || scanB.clicked) && droid) {
-                    if (addB.clicked) { BR_MODE = 0; brTitle.setText("Choose a game"); brUse.setAttr("hidden", "hidden"); }
+                if ((addB.clicked || scanB.clicked || picked == 1 || picked == 2) && droid) {
+                    if (addB.clicked || picked == 1) { BR_MODE = 0; brTitle.setText("Choose a game"); brUse.setAttr("hidden", "hidden"); }
                     else { BR_MODE = 1; brTitle.setText("Choose your ROM folder"); brUse.removeAttr("hidden"); }
                     libSave();
                     screen = 5;
@@ -915,7 +1018,7 @@ function main(argc: int, argv: char**) => int {
                     brLoad(brPathC());
                     brDirty = true;
                 }
-                if (addB.clicked && !droid) {
+                if ((addB.clicked || picked == 1) && !droid) {
                     let flt: Str.String;
                     coreFilter(&flt);
                     let pick: char* = D.openFile("Open ROM", "Games", flt.cstr());
@@ -926,7 +1029,7 @@ function main(argc: int, argv: char**) => int {
                         if (launchSlot < 0) { toastTxt = "Library is full (400 games)"; toastT = 3.0; }
                     }
                 }
-                if (scanB.clicked && !droid) {
+                if ((scanB.clicked || picked == 2) && !droid) {
                     let fold: char* = D.pickFolder("Choose your ROM folder");
                     let fc: int = fold[0];
                     if (fc != 0) {
@@ -954,6 +1057,7 @@ function main(argc: int, argv: char**) => int {
                     sub.append("Profile: ");
                     sub.append(profName(PROF));
                     profBtn.setText(sub.cstr());
+                    avL.setText(initialOf(profName(PROF)));
                     top = 0;
                     sel = 0;
                     rebind = true;
@@ -962,9 +1066,11 @@ function main(argc: int, argv: char**) => int {
                 }
 
                 let cols: int = (wW - 68) / 252;
+                if (narrow) { cols = wW / 180; }
                 if (cols > 8) { cols = 8; }
                 if (cols < 1) { cols = 1; }
                 let rowsVis: int = (wH - LIST_Y) / 286;
+                if (narrow) { rowsVis = (wH - LIST_Y - 56) / 232; }
                 if (rowsVis > 6) { rowsVis = 6; }
                 if (rowsVis < 1) { rowsVis = 1; }
                 if (cols != lastCols || rowsVis != lastNvis) { lastCols = cols; lastNvis = rowsVis; rebind = true; }
@@ -1463,9 +1569,9 @@ function main(argc: int, argv: char**) => int {
                 }
             } else {
                 // ================= GAME =================
-                if (win.keyPressed(256) || backB.clicked) { goLib = true; }
+                if (win.keyPressed(256) || backB.clicked || picked == 3) { goLib = true; }
 
-                if (pauseB.clicked || win.keyPressed(BIND[13])) {
+                if (pauseB.clicked || picked == 10 || win.keyPressed(BIND[13])) {
                     paused = !paused;
                     if (paused) { pauseIm.setAttr("src", "examples/programs/gb/assets/icons/play.svg"); } else { pauseIm.setAttr("src", "examples/programs/gb/assets/icons/pause.svg"); }
                     if (paused) {
@@ -1474,7 +1580,7 @@ function main(argc: int, argv: char**) => int {
                         ctx.em.unlock();
                     }
                 }
-                if (resetB.clicked || picked == 0 || win.keyPressed(BIND[14])) {
+                if (resetB.clicked || picked == 11 || win.keyPressed(BIND[14])) {
                     ctx.em.lock();
                     if (!coreAt(kind).restart(pathAt(curSlot), savePath.cstr(), dbg)) { toastTxt = "Could not restart"; toastT = 2.0; }
                     ctx.applied.store(0);
@@ -1482,19 +1588,19 @@ function main(argc: int, argv: char**) => int {
                     sndFlush(&ctx);
                     prevKeys = 0;
                 }
-                if (muteB.clicked || win.keyPressed(BIND[15])) {
+                if (muteB.clicked || picked == 14 || win.keyPressed(BIND[15])) {
                     mute = !mute;
                     if (mute) { muteIm.setAttr("src", "examples/programs/gb/assets/icons/muted.svg"); G_MUTE = 1; } else { muteIm.setAttr("src", "examples/programs/gb/assets/icons/sound.svg"); G_MUTE = 0; }
                 }
-                if (fastB.clicked) {
+                if (fastB.clicked || picked == 12) {
                     fastOn = !fastOn;
                     if (fastOn) { fastB.setAttr("class", "tbb tbicon tbp"); } else { fastB.setAttr("class", "tbb tbicon"); }
                 }
-                if (palB.clicked || picked == 1 || win.keyPressed(BIND[16])) {
+                if (palB.clicked || picked == 20 || win.keyPressed(BIND[16])) {
                     pal = (pal + 1) % 4;
                     G_PAL = pal;
                 }
-                if (padB.clicked || picked == 2) {
+                if (padB.clicked || picked == 21) {
                     padOn = !padOn;
                     if (padOn) {
                         padB.setText("Pad: on");
@@ -1522,7 +1628,7 @@ function main(argc: int, argv: char**) => int {
                     }
                     toastT = 3.0;
                 }
-                if (saveB.clicked) {
+                if (saveB.clicked || picked == 13) {
                     screen = 4;
                     stDirty = true;
                     gameScr.setAttr("hidden", "hidden");

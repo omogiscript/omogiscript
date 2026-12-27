@@ -1,0 +1,8 @@
+// Expected: 25
+module C = import "standard/1/Console.oms";
+interface Shape { area() => i64; }
+struct Sq can Shape { s: i64; constructor(n: i64) { this.s = n; } area() => i64 { return this.s * this.s; } }
+function total<T can Shape>(a: T*, b: T*) => i64 { return a.area() + b.area(); }
+let a = Sq(3);
+let b = Sq(4);
+C.println(`${total(&a, &b)}`);

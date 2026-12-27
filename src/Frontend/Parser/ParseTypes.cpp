@@ -202,6 +202,20 @@ parameterType Parser::parseTypeParametersForDeclaration() {
                 }
             }
 
+            // `T can Shape`: T must be a type that declares `can Shape`. Stored as {"can", "Shape"}.
+            if (constraintList.empty() && currentToken.getType() == TokenTypes::Identifier &&
+                currentToken.getValue() == "can") {
+                eat(TokenTypes::Identifier);
+                std::string iface = currentToken.getValue();
+                eat(TokenTypes::Identifier, "Expected an interface name after 'can'.");
+                while (currentToken.getType() == TokenTypes::Plus) {   // `T can A + B`: stored as "A+B"
+                    eat(TokenTypes::Plus);
+                    iface += "+" + currentToken.getValue();
+                    eat(TokenTypes::Identifier, "Expected an interface name after '+'.");
+                }
+                constraintList.push_back({"can", iface});
+            }
+
             std::string constraintStr = constraintList.empty() ? "none" :
                 std::accumulate(std::next(constraintList.begin()), constraintList.end(),
                     join(constraintList[0], "."),

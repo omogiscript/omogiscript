@@ -218,6 +218,8 @@ omsgrep -rn "Vec2" standard/1    # Windows
 
 Give your assistant `OMOGISCRIPT_SYNTAX_GUIDE.md` and tell it to write complete, runnable `.oms` files. It should ask you for `--doc-show` output instead of guessing a module's API. To give it the full picture, also point it at this README (for the project list and what is native versus OmogiScript) and at the `src/mod.oms` of any package you use.
 
+For any screen, also give it the [UI guide](docs/guide/OmogiScript%20UI%20guide.md) and tell it to start from [`examples/programs/ui_app/app.oms`](examples/programs/ui_app/app.oms).
+
 ## Examples
 
 Runnable examples are in [`examples/`](examples/): programs (browser, omsgrep, emulators), systems (the UEFI OS), and a 14-benchmark suite in `benchmarks/`.

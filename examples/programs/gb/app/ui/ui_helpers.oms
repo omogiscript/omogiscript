@@ -205,6 +205,17 @@ function applyTheme(ui: UI.Ui*, root: UI.Node*, light: bool) => void {
     css2(ui, light, ".tb .tbb { background-color: #161923; border-color: #161923; }", ".tb .tbb { background-color: #ffffff; border-color: #ffffff; }");
     css2(ui, light, ".tb .tbb:hover { background-color: #2b3148; }", ".tb .tbb:hover { background-color: #eef1f8; }");
     ui.addCss(".tb .tbp { background-color: #3563d9; border-color: #3563d9; color: #ffffff; }");
+    ui.addCss(".avatar { display: block; width: 30px; height: 30px; border-radius: 15px; background-color: #3563d9; cursor: pointer; flex-shrink: 0; margin-right: 6px; }");
+    ui.addCss(".avatar-t { display: block; width: 30px; text-align: center; font-size: 15px; font-weight: bold; color: #ffffff; padding: 5px 0px 0px 0px; }");
+    // narrow (phone): filters become a row above the games
+    ui.addCss(".libn { display: flex; flex-direction: column; height: calc(100vh - 48px); }");
+    ui.addCss(".siden { display: flex; flex-direction: row; flex-shrink: 0; padding: 6px 8px; gap: 2px; justify-content: center; }");
+    css2(ui, light, ".siden { background-color: #12141c; }", ".siden { background-color: #ffffff; }");
+    css2(ui, light, ".siden .chip { background-color: #12141c; border-color: #12141c; width: 40px; height: 40px; padding: 10px; }", ".siden .chip { background-color: #ffffff; border-color: #ffffff; width: 40px; height: 40px; padding: 10px; }");
+    ui.addCss(".siden .on { background-color: #3563d9; border-color: #3563d9; }");
+    ui.addCss(".libn .cover { width: 122px; height: 110px; margin-left: 12px; }");
+    ui.addCss(".libn .coverwide { width: 146px; height: 97px; margin-top: 6px; }");
+    ui.addCss(".libn .cover43 { width: 146px; height: 110px; }");
     // library sidebar
     css2(ui, light, ".side { background-color: #12141c; }", ".side { background-color: #ffffff; }");
     css2(ui, light, ".side-h { color: #6d7088; }", ".side-h { color: #8a8ea6; }");
@@ -231,15 +242,29 @@ function applyTheme(ui: UI.Ui*, root: UI.Node*, light: bool) => void {
 
 // ---------- profile cards ----------
 let INITB: u8[4];
+let AVS: char[160];
 
 // Avatar background per profile index.
-function avStyle(i: int) => char* {
-    if (i == 0) { return "width: 64px; height: 64px; margin-left: 58px; border-radius: 32px; background-color: #3563d9;"; }
-    if (i == 1) { return "width: 64px; height: 64px; margin-left: 58px; border-radius: 32px; background-color: #e0568c;"; }
-    if (i == 2) { return "width: 64px; height: 64px; margin-left: 58px; border-radius: 32px; background-color: #2fa86b;"; }
-    if (i == 3) { return "width: 64px; height: 64px; margin-left: 58px; border-radius: 32px; background-color: #e08a2f;"; }
-    if (i == 4) { return "width: 64px; height: 64px; margin-left: 58px; border-radius: 32px; background-color: #8a5be0;"; }
-    return "width: 64px; height: 64px; margin-left: 58px; border-radius: 32px; background-color: #2fa0b8;";
+function avColour(i: int) => char* {
+    if (i == 0) { return "#3563d9"; }
+    if (i == 1) { return "#e0568c"; }
+    if (i == 2) { return "#2fa86b"; }
+    if (i == 3) { return "#e08a2f"; }
+    if (i == 4) { return "#8a5be0"; }
+    return "#2fa0b8";
+}
+
+function avStyle(i: int, ml: int) => char* {
+    let st: char* = avColour(i);
+    let out: char* = &AVS[0];
+    let s: Str.String;
+    s.set("width: 64px; height: 64px; border-radius: 32px; margin-left: ");
+    s.appendInt(ml);
+    s.append("px; background-color: ");
+    s.append(st);
+    s.append(";");
+    CMem.memcpy(out as void*, s.cstr() as void*, (s.length() + 1) as u64);
+    return out;
 }
 
 // First letter of a profile name, upper case, as a C string in INITB ("?" for non-ASCII).

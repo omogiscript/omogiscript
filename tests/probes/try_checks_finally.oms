@@ -1,0 +1,30 @@
+// EXPECT: the lines in the trailing comments, in order, exit 0
+module Console = import "standard/1/Console.oms";
+
+function divide(z: int) => int { safe { return 10 / z; } }
+function early() => int {
+    try { return 1; } finally { Console.println("finally on return"); }
+    return 2;
+}
+
+try { Console.println(divide(0) as i64); }
+catch (e: char*) { Console.println("caught divide"); }               // caught divide
+
+let a: [3]int;
+let i: int = 5;
+try { safe { a[i] = 1; } } catch { Console.println("caught bounds"); } // caught bounds
+
+try { throw 1; } catch { Console.println("c"); } finally { Console.println("f"); }   // c, f
+Console.println(early() as i64);                                       // finally on return, 1
+
+try {
+    try { throw "x"; } finally { Console.println("inner finally"); }   // inner finally
+} catch (e) { Console.println(e); }                                    // x
+
+for (let n: int = 0; n < 2; n = n + 1) {
+    try { continue; } finally { Console.println("loop finally"); }     // loop finally (twice)
+}
+
+struct Big { a: [20]i64; }
+function big() => void { let b: Big; b.a[19] = 7; throw b; }
+try { big(); } catch (e: Big) { Console.println(e.a[19]); }            // 7

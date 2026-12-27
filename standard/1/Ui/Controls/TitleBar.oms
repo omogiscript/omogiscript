@@ -10,6 +10,9 @@
 // guardClose / closeAsked: let the app intercept the close button (unsaved work). minW / minH: resize limits.
 // Limits: this does not provide the OS frame's snapping, shadow or system menu.
 
+// TitleBar.border: follow the theme (the default). 0 = no border, any other 0xRRGGBBAA = that colour.
+let TB_BORDER_AUTO: u32 = 0x00000001;
+
 let TB_MARGIN: int = 6;          // resize grab zone, screen units
 let TB_MIN_W: int = 400;
 let TB_MIN_H: int = 300;
@@ -20,6 +23,10 @@ struct TitleBar {
     node: Node* = nullptr; title: Node* = nullptr; content: Node* = nullptr;
     minB: Node* = nullptr; maxB: Node* = nullptr; closeB: Node* = nullptr;
     moving: bool = false;
+    // Windows 11 frame, applied by update(). Set after init() to override.
+    corners: u32 = 2;                         // WinFrame DEFAULT 0, SQUARE 1, ROUND 2, SMALL 3
+    border: u32 = 0x00000001;                 // TB_BORDER_AUTO
+    setCorners: u32 = 0; setBorder: u32 = 0; framed: bool = false;   // what the window has now
     mobile: bool = false;
     shownMax: bool = false;                   // which icon the maximize button shows
     guardClose: bool = false;                 // true: the close button only sets closeAsked, so the app can ask "save changes?" first
@@ -34,6 +41,7 @@ struct TitleBar {
         this.ui = ui; this.win = win;
         this.moving = false; this.edges = 0; this.shownMax = false;
         win.setDecorated(false);
+        this.corners = WFrame.ROUND; this.border = TB_BORDER_AUTO; this.framed = false;   // field defaults do not always run
 
         ui.addCss(".tb { height: 36px; flex-shrink: 0; align-items: center; background-color: var(--panel); }");
         ui.addCss(".tb-title { margin: 0px 12px; color: var(--muted); font-weight: bold; white-space: nowrap; }");
@@ -129,8 +137,23 @@ struct TitleBar {
         if (w != this.win.screenW() || h != this.win.screenH()) this.win.setSize(w, h);
     }
 
+    // the OS frame was removed, so ask for its rounded corners and a thin border back
+    applyFrame() => void {
+        let col: u32 = this.border;
+        if (col == TB_BORDER_AUTO) {
+            let bg: u32 = this.ui.rootNode.st.bg;
+            let light: u32 = ((bg >> 24) & 0xFF) + ((bg >> 16) & 0xFF) + ((bg >> 8) & 0xFF);
+            col = 0x3A4158FF;                                 // on a dark theme
+            if (light > 384) col = 0xC4C8D4FF;                // on a light one
+        }
+        if (this.framed && this.corners == this.setCorners && col == this.setBorder) return;
+        this.framed = true; this.setCorners = this.corners; this.setBorder = col;
+        WFrame.applyTo(this.win.win.h, this.corners, col);
+    }
+
     update() => void {
         if (this.mobile) return;
+        this.applyFrame();
         let big: bool = this.win.isMaximized();
         if (big != this.shownMax) {
             this.shownMax = big;

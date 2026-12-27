@@ -173,6 +173,18 @@ function ctlWidgetKind(n: Node*) => int {
     return k;
 }
 
+// what an <input type=file> shows: the file's name, or a prompt
+function fileCaption(n: Node*) => char* {
+    let s: char* = n.text;
+    if (s == nullptr || s[0] as int == 0) return "Choose file";
+    let from: int = 0; let i: int = 0;
+    while (s[i] as int != 0) {
+        if (s[i] as int == 47 || s[i] as int == 92) from = i + 1;       // '/' or '\\'
+        i = i + 1;
+    }
+    return &s[from];
+}
+
 // ---- <select> options ----
 // Options are the <option> children of the select (also inside an <optgroup>); an `options="A|B|C"` attribute
 // is still honoured when there are none. Index order = document order, optgroup rows are not counted.

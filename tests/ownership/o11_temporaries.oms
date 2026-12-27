@@ -1,0 +1,32 @@
+// o11: a returned owner that no variable holds is destroyed when its statement ends.
+// Expected: 1 1 1 1 true 1, then "ok"
+module C = import "standard/1/Console.oms";
+module M = import "standard/1/Memory.oms";
+module L = import "standard/1/List.oms";
+struct R { v: int = 0; }
+
+let s = M.Shared<R>(new R());
+let w = M.Weak<R>();
+w.watch(s);
+
+w.lock().get();
+C.println(`${s.useCount()}`);
+
+function inFunction() => void {
+    w.lock().get();
+    C.println(`${s.useCount()}`);
+    for (let i = 0; i < 3; i++) { let n = w.lock().useCount(); }
+    C.println(`${s.useCount()}`);
+    let c = 0;
+    while (w.lock().useCount() > 1 && c < 3) c++;
+    let skip = c > 100 && w.lock().useCount() > 0;
+}
+inFunction();
+C.println(`${s.useCount()}`);
+s.reset();
+C.println(`${w.expired()}`);
+
+// A module type inside a module generic.
+let x = L.List<M.Unique<R>>();
+C.println("1");
+C.println("ok");

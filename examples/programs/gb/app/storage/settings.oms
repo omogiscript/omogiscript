@@ -15,7 +15,7 @@ let ANDROID_TOP_PAD: int = 52;
 let ANDROID_BOTTOM_PAD: int = 48;   // space under the pad for the Android navigation bar (the app draws edge to edge)
 let ANDROID_BOTTOM_PAD_NOW: int = 0;  // set to ANDROID_BOTTOM_PAD at start-up on Android
 let TOP_PAD: int = 0;
-let TB_H: int = 36;           // height of the custom title bar (TitleBar.oms); pen.* coordinates are window-absolute, so add it to y
+let TB_H: int = 48;           // height of the custom title bar (TitleBar.oms); pen.* coordinates are window-absolute, so add it to y
 let ROW_H: int = 106;          // height of one library row
 let LIST_Y: int = 52;         // y below the title bar where the library list starts (one chip row; the header lives in the title bar)
 

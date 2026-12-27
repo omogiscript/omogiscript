@@ -43,6 +43,11 @@ void IRGenerator::optimizeModule(int level) {
         return;
     }
 
+    // A null access must crash. Without this the optimizer treats it as unreachable code and the
+    // program ends quietly with exit code 0.
+    for (llvm::Function& f : *Module)
+        if (!f.isDeclaration()) f.addFnAttr(llvm::Attribute::NullPointerIsValid);
+
     // ---- target machine for the cost model --------------------------------------------------
     std::unique_ptr<llvm::TargetMachine> tm;
     {

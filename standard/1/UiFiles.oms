@@ -1,0 +1,51 @@
+// standard/1/UiFiles.oms -- makes <input type=file> work, using FilePicker (any OS, no DLLs).
+// Its own module because FilePicker imports Ui, so Ui cannot import it.
+//   let files: UF.FileInputs;  files.init(&ui);
+//   each frame, AFTER ui.frame():  files.update(win.width(), win.height());
+// An accept attribute that starts with an extension (accept=".png") filters the list by that one extension.
+module UI = import "standard/1/Ui.oms";
+module FP = import "standard/1/FilePicker.oms";
+module CMem = import "standard/1/c/mem.oms";
+
+function fileInputClicked(n: UI.Node*, user: void*) => void {
+    let self: FileInputs* = user as FileInputs*;
+    self.open(n);
+}
+
+struct FileInputs {
+    ui: UI.Ui* = nullptr;
+    picker: FP.FilePicker;
+    target: UI.Node* = nullptr;
+
+    init(ui: UI.Ui*) => void {
+        this.ui = ui; this.target = nullptr;
+        this.picker.init(ui.root());
+        ui.onFileRequest(fileInputClicked as void*, this as void*);
+    }
+
+    open(n: UI.Node*) => void {
+        if (this.picker.active) return;
+        this.target = n;
+        let ext: char* = "";
+        let a: char* = n.getAttr("accept");
+        if (a != nullptr && a[0] as int == 46) {            // ".png,.jpg": the first one only
+            let k: int = 0;
+            while (a[k] as int != 0 && a[k] as int != 44) k = k + 1;
+            let one: char* = CMem.malloc((k + 1) as u64) as char*;     // kept: the picker holds the pointer
+            for (let i: int = 0; i < k; i++) one[i] = a[i];
+            one[k] = 0 as char;
+            ext = one;
+        }
+        this.picker.open(".", false, ext);
+    }
+
+    update(w: int, h: int) => void {
+        this.picker.update();
+        this.picker.fit(w, h);
+        if (this.picker.done) {
+            this.picker.done = false;
+            this.ui.setFile(this.target, this.picker.result);
+            this.target = nullptr;
+        }
+    }
+}

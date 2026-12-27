@@ -8,6 +8,8 @@
 #include <omogiscript/Semantic/Symboltable.h>
 #include <omogiscript/omogiscript_pch.h>
 #include <omogiscript/Statements/TryStatement.h>
+#include <omogiscript/Statements/DeferStatement.h>
+#include <omogiscript/Statements/LiteralStatements.h>
 #include <cctype>
 
 namespace Omogiscript {
@@ -88,16 +90,18 @@ std::shared_ptr<Statement> Parser::parseTry() {
             clause.varName = currentToken.getValue();
             eat(TokenTypes::Identifier, expectedIdentifierMessage("catch variable"));
 
-            if (currentToken.getType() != TokenTypes::Colon) {
-                SYNTAX_ERROR_AT_TOKEN_F("A catch variable needs a type: catch (%s: Type). Use 'catch { }' to catch anything",
-                               clause.varName.c_str());
+            // `catch (e)`: no type, so it catches anything and `e` is the thrown text (or the type's name).
+            clause.anyType = currentToken.getType() == TokenTypes::RightParen;
+            if (!clause.anyType && currentToken.getType() != TokenTypes::Colon) {
+                SYNTAX_ERROR_AT_TOKEN_F("Expected ':' or ')' after the catch variable: catch (%s: Type) or catch (%s)",
+                               clause.varName.c_str(), clause.varName.c_str());
                 return nullptr;
             }
-            eat(TokenTypes::Colon);
+            if (!clause.anyType) eat(TokenTypes::Colon);
 
-            std::string typeText;
+            std::string typeText = clause.anyType ? "char*" : "";
             int depth = 0;
-            for (;;) {
+            while (!clause.anyType) {
                 const TokenTypes tt = currentToken.getType();
                 if (tt == TokenTypes::EOI || tt == TokenTypes::Newline ||
                     tt == TokenTypes::LeftBrace || tt == TokenTypes::Semicolon) break;
@@ -122,6 +126,8 @@ std::shared_ptr<Statement> Parser::parseTry() {
                 return nullptr;
             }
             eat(TokenTypes::RightParen);
+            // A `string` catch variable printed garbage (one byte of the pointer). The payload is a `char*`, so bind it as one.
+            if (typeText == "string") typeText = "char*";
 
             // `let e: T;`, parsed by an ordinary Parser over that text (see parseArena).
             const std::string prologue = "let " + clause.varName + ": " + typeText + ";\n";
@@ -149,15 +155,52 @@ std::shared_ptr<Statement> Parser::parseTry() {
         clauses.push_back(std::move(clause));
     }
 
-    if (clauses.empty()) {
+    // `finally { }` is a `defer` around the whole statement, so it also runs on return, break, continue and
+    // while an unmatched error propagates.
+    std::shared_ptr<Statement> finallyBody;
+    {
+        int k = 0;
+        Token t = currentToken;
+        while (t.getType() == TokenTypes::Newline) t = lexer.peekToken(++k);
+        if (t.getType() == TokenTypes::Identifier && t.getValue() == "finally") {
+            while (currentToken.getType() == TokenTypes::Newline) eat(TokenTypes::Newline);
+            eat(TokenTypes::Identifier);   // `finally`
+            finallyBody = parseBlock();
+            if (!finallyBody) {
+                SYNTAX_ERROR_AT_TOKEN_F("Expected a block after 'finally', found '%s'",
+                               getTokenTypeName(currentToken.getType()).c_str());
+                return nullptr;
+            }
+        }
+    }
+
+    if (clauses.empty() && !finallyBody) {
         SYNTAX_ERROR_AT_TOKEN_F("Expected 'catch' after the try block, found '%s'",
                        getTokenTypeName(currentToken.getType()).c_str());
         return nullptr;
     }
 
+    const bool clauses_empty = clauses.empty();
+    auto scopedBlock = [&](std::shared_ptr<BlockStatement> block) -> std::shared_ptr<Statement> {
+        std::vector<std::shared_ptr<Statement>> conds = {std::make_shared<BoolLiteral>(true)};
+        std::vector<std::shared_ptr<BlockStatement>> bodies = {std::move(block)};
+        auto scoped = std::make_shared<IfStatement>(conds, bodies, nullptr);
+        scoped->setPosition(startToken, previousToken);
+        return scoped;
+    };
+
     auto stmt = std::make_shared<TryStatement>(body, std::move(clauses));
     stmt->setPosition(startToken, previousToken);
-    return stmt;
+    if (!finallyBody) return stmt;
+
+    // { defer <finally>; try ... }, scoped the way a bare block is (`if (true) { }`).
+    auto cleanup = std::make_shared<DeferStatement>(finallyBody);
+    cleanup->setPosition(startToken, previousToken);
+    std::shared_ptr<Statement> guarded = stmt;
+    if (clauses_empty) guarded = scopedBlock(body);
+    std::vector<std::shared_ptr<Statement>> statements = {cleanup, guarded};
+    auto outer = scopedBlock(BlockStatement::create(statements));
+    return outer;
 }
 
 // throw <expression>;
@@ -173,9 +216,12 @@ std::shared_ptr<Statement> Parser::parseThrow() {
         case TokenTypes::Newline:
         case TokenTypes::RightBrace:
         case TokenTypes::EOI:
-            SYNTAX_ERROR_AT_TOKEN_F("Expected a value after 'throw', found '%s'",
-                           getTokenTypeName(currentToken.getType()).c_str());
-            return nullptr;
+        {
+            // `throw;` rethrows the error the enclosing catch block is handling (checked by the IR generator).
+            auto rethrow = std::make_shared<ThrowStatement>(nullptr);
+            rethrow->setPosition(startToken, previousToken);
+            return rethrow;
+        }
         default:
             break;
     }

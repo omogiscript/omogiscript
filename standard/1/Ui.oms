@@ -16,6 +16,7 @@
 // Colours are 0xRRGGBBAA. Not compiled/run yet. No `return` inside loop bodies (compiler quirk).
 module C = import "standard/1/Canvas.oms";
 module CMem = import "standard/1/c/mem.oms";
+module WFrame = import "standard/1/Ui/WinFrame.oms";   // corners and border for TitleBar windows
 module IMG = import "standard/1/Image.oms";      // <img src>
 module CFile = import "standard/1/Ui/CRead.oms";  // reading .svg files
 

@@ -34,6 +34,29 @@ struct GuiBackend {
         if (w > 0.0 && h > 0.0 && (color & 0xFF) != 0) this.pen.fillRoundRect(x, y, w, h, r, color);
     }
 
+    // Runs a <canvas> element's onDraw callback with (0, 0) at its top-left corner, clipped to it. Whatever the
+    // callback leaves open (clips, saves, layers) is closed afterwards.
+    drawCanvas(c: Cmd*) => void {
+        let n: Node* = c.node as Node*;
+        if (c.w <= 0.0 || c.h <= 0.0 || n.drawFn == nullptr) return;
+        let f: fn(C.Pen2D*, Node*, float, float, void*) => void = n.drawFn as fn(C.Pen2D*, Node*, float, float, void*) => void;
+        let clips: int = this.pen.clipDepth;
+        let saves: int = this.pen.xfDepth;
+        this.pen.save();
+        if (c.radius > 0.0) this.pen.pushClipRound(c.x, c.y, c.w, c.h, c.radius);
+        else this.pen.pushClip(c.x as int, c.y as int, c.w as int, c.h as int);
+        let layers: int = this.pen.layerDepth;
+        this.pen.globalAlpha = this.pen.globalAlpha * ((c.color & 0xFF) as int as float) / 255.0;
+        this.pen.translate(c.x, c.y);
+        this.pen.beginPath();
+        f(this.pen, n, c.w, c.h, n.drawUser);
+        while (this.pen.xfDepth > saves + 1) this.pen.restore();
+        while (this.pen.clipDepth > clips + 1) this.pen.popClip();
+        while (this.pen.layerDepth > layers) this.pen.endLayer();
+        while (this.pen.clipDepth > clips) this.pen.popClip();
+        this.pen.restore();
+    }
+
     run(dl: DisplayList*, m: Metrics*) => void {
         let i: int = 0;
         while (i < dl.n) {
@@ -86,11 +109,13 @@ struct GuiBackend {
                 this.pen.textScaled(c.x - w2 - m.cellW * 0.5, c.y, this.buf, c.color, scale2);
             }
             else if (c.op == CM_PUSHCLIP) {
-                this.pen.pushClip(c.x as int, c.y as int, c.w as int, c.h as int);
+                if (c.radius > 0.0) this.pen.pushClipRound(c.x, c.y, c.w, c.h, c.radius);
+                else this.pen.pushClip(c.x as int, c.y as int, c.w as int, c.h as int);
             }
             else if (c.op == CM_POPCLIP) {
                 this.pen.popClip();
             }
+            else if (c.op == CM_CANVAS) { this.drawCanvas(c); }
             else if (c.op == CM_IMAGE) {
                 this.pen.imageTinted(c.tfrom, c.x, c.y, c.w, c.h, c.color);   // color carries opacity
             }

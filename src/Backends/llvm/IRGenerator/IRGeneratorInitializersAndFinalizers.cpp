@@ -39,6 +39,7 @@ void IRGenerator::finalize() {
     if (configs.mode == CompileMode::JIT && !Module->getFunction("__main") && !Module->getFunction("main")) {
         Module->getOrInsertFunction("__omogi_global_dtors",
                                     llvm::FunctionType::get(llvm::Type::getVoidTy(*Context), false));
+        uncaughtReporter();   // fillGlobalDtors calls it: nothing else checks for an uncaught throw in this mode
     }
 
     // Step 6c: every method function exists now; define the vtable globals (runs in every mode, JIT included).

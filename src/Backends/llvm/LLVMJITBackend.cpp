@@ -401,7 +401,7 @@ void LLVMJITBackend::execute(const std::vector<std::shared_ptr<Statement>>& stat
 
         DEBUG_LOG("Generating LLVM IR for: " + expr->toString());
         phaseStart = Clock::now();
-        guard("IR generation for: " + expr->toString(), [&] { irGen->codegen(expr, scope); });
+        guard("IR generation for: " + expr->toString(), [&] { irGen->codegenTopLevel(expr, scope); });
         irTime += Clock::now() - phaseStart;
         trackMemoryUsage(config);
     }

@@ -43,7 +43,7 @@
             let o: int = this.xfDepth * 6;
             this.xfA = this.xfStack[o]; this.xfB = this.xfStack[o + 1]; this.xfC = this.xfStack[o + 2];
             this.xfD = this.xfStack[o + 3]; this.xfE = this.xfStack[o + 4]; this.xfF = this.xfStack[o + 5];
-            this.clipDepth = this.xfClip[this.xfDepth];
+            while (this.clipDepth > this.xfClip[this.xfDepth]) this.popClip();
             this.globalAlpha = this.xfAlpha[this.xfDepth]; this.blendMode = this.xfMode[this.xfDepth];
         }
     }

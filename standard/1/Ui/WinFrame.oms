@@ -7,6 +7,10 @@
 extern "user32.dll" {
     fn GetActiveWindow() => void*;
 }
+// same library path as c/glfw.oms
+extern "dependencies/glfw/glfw-3.4/bin/lib-mingw-w64/glfw3.dll" {
+    fn glfwGetWin32Window(w: void*) => void*;
+}
 extern "dwmapi.dll" {
     fn DwmSetWindowAttribute(hwnd: void*, attr: u32, value: void*, size: u32) => int;
 }
@@ -22,6 +26,16 @@ function apply(corners: u32, border: u32) => void {
     if (h == nullptr) return;
     if (h == wfWin && corners == wfCorners && border == wfBorder) return;
     wfWin = h; wfCorners = corners; wfBorder = border;
+    wfSet(h, corners, border);
+}
+
+// Same, for one window given by its GLFW handle (focused or not). Not cached: call it when something changes.
+function applyTo(glfwWindow: void*, corners: u32, border: u32) => void {
+    let h: void* = glfwGetWin32Window(glfwWindow);
+    if (h != nullptr) wfSet(h, corners, border);
+}
+
+function wfSet(h: void*, corners: u32, border: u32) => void {
     let c: u32 = corners;
     DwmSetWindowAttribute(h, 33, &c as void*, 4);          // DWMWA_WINDOW_CORNER_PREFERENCE
     let col: u32 = 0xFFFFFFFE;                             // DWMWA_COLOR_NONE

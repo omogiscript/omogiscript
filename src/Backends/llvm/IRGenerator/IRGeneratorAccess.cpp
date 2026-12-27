@@ -213,7 +213,10 @@ llvm::Value* IRGenerator::handleMemberAccess(
     int fieldIndex = expr->index;
 
     // `p.x` through a pointer (a variable's own storage and a field or element address are never null).
-    if (currentPtr->getType()->isPointerTy() && SafeRegions::runtimeChecks(expr->getSpan()) &&
+    // A pointer straight from a call (`u.get().v` after take()) is checked even outside `safe`.
+    const bool fromCall = llvm::isa<llvm::CallInst>(currentPtr) &&
+                          !SafeRegions::isStandardLibrary(expr->getSpan().start.filePath);
+    if (currentPtr->getType()->isPointerTy() && (fromCall || SafeRegions::runtimeChecks(expr->getSpan())) &&
         !llvm::isa<llvm::AllocaInst, llvm::GlobalVariable, llvm::GetElementPtrInst>(currentPtr)) {
         emitRuntimeCheck(Builder->CreateIsNotNull(currentPtr), "null pointer dereference", expr->getSpan());
     }

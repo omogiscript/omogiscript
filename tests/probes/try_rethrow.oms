@@ -1,0 +1,22 @@
+// EXPECT: a, a, 1, 2, b, b, then on stderr "error: uncaught exception of type char*: last", exit 1
+module Console = import "standard/1/Console.oms";
+
+try {
+    try { throw "a"; } catch (e: char*) { Console.println(e); throw; }
+} catch (e: char*) { Console.println(e); }
+
+// `throw;` raises what this block caught, even after an inner throw and catch.
+try {
+    try { throw 1; }
+    catch (e: int) {
+        Console.println(e as i64);
+        try { throw "other"; } catch { }
+        throw;
+    }
+} catch (e: int) { Console.println((e + 1) as i64); }
+
+try {
+    try { throw "b"; } catch { Console.println("b"); throw; }
+} catch (e: string) { Console.println(e); }
+
+throw "last";

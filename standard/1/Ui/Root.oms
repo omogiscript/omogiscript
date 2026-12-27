@@ -97,6 +97,19 @@ struct Ui {
         this.rootNode.markStyle();
     }
 
+    // ---- file inputs ----
+    // f: fn(node: Node*, user: void*) => void, called when an <input type=file> is clicked. It should get a path
+    // from the person (a native dialog, FilePicker...) and hand it to setFile.
+    onFileRequest(f: void*, user: void*) => void { this.ev.fileFn = f; this.ev.fileUser = user; }
+
+    // Sets a file input's value and raises EV_CHANGE. An empty path (cancelled) leaves it as it was.
+    setFile(n: Node*, path: char*) => void {
+        if (n == nullptr || path == nullptr || path[0] as int == 0) return;
+        n.setValue(path);
+        n.changed = true;
+        this.ev.push(EV_CHANGE, n);
+    }
+
     // ---- events ----
     poll(out: Event*) => bool { return this.ev.poll(out); }
     dispatch() => void { this.ev.dispatch(); }       // run per-node handlers for queued events (frame() calls this too)

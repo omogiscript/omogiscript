@@ -1,0 +1,10 @@
+// o12: using a Unique after take() must fail loudly.
+// Expected: "error: null pointer dereference", exit code 1
+module C = import "standard/1/Console.oms";
+module M = import "standard/1/Memory.oms";
+struct R { v: int = 0; }
+
+let a = M.Unique<R>(new R());
+let p = a.take();
+C.println(`${a.get().v}`);
+C.println("must not print");

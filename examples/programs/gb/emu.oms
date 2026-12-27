@@ -215,7 +215,7 @@ function main(argc: int, argv: char**) => int {
         for (cc in 0..<8) {
             let j: int = rr * 8 + cc;
             let r: UI.Node* = gr.box();
-            r.setStyle("width: 240px; height: 270px; padding: 10px;");
+            r.setStyle("width: 240px; height: 274px; padding: 10px;");
             r.setAttr("class", "gcard");
             let th: UI.Node* = r.box();
             th.setStyle("width: 218px; height: 164px; border-radius: 6px; overflow: hidden;");
@@ -227,7 +227,7 @@ function main(argc: int, argv: char**) => int {
             let tb: UI.Node* = r.box();
             tb.setAttr("class", "u-tb");
             let tl: UI.Node* = tb.label("");
-            tl.setStyle("display: block; width: 218px; overflow: hidden; text-overflow: ellipsis; font-size: 15px; font-weight: bold; white-space: nowrap;");
+            tl.setStyle("display: block; width: 218px; overflow: hidden; text-overflow: ellipsis; font-size: 15px; line-height: 20px; font-weight: bold; white-space: nowrap;");
             tl.setAttr("class", "tx");
             let mb: UI.Node* = r.box();
             mb.setAttr("class", "u-mb");
@@ -438,7 +438,7 @@ function main(argc: int, argv: char**) => int {
         for (cc in 0..<4) {
             let si: int = rr * 4 + cc;
             let sc: UI.Node* = sgr.box();
-            sc.setStyle("width: 186px; height: 232px; padding: 8px;");
+            sc.setStyle("width: 186px; height: 236px; padding: 8px;");
             sc.setAttr("class", "gcard");
             let sth: UI.Node* = sc.box();
             sth.setStyle("width: 166px; height: 124px; border-radius: 10px; overflow: hidden;");
@@ -480,20 +480,38 @@ function main(argc: int, argv: char**) => int {
     let gTools: UI.Node* = tools.row();
     gTools.gap = 6.0;
     gTools.grow = 1.0;
-    let backB: UI.Node* = tbBtn(gTools, "< Library");
+    let backB: UI.Node* = iconBtn(gTools, "tbb tbicon", "examples/programs/gb/assets/icons/back.svg");
     let gTitle: UI.Node* = gTools.label("");
     gTitle.grow = 1.0;
     gTitle.setStyle("font-size: 15px; font-weight: bold; padding: 3px 8px; min-width: 0px; overflow: hidden; white-space: nowrap;");
     gTitle.setAttr("class", "tx");
-    let pauseB: UI.Node* = tbBtn(gTools, "Pause");
+    let pauseB: UI.Node* = gTools.box();
+    pauseB.setAttr("class", "tbb tbicon");
+    pauseB.setAttr("data-nodrag", "1");
+    let pauseIm: UI.Node* = pauseB.newChild("img");
+    pauseIm.setAttr("class", "ico");
+    pauseIm.setAttr("src", "examples/programs/gb/assets/icons/pause.svg");
     let resetB: UI.Node* = tbBtn(gTools, "Reset");
-    let muteB: UI.Node* = tbBtn(gTools, "Mute");
-    let fastB: UI.Node* = tbBtn(gTools, "Fast");
+    let muteB: UI.Node* = gTools.box();
+    muteB.setAttr("class", "tbb tbicon");
+    muteB.setAttr("data-nodrag", "1");
+    let muteIm: UI.Node* = muteB.newChild("img");
+    muteIm.setAttr("class", "ico");
+    muteIm.setAttr("src", "examples/programs/gb/assets/icons/sound.svg");
+    let fastB: UI.Node* = iconBtn(gTools, "tbb tbicon", "examples/programs/gb/assets/icons/fast.svg");
     let palB: UI.Node* = tbBtn(gTools, "Colour");
-    let saveB: UI.Node* = tbBtn(gTools, "States");      // opens the save-state slots; the Save / Load keys use the selected slot
+    let saveB: UI.Node* = iconBtn(gTools, "tbb tbicon", "examples/programs/gb/assets/icons/states.svg");      // opens the save-state slots; the Save / Load keys use the selected slot
     let loadB: UI.Node* = tbBtn(gTools, "Load");
     loadB.setAttr("hidden", "hidden");
     let padB: UI.Node* = tbBtn(gTools, "Pad");
+    let menuB: UI.Node* = iconBtn(gTools, "tbb tbicon", "examples/programs/gb/assets/icons/more.svg");
+    let menuItems: char*[5];                       // must stay alive while the menu is open
+    menuItems[0] = "Reset game"; menuItems[1] = "Change colours"; menuItems[2] = "Touch pad on / off";
+    menuItems[3] = "Debug on / off"; menuItems[4] = "Light / dark theme";
+    let menuOpen: bool = false;
+    let barIdle: double = 0.0;                     // seconds since the pointer was last near the top (in a game)
+    let barLast: u64 = Time.monotonicNs();
+    let barHidden: bool = false;
     gTools.setAttr("hidden", "hidden");
     let gSpc: UI.Node* = tools.box();
     gSpc.grow = 1.0;
@@ -508,7 +526,9 @@ function main(argc: int, argv: char**) => int {
         dbgB.setAttr("hidden", "hidden"); scanB.setAttr("hidden", "hidden"); ctrlB.setAttr("hidden", "hidden");
     } else {
         moreB.setAttr("hidden", "hidden");
+        resetB.setAttr("hidden", "hidden"); palB.setAttr("hidden", "hidden"); padB.setAttr("hidden", "hidden");
     }
+    if (isAndroid) { menuB.setAttr("hidden", "hidden"); }
     let sunB: UI.Node* = tools.box();
     sunB.width = 34.0;
     sunB.height = 28.0;
@@ -597,7 +617,7 @@ function main(argc: int, argv: char**) => int {
     let iconId: u32 = 0;
     let last: u64 = Time.monotonicNs();
     let frameS: double = 0.0167427;          // same frame time on both machines
-    if (mute) { muteB.setText("Unmute"); }
+    if (mute) { muteIm.setAttr("src", "examples/programs/gb/assets/icons/muted.svg"); }
     if (padOn) { padB.setText("Pad: on"); }
 
     let dbgFrame: int = 0;
@@ -612,6 +632,12 @@ function main(argc: int, argv: char**) => int {
             tipFor(tip, scanB, "Scan folder", false, &tipOn);
             tipFor(tip, ctrlB, "Controls", false, &tipOn);
             tipFor(tip, sunB, "Light / dark", false, &tipOn);
+            tipFor(tip, backB, "Library", false, &tipOn);
+            tipFor(tip, pauseB, "Pause / resume", false, &tipOn);
+            tipFor(tip, muteB, "Sound on / off", false, &tipOn);
+            tipFor(tip, fastB, "Fast forward", false, &tipOn);
+            tipFor(tip, saveB, "Save states", false, &tipOn);
+            tipFor(tip, menuB, "More", false, &tipOn);
             if (!tipOn) { tip.setAttr("hidden", "hidden"); }
             bar.update();
             let pen: C.Pen2D* = win.context2d();
@@ -622,7 +648,29 @@ function main(argc: int, argv: char**) => int {
             let nowS: int = Time.unixSeconds() as int;
             let wW: int = win.width();
             let winH: int = win.height();       // full window height (pen.* coordinates)
+            // in a game the title bar hides after 2 s unless the pointer is at the top (desktop only)
+            let inGame: bool = gTools.getAttr("hidden") == nullptr;
+            let barDt: double = ((now - barLast) as double) / 1000000000.0;
+            barLast = now;
+            if (!inGame || isAndroid || menuOpen || (win.my >= 0.0 && win.my < 60.0)) { barIdle = 0.0; } else { barIdle = barIdle + barDt; }
+            let hideBar: bool = barIdle >= 2.0;
+            if (hideBar != barHidden) {
+                barHidden = hideBar;
+                if (barHidden) { bar.node.setAttr("hidden", "hidden"); } else { bar.node.removeAttr("hidden"); }
+            }
+            if (!isAndroid) {
+                if (inGame) { bar.title.setAttr("hidden", "hidden"); dbgB.setAttr("hidden", "hidden"); sunB.setAttr("hidden", "hidden"); }
+                else { bar.title.removeAttr("hidden"); dbgB.removeAttr("hidden"); sunB.removeAttr("hidden"); }
+            }
+            let picked: int = ui.menuPicked();
+            if (menuB.clicked) {
+                ui.openMenu(menuB.box.x, menuB.box.y + menuB.box.h, &menuItems[0], 5);
+                menuOpen = true;
+            } else if (menuOpen && (picked >= 0 || win.mousePressed())) {
+                menuOpen = false;
+            }
             let tbH: int = bar.height();
+            if (barHidden) { tbH = 0; }
             let wH: int = winH - tbH - TOP_PAD;   // height below the title bar (all layout maths)
             dbgFrame++;
             if (dbgFrame <= 5 || dbgFrame % 120 == 0) {
@@ -641,7 +689,7 @@ function main(argc: int, argv: char**) => int {
             }
             let goLib: bool = false;
 
-            if (win.keyPressed(298) || dbgB.clicked) {
+            if (win.keyPressed(298) || dbgB.clicked || picked == 3) {
                 dbg = !dbg;
                 if (dbg) { dbgB.setText("Debug: ON"); } else { dbgB.setText("Debug: off"); }
                 Console.setLogging(dbg);                // off = nothing printed anywhere
@@ -662,7 +710,7 @@ function main(argc: int, argv: char**) => int {
                     dbgB.setAttr("hidden", "hidden"); scanB.setAttr("hidden", "hidden"); ctrlB.setAttr("hidden", "hidden");
                 }
             }
-            if (sunB.clicked) {
+            if (sunB.clicked || picked == 4) {
                 light = !light;
                 applyTheme(&ui, root, light);
                 iconDirty = true;
@@ -704,7 +752,7 @@ function main(argc: int, argv: char**) => int {
                     sndFlush(&ctx);
                     prevKeys = 0;
                     paused = false;
-                    pauseB.setText("Pause");
+                    pauseIm.setAttr("src", "examples/programs/gb/assets/icons/pause.svg");
                     acc = 0.0;
                     playAcc = 0.0;
                     thumbAcc = 0.0;
@@ -790,7 +838,7 @@ function main(argc: int, argv: char**) => int {
                     mute = (G_MUTE != 0);
                     pal = G_PAL;
                     padOn = (G_PAD != 0);
-                    if (mute) { muteB.setText("Unmute"); } else { muteB.setText("Mute"); }
+                    if (mute) { muteIm.setAttr("src", "examples/programs/gb/assets/icons/muted.svg"); } else { muteIm.setAttr("src", "examples/programs/gb/assets/icons/sound.svg"); }
                     if (padOn) { padB.setText("Pad: on"); } else { padB.setText("Pad"); }
                     clearTex(pen);
                     searchIn.setValue("");
@@ -916,7 +964,7 @@ function main(argc: int, argv: char**) => int {
                 let cols: int = (wW - 68) / 252;
                 if (cols > 8) { cols = 8; }
                 if (cols < 1) { cols = 1; }
-                let rowsVis: int = (wH - LIST_Y) / 282;
+                let rowsVis: int = (wH - LIST_Y) / 286;
                 if (rowsVis > 6) { rowsVis = 6; }
                 if (rowsVis < 1) { rowsVis = 1; }
                 if (cols != lastCols || rowsVis != lastNvis) { lastCols = cols; lastNvis = rowsVis; rebind = true; }
@@ -1419,14 +1467,14 @@ function main(argc: int, argv: char**) => int {
 
                 if (pauseB.clicked || win.keyPressed(BIND[13])) {
                     paused = !paused;
-                    if (paused) { pauseB.setText("Resume"); } else { pauseB.setText("Pause"); }
+                    if (paused) { pauseIm.setAttr("src", "examples/programs/gb/assets/icons/play.svg"); } else { pauseIm.setAttr("src", "examples/programs/gb/assets/icons/pause.svg"); }
                     if (paused) {
                         ctx.em.lock();
                         flushSave(&gb, &adv, kind, savePath.cstr(), false);
                         ctx.em.unlock();
                     }
                 }
-                if (resetB.clicked || win.keyPressed(BIND[14])) {
+                if (resetB.clicked || picked == 0 || win.keyPressed(BIND[14])) {
                     ctx.em.lock();
                     if (!coreAt(kind).restart(pathAt(curSlot), savePath.cstr(), dbg)) { toastTxt = "Could not restart"; toastT = 2.0; }
                     ctx.applied.store(0);
@@ -1436,17 +1484,17 @@ function main(argc: int, argv: char**) => int {
                 }
                 if (muteB.clicked || win.keyPressed(BIND[15])) {
                     mute = !mute;
-                    if (mute) { muteB.setText("Unmute"); G_MUTE = 1; } else { muteB.setText("Mute"); G_MUTE = 0; }
+                    if (mute) { muteIm.setAttr("src", "examples/programs/gb/assets/icons/muted.svg"); G_MUTE = 1; } else { muteIm.setAttr("src", "examples/programs/gb/assets/icons/sound.svg"); G_MUTE = 0; }
                 }
                 if (fastB.clicked) {
                     fastOn = !fastOn;
-                    if (fastOn) { fastB.setText("Normal"); } else { fastB.setText("Fast"); }
+                    if (fastOn) { fastB.setAttr("class", "tbb tbicon tbp"); } else { fastB.setAttr("class", "tbb tbicon"); }
                 }
-                if (palB.clicked || win.keyPressed(BIND[16])) {
+                if (palB.clicked || picked == 1 || win.keyPressed(BIND[16])) {
                     pal = (pal + 1) % 4;
                     G_PAL = pal;
                 }
-                if (padB.clicked) {
+                if (padB.clicked || picked == 2) {
                     padOn = !padOn;
                     if (padOn) {
                         padB.setText("Pad: on");

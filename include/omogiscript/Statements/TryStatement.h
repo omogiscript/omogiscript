@@ -27,6 +27,7 @@ struct CatchClause {
     std::shared_ptr<Statement> decl;
     std::shared_ptr<BlockStatement> body;
     FileSpan span;
+    bool anyType = false;   // `catch (e)`: catches anything, `e` is a char*
 };
 
 // try { ... } catch (e: T) { ... } catch { ... }
@@ -87,6 +88,11 @@ public:
                 }
                 c.varName = clause.varName;
                 c.typeName = errorTypeName(c.decl->type);   // the throw side uses the same function
+                if (clause.anyType) {
+                    sawCatchAll = true;
+                    c.isCatchAll = true;
+                    c.bindsAny = true;
+                }
             } else {
                 sawCatchAll = true;
                 c.isCatchAll = true;
@@ -125,6 +131,7 @@ public:
             n.decl = c.decl ? c.decl->clone() : nullptr;
             n.body = c.body ? std::dynamic_pointer_cast<BlockStatement>(c.body->clone()) : nullptr;
             n.span = c.span;
+            n.anyType = c.anyType;
             cloned.push_back(std::move(n));
         }
         auto copy = std::make_shared<TryStatement>(
@@ -147,9 +154,10 @@ public:
     bool isCompileTimeEvaluatable() override { return false; }
 
     std::shared_ptr<Expression> express(SymbolTableType scope) override {
-        if (!value) {
-            console.reportError(Console::SYNTAX_ERROR, "throw needs a value: throw <expression>;", getSpan());
-            return nullptr;
+        if (!value) {   // `throw;`
+            auto rethrowExpr = std::make_shared<ThrowExpression>(nullptr, std::string());
+            rethrowExpr->setSpan(this->getSpan());
+            return rethrowExpr;
         }
         extendContextOf(value);
         auto valueExpr = value->express(scope);

@@ -19,6 +19,7 @@ inline std::string errorTypeName(const std::shared_ptr<Type>& t) {
 struct CatchClauseExpression {
     std::string varName;                  // the bound variable; empty for the catch-all
     std::string typeName;                 // errorTypeName() of the caught type; empty for the catch-all
+    bool bindsAny = false;                // `catch (e)`: a catch-all that also binds `e`
     bool isCatchAll = false;              // `catch { }`; decided here, not by an empty typeName
     std::shared_ptr<Expression> decl;     // `let e: T;`, emitted first; the IR generator then moves the payload into it
     std::shared_ptr<Expression> body;
@@ -28,6 +29,7 @@ struct CatchClauseExpression {
         c.varName = varName;
         c.typeName = typeName;
         c.isCatchAll = isCatchAll;
+        c.bindsAny = bindsAny;
         c.decl = decl ? decl->clone() : nullptr;
         c.body = body ? body->clone() : nullptr;
         return c;

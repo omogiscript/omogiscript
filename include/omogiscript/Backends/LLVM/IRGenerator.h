@@ -230,6 +230,11 @@ public:
     static bool symbolExistsInDLL(const std::string& dllPath, const std::string& symbolName);
     static bool symbolExistsInStaticLib(const std::string& libPath, const std::string& symbolName);
 
+    // One file-level statement, then the cleanup of its temporaries.
+    void codegenTopLevel(const std::shared_ptr<Expression>& expr, SymbolTableType scope) {
+        codegen(expr, scope);
+        destroyStmtTemps(0);
+    }
     llvm::Value* codegen(
         std::shared_ptr<Expression> value,
         SymbolTableType scope
@@ -358,6 +363,7 @@ public:
         llvm::BasicBlock* continueTarget;
         llvm::Function*   function;
         size_t            dtorDepth = 0;   // index of the loop body's destructor scope (see dtorScopes_)
+        size_t            tryDepth = 0;    // tryTargets_.size() at the loop: break/continue leave the later ones
     };
     std::vector<LoopTarget> loopTargets_;
 
@@ -373,10 +379,16 @@ public:
         std::string structName;
         std::shared_ptr<Expression> deferred;   // `defer` action, emitted at scope exit
         SymbolTableType deferScope;             // symbol scope the action was written in
+        llvm::Value* live = nullptr;            // set for a statement temporary: destroy only if it was made
     };
     std::vector<std::vector<DtorLocal>> dtorScopes_;
+    std::vector<DtorLocal> topTemps_;           // temporaries of a file-level statement (there is no scope there)
+    std::vector<DtorLocal>& stmtTemps() { return dtorScopes_.empty() ? topTemps_ : dtorScopes_.back(); }
     size_t dtorBase_ = 0;                       // first dtor scope of the function being compiled
     void registerDtorLocal(llvm::Value* alloca, llvm::Type* type);
+    void destroyIfLive(const DtorLocal& entry);
+    size_t dtorMark() { return stmtTemps().size(); }
+    void destroyStmtTemps(size_t mark);         // end of a statement: destroy the temporaries it made
     llvm::Function* findDestructor(const std::string& structName);        // `<Struct>.destructor`, tolerant of mangled suffixes
     void ensureOwningMembers(const std::string& structName);
     llvm::Function* findCopyConstructor(const std::string& structName);   // `<Struct>.constructor(this, o: <Struct>&)`
@@ -426,6 +438,24 @@ public:
         size_t            dtorDepth;   // index of the try body's destructor scope (see dtorScopes_)
     };
     std::vector<TryTarget> tryTargets_;
+    // What a catch block is handling, saved on entry so `throw;` can raise it again even after the block has
+    // thrown and caught other errors.
+    struct CaughtError {
+        llvm::Function* function;
+        llvm::AllocaInst* buf;
+        llvm::AllocaInst* type;
+        llvm::AllocaInst* name;
+        llvm::AllocaInst* chain;
+        llvm::Value* var;   // the catch variable (nullptr for `catch { }`): moved back on rethrow, not destroyed
+    };
+    std::vector<CaughtError> caughtErrors_;
+    // __omogi_report_uncaught(): writes what was thrown and nothing caught to stderr.
+    llvm::Function* uncaughtReporter();
+    // __omogi_try_depth counts the `try` blocks currently being run (across calls). A failed runtime check is
+    // thrown when it is above zero and stops the program otherwise.
+    void emitTryDepth(int delta);
+    void emitTryExit(size_t fromTarget);   // leaving the try bodies tryTargets_[fromTarget..] of this function
+    void emitCatchableFailure(const std::string& message);
     bool suppressErrorChecks_ = false;   // set while emitting cleanups on the error path
     llvm::GlobalVariable* errorGlobal(const char* name, llvm::Type* type);
     bool errorStateIsThreadLocal() const;   // true for native AOT builds (see errorGlobal)

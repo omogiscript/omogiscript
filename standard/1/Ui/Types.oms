@@ -179,6 +179,7 @@ struct Sheet {
 // Display-list command. Which fields matter depends on `op`.
 struct Cmd {
     op: int = 0;
+    node: void* = nullptr;             // CM_CANVAS: the element
     x: float = 0.0; y: float = 0.0; w: float = 0.0; h: float = 0.0;
     color: u32 = 0; color2: u32 = 0;   // color2: far-end colour of a gradient fill (CM_FILL with flags 1 horizontal / 2 vertical)
     text: char* = nullptr; tfrom: int = 0; tlen: int = 0;     // CM_TEXT slice; CM_MARK: tfrom = list style, tlen = index; CM_IMAGE: tfrom = image id

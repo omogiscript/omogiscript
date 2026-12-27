@@ -92,12 +92,7 @@ void IRGenerator::addMainFunction() {
         llvm::BasicBlock* clean = llvm::BasicBlock::Create(*Context, "clean", mainFn);
         Builder->CreateCondBr(raised, uncaught, clean);
         Builder->SetInsertPoint(uncaught);
-        const std::string msg = "error: uncaught exception (a throw had no matching catch)\n";
-        llvm::Value* text = Builder->CreateGlobalString(msg, "uncaught.msg");
-        llvm::FunctionCallee writeFn = Module->getOrInsertFunction(
-            configs.resolveTargetOS() == TargetOS::Windows ? "_write" : "write",
-            llvm::FunctionType::get(i32, {i32, llvm::PointerType::getUnqual(*Context), i32}, false));
-        Builder->CreateCall(writeFn, {Builder->getInt32(2), text, Builder->getInt32(static_cast<uint32_t>(msg.size()))});
+        Builder->CreateCall(uncaughtReporter());
         Builder->CreateRet(Builder->getInt32(1));
         Builder->SetInsertPoint(clean);
     }

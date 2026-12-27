@@ -59,6 +59,7 @@ llvm::Value* IRGenerator::createReturn(llvm::Value* returnValue, llvm::Type* exp
     if (auto* ld = llvm::dyn_cast_or_null<llvm::LoadInst>(returnValue)) moved = ld->getPointerOperand()->stripPointerCasts();
     else if (llvm::isa_and_nonnull<llvm::AllocaInst>(returnValue)) moved = returnValue;
     emitDtors(dtorBase_, moved);
+    emitTryExit(0);
 
     if (activeScope->get("va_list")) {
         llvm::Function* vaEndFunc = llvm::Intrinsic::getOrInsertDeclaration(Module.get(), llvm::Intrinsic::vaend);
@@ -222,7 +223,7 @@ llvm::Value* IRGenerator::createForLoop(
     llvm::BasicBlock* afterBlock = llvm::BasicBlock::Create(context, "for.end");
 
     // break -> for.end, continue -> for.inc
-    loopTargets_.push_back({afterBlock, incrementBlock, function, dtorScopes_.size()});
+    loopTargets_.push_back({afterBlock, incrementBlock, function, dtorScopes_.size(), tryTargets_.size()});
     struct LoopTargetGuard { std::vector<LoopTarget>& v; ~LoopTargetGuard() { v.pop_back(); } } loopTargetGuard{loopTargets_};
 
     Builder->CreateBr(condBlock);
@@ -337,7 +338,7 @@ llvm::Value* IRGenerator::createWhileLoop(
     llvm::BasicBlock* afterBlock = llvm::BasicBlock::Create(context, "while.end");
 
     // break -> while.end, continue -> while.cond
-    loopTargets_.push_back({afterBlock, condBlock, function, dtorScopes_.size()});
+    loopTargets_.push_back({afterBlock, condBlock, function, dtorScopes_.size(), tryTargets_.size()});
     struct LoopTargetGuard { std::vector<LoopTarget>& v; ~LoopTargetGuard() { v.pop_back(); } } loopTargetGuard{loopTargets_};
 
     Builder->CreateBr(condBlock);
@@ -629,10 +630,35 @@ void IRGenerator::emitDtors(size_t fromDepth, llvm::Value* skip) {
                 codegen(entry.deferred, entry.deferScope);
                 continue;
             }
+            if (entry.live) { destroyIfLive(entry); continue; }
             llvm::Function* dtor = findDestructor(entry.structName);
             if (!dtor) continue;   // type has no destructor
             Builder->CreateCall(dtor, { entry.ptr });
         }
+    }
+}
+
+// Runs the destructor of a statement temporary if this path created it, and marks it gone.
+void IRGenerator::destroyIfLive(const DtorLocal& entry) {
+    llvm::Function* dtor = findDestructor(entry.structName);
+    if (!dtor) return;
+    llvm::Function* fn = Builder->GetInsertBlock()->getParent();
+    auto* run = llvm::BasicBlock::Create(*Context, "tmp.destroy", fn);
+    auto* done = llvm::BasicBlock::Create(*Context, "tmp.done", fn);
+    Builder->CreateCondBr(Builder->CreateLoad(Builder->getInt1Ty(), entry.live), run, done);
+    Builder->SetInsertPoint(run);
+    Builder->CreateStore(Builder->getFalse(), entry.live);
+    Builder->CreateCall(dtor, { entry.ptr });
+    Builder->CreateBr(done);
+    Builder->SetInsertPoint(done);
+}
+
+void IRGenerator::destroyStmtTemps(size_t mark) {
+    for (size_t i = stmtTemps().size(); i-- > mark;) {
+        DtorLocal entry = stmtTemps()[i];
+        if (!entry.live) continue;
+        if (!currentBlockHasTerminator()) destroyIfLive(entry);
+        stmtTemps().erase(stmtTemps().begin() + i);
     }
 }
 
@@ -985,6 +1011,7 @@ llvm::Value* IRGenerator::createLoopJump(bool isBreak, const FileSpan& span) {
     if (!currentBlockHasTerminator()) {
         const LoopTarget& target = loopTargets_.back();
         emitDtors(target.dtorDepth);   // locals of the loop body (and nested blocks) end here
+        emitTryExit(target.tryDepth);
         Builder->CreateBr(isBreak ? target.breakTarget : target.continueTarget);
     }
 

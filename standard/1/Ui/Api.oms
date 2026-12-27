@@ -64,6 +64,21 @@
         return n;
     }
 
+    // A <canvas> you draw on with Pen2D. The callback runs every frame with (0, 0) at the element's top-left.
+    canvas(w: float, h: float) => Node* {
+        let n: Node* = this.newChild("canvas");
+        n.width = w; n.height = h;
+        return n;
+    }
+    onDraw(f: void*, user: void*) => void { this.drawFn = f; this.drawUser = user; this.markPaint(); }
+
+    // <input type=file>. getValue() is the chosen path. Picking is done by ui.onFileRequest (see UiFiles.oms).
+    fileInput() => Node* {
+        let n: Node* = this.newChild("input");
+        n.setAttr("type", "file");
+        return n;
+    }
+
     // ---- controls ----
     button(s: char*) => Node* {
         let n: Node* = this.newChild("button");

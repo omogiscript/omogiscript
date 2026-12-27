@@ -111,7 +111,7 @@
         if (y2 < tly) tly = y2; if (y3 < tly) tly = y3; if (y2 > thy) thy = y2; if (y3 > thy) thy = y3;
         if (this.cullBox(tlx, tly, thx, thy)) return;
         let u: float = this.whiteU(); let v: float = this.whiteV();
-        this.ensure(this.atlas, 0, 0.0, 0.0);
+        this.ensure(this.fillTex(), 0, 0.0, 0.0);
         let base: u32 = this.vcount;
         this.vert(x1, y1, u, v, c); this.vert(x2, y2, u, v, c); this.vert(x3, y3, u, v, c);
         this.tri(0, 1, 2, base);

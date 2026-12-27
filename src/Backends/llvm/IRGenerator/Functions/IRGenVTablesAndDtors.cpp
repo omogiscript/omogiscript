@@ -41,6 +41,14 @@ void fillGlobalDtors(llvm::Module* mod, llvm::LLVMContext& ctx) {
         llvm::BasicBlock* run = llvm::BasicBlock::Create(ctx, "run", fn);
         b.CreateCondBr(b.CreateICmpNE(b.CreateLoad(b.getInt8Ty(), flag), b.getInt8(0)), skip, run);
         b.SetInsertPoint(skip);
+        // Only a JIT script without a main gets here with the flag set (both `main` wrappers check it first):
+        // report the uncaught exception and exit non-zero.
+        if (llvm::Function* report = mod->getFunction("__omogi_report_uncaught")) {
+            b.CreateCall(report);
+            llvm::FunctionCallee exitFn = mod->getOrInsertFunction(
+                "exit", llvm::FunctionType::get(b.getVoidTy(), {b.getInt32Ty()}, false));
+            b.CreateCall(exitFn, {b.getInt32(1)});
+        }
         b.CreateRetVoid();
         b.SetInsertPoint(run);
     }

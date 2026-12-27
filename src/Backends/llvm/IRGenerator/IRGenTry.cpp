@@ -12,7 +12,7 @@ std::unordered_map<std::string, std::string>& classBaseNames();
 
 namespace {
 
-constexpr uint64_t kErrorBufferSize = 64;   // inline payload buffer; larger values are a compile error for now
+constexpr uint64_t kErrorBufferSize = 256;  // inline payload buffer; larger values are a compile error for now
 
 // A catch clause matches on the type name the throw side and the catch side both get from Type::getName().
 // Comparing a 64-bit FNV-1a hash of that name keeps the runtime check a single integer compare and works across
@@ -54,7 +54,128 @@ struct TryTargetGuard {
     ~TryTargetGuard() { pop(); }
 };
 
+// The type name shown to the user: errorTypeName() spells `char*` as "* Char".
+std::string displayTypeName(const std::string& name) {
+    if (name == "* Char") return "char*";
+    if (name.rfind("* ", 0) == 0) return displayTypeName(name.substr(2)) + "*";
+    return name;
+}
+
 } // namespace
+
+llvm::Function* IRGenerator::uncaughtReporter() {
+    llvm::Module* mod = currentModule ? &*currentModule : &*Module;
+    if (auto* existing = mod->getFunction("__omogi_report_uncaught")) return existing;
+
+    llvm::LLVMContext& ctx = mod->getContext();
+    llvm::IRBuilder<> b(ctx);   // separate builder: the generator's insertion state stays untouched
+    llvm::Type* i8 = b.getInt8Ty();
+    llvm::Type* i32 = b.getInt32Ty();
+    llvm::Type* ptr = llvm::PointerType::getUnqual(ctx);
+
+    llvm::Function* fn = llvm::Function::Create(llvm::FunctionType::get(b.getVoidTy(), false),
+                                                llvm::Function::InternalLinkage, "__omogi_report_uncaught", mod);
+    llvm::FunctionCallee writeFn = mod->getOrInsertFunction(
+        configs.resolveTargetOS() == TargetOS::Windows ? "_write" : "write",
+        llvm::FunctionType::get(i32, {i32, ptr, i32}, false));
+
+    llvm::GlobalVariable* nameCell = errorGlobal("__omogi_err_name", ptr);
+    llvm::GlobalVariable* typeCell = errorGlobal("__omogi_err_type", b.getInt64Ty());
+    llvm::GlobalVariable* buf = errorGlobal("__omogi_err_buf", llvm::ArrayType::get(i8, kErrorBufferSize));
+
+    b.SetInsertPoint(llvm::BasicBlock::Create(ctx, "entry", fn));
+    auto writeBytes = [&](llvm::Value* data, llvm::Value* length) {
+        b.CreateCall(writeFn, {b.getInt32(2), data, length});
+    };
+    auto writeText = [&](const std::string& text) {
+        writeBytes(b.CreateGlobalString(text, "uncaught.text", 0, mod),
+                   b.getInt32(static_cast<uint32_t>(text.size())));
+    };
+    // Writes a NUL-terminated string. Its length is counted here so no particular strlen signature is assumed.
+    auto writeCString = [&](llvm::Value* text) {
+        llvm::BasicBlock* before = b.GetInsertBlock();
+        llvm::BasicBlock* loop = llvm::BasicBlock::Create(ctx, "len.loop", fn);
+        llvm::BasicBlock* done = llvm::BasicBlock::Create(ctx, "len.done", fn);
+        b.CreateBr(loop);
+        b.SetInsertPoint(loop);
+        llvm::PHINode* n = b.CreatePHI(i32, 2);
+        n->addIncoming(b.getInt32(0), before);
+        llvm::Value* c = b.CreateLoad(i8, b.CreateGEP(i8, text, n));
+        n->addIncoming(b.CreateAdd(n, b.getInt32(1)), loop);
+        b.CreateCondBr(b.CreateICmpEQ(c, b.getInt8(0)), done, loop);
+        b.SetInsertPoint(done);
+        writeBytes(text, n);
+    };
+
+    writeText("error: uncaught exception of type ");
+    llvm::Value* typeName = b.CreateLoad(ptr, nameCell);
+    // Never read through a null name, should the flag ever be set without a throw.
+    writeCString(b.CreateSelect(b.CreateIsNull(typeName),
+                                b.CreateGlobalString("unknown", "uncaught.unknown", 0, mod), typeName));
+
+    // A thrown string also shows its text.
+    llvm::BasicBlock* isText = llvm::BasicBlock::Create(ctx, "text", fn);
+    llvm::BasicBlock* hasText = llvm::BasicBlock::Create(ctx, "text.print", fn);
+    llvm::BasicBlock* end = llvm::BasicBlock::Create(ctx, "end", fn);
+    b.CreateCondBr(b.CreateICmpEQ(b.CreateLoad(b.getInt64Ty(), typeCell), b.getInt64(errorTypeId("* Char"))),
+                   isText, end);
+    b.SetInsertPoint(isText);
+    llvm::Value* message = b.CreateAlignedLoad(ptr, buf, llvm::MaybeAlign(8));
+    b.CreateCondBr(b.CreateIsNull(message), end, hasText);
+    b.SetInsertPoint(hasText);
+    writeText(": ");
+    writeCString(message);
+    b.CreateBr(end);
+
+    b.SetInsertPoint(end);
+    writeText("\n");
+    b.CreateRetVoid();
+    return fn;
+}
+
+void IRGenerator::emitTryDepth(int delta) {
+    llvm::GlobalVariable* depth = errorGlobal("__omogi_try_depth", Builder->getInt32Ty());
+    Builder->CreateStore(Builder->CreateAdd(Builder->CreateLoad(Builder->getInt32Ty(), depth),
+                                            Builder->getInt32(static_cast<uint32_t>(delta))), depth);
+}
+
+void IRGenerator::emitTryExit(size_t fromTarget) {
+    if (!Builder->GetInsertBlock() || currentBlockHasTerminator()) return;
+    llvm::Function* function = Builder->GetInsertBlock()->getParent();
+    int left = 0;
+    for (size_t i = fromTarget; i < tryTargets_.size(); ++i)
+        if (tryTargets_[i].function == function) ++left;
+    if (left) emitTryDepth(-left);
+}
+
+// At a failed runtime check: inside a `try` raise `message` as a `char*` error; otherwise fall through with the
+// insert point in a block where the caller emits its "print and exit" code.
+void IRGenerator::emitCatchableFailure(const std::string& message) {
+    if (suppressErrorChecks_) return;   // running cleanups for another error: stop the program
+    llvm::Function* function = Builder->GetInsertBlock()->getParent();
+    llvm::LLVMContext& ctx = Builder->getContext();
+    llvm::Type* ptrTy = llvm::PointerType::getUnqual(ctx);
+
+    llvm::Value* depth = Builder->CreateLoad(Builder->getInt32Ty(),
+                                             errorGlobal("__omogi_try_depth", Builder->getInt32Ty()));
+    llvm::BasicBlock* raise = llvm::BasicBlock::Create(ctx, "check.throw", function);
+    llvm::BasicBlock* stop = llvm::BasicBlock::Create(ctx, "check.stop", function);
+    Builder->CreateCondBr(Builder->CreateICmpSGT(depth, Builder->getInt32(0)), raise, stop);
+
+    Builder->SetInsertPoint(raise);
+    llvm::ArrayType* chainTy = llvm::ArrayType::get(Builder->getInt64Ty(), kErrorChainDepth);
+    Builder->CreateAlignedStore(Builder->CreateGlobalString(message, "check.error"),
+                                errorGlobal("__omogi_err_buf",
+                                            llvm::ArrayType::get(Builder->getInt8Ty(), kErrorBufferSize)),
+                                llvm::MaybeAlign(8));
+    Builder->CreateStore(Builder->getInt64(errorTypeId("* Char")),
+                         errorGlobal("__omogi_err_type", Builder->getInt64Ty()));
+    Builder->CreateStore(Builder->CreateGlobalString("char*", "err.name"), errorGlobal("__omogi_err_name", ptrTy));
+    Builder->CreateStore(llvm::Constant::getNullValue(chainTy), errorGlobal("__omogi_err_chain", chainTy));
+    emitErrorExit();
+
+    Builder->SetInsertPoint(stop);
+}
 
 bool IRGenerator::errorStateIsThreadLocal() const {
     if (configs.isJITMode()) return false;                    // Hybrid counts as JIT: the same module may be JIT-run
@@ -63,7 +184,7 @@ bool IRGenerator::errorStateIsThreadLocal() const {
     return true;
 }
 
-// The module-level cells: __omogi_err_flag (i8), __omogi_err_type (i64 type id), __omogi_err_buf ([64 x i8]) and
+// The module-level cells: __omogi_err_flag (i8), __omogi_err_type (i64 type id), __omogi_err_buf ([256 x i8]) and
 // __omogi_err_chain ([8 x i64] ancestor ids).
 // linkonce_odr + comdat so every module can define them and the linker keeps one copy.
 llvm::GlobalVariable* IRGenerator::errorGlobal(const char* name, llvm::Type* type) {
@@ -146,6 +267,28 @@ llvm::Value* IRGenerator::createThrow(const std::shared_ptr<ThrowExpression>& th
     if (!Builder->GetInsertBlock() || currentBlockHasTerminator()) return nullptr;
     llvm::Function* function = Builder->GetInsertBlock()->getParent();
 
+    if (!throwExpr->value) {   // `throw;`
+        if (caughtErrors_.empty() || caughtErrors_.back().function != function) {
+            console.reportError(Console::SEMANTIC_ERROR, "'throw;' without a value is only allowed inside a catch block",
+                                "To resolve this:\n1. Throw a value: throw <expression>;", throwExpr->getSpan());
+            return nullptr;
+        }
+        const CaughtError& caught = caughtErrors_.back();
+        llvm::ArrayType* bufTy = llvm::ArrayType::get(Builder->getInt8Ty(), kErrorBufferSize);
+        llvm::ArrayType* chainTy = llvm::ArrayType::get(Builder->getInt64Ty(), kErrorChainDepth);
+        llvm::Type* ptrTy = llvm::PointerType::getUnqual(Builder->getContext());
+        Builder->CreateMemCpy(errorGlobal("__omogi_err_buf", bufTy), llvm::MaybeAlign(16),
+                              caught.buf, llvm::MaybeAlign(16), kErrorBufferSize);
+        Builder->CreateStore(Builder->CreateLoad(Builder->getInt64Ty(), caught.type),
+                             errorGlobal("__omogi_err_type", Builder->getInt64Ty()));
+        Builder->CreateStore(Builder->CreateLoad(ptrTy, caught.name), errorGlobal("__omogi_err_name", ptrTy));
+        Builder->CreateStore(Builder->CreateLoad(chainTy, caught.chain), errorGlobal("__omogi_err_chain", chainTy));
+
+        emitErrorExit(caught.var);
+        Builder->SetInsertPoint(llvm::BasicBlock::Create(Builder->getContext(), "throw.dead", function));
+        return nullptr;
+    }
+
     llvm::Value* val = codegen(throwExpr->value, scope);
     if (!val) {
         console.reportError(Console::RUNTIME_ERROR, "Failed to generate the value of throw", throwExpr->getSpan());
@@ -189,6 +332,8 @@ llvm::Value* IRGenerator::createThrow(const std::shared_ptr<ThrowExpression>& th
         Builder->CreateStore(val, buf);
     }
     Builder->CreateStore(Builder->getInt64(errorTypeId(throwExpr->typeName)), typeId);
+    Builder->CreateStore(Builder->CreateGlobalString(displayTypeName(throwExpr->typeName), "err.name"),
+                         errorGlobal("__omogi_err_name", llvm::PointerType::getUnqual(Builder->getContext())));
     {
         // Always rewritten, so the chain of an earlier throw can never match this one.
         llvm::ArrayType* chainTy = llvm::ArrayType::get(Builder->getInt64Ty(), kErrorChainDepth);
@@ -237,14 +382,17 @@ llvm::Value* IRGenerator::createTry(const std::shared_ptr<TryExpression>& tryExp
         pushScope();
         struct ScopeGuard { IRGenerator* gen; ~ScopeGuard() { gen->popScope(); } } scopeGuard{this};
         beginDtorScope();
+        emitTryDepth(1);
         codegen(tryExpr->body, scope);
         endDtorScope();
+        if (!currentBlockHasTerminator()) emitTryDepth(-1);
         guard.pop();   // clauses run outside this try: a throw in a catch block goes to the next one out
     }
     if (!currentBlockHasTerminator()) Builder->CreateBr(end);
 
     // ---- dispatch: first clause whose type matches wins; no match propagates outward ----
     Builder->SetInsertPoint(dispatch);
+    emitTryDepth(-1);
     llvm::Value* thrownType = Builder->CreateLoad(Builder->getInt64Ty(), typeId, "err.type");
 
     bool sawCatchAll = false;
@@ -273,8 +421,25 @@ llvm::Value* IRGenerator::createTry(const std::shared_ptr<TryExpression>& tryExp
         pushScope();
         struct ScopeGuard { IRGenerator* gen; ~ScopeGuard() { gen->popScope(); } } scopeGuard{this};
         beginDtorScope();
+        llvm::Value* catchVar = nullptr;
 
-        if (typed && clause.decl) {
+        // Save the error before anything in the clause can throw over it (for `throw;`).
+        llvm::IRBuilder<> entryBuilder(&function->getEntryBlock(), function->getEntryBlock().begin());
+        llvm::ArrayType* bufTy = llvm::ArrayType::get(Builder->getInt8Ty(), kErrorBufferSize);
+        llvm::Type* ptrTy = llvm::PointerType::getUnqual(ctx);
+        CaughtError caught{function,
+                           entryBuilder.CreateAlloca(bufTy, nullptr, "caught.buf"),
+                           entryBuilder.CreateAlloca(Builder->getInt64Ty(), nullptr, "caught.type"),
+                           entryBuilder.CreateAlloca(ptrTy, nullptr, "caught.name"),
+                           entryBuilder.CreateAlloca(chainTy, nullptr, "caught.chain"),
+                           nullptr};
+        caught.buf->setAlignment(llvm::Align(16));
+        Builder->CreateMemCpy(caught.buf, llvm::MaybeAlign(16), buf, llvm::MaybeAlign(16), kErrorBufferSize);
+        Builder->CreateStore(Builder->CreateLoad(Builder->getInt64Ty(), typeId), caught.type);
+        Builder->CreateStore(Builder->CreateLoad(ptrTy, errorGlobal("__omogi_err_name", ptrTy)), caught.name);
+        Builder->CreateStore(Builder->CreateLoad(chainTy, chain), caught.chain);
+
+        if (clause.decl) {
             llvm::Value* declValue = codegen(clause.decl, scope);   // `let e: T;`
             llvm::Value* var = declValue ? declValue->stripPointerCasts() : nullptr;
             if (!llvm::isa_and_nonnull<llvm::AllocaInst>(var) && !llvm::isa_and_nonnull<llvm::GlobalVariable>(var))
@@ -297,10 +462,21 @@ llvm::Value* IRGenerator::createTry(const std::shared_ptr<TryExpression>& tryExp
                 endDtorScope();
                 return nullptr;
             }
-            Builder->CreateMemCpy(var, llvm::MaybeAlign(1), buf, llvm::MaybeAlign(16), size);
+            if (clause.bindsAny) {   // the text of a thrown string, otherwise the name of the thrown type
+                llvm::Value* isText = Builder->CreateICmpEQ(thrownType, Builder->getInt64(errorTypeId("* Char")));
+                llvm::Value* text = Builder->CreateAlignedLoad(ptrTy, buf, llvm::MaybeAlign(8));
+                llvm::Value* typeName = Builder->CreateLoad(ptrTy, errorGlobal("__omogi_err_name", ptrTy));
+                Builder->CreateStore(Builder->CreateSelect(isText, text, typeName), var);
+            } else {
+                Builder->CreateMemCpy(var, llvm::MaybeAlign(1), buf, llvm::MaybeAlign(16), size);
+            }
+            catchVar = var;
         }
 
+        caught.var = catchVar;
+        caughtErrors_.push_back(caught);
         codegen(clause.body, scope);
+        caughtErrors_.pop_back();
         endDtorScope();
         if (!currentBlockHasTerminator()) Builder->CreateBr(end);
 

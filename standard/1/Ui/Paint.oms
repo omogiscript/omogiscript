@@ -28,6 +28,7 @@ struct DisplayList {
         c.text = nullptr; c.tfrom = 0; c.tlen = 0; c.size = 16.0; c.flags = 0; c.fam = 0;
         c.bt = 0.0; c.br = 0.0; c.bb = 0.0; c.bl = 0.0; c.radius = 0.0;
         c.rtl = 0.0; c.rtr = 0.0; c.rbr = 0.0; c.rbl = 0.0;
+        c.node = nullptr;
         return c;
     }
 
@@ -586,6 +587,13 @@ struct Painter {
         else if (!this.tui && n.ctl == CK_TEXTAREA) { this.paintArea(n, x, y, op); }
         else if (!this.tui && n.ctl == CK_COLOR) { this.fillR(x + 4.0, y + 4.0, b.w - 8.0, b.h - 8.0, fadeColor(hexColor(n.text), op), 3.0); }
         else if (!this.tui && niIs(n)) { this.paintInput(n, x, y, op); }
+        else if (!this.tui && n.ctl == CK_FILE) {
+            let s: char* = fileCaption(n);
+            let clip: Cmd* = this.dl.add(CM_PUSHCLIP);
+            clip.x = x + b.bl; clip.y = y + b.bt; clip.w = b.w - b.bl - b.br; clip.h = b.h - b.bt - b.bb;
+            this.text(x + b.bl + b.pl + 4.0, y + (b.h - st.fontPx) * 0.5, s, 0, strLen(s), st.fontPx, fadeColor(st.color, op), 0);
+            this.dl.add(CM_POPCLIP);
+        }
         else if (!this.tui && n.ctl == CK_SELECT) { this.paintSelect(n, x, y, op); }
         else if (!this.tui && (n.ctl == CK_CHECK || n.ctl == CK_RADIO)) { if (n.checked) this.paintCheck(n, x, y, op); }
         else if (this.tui) {
@@ -717,7 +725,13 @@ struct Painter {
                 this.paintControl(n, x, y, op);
             }
             else if (n.kind == NK_REPLACED) {
-                if (n.imgId > 0) {
+                if (n.row.spec == SP_CANVAS && n.drawFn != nullptr && !this.tui) {
+                    let cv: Cmd* = this.dl.add(CM_CANVAS);
+                    cv.x = x + b.bl + b.pl; cv.y = y + b.bt + b.pt; cv.w = b.cw; cv.h = b.ch;
+                    cv.radius = maxF(st.radius * this.m.unit - maxF(b.bl + b.pl, b.bt + b.pt), 0.0);
+                    cv.color = fadeColor(0xFFFFFFFF, op); cv.node = n as void*;
+                }
+                else if (n.imgId > 0) {
                     let ix: float = x + b.bl + b.pl; let iy: float = y + b.bt + b.pt; let iw: float = b.cw; let ih: float = b.ch;
                     let clipI: bool = false;
                     if (st.objFit != 0 && n.imgW > 0.0 && n.imgH > 0.0 && iw > 0.0 && ih > 0.0) {
@@ -733,9 +747,15 @@ struct Painter {
                         if (clipI) { let pc: Cmd* = this.dl.add(CM_PUSHCLIP); pc.x = ix; pc.y = iy; pc.w = iw; pc.h = ih; }
                         ix = dx; iy = dy; iw = dw; ih = dh;
                     }
+                    let irad: float = maxF(st.radius * this.m.unit - maxF(b.bl + b.pl, b.bt + b.pt), 0.0);
+                    if (irad > 0.0) {
+                        let rc: Cmd* = this.dl.add(CM_PUSHCLIP);
+                        rc.x = x + b.bl + b.pl; rc.y = y + b.bt + b.pt; rc.w = b.cw; rc.h = b.ch; rc.radius = irad;
+                    }
                     let im: Cmd* = this.dl.add(CM_IMAGE);
                     im.x = ix; im.y = iy; im.w = iw; im.h = ih; im.tfrom = n.imgId;
                     im.color = fadeColor(0xFFFFFFFF, op);
+                    if (irad > 0.0) this.dl.add(CM_POPCLIP);
                     if (clipI) this.dl.add(CM_POPCLIP);
                 } else {
                     this.fill(x, y, b.w, b.h, fadeColor(0x2A2A33FF, op));        // placeholder: the tag name in a dim box
@@ -760,6 +780,7 @@ struct Painter {
         if (clip) {
             let pc: Cmd* = this.dl.add(CM_PUSHCLIP);
             pc.x = x + b.bl; pc.y = y + b.bt; pc.w = b.w - b.bl - b.br; pc.h = b.h - b.bt - b.bb;
+            pc.radius = maxF(st.radius * this.m.unit - maxF(b.bl, b.bt), 0.0);          // the inner edge of the border
             cox = ox - n.scrollX; coy = oy - n.scrollY;
         }
         this.paintChildren(n, cox, coy, op);

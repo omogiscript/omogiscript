@@ -129,7 +129,8 @@ function inputTypeOf(t: char*) => int {
     else if (strEqI(t, "reset")) r = IT_RESET;
     else if (strEqI(t, "hidden")) r = IT_HIDDEN;
     else if (strEqI(t, "color")) r = IT_COLOR;
-    else if (strEqI(t, "file") || strEqI(t, "date") || strEqI(t, "time")
+    else if (strEqI(t, "file")) r = IT_FILE;
+    else if (strEqI(t, "date") || strEqI(t, "time")
           || strEqI(t, "datetime-local") || strEqI(t, "month") || strEqI(t, "week")) r = IT_STUB;   // NEXT: native pickers
     return r;
 }
@@ -143,5 +144,6 @@ function ctlOfInput(it: int) => int {
     else if (it == IT_BUTTON || it == IT_SUBMIT || it == IT_RESET) k = CK_BUTTON;
     else if (it == IT_HIDDEN) k = CK_NONE;
     else if (it == IT_COLOR) k = CK_COLOR;
+    else if (it == IT_FILE) k = CK_FILE;
     return k;
 }

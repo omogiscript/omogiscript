@@ -25,13 +25,15 @@ void IRGenerator::emitRuntimeCheck(llvm::Value* ok, const std::string& what, con
     if (mod->getTargetTriple().isUEFI()) {
         Builder->CreateIntrinsic(llvm::Intrinsic::trap, llvm::ArrayRef<llvm::Value*>());
     } else {
+        const std::string where = what + " at " + std::string(span.start.filePath) + ":" +
+                                  std::to_string(span.start.line);
+        emitCatchableFailure(where);
         llvm::Type* ptrTy = Builder->getPtrTy();
         llvm::Type* i32Ty = Builder->getInt32Ty();
         auto flushFn = mod->getOrInsertFunction("fflush", llvm::FunctionType::get(i32Ty, {ptrTy}, false));
         auto putsFn = mod->getOrInsertFunction("puts", llvm::FunctionType::get(i32Ty, {ptrTy}, false));
         auto exitFn = mod->getOrInsertFunction("exit", llvm::FunctionType::get(Builder->getVoidTy(), {i32Ty}, false));
-        const std::string msg = "error: " + what + " at " + std::string(span.start.filePath) + ":" +
-                                std::to_string(span.start.line);
+        const std::string msg = "error: " + where;
         Builder->CreateCall(flushFn, {llvm::ConstantPointerNull::get(llvm::cast<llvm::PointerType>(ptrTy))});
         Builder->CreateCall(putsFn, {Builder->CreateGlobalString(msg, "check.msg")});
         Builder->CreateCall(exitFn, {Builder->getInt32(1)});
@@ -60,6 +62,7 @@ llvm::Value* IRGenerator::createNullableValue(llvm::Value* opt) {
     if (mod->getTargetTriple().isUEFI()) {
         Builder->CreateIntrinsic(llvm::Intrinsic::trap, llvm::ArrayRef<llvm::Value*>());
     } else {
+        emitCatchableFailure(".value read on an empty optional");
         llvm::Type* ptrTy = Builder->getPtrTy();
         llvm::Type* i32Ty = Builder->getInt32Ty();
         auto flushFn = mod->getOrInsertFunction("fflush", llvm::FunctionType::get(i32Ty, {ptrTy}, false));

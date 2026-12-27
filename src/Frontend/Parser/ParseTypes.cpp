@@ -944,6 +944,11 @@ std::vector<std::string> Parser::parseTypeParametersForCall() {
         while (currentToken.getType() == TokenTypes::Identifier) {
             std::string name = currentToken.getValue();
             eat(TokenTypes::Identifier, "Expected a type parameter name.");
+            while (currentToken.getType() == TokenTypes::Dot) {   // a module type: `M.Unique<R>`
+                eat(TokenTypes::Dot);
+                name += "." + currentToken.getValue();
+                eat(TokenTypes::Identifier, "Expected a type name after '.'.");
+            }
             if (currentToken.getType() == TokenTypes::LessThan) {
                 for (const auto& inner : parseList()) name += "_" + inner;
             }

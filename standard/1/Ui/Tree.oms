@@ -56,6 +56,9 @@ struct Node {
     // destroyFn (optional, fn(void*) => void) is called with userData just before this node is freed.
     userData: void* = nullptr; destroyFn: void* = nullptr;
 
+    // <canvas>: fn(pen: C.Pen2D*, node: Node*, w: float, h: float, user: void*) => void, run every frame
+    drawFn: void* = nullptr; drawUser: void* = nullptr;
+
     // handlers (Events.dispatch calls them: fn(node, event, user); poll queue and flags still work)
     onClick: Handler; onHover: Handler; onKey: Handler; onInput: Handler;
     onChange: Handler; onFocus: Handler; onBlur: Handler;

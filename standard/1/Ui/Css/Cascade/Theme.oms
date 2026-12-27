@@ -33,6 +33,8 @@ function themeAdd(sheet: Sheet*) => void {
     sheetParse(sheet, "input[type=range] { height: 20px; }");
     sheetParse(sheet, "select { height: 32px; padding: 0px 10px; border: 1px solid var(--line); border-radius: var(--radius); background-color: var(--control); cursor: pointer; }");
     sheetParse(sheet, "select:hover { background-color: var(--control-hover); }");
+    sheetParse(sheet, "input[type=file] { padding: 0px 10px; border: 1px solid var(--line); border-radius: var(--radius); background-color: var(--control); cursor: pointer; }");
+    sheetParse(sheet, "input[type=file]:hover { background-color: var(--control-hover); }");
     sheetParse(sheet, "select:focus { border-color: var(--accent); }");
     sheetParse(sheet, "progress, meter { height: 6px; border-radius: 3px; background-color: var(--control); color: var(--accent); }");
     sheetParse(sheet, "dialog { min-width: 320px; padding: 20px; background-color: var(--panel); border: 1px solid var(--line); border-radius: 10px; }");

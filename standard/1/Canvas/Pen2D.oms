@@ -45,6 +45,8 @@ struct Pen2D {
     glIds: u32[256]; glW: int[256]; glH: int[256];       // GL image sizes, for imageRect and updateImage
     w: int = 0; ht: int = 0;
     clipStack: int* = nullptr;          // 16 levels x 4 ints
+    // rounded / path clips: the outline of each masked clip level, and the texture fills use while compositing one
+    maskEdges: L.List<f32>; maskFrom: int[16]; maskRule: int[16]; maskTex: u32 = 0;
     clipDepth: int = 0;
     clearR: float = 0.1; clearG: float = 0.1; clearB: float = 0.12; clearA: float = 1.0;
     ready: bool = false;

@@ -132,8 +132,8 @@ function explorerFolder(title: char*, out: char*, cap: int) => bool {
         setTitle(dialog, wide);
         CMem.free(wide as void*);
 
-        let show: fn(void*, void*) => int = comMethod(dialog, 3) as fn(void*, void*) => int;
-        if (show(dialog, GetActiveWindow()) >= 0) {             // fails when the user cancels
+        let showDialog: fn(void*, void*) => int = comMethod(dialog, 3) as fn(void*, void*) => int;
+        if (showDialog(dialog, GetActiveWindow()) >= 0) {             // fails when the user cancels
             let item: void* = nullptr;
             let getResult: fn(void*, void**) => int = comMethod(dialog, 20) as fn(void*, void**) => int;
             if (getResult(dialog, &item) >= 0 && item != nullptr) {

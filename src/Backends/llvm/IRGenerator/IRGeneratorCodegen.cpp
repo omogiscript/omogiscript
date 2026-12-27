@@ -943,6 +943,21 @@ llvm::Value* IRGenerator::codegenImpl(std::shared_ptr<Expression> value, SymbolT
                     return nullptr;
                 }
                 llvm::AllocaInst* temp = entry.CreateAlloca(rvalue->getType(), nullptr, "rvalue.tmp");
+                // `w.lock().get()`: the returned owner is nobody's variable, so destroy it when the statement ends.
+                auto* owner = llvm::dyn_cast<llvm::StructType>(rvalue->getType());
+                if (owner && llvm::isa<llvm::CallInst>(rvalue) && ownsResources(owner)) {
+                    llvm::AllocaInst* live = entry.CreateAlloca(entry.getInt1Ty(), nullptr, "rvalue.live");
+                    entry.CreateStore(entry.getFalse(), live);
+                    DtorLocal pending;
+                    pending.ptr = temp;
+                    pending.structName = owner->getName().str();
+                    pending.live = live;
+                    destroyIfLive(pending);   // a loop condition: the previous round's object
+                    Builder->CreateStore(rvalue, temp);
+                    Builder->CreateStore(Builder->getTrue(), live);
+                    stmtTemps().push_back(pending);
+                    return temp;
+                }
                 Builder->CreateStore(rvalue, temp);
                 DEBUG_LOG("Spilled rvalue '" + e->toString() + "' to a temporary to take its address");
                 return temp;
@@ -1103,8 +1118,10 @@ llvm::Value* IRGenerator::codegenImpl(std::shared_ptr<Expression> value, SymbolT
                 }
             }
 
+            const size_t mark = dtorMark();
             llvm::Value* result = codegen(expr, scope);
             destroyDiscarded(expr, result);
+            destroyStmtTemps(mark);
             // A void `return` has ended the block (a non-void one already returned above): whatever follows is
             // unreachable, and emitting it after the `ret` would make the block invalid IR.
             if (std::dynamic_pointer_cast<ReturnExpression>(expr)) break;

@@ -378,8 +378,10 @@ void IRGenerator::generateFunctionBody(
 
         if (expr) {
             DEBUG_LOG("Generating code for expression: " + expr->toString());
+            const size_t mark = dtorMark();
             retVal = codegen(expr, localScope);
             destroyDiscarded(expr, retVal);
+            destroyStmtTemps(mark);
         }
 
         if (vptrAfterFirstStmt) {   // step 6c: the explicit parent-constructor call was the first statement
@@ -480,12 +482,7 @@ void IRGenerator::generateFunctionBody(
         wb.CreateCondBr(raised, uncaught, clean);
 
         wb.SetInsertPoint(uncaught);
-        const std::string msg = "error: uncaught exception (a throw had no matching catch)\n";
-        llvm::Value* text = wb.CreateGlobalString(msg, "uncaught.msg");
-        llvm::FunctionCallee writeFn = Module->getOrInsertFunction(
-            configs.resolveTargetOS() == TargetOS::Windows ? "_write" : "write",
-            llvm::FunctionType::get(i32, {i32, llvm::PointerType::getUnqual(*Context), i32}, false));
-        wb.CreateCall(writeFn, {wb.getInt32(2), text, wb.getInt32(static_cast<uint32_t>(msg.size()))});
+        wb.CreateCall(uncaughtReporter());
         if (wrapperType->getReturnType()->isIntegerTy(32)) {
             wb.CreateRet(wb.getInt32(1));
         } else {

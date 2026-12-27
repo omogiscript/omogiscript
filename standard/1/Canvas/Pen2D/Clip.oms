@@ -19,6 +19,7 @@
     // Nested clips intersect. Max depth 16.
     pushClip(x: int, y: int, cw: int, chh: int) => void {
         if (this.clipDepth >= 16) return;
+        this.maskFrom[this.clipDepth] = -1;
         // the clip is an upright screen rectangle: under rotation it is the box around the turned rectangle
         let fx0: float = x as float; let fy0: float = y as float;
         let fx1: float = (x + cw) as float; let fy1: float = (y + chh) as float;
@@ -38,7 +39,116 @@
         this.clipStack[o] = x0; this.clipStack[o + 1] = y0; this.clipStack[o + 2] = x1 - x0; this.clipStack[o + 3] = y1 - y0;
         this.clipDepth = this.clipDepth + 1;
     }
-    popClip() => void { if (this.clipDepth > 0) this.clipDepth = this.clipDepth - 1; }
+    // Ends the newest clip of any kind (pushClip, pushClipRound, clipPath).
+    popClip() => void {
+        if (this.clipDepth <= 0) return;
+        this.clipDepth = this.clipDepth - 1;
+        let from: int = this.maskFrom[this.clipDepth];
+        if (from >= 0) {
+            this.maskFrom[this.clipDepth] = -1;
+            this.endMask(from, this.maskRule[this.clipDepth] != 0);
+        }
+    }
+
+    // ---- rounded and path clips ----
+    // What is drawn until popClip() goes into a layer, which is then composited through the anti-aliased outline.
+    // Each uses one of the MAX_LAYERS layer levels and clears a window-sized target, so use a few per frame,
+    // not hundreds. With no level left (or 16 clips open) the clip falls back to the bounding box.
+    pushClipRound(x: float, y: float, w: float, hh: float, r0: float) => void {
+        let r: float = r0;
+        if (r > w * 0.5) r = w * 0.5;
+        if (r > hh * 0.5) r = hh * 0.5;
+        if (r <= 0.0 || this.clipDepth >= 16) { this.pushClip(x as int, y as int, w as int, hh as int); return; }
+        let from: int = this.maskEdges.len as int;
+        let n: int = this.arcSegs(r, PI * 0.5);
+        let px: float = 0.0; let py: float = 0.0; let fx: float = 0.0; let fy: float = 0.0;
+        let first: bool = true;
+        for (let corner: int = 0; corner < 4; corner++) {          // top-left, top-right, bottom-right, bottom-left
+            let cx: float = x + r; let cy: float = y + r;
+            if (corner == 1 || corner == 2) cx = x + w - r;
+            if (corner >= 2) cy = y + hh - r;
+            let a0: float = PI + PI * 0.5 * (corner as float);
+            for (let i: int = 0; i <= n; i++) {
+                let a: float = a0 + PI * 0.5 * (i as float) / (n as float);
+                let lx: float = cx + mcos(a) * r; let ly: float = cy + msin(a) * r;
+                let qx: float = this.sx(lx, ly); let qy: float = this.sy(lx, ly);
+                if (first) { fx = qx; fy = qy; first = false; }
+                else this.maskEdge(px, py, qx, qy);
+                px = qx; py = qy;
+            }
+        }
+        this.maskEdge(px, py, fx, fy);
+        this.beginMask(from, false);
+    }
+
+    // Clips to the inside of the current path (which is left as it was). evenOdd as in fillEvenOdd().
+    clipPath(evenOdd: bool) => void {
+        if (this.clipDepth >= 16) return;
+        this.pathEdges();
+        let from: int = this.maskEdges.len as int;
+        for (let i: int = 0; i < (this.edges.len as int); i++) this.maskEdges.push(this.edges.data[i]);
+        this.beginMask(from, evenOdd);
+    }
+
+    maskEdge(x0: float, y0: float, x1: float, y1: float) => void {
+        this.maskEdges.push(x0); this.maskEdges.push(y0); this.maskEdges.push(x1); this.maskEdges.push(y1);
+    }
+
+    beginMask(from: int, evenOdd: bool) => void {
+        // scissor to the outline's screen bounds (plus the 1 px fringe)
+        let x0: float = 0.0; let y0: float = 0.0; let x1: float = 0.0; let y1: float = 0.0;
+        for (let i: int = from; i + 1 < (this.maskEdges.len as int); i = i + 2) {
+            let x: float = this.maskEdges.data[i]; let y: float = this.maskEdges.data[i + 1];
+            if (i == from || x < x0) x0 = x;
+            if (i == from || x > x1) x1 = x;
+            if (i == from || y < y0) y0 = y;
+            if (i == from || y > y1) y1 = y;
+        }
+        let ka: float = this.xfA; let kb: float = this.xfB; let kc: float = this.xfC;
+        let kd: float = this.xfD; let ke: float = this.xfE; let kf: float = this.xfF;
+        this.resetTransform();
+        if ((this.maskEdges.len as int) - from < 8) this.pushClip(0, 0, 0, 0);       // empty path: nothing shows
+        else this.pushClip((x0 as int) - 1, (y0 as int) - 1, (x1 - x0) as int + 3, (y1 - y0) as int + 3);
+        this.xfA = ka; this.xfB = kb; this.xfC = kc; this.xfD = kd; this.xfE = ke; this.xfF = kf;
+        if (this.layerDepth < MAX_LAYERS) {
+            this.maskFrom[this.clipDepth - 1] = from;
+            this.maskRule[this.clipDepth - 1] = evenOdd ? 1 : 0;
+            this.beginLayer(1.0);
+        } else this.maskEdges.len = from as u64;
+    }
+
+    // draws the layer through the outline: a fill whose vertices sample the layer at their own screen position
+    endMask(from: int, evenOdd: bool) => void {
+        if (this.layerDepth <= 0) return;
+        this.layerDepth = this.layerDepth - 1;
+        let level: int = this.layerDepth;
+        this.marker(2, level);
+        this.edges.len = 0;
+        for (let i: int = from; i < (this.maskEdges.len as int); i++) this.edges.push(this.maskEdges.data[i]);
+        this.maskEdges.len = from as u64;
+        this.globalAlpha = 1.0; this.blendMode = 4 + this.layerMode[level];          // premultiplied composite
+        this.maskTex = LAYER_TEX + (level as u32);
+        let first: u32 = this.vcount;
+        this.fillEdges(0xFFFFFFFF, evenOdd);
+        this.maskTex = 0;
+        for (let v: u32 = first; v < this.vcount; v = v + 1) {
+            let at: u64 = (v as u64) * 8;
+            let u: float = this.verts.data[at] / (this.w as float);
+            let t: float = this.verts.data[at + 1] / (this.ht as float);
+            if (this.backend == API_GL) t = 1.0 - t;                                 // GL textures start at the bottom
+            let a: float = this.verts.data[at + 7] * this.layerAlpha[level];
+            let k: float = this.premulFactor(a);
+            this.verts.data[at + 2] = u; this.verts.data[at + 3] = t;
+            this.verts.data[at + 4] = k; this.verts.data[at + 5] = k; this.verts.data[at + 6] = k; this.verts.data[at + 7] = a;
+        }
+        this.blendMode = this.layerMode[level]; this.globalAlpha = this.layerOuter[level];
+    }
+
+    // the texture path fills draw with: the white texel of the atlas, or the layer while a mask is composited
+    fillTex() => u32 {
+        if (this.maskTex != 0) return this.maskTex;
+        return this.atlas;
+    }
 
     // True when the box (x0, y0)-(x1, y1) lies wholly outside what can be seen: the current clip, or the window when
     // there is none. Draw calls use it to build no vertices for things off screen. Corners may be given in any order.

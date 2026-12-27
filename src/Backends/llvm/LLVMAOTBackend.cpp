@@ -308,7 +308,7 @@ void LLVMAOTBackend::execute(const std::vector<std::shared_ptr<Statement>>& stat
         }
 
         DEBUG_LOG("Generating LLVM IR for: " + expr->toString());
-        irGen->codegen(expr, scope);
+        irGen->codegenTopLevel(expr, scope);
         trackMemoryUsage(config);
     }
 

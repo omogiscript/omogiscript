@@ -191,6 +191,12 @@ Each area still has its own concepts to learn, and platform support varies (see 
 
 The syntax is close to C++ and JavaScript, with C-like semantics: explicit types, pointers, manual memory with `defer`, `arena` and destructors, plus classes, interfaces, closures, generics, ranges and `match`.
 
+## Why not the language you already use?
+
+If it already does the job well, keep using it. Established languages have bigger ecosystems, more documentation and more help available. Use Rust if you need compile-time memory safety, and Zig if you want a more widely used low-level language.
+
+OmogiScript is for work that spans several jobs: scripts, native programs, UIs, servers and bare metal. It lets you keep one syntax and toolchain across those. You control memory yourself, with help from `defer`, destructors, arenas and smart pointers (`Unique`, `Shared` and `Weak`). The ecosystem is still young, so expect rough edges.
+
 ## Performance
 
 **Fast:** in a December 2026 run of 14 benchmarks (i7-1165G7, Windows, best of 3), geomean slowdown versus C was 1.28x (AOT) and 1.26x (JIT), level with Rust (1.28x) and ahead of Go (1.44x), Java and .NET (1.61x) and Node (2.59x) on the same suite. Setup and caveats are in the [benchmarks](benchmarks/) and the syntax guide.

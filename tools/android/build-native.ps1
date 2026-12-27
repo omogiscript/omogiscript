@@ -24,11 +24,14 @@ $mk = "$Ndk\sources\third_party\shaderc\Android.mk"
 if (-not (Test-Path $mk)) { Write-Warning "This NDK has no shaderc sources; HarfBuzz is built, shaderc is skipped."; return }
 $out = "dependencies\shaderc\bin\android"
 New-Item -ItemType Directory -Force $out | Out-Null
-& "$Ndk\ndk-build.cmd" "NDK_PROJECT_PATH=$out" "APP_BUILD_SCRIPT=$mk" APP_ABI=arm64-v8a APP_PLATFORM=android-29 APP_STL=c++_static libshaderc_combined -j8; Check
+# Not libshaderc_combined: its merge step fails on Windows, so build the parts and merge them below.
+$libs = "glslang", "OGLCompiler", "OSDependent", "shaderc", "shaderc_util", "SPIRV", "HLSL", "SPIRV-Tools", "SPIRV-Tools-opt"
+& "$Ndk\ndk-build.cmd" "NDK_PROJECT_PATH=$out" "APP_BUILD_SCRIPT=$mk" APP_ABI=arm64-v8a APP_PLATFORM=android-29 APP_STL=c++_static $libs -j8; Check
 $sys = "$tc\sysroot\usr\lib\aarch64-linux-android"
 $lib = "$out\libomshaderc.a"
 Remove-Item $lib -ErrorAction SilentlyContinue
-$mri = "create $lib`naddlib $out\obj\local\arm64-v8a\libshaderc_combined.a`naddlib $sys\libc++_static.a`naddlib $sys\libc++abi.a`nsave`nend" -replace "\\", "/"
+$parts = @($libs | ForEach-Object { "$out\obj\local\arm64-v8a\lib$_.a" }) + "$sys\libc++_static.a", "$sys\libc++abi.a"
+$mri = (@("create $lib") + ($parts | ForEach-Object { "addlib $_" }) + "save", "end") -join "`n" -replace "\\", "/"
 $mri | & "$tc\bin\llvm-ar.exe" -M; Check
 
 $text = Get-Content "standard\1\c\shaderc.oms" -Raw

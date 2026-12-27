@@ -104,6 +104,7 @@ llvm::Value* IRGenerator::assignVariable(
     DEBUG_LOG("assignVariable '" + name + "': node type is '" +
               (statement->getType() ? statement->getType()->toString() : std::string("<none>")) + "'");
     llvm::Type* type = resolveLLVMType(statement->getType());
+    if (!type) return nullptr;   // unknown type, already reported: nothing to allocate
     DEBUG_LOG("Variable '" + name + "' has type '" + debugType(type) + "'");
     
     // A function-typed variable stores a pointer to the function. The bare FunctionType is

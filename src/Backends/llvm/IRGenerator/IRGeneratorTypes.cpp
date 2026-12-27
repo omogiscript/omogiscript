@@ -91,6 +91,8 @@ llvm::Type* IRGenerator::resolveLLVMType(std::shared_ptr<Type> type) {
                 depth++;
             }
         }
+        // The instance was never made because its bound failed, which was already reported.
+        if (!userType && GenericInstantiator::boundFailed(customType->getName())) return nullptr;
         if (!userType) {
             console.reportError(Console::TYPE_ERROR,
                 "User type '" + customType->getName() + "' is not registered in the active scope",

@@ -60,6 +60,12 @@ curl -fsSL https://raw.githubusercontent.com/omogiscript/omogiscript/main/tools/
 irm https://raw.githubusercontent.com/omogiscript/omogiscript/main/tools/installer/install.ps1 | iex
 ```
 
+From Command Prompt (cmd):
+
+```bat
+powershell -NoProfile -ExecutionPolicy Bypass -c "irm https://raw.githubusercontent.com/omogiscript/omogiscript/main/tools/installer/install.ps1 | iex"
+```
+
 Then open a new terminal and run `oms --version`.
 
 To update, run `oms update`. To remove everything, run `oms uninstall --purge`.

@@ -1065,7 +1065,7 @@ void GenericInstantiator::checkBoundBody(const std::string& name, const std::sha
             return "this." + m->getMemberName() + (m->isMethodCall() ? "()" : "");
         }
         auto call = std::dynamic_pointer_cast<Call>(s);
-        if (!call || !call->instanceName.empty()) return "";
+        if (!call) return "";
         if (isThis(call->expr)) return "this." + bareName(call->callee) + "()";
 
         // `same<U>(x: U*) => U*` called with one of our T values returns a T.
@@ -1115,6 +1115,12 @@ void GenericInstantiator::checkBoundBody(const std::string& name, const std::sha
             const std::string from = nameOf(local->value);
             if (values.count(from)) values.insert(local->getName());
             if (byValue.count(from)) byValue.insert(local->getName());
+        }
+        // `let y = same(a);` is a call that carries the local's name, not an Assignment.
+        if (auto declared = std::dynamic_pointer_cast<Call>(s); declared && !declared->instanceName.empty()) {
+            const std::string from = nameOf(s);
+            if (values.count(from)) values.insert(declared->instanceName);
+            if (byValue.count(from)) byValue.insert(declared->instanceName);
         }
         // `a.x` and `a.area()` are both member accesses; a call has isMethodCall() set.
         if (auto member = std::dynamic_pointer_cast<MemberAccess>(s)) {

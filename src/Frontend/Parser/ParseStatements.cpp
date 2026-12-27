@@ -194,6 +194,13 @@ std::shared_ptr<Statement> Parser::parseStatement(bool checkForTerminalChar) {
                 statement = parseStruct();
                 break;
             }
+            // `union Name { ... }`: contextual keyword, only when a name and `{` follow.
+            if (word == "union" && lexer.peekToken(1).getType() == TokenTypes::Identifier &&
+                lexer.peekToken(2).getType() == TokenTypes::LeftBrace) {
+                unionRegistry().insert(lexer.peekToken(1).getValue());
+                statement = parseStruct();
+                break;
+            }
             // `defer` is a keyword only when a statement follows it (`defer f();`, `defer { }`,
             // `defer delete p;`); `defer = 1`, `defer(x)` and `defer.x` stay ordinary uses of the name.
             if (word == "defer") {

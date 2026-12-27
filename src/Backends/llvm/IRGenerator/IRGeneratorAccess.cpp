@@ -1,6 +1,7 @@
 // src/Backends/llvm/IRGenerator/IRGeneratorAccess.cpp
 #include <omogiscript/Safety/SafeRegions.h>
 #include <omogiscript/Backends/LLVM/IRGenerator.h>
+#include <omogiscript/Backends/LLVM/UnionLayout.h>
 #include <omogiscript/Types/DerivedTypes.h>
 
 namespace Omogiscript { std::string instanceAliasTarget(const std::string& name); std::string canonicalTypeName(const std::string& name); }
@@ -221,7 +222,7 @@ llvm::Value* IRGenerator::handleMemberAccess(
         emitRuntimeCheck(Builder->CreateIsNotNull(currentPtr), "null pointer dereference", expr->getSpan());
     }
 
-    if (fieldIndex < 0 || fieldIndex >= (int)structType->getNumElements()) {
+    if (fieldIndex < 0 || fieldIndex >= (int)memberCount(structType)) {
         std::string suggestion = Console::formatString(
             "To resolve this:\n"
             "1. Verify field index %d is valid for struct '%s'\n"
@@ -256,8 +257,8 @@ llvm::Value* IRGenerator::handleMemberAccess(
         currentPtr = spill;
     }
 
-    currentPtr = Builder->CreateStructGEP(structType, currentPtr, fieldIndex);
-    currentType = structType->getElementType(fieldIndex);
+    currentPtr = memberPointer(*Builder, structType, currentPtr, fieldIndex);
+    currentType = memberType(structType, fieldIndex);
 
     if (expr->isSetter()) {
         llvm::Value* valueToStore = codegen(expr->assignmentValue, scope);
@@ -351,7 +352,7 @@ llvm::Value* IRGenerator::handleArrowAccess(
     int fieldIndex = expr->index;
 
     // Validate field index
-    if (fieldIndex < 0 || fieldIndex >= (int)structType->getNumElements()) {
+    if (fieldIndex < 0 || fieldIndex >= (int)memberCount(structType)) {
         std::string suggestion = Console::formatString(
             "To resolve this:\n"
             "1. Verify field index %d is valid for struct\n"
@@ -369,8 +370,8 @@ llvm::Value* IRGenerator::handleArrowAccess(
     }
 
     // Get pointer to the field
-    llvm::Value* fieldPtr = Builder->CreateStructGEP(structType, baseValue, fieldIndex);
-    llvm::Type* fieldType = structType->getElementType(fieldIndex);
+    llvm::Value* fieldPtr = memberPointer(*Builder, structType, baseValue, fieldIndex);
+    llvm::Type* fieldType = memberType(structType, fieldIndex);
 
     // Handle setter case
     if (expr->isSetter()) {

@@ -1049,7 +1049,8 @@ std::shared_ptr<Statement> Parser::parseCanInterface() {
 
 std::shared_ptr<Statement> Parser::parseStruct() {
     Token startToken = currentToken;
-    eat(TokenTypes::Struct);
+    // `struct`, or the contextual keyword `union` (an identifier).
+    eat(currentToken.getType() == TokenTypes::Struct ? TokenTypes::Struct : TokenTypes::Identifier);
     std::string structName = currentToken.getValue();
     eat(TokenTypes::Identifier);
 

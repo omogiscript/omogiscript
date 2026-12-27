@@ -47,63 +47,63 @@ Options go before the file; everything after it is passed to the program (syntax
 - **C is the baseline**, built with `gcc` or `clang -O3 -march=native`.
 - **Whole-process wall time, best of N.** Startup of the JVM, .NET and Node is included, as is the OmogiScript JIT compile.
 - **Other languages must match C.** `run_bench.ps1` compares each language's output with the C output and marks a difference `WRONG`.
-- **Weak spots are reported.** In the December 2026 run below, `fib` (call-heavy recursion) is the slowest case for OmogiScript (3.3x C AOT, 4.7x JIT). `trees` (3.2x, allocator-bound) and `collatz` (2.2x) are also slow.
-- **Wins are not all clean.** gcc is unusually slow on `editdist` (Go also beats it there), so the OmogiScript 0.45x on that benchmark says as much about the baseline as about OmogiScript. Check against clang before quoting it.
+- **Weak spots are reported.** In the run below, `collatz` (4.6x C AOT), `hash` (1.8x) and `sieve` (1.6x) are the slowest AOT cases. `fib` is 1.4x AOT but 4.8x JIT.
+- **Wins are not all clean.** gcc is unusually slow on `editdist` (Go also beats it there), so the OmogiScript 0.43x says as much about the baseline as about OmogiScript. Check against clang before quoting it.
+- **Some rows swing.** On the same day, the gcc build of `trees` took 7.9 s in one run and 31.8 s in the suite. Confirm a surprising gap by running the two programs alternately.
 
 ## Results
 
-December 2026 run of `run_bench.ps1`. Raw output is in `bench_results_0M0G1.csv`, `bench_langs_0M0G1.csv` and `bench_build_0M0G1.csv`. All 14 benchmarks printed `PASS` for OmogiScript (JIT and AOT) and every other language's output matched C.
+Run of `run_bench.ps1` on 27 December 2026.
 
 | Setup | |
 |---|---|
 | Machine / CPU | 0M0G1, 11th Gen Intel Core i7-1165G7 @ 2.80GHz |
-| OS | Windows (version not recorded for this run; fill in) |
-| OmogiScript commit | not recorded (fill in) |
-| C compiler and version | gcc `-O3 -march=native` (exact version not recorded; fill in) |
-| Rust / Go / Java / .NET / Node versions | rustc 1.93.0 / go 1.27.4 / javac 21.0.13.1 / .NET SDK 10.0.401 / Node v25.5.0 |
-| Repetitions (best of) | 3 (rule 2 below asks for at least 5; rerun with `-Reps 5` before quoting) |
+| OS | Windows (version not recorded) |
+| OmogiScript commit | not recorded |
+| C compiler | gcc `-O3 -march=native` (version not recorded) |
+| Repetitions | not recorded (rule 2 below asks for at least 5) |
 
-OmogiScript JIT time is the engine's own run time, without compile. Other columns are whole-process wall time.
+OmogiScript JIT time is the engine's own run time, without compile. Other columns are whole-process wall time. `collatz` was measured before `bench.oms` was changed to use the same odd test as `bench.c`.
 
 | Benchmark | C (ms) | OmogiScript AOT (ms) | OmogiScript JIT (ms) | Rust (ms) | AOT / C | JIT / C |
 |---|---|---|---|---|---|---|
-| fib | 170 | 558 | 806 | 282 | 3.28 | 4.74 |
-| sieve | 972 | 1760 | 1656 | 1803 | 1.81 | 1.70 |
-| nbody | 2890 | 3062 | 3140 | 3436 | 1.06 | 1.09 |
-| spectral | 1159 | 1305 | 1269 | 1200 | 1.13 | 1.09 |
-| fannkuch | 1558 | 1505 | 1489 | 1474 | 0.97 | 0.96 |
-| trees | 7643 | 24862 | 24493 | 25543 | 3.25 | 3.20 |
-| mandelbrot | 2640 | 3232 | 3177 | 2982 | 1.22 | 1.20 |
-| matmul | 707 | 636 | 643 | 697 | 0.90 | 0.91 |
-| collatz | 1135 | 2473 | 2515 | 1258 | 2.18 | 2.22 |
-| sort | 3075 | 2761 | 2508 | 2748 | 0.90 | 0.82 |
-| hash | 245 | 277 | 226 | 324 | 1.13 | 0.92 |
-| queens | 485 | 633 | 553 | 653 | 1.31 | 1.14 |
-| editdist | 2963 | 1343 | 1338 | 3702 | 0.45 | 0.45 |
-| crc32 | 625 | 635 | 609 | 679 | 1.02 | 0.97 |
-| **geomean** | | | | | **1.28x** | **1.27x** |
+| fib | 187 | 270 | 891 | 283 | 1.44 | 4.76 |
+| sieve | 997 | 1591 | 1750 | 1884 | 1.60 | 1.76 |
+| nbody | 7298 | 9602 | 9535 | 11094 | 1.32 | 1.31 |
+| spectral | 3674 | 4162 | 4339 | 3844 | 1.13 | 1.18 |
+| fannkuch | 2315 | 2318 | 2303 | 6095 | 1.00 | 0.99 |
+| trees | 31775 | 34247 | 33726 | 35744 | 1.08 | 1.06 |
+| mandelbrot | 4248 | 4528 | 4537 | 4572 | 1.07 | 1.07 |
+| matmul | 868 | 779 | 818 | 983 | 0.90 | 0.94 |
+| collatz | 694 | 3222 | 3321 | 1742 | 4.64 | 4.79 |
+| sort | 2361 | 1410 | 1240 | 1768 | 0.60 | 0.53 |
+| hash | 147 | 259 | 174 | 377 | 1.76 | 1.18 |
+| queens | 684 | 830 | 715 | 847 | 1.21 | 1.05 |
+| editdist | 4079 | 1758 | 1760 | 4946 | 0.43 | 0.43 |
+| crc32 | 825 | 772 | 794 | 882 | 0.94 | 0.96 |
+| **geomean** | | | | | **1.16x** | **1.23x** |
 
 Slowdown vs C for every language (1.00 = same speed as C, lower is better):
 
 | Benchmark | OS AOT | OS JIT | Rust | Go | Java | .NET | Node |
 |---|---|---|---|---|---|---|---|
-| fib | 3.28 | 4.74 | 1.66 | 2.96 | 2.82 | 2.69 | 6.08 |
-| sieve | 1.81 | 1.70 | 1.85 | 1.78 | 2.09 | 2.03 | 2.62 |
-| nbody | 1.06 | 1.09 | 1.19 | 1.30 | 1.04 | 1.20 | 2.05 |
-| spectral | 1.13 | 1.09 | 1.04 | 1.46 | 2.84 | 1.50 | 2.39 |
-| fannkuch | 0.97 | 0.96 | 0.95 | 1.00 | 1.12 | 1.15 | 1.58 |
-| trees | 3.25 | 3.20 | 3.34 | 1.12 | 0.36 | 0.78 | 1.13 |
-| mandelbrot | 1.22 | 1.20 | 1.13 | 1.29 | 1.53 | 1.26 | 1.38 |
-| matmul | 0.90 | 0.91 | 0.99 | 3.10 | 2.84 | 4.12 | 7.01 |
-| collatz | 2.18 | 2.22 | 1.11 | 1.87 | 2.24 | 2.08 | 11.66 |
-| sort | 0.90 | 0.82 | 0.89 | 0.90 | 1.09 | 1.01 | 1.56 |
-| hash | 1.13 | 0.92 | 1.32 | 1.33 | 2.38 | 1.98 | 3.56 |
-| queens | 1.31 | 1.14 | 1.35 | 1.44 | 1.65 | 1.76 | 2.21 |
-| editdist | 0.45 | 0.45 | 1.25 | 0.88 | 1.96 | 1.80 | 2.45 |
-| crc32 | 1.02 | 0.97 | 1.09 | 1.26 | 1.35 | 1.30 | 1.30 |
-| **geomean** | **1.28x** | **1.27x** | **1.28x** | **1.44x** | **1.61x** | **1.61x** | **2.59x** |
+| fib | 1.44 | 4.76 | 1.51 | 2.57 | 2.52 | 2.57 | 5.80 |
+| sieve | 1.60 | 1.76 | 1.89 | 1.81 | 2.07 | 2.05 | 2.49 |
+| nbody | 1.32 | 1.31 | 1.52 | 1.56 | 1.38 | 1.62 | 2.43 |
+| spectral | 1.13 | 1.18 | 1.05 | 1.44 | 2.85 | 1.97 | 2.37 |
+| fannkuch | 1.00 | 0.99 | 2.63 | 2.90 | 1.76 | 1.43 | 1.60 |
+| trees | 1.08 | 1.06 | 1.12 | 0.26 | 0.13 | 0.23 | 0.37 |
+| mandelbrot | 1.07 | 1.07 | 1.08 | 1.11 | 1.39 | 1.14 | 1.18 |
+| matmul | 0.90 | 0.94 | 1.13 | 3.52 | 1.61 | 1.61 | 7.93 |
+| collatz | 4.64 | 4.79 | 2.51 | 4.43 | 4.37 | 2.28 | 25.76 |
+| sort | 0.60 | 0.53 | 0.75 | 0.62 | 0.71 | 0.57 | 1.07 |
+| hash | 1.76 | 1.18 | 2.56 | 3.31 | 4.93 | 4.14 | 4.27 |
+| queens | 1.21 | 1.05 | 1.24 | 1.35 | 1.53 | 1.61 | 2.11 |
+| editdist | 0.43 | 0.43 | 1.21 | 0.84 | 1.86 | 1.73 | 2.52 |
+| crc32 | 0.94 | 0.96 | 1.07 | 1.25 | 1.37 | 0.96 | 1.33 |
+| **geomean** | **1.16x** | **1.23x** | **1.41x** | **1.53x** | **1.58x** | **1.43x** | **2.50x** |
 
-Reading it: OmogiScript is level with Rust on the geometric mean, ahead of Go, Java, .NET and Node, and not faster than C overall. It is slower than C on `fib`, `trees`, `collatz` and `sieve`, and faster than C on `fannkuch`, `matmul`, `sort` and `editdist`. Build times (one build of all benchmarks per tool) are in `bench_build_0M0G1.csv`; they are not like-for-like, and the 28 ms OmogiScript AOT figure there is surprisingly low and is not quoted here until it is explained (a cached build is likely).
+Python was not part of this run.
 
 Raw numbers are committed as `bench_results_<machine>.csv`, `bench_langs_<machine>.csv` and `bench_build_<machine>.csv`, so several machines can be compared.
 

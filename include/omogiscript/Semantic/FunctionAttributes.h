@@ -42,4 +42,17 @@ inline bool isPackedStruct(const std::string& name) {
     return dot != std::string::npos && registry.count(name.substr(dot + 1)) > 0;
 }
 
+// `union Name { ... }`: parsed like a struct; the members share storage (see UnionLayout.h).
+inline std::unordered_set<std::string>& unionRegistry() {
+    static std::unordered_set<std::string> registry;
+    return registry;
+}
+
+inline bool isUnionName(const std::string& name) {
+    auto& registry = unionRegistry();
+    if (registry.count(name)) return true;
+    const auto dot = name.rfind('.');
+    return dot != std::string::npos && registry.count(name.substr(dot + 1)) > 0;
+}
+
 } // namespace Omogiscript

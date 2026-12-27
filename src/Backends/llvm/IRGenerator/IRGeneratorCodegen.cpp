@@ -7,6 +7,8 @@
 #include <llvm/IR/InlineAsm.h>
 #include <omogiscript/Expressions/Expressions.h>
 #include <omogiscript/Backends/LLVM/IRGenerator.h>
+#include <omogiscript/Backends/LLVM/UnionLayout.h>
+#include <omogiscript/Semantic/FunctionAttributes.h>
 #include <omogiscript/Semantic/Genericinstantiator.h>
 #include <omogiscript/Expressions/CastExpression.h>
 #include <omogiscript/Expressions/BlockExpression.h>
@@ -526,13 +528,14 @@ llvm::Value* IRGenerator::codegenImpl(std::shared_ptr<Expression> value, SymbolT
                 ++position;
             }
         }
-        if (fieldIndex < 0 || static_cast<unsigned>(fieldIndex) >= st->getNumElements()) {
+        if (fieldIndex < 0 || static_cast<unsigned>(fieldIndex) >= memberCount(st)) {
             console.reportError(Console::SEMANTIC_ERROR,
                 "offsetof: struct '" + structName + "' has no field named '" + oo->fieldName + "'", oo->getSpan());
             return nullptr;
         }
         llvm::Module* m = currentModule ? &*currentModule : &*Module;
-        const uint64_t off = m->getDataLayout().getStructLayout(st)->getElementOffset(static_cast<unsigned>(fieldIndex));
+        const uint64_t off = unionMembers().count(st) ? 0
+            : m->getDataLayout().getStructLayout(st)->getElementOffset(static_cast<unsigned>(fieldIndex));
         return llvm::ConstantInt::get(llvm::Type::getInt32Ty(*Context), off);
     }
 
@@ -873,12 +876,12 @@ llvm::Value* IRGenerator::codegenImpl(std::shared_ptr<Expression> value, SymbolT
                         console.reportError(Console::TYPE_ERROR, "Cannot take the address of member '" + member->member + "': base is not a struct", member->getSpan());
                         return nullptr;
                     }
-                    if ((unsigned)member->index >= structType->getNumElements()) {
+                    if ((unsigned)member->index >= memberCount(structType)) {
                         console.reportError(Console::SEMANTIC_ERROR, "Member index " + std::to_string(member->index) + " out of range for '" +
                                       member->member + "'", member->getSpan());
                         return nullptr;
                     }
-                    return Builder->CreateStructGEP(structType, baseAddr, (unsigned)member->index,
+                    return memberPointer(*Builder, structType, baseAddr, (unsigned)member->index,
                                                     "ref." + member->member);
                 }
 
@@ -1970,10 +1973,38 @@ llvm::Value* IRGenerator::codegenImpl(std::shared_ptr<Expression> value, SymbolT
         }
         
         // Create the LLVM struct type (opaque or packed depending on your system)
-        createStructType(structExpr->name, fieldTypes);
+        const bool isUnion = isUnionName(structExpr->name) && !fieldTypes.empty();
+        if (isUnion) {
+            const llvm::DataLayout& dl = Module->getDataLayout();
+            uint64_t size = 0, align = 1;
+            bool floating = true;
+            for (llvm::Type* t : fieldTypes) {
+                if (auto* member = llvm::dyn_cast<llvm::StructType>(t);
+                    member && member->hasName() && ownsResources(member)) {
+                    console.reportError(Console::SEMANTIC_ERROR, "Union '" + structExpr->name +
+                        "' cannot hold a member with a destructor: which member is live is not known.",
+                        structExpr->getSpan());
+                    return nullptr;
+                }
+                size = std::max<uint64_t>(size, dl.getTypeAllocSize(t).getFixedValue());
+                align = std::max<uint64_t>(align, dl.getABITypeAlign(t).value());
+                llvm::Type* scalar = t;
+                while (auto* array = llvm::dyn_cast<llvm::ArrayType>(scalar)) scalar = array->getElementType();
+                floating = floating && (scalar->isFloatTy() || scalar->isDoubleTy());
+            }
+            // The element type gives the alignment, and tells the C ABI whether these are float registers.
+            llvm::Type* element = llvm::IntegerType::get(*Context, static_cast<unsigned>(std::min<uint64_t>(align, 8) * 8));
+            if (floating && align == 4) element = llvm::Type::getFloatTy(*Context);
+            if (floating && align == 8) element = llvm::Type::getDoubleTy(*Context);
+            const uint64_t step = dl.getTypeAllocSize(element).getFixedValue();
+            createStructType(structExpr->name, { llvm::ArrayType::get(element, (size + step - 1) / step) });
+            if (auto* st = llvm::StructType::getTypeByName(*Context, structExpr->name)) unionMembers()[st] = fieldTypes;
+        } else {
+            createStructType(structExpr->name, fieldTypes);
+        }
 
         // Debug info (-g): member names and Omogiscript type spellings, aligned with fieldTypes.
-        if (debugInfo_) {
+        if (debugInfo_ && !isUnion) {
             std::vector<std::string> memberNames, memberTypes;
             for (const auto& field : structExpr->parameters) {
                 if (auto input = std::dynamic_pointer_cast<FunctionInputExpression>(field)) {

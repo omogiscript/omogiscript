@@ -578,7 +578,7 @@ function collatz(lim: i64, out: i64*) => i64 {
         let x: i64 = s;
         let st: i64 = 0;
         while (x != 1) {
-            if (x % 2 == 1) { x = 3 * x + 1; } else { x = x / 2; }
+            if ((x & 1) != 0) { x = 3 * x + 1; } else { x = x / 2; }
             st = st + 1;
         }
         if (st > best) { best = st; start = s; }

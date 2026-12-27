@@ -1,5 +1,6 @@
 // IRGeneratorObjects.cpp
 #include <omogiscript/Backends/LLVM/IRGenerator.h>
+#include <omogiscript/Backends/LLVM/UnionLayout.h>
 #include <omogiscript/Backends/LLVM/BigAggregateStore.h>
 #include <omogiscript/Semantic/FunctionAttributes.h>
 
@@ -229,6 +230,22 @@ llvm::Value* IRGenerator::createStructInstance(
         }
     }
 
+    // `let v: Value;` arrives with one zero default per member. A union is just its zeroed storage.
+    if (unionMembers().count(structType)) {
+        llvm::Type* storage = structType->getElementType(0);
+        if (!(args.size() == 1 && args[0]->getType() == storage)) {
+            for (llvm::Value* arg : args) {
+                auto* c = llvm::dyn_cast<llvm::Constant>(arg);
+                if (!c || !c->isNullValue()) {
+                    console.reportError(Console::TYPE_ERROR, "Union '" + structName +
+                        "' takes no constructor arguments: declare it, then assign one member.", FileSpan{});
+                    return nullptr;
+                }
+            }
+            return createStructInstance(structName, varName, { llvm::Constant::getNullValue(storage) }, requestedGlobal);
+        }
+    }
+
     size_t fieldCount = structType->getNumElements();
     if (!ctor && args.size() != fieldCount) {
          console.reportError(Console::TYPE_ERROR, "Mismatch: struct '" + structName + "' expects " +
@@ -419,18 +436,18 @@ llvm::Value* IRGenerator::loadMemberFromStruct(llvm::Value* structPtr, llvm::Str
     int memberIndex = getStructMemberIndex(structType, memberName);
     if (memberIndex == -1) return nullptr;
 
-    llvm::Value* memberPtr = Builder->CreateStructGEP(structType, structPtr, memberIndex);
+    llvm::Value* memberPtr = memberPointer(*Builder, structType, structPtr, memberIndex);
 
-    return Builder->CreateLoad(structType->getElementType(memberIndex), memberPtr);
+    return Builder->CreateLoad(memberType(structType, memberIndex), memberPtr);
 }
 
 llvm::Value* IRGenerator::loadMemberFromClass(llvm::Value* classPtr, llvm::StructType* classType, const std::string& memberName) {
     int memberIndex = getStructMemberIndex(classType, memberName);
     if (memberIndex == -1) return nullptr;
 
-    llvm::Value* memberPtr = Builder->CreateStructGEP(classType, classPtr, memberIndex);
+    llvm::Value* memberPtr = memberPointer(*Builder, classType, classPtr, memberIndex);
 
-    return Builder->CreateLoad(classType->getElementType(memberIndex), memberPtr);
+    return Builder->CreateLoad(memberType(classType, memberIndex), memberPtr);
 }
 
 int IRGenerator::getStructMemberIndex(llvm::StructType* structType, const std::string& memberName) {

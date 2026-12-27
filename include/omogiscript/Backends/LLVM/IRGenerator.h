@@ -11,6 +11,7 @@
 #include <omogiscript/Semantic/Symboltable.h>
 #include <omogiscript/Driver/EngineConfigs.h>
 #include <omogiscript/Backends/LLVM/DebugInfo.h>
+#include <omogiscript/Backends/LLVM/FunctionNameIndex.h>
 #include <omogiscript/Expressions/ClassExpression.h>
 #include <omogiscript/Expressions/StructExpression.h>
 #include <omogiscript/Expressions/AccessExpressions.h>
@@ -391,6 +392,7 @@ public:
     void destroyStmtTemps(size_t mark);         // end of a statement: destroy the temporaries it made
     llvm::Function* findDestructor(const std::string& structName);        // `<Struct>.destructor`, tolerant of mangled suffixes
     void ensureOwningMembers(const std::string& structName);
+    FunctionNameIndex functionIndex_;
     llvm::Function* findCopyConstructor(const std::string& structName);   // `<Struct>.constructor(this, o: <Struct>&)`
     // `let b = a;` / `b = a;`: copies a struct that has a destructor and a copy constructor, so each variable
     // owns its own resources. Temporaries are returned unchanged (they are moved).

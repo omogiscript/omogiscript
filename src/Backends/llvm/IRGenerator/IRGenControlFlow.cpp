@@ -427,11 +427,10 @@ void IRGenerator::ensureOwningMembers(const std::string& structName) {
     if (!mod || !Context) return;
     llvm::StructType* st = llvm::StructType::getTypeByName(*Context, structName);
     if (!st || st->isOpaque()) return;
-    for (llvm::Function& f : mod->functions()) {
-        const llvm::StringRef n = f.getName();
-        if (n.starts_with(structName + ".destructor")) return;
-        if (f.hasFnAttribute("os.copyctor") && n.starts_with(structName + ".constructor")) return;
-    }
+    const auto any = [](llvm::Function&) { return true; };
+    const auto isCopy = [](llvm::Function& f) { return f.hasFnAttribute("os.copyctor"); };
+    if (functionIndex_.find(*mod, structName + ".destructor", any)) return;
+    if (functionIndex_.find(*mod, structName + ".constructor", isCopy)) return;
 
     struct Owned { unsigned index; llvm::Function* dtor; llvm::Function* copy; };
     std::vector<Owned> owned;
@@ -478,10 +477,9 @@ llvm::Function* IRGenerator::findCopyConstructor(const std::string& structName) 
     if (!mod) return nullptr;
     ensureOwningMembers(structName);
     if (llvm::Function* f = mod->getFunction(structName + ".__autocopy")) return f;
-    const std::string prefix = structName + ".constructor";
-    for (llvm::Function& f : mod->functions())
-        if (f.arg_size() == 2 && f.hasFnAttribute("os.copyctor") && f.getName().starts_with(prefix)) return &f;
-    return nullptr;
+    return functionIndex_.find(*mod, structName + ".constructor", [](llvm::Function& f) {
+        return f.arg_size() == 2 && f.hasFnAttribute("os.copyctor");
+    });
 }
 
 bool IRGenerator::ownsResources(llvm::StructType* st) {
@@ -613,9 +611,7 @@ llvm::Function* IRGenerator::findDestructor(const std::string& structName) {
     const std::string exact = structName + ".destructor";
     ensureOwningMembers(structName);
     if (auto* f = mod->getFunction(exact); f && f->arg_size() == 1) return f;
-    for (llvm::Function& f : mod->functions())
-        if (f.arg_size() == 1 && f.getName().starts_with(exact)) return &f;
-    return nullptr;
+    return functionIndex_.find(*mod, exact, [](llvm::Function& f) { return f.arg_size() == 1; });
 }
 
 void IRGenerator::emitDtors(size_t fromDepth, llvm::Value* skip) {

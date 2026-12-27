@@ -61,6 +61,7 @@ struct Map<K, V> {
     }
 
     put(k: K, v: V) => bool {
+        if (this.hashFn == nullptr || this.eqFn == nullptr) Core.panic("Map used before init: call init(hash, eq) first");
         if (this.cap == 0 || (this.used + 1) * 4 > this.cap * 3) { if (!this.grow()) return false; }
         let idx = this.find(&k);
         if (idx >= 0) { this.vals[idx] = v; return true; }

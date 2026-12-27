@@ -1,3 +1,4 @@
+#include <llvm/Analysis/CFG.h>
 #include "IRGenFunctionsInternal.h"
 
 namespace Omogiscript {
@@ -428,7 +429,9 @@ void IRGenerator::generateFunctionBody(
             DEBUG_LOG("Created return instruction for function: " + function->getName().str());
         } else {
             // Error: Non-void function missing return
-            console.reportWarning("Non-void function missing return: " + function->getName().str(), FileSpan{});
+            // Silent when no path leads here (every `switch` arm returned, say).
+            if (llvm::isPotentiallyReachable(&function->getEntryBlock(), Builder->GetInsertBlock()))
+                console.reportWarning("Non-void function missing return: " + function->getName().str(), FileSpan{});
             // Keep the block well-formed so the verifier / later terminator checks don't trip
             Builder->CreateUnreachable();
         }

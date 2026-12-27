@@ -1,0 +1,8 @@
+// Expect: "caught" twice, with no --checks flag.
+module C = import "standard/1/Console.oms";
+
+function div(a: int, b: int) => int { return a / b; }
+
+let z: int = 0;
+try { C.println(10 / z); } catch (e: char*) { C.println("caught"); }
+try { C.println(div(10, z)); } catch (e: char*) { C.println("caught"); }

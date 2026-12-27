@@ -52,6 +52,7 @@ private:
 
     // Linking
     void linkExecutable(const std::string& objFile, const std::string& exeFile, const Config& config);
+    std::vector<std::string> extraObjects_;   // further parts from parallel code generation
     std::vector<std::string> buildLinkerArgs(
         const std::string& exeFile,
         const std::string& objFile,

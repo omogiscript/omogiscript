@@ -1,0 +1,8 @@
+// Expect: 2147483646, 2147483647, 3, and no "missing return" warning.
+module C = import "standard/1/Console.oms";
+
+for (i in 2147483646...2147483647) C.println(i);
+
+function g(n: int) => int { switch (n) { case 1: return 1; default: return 2; } }
+function t() => int { try { return 1; } finally { } }
+C.println(g(1) + g(2));

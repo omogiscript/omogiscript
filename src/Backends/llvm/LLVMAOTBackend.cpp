@@ -8,6 +8,7 @@
 #include <omogiscript/Diagnostics/CompilationErrors.h>
 #include <omogiscript/Driver/BuildCache.h>
 #include <omogiscript/Driver/PhaseTimer.h>
+#include <omogiscript/Backends/LLVM/ParallelObjectEmitter.h>
 #include <omogiscript/Toolchain/Toolchain.h>
 #include <omogiscript/Core/utils.h>
 #include <omogiscript/Backends/LLVM/LLVMJITBackend.h>
@@ -515,12 +516,28 @@ void LLVMAOTBackend::emitToFile(const Config& config) {
         switch (config.aot.outputFormat) {
             case OutputFormat::Executable: {
                 fs::path objPath = getTemporaryPath(config, ".o" + suffix);
-                emitObjectFile(objPath.string(), tm);
+                extraObjects_.clear();
+                unsigned parts = 1;
+                if (!config.uefi && config.entry.empty() && !config.security.enableAddressSanitizer &&
+                    irGen && irGen->getModule())
+                    parts = codegenPartCount(*irGen->getModule());
+                if (parts > 1) {
+                    PhaseTimer timer("object_ms");
+                    auto module = irGen->getModule();
+                    module->setTargetTriple(tm->getTargetTriple());
+                    module->setDataLayout(tm->createDataLayout());
+                    const auto objects = emitObjectsInParallel(*module, *tm, objPath.string(), parts);
+                    extraObjects_.assign(objects.begin() + 1, objects.end());
+                } else {
+                    emitObjectFile(objPath.string(), tm);
+                }
                 if (config.uefi) linkUefi(objPath.string(), targetOutput, config);
                 else linkExecutable(objPath.string(), targetOutput, config);
                 if (!config.keepIntermediateFiles) {
                     fs::remove(objPath);
+                    for (const auto& part : extraObjects_) fs::remove(part);
                 }
+                extraObjects_.clear();
                 break;
             }
             case OutputFormat::ObjectFile:
@@ -1370,6 +1387,7 @@ std::vector<std::string> LLVMAOTBackend::buildLinkerArgs(
     const std::vector<std::string>& defaultLibs,
     const Config& config) {
     std::vector<std::string> args = {"-o", "\"" + exeFile + "\"", "\"" + objFile + "\""};
+    for (const auto& part : extraObjects_) args.push_back("\"" + part + "\"");
     for (const auto& lib : additionalLibs) {
         args.push_back(lib);
     }
@@ -1416,6 +1434,7 @@ std::vector<std::string> LLVMAOTBackend::buildMSVCLinkerArgs(
     const std::vector<std::string>& defaultLibs,
     const Config& config) {
     std::vector<std::string> args = {"/OUT:\"" + exeFile + "\"", "\"" + objFile + "\""};
+    for (const auto& part : extraObjects_) args.push_back("\"" + part + "\"");
     for (const auto& lib : additionalLibs) {
         args.push_back(lib.starts_with("-l") ? lib.substr(2) + ".lib" : lib);
     }

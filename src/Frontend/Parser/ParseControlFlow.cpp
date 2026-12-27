@@ -161,10 +161,27 @@ std::shared_ptr<Statement> Parser::parseForLoop() {
                 std::make_shared<ASTBinaryExpression>(
                     std::make_shared<GetVariable>(var), TokenTypes::Plus, std::make_shared<IntegerLiteral>(1)),
                 true);
-            auto loop = std::make_shared<ForLoop>(init, cond, step, rangeBody);
+            // `a...b` with b at the type's maximum: `var <= end` stays true after the counter wraps. So the body
+            // first notes whether this is the last value, and the condition reads that before comparing.
+            std::shared_ptr<Statement> declMore;
+            std::shared_ptr<Statement> loopCond = cond;
+            if (!exclusive) {
+                const std::string moreName = "__rm" + std::to_string(nextDesugarId());
+                declMore = std::make_shared<AssignVariable>(moreName, nullptr, std::make_shared<BoolLiteral>(true));
+                auto note = std::make_shared<AssignVariable>(moreName, nullptr,
+                    std::make_shared<ASTBinaryExpression>(std::make_shared<GetVariable>(var), TokenTypes::NotEquals,
+                                                          std::make_shared<GetVariable>(endName)), true);
+                std::vector<std::shared_ptr<Statement>> bodyStmts = { note, rangeBody };
+                rangeBody = std::make_shared<BlockStatement>(bodyStmts);
+                rangeBody->setSpan(span);
+                loopCond = std::make_shared<ASTBinaryExpression>(
+                    std::make_shared<GetVariable>(moreName), TokenTypes::LogicalAnd, cond);
+            }
+            auto loop = std::make_shared<ForLoop>(init, loopCond, step, rangeBody);
             loop->setPosition(startToken, currentToken);
             loop->setSpan(span);
             std::vector<std::shared_ptr<Statement>> outerStmts = { declEnd, loop };
+            if (declMore) outerStmts.insert(outerStmts.begin() + 1, declMore);
             auto outer = std::make_shared<BlockStatement>(outerStmts);
             outer->setPosition(startToken, currentToken);
             outer->setSpan(span);

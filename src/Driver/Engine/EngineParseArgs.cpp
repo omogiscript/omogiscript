@@ -266,6 +266,8 @@ Engine::parseArguments(int argc, char* argv[]) noexcept {
         } else if (arg == "--output" || arg == "-o") {
             if (i + 1 >= argc) return std::unexpected("--output needs a file path, e.g. -o out.exe.");
             config.outputPath = argv[++i];
+            // "a.out" also means "no -o given", so keep a typed one distinct.
+            if (config.outputPath == "a.out") config.outputPath = "./a.out";
         } else if (arg == "--run") {
             config.runAfterBuild = true;
         } else if (arg == "--package") {

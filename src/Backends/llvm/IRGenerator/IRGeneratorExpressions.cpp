@@ -292,9 +292,10 @@ llvm::Value* IRGenerator::createBinaryExpression(llvm::Value* left, TokenTypes o
         return nullptr;
     }
 
-    if (checkDivision_ && (op == TokenTypes::Divide || op == TokenTypes::Modulo) &&
+    if (checkDivisor_ && (op == TokenTypes::Divide || op == TokenTypes::Modulo) &&
         left->getType()->isIntegerTy() && right->getType() == left->getType()) {
         checkDivision_ = false;
+        checkDivisor_ = false;
         auto* ty = llvm::cast<llvm::IntegerType>(left->getType());
         emitRuntimeCheck(Builder->CreateICmpNE(right, llvm::ConstantInt::get(ty, 0)), "divide by zero", divisionCheckSpan_);
         if (!isUnsigned) {
@@ -302,6 +303,17 @@ llvm::Value* IRGenerator::createBinaryExpression(llvm::Value* left, TokenTypes o
                 Builder->CreateICmpEQ(left, llvm::ConstantInt::get(ty, llvm::APInt::getSignedMinValue(ty->getBitWidth()))),
                 Builder->CreateICmpEQ(right, llvm::ConstantInt::getSigned(ty, -1)));
             emitRuntimeCheck(Builder->CreateNot(overflow), "integer overflow in division", divisionCheckSpan_);
+        }
+    }
+
+    if (checkDivisor_ && (op == TokenTypes::ShiftLeft || op == TokenTypes::ShiftRight) &&
+        left->getType()->isIntegerTy()) {
+        if (auto* count = llvm::dyn_cast<llvm::ConstantInt>(right);
+            count && count->getValue().uge(left->getType()->getIntegerBitWidth())) {
+            console.reportError(Console::TYPE_ERROR, "Shift count " + std::to_string(count->getSExtValue()) +
+                " is out of range for a " + std::to_string(left->getType()->getIntegerBitWidth()) +
+                "-bit integer. For a wider result, cast the left side first: `(1 as i64) << 40`.", divisionCheckSpan_);
+            return nullptr;
         }
     }
 

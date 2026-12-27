@@ -201,7 +201,7 @@ Control flow: `if/else while for(let i: int = 0; i < n; i = i + 1) do{}while swi
   - A throw may come from any depth of calls. With no matching clause the error goes to the next enclosing `try`, in the same function or in a caller.
   - `catch (e)` with no type catches anything; `e` is a `char*` holding the thrown text, or the type's name for a non-string. It must be the last clause.
   - `try { } catch ... finally { }` (or `try { } finally { }`): the `finally` block runs however the statement is left.
-  - A failed runtime check (divide by zero, array bounds, null pointer, overflow, empty `.value`) inside a `try`, or in code called from one, is thrown as a `char*`. Outside any `try` it still stops the program.
+  - Integer divide by zero is checked in all your code. The other checks need `safe` or `--checks=all`. A failed runtime check (divide by zero, array bounds, null pointer, overflow, empty `.value`) inside a `try`, or in code called from one, is thrown as a `char*`. Outside any `try` it still stops the program.
   - `throw;` inside a catch block rethrows the error being handled, as it was when caught.
   - A throw inside a catch block goes to the next `try` out. `defer` actions and destructors of the scopes it leaves run, in order (LIFO), on the way out. A thrown local is moved into the error, so its destructor does not run.
   - `try` and `throw` are contextual keywords: `throw = 1` and `throw[i]` stay ordinary names, and `try` is a keyword only before `{`.

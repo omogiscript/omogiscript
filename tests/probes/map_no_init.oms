@@ -1,0 +1,4 @@
+// Expect: panic "Map used before init", not a segfault.
+module M = import "standard/1/Map.oms";
+let m: M.Map<u64, int>;
+m.put(1, 2);

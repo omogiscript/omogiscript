@@ -1554,6 +1554,8 @@ llvm::Value* IRGenerator::codegenImpl(std::shared_ptr<Expression> value, SymbolT
         bool uns = isUnsignedOmogiType(binary->left->getType()) || isUnsignedOmogiType(binary->right->getType());
         checkDivision_ = SafeRegions::runtimeChecks(binary->getSpan());
         divisionCheckSpan_ = binary->getSpan();
+        checkDivisor_ = checkDivision_ || (divisionCheckSpan_.hasPosition() &&
+                                           !SafeRegions::isStandardLibrary(divisionCheckSpan_.start.filePath));
         narrowResultBits_ = 0;
         if (auto resultType = binary->getType(); resultType && resultType->isInteger() && !uns) {
             llvm::Type* lowered = resolveLLVMType(resultType);
@@ -1563,6 +1565,7 @@ llvm::Value* IRGenerator::codegenImpl(std::shared_ptr<Expression> value, SymbolT
         }
         llvm::Value* result = createBinaryExpression(lhs, binary->op.getType(), rhs, uns);
         checkDivision_ = false;
+        checkDivisor_ = false;
         return result;
     }
 

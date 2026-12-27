@@ -409,6 +409,7 @@ public:
     // Stops the program with "error: <what> at file:line" unless `ok`.
     void emitRuntimeCheck(llvm::Value* ok, const std::string& what, const FileSpan& span);
     FileSpan divisionCheckSpan_{};   // set around one createBinaryExpression that must check its divisor
+    bool checkDivisor_ = false;    // integer / and % in user code always check for zero
     bool checkDivision_ = false;   // also covers the shift count of that expression
     // Checked i8 / i16 arithmetic runs in a wider type. Its result is checked where it is cut down to the small
     // type, so `(a + b) as int` or `a + b > 150` stay valid. Value: the narrow width and where the sum is.

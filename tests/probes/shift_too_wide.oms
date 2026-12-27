@@ -1,0 +1,2 @@
+// Expect: a compile error for the shift count.
+let big = 1 << 40;

@@ -2,6 +2,6 @@
 module C = import "standard/1/Console.oms";
 interface Container<T> { get() => T; }
 struct Box can Container<i64> { x: i64; constructor(n: i64) { this.x = n; } get() => i64 { return this.x; } }
-read<U can Container<i64>>(c: U&) => i64 { return c.get(); }
+function read<U can Container<i64>>(c: U&) => i64 { return c.get(); }
 let b = Box(7);
 C.println(`${read(b)}`);

@@ -682,7 +682,7 @@ oms --format-all <root.oms>
 
 ## 18. `safe` regions (partly implemented; NOT a safety guarantee yet)
 
-Opt-in checking for chosen code. Honest label: **"these bug classes are checked"**, never "memory safe". It will not cover FFI, `asm`, `volatile`, or data races. Today only some static rules exist and there are no runtime checks, so `safe` code can still crash or misbehave. Plan, open decisions and next steps: `OMOGISCRIPT_SAFETY_CONTEXT.txt`.
+Opt-in checking for chosen code. Honest label: **"these bug classes are checked"**, never "memory safe". It will not cover FFI, `asm`, `volatile`, or data races. Today only some static rules and runtime checks exist (divide by zero, fixed array bounds, shift counts, null pointers, signed integer overflow), so `safe` code can still crash or misbehave. Plan, open decisions and next steps: `OMOGISCRIPT_SAFETY_CONTEXT.txt`.
 
 **Syntax** [test, s12a-c]
 ```

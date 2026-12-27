@@ -93,6 +93,10 @@ extern bool g_canAsNoParams;                       // ParseFunctions.cpp (full f
 std::string canonicalInterfaceName(const std::string& n);   // ModuleAndImportStatements.cpp: `M.I` / `m.I` -> registered `I`
 std::shared_ptr<Type> substituteTypeParam(const std::shared_ptr<Type>& type, const std::string& name,
                                           const std::shared_ptr<Type>& concrete);   // Genericinstantiator.cpp
+// Dispatch thunks of generic instances made while parsing; the top-level loop puts them before the statement using them.
+std::vector<std::shared_ptr<Statement>>& pendingInterfaceThunks() { static std::vector<std::shared_ptr<Statement>> v; return v; }
+// Set when the `>>` of `<U can Container<i64>>` was eaten here, so the type parameter list is already closed.
+bool g_boundClosedTypeParams = false;
 std::map<std::string, InterfaceInfo>& interfaceRegistry() { static std::map<std::string, InterfaceInfo> m; return m; }
 std::map<std::string, std::vector<std::string>>& typeInterfaces() { static std::map<std::string, std::vector<std::string>> m; return m; }
 // ---- Stage C2a accessors (used by the IR generator and the conformance pass) ----
@@ -161,6 +165,7 @@ static void addPromises(const std::string& type, const std::vector<std::string>&
 std::map<std::string, std::string>& interfaceSlotImpl() { static std::map<std::string, std::string> m; return m; }   // "Type|Iface|slot" -> mangled implementation
 void resetInterfaceRegistries() {
     interfaceRegistry().clear();
+    pendingInterfaceThunks().clear();
     typeInterfaces().clear();
     interfaceSlotImpl().clear();
     interfaceParents().clear();
@@ -719,6 +724,67 @@ std::shared_ptr<Statement> Parser::parseOutOfStructOperator() {
 }
 
 // ---- interfaces (Stage C1) ----
+// C2a: one dispatch thunk per method, `intrinsic fn Shape.area(this: Shape*, ...) => R`. The body is built in IR
+// (defineAtomicIntrinsic, "iface_dispatch:<slot>"): load the slot of the method table and call it with the object.
+static std::vector<std::shared_ptr<Statement>> dispatchThunks(
+        const InterfaceInfo& info, const std::vector<std::vector<std::shared_ptr<Statement>>>& methodParams,
+        const FileSpan& thunkSpan) {
+    std::vector<std::shared_ptr<Statement>> thunks;
+    for (size_t slot = 0; slot < info.methods.size() && slot < methodParams.size(); ++slot) {
+        std::vector<std::shared_ptr<Statement>> ps;
+        auto self = std::make_shared<ParameterStatement>("this");
+        self->setType(Type::createPointerType(resolveType({info.name})));
+        self->setSpan(thunkSpan);
+        ps.push_back(self);
+        for (const auto& q : methodParams[slot]) ps.push_back(q->clone());
+        auto decl = std::make_shared<FunctionDeclaration>(info.name + "." + info.methods[slot].name, ps,
+                                                          BlockStatement::create(), info.methods[slot].returnType);
+        decl->isIntrinsic = true;
+        decl->intrinsicName = "iface_dispatch:" + std::to_string(slot);
+        decl->setSpan(thunkSpan);
+        thunks.push_back(decl);
+    }
+    return thunks;
+}
+
+// Called by resolveType for `Container<i64>`: if `base` is a generic interface, registers the instance as the plain
+// interface `name` (the spelling resolveType gives the type, `Container_i64`) and queues its thunks.
+bool instantiateGenericInterface(const std::string& base, const std::string& name,
+                                 const std::vector<std::shared_ptr<Type>>& args) {
+    auto& reg = interfaceRegistry();
+    const std::string templateName = canonicalInterfaceName(base);
+    const auto found = reg.find(templateName);
+    if (found == reg.end() || found->second.typeParams.empty()) return false;
+    if (reg.count(name)) return true;
+    const InterfaceInfo templ = found->second;
+    if (args.size() != templ.typeParams.size()) {
+        console.reportError(Console::SYNTAX_ERROR, "Wrong number of type arguments for '" + base + "'.", FileSpan{});
+        return false;
+    }
+    auto apply = [&](std::shared_ptr<Type> type) {
+        for (size_t i = 0; i < args.size(); ++i) type = substituteTypeParam(type, templ.typeParams[i], args[i]);
+        return type;
+    };
+    InterfaceInfo instance{name, templ.methods, {}};
+    for (auto& method : instance.methods) {
+        for (auto& p : method.paramTypes) p = apply(p);
+        method.returnType = apply(method.returnType);
+    }
+    reg[name] = instance;
+
+    auto params = interfaceParams()[templateName];
+    FileSpan span{};
+    for (auto& list : params) {
+        for (auto& p : list) {
+            p = p->clone();
+            if (auto ps = std::dynamic_pointer_cast<ParameterStatement>(p)) ps->setType(apply(ps->getType()));
+        }
+    }
+    interfaceParams()[name] = params;
+    for (const auto& thunk : dispatchThunks(instance, params, span)) pendingInterfaceThunks().push_back(thunk);
+    return true;
+}
+
 bool Parser::isInterfaceAhead() {
     return currentToken.getType() == TokenTypes::Identifier && currentToken.getValue() == "interface" &&
            lexer.peekToken(1).getType() == TokenTypes::Identifier &&
@@ -849,24 +915,7 @@ std::shared_ptr<Statement> Parser::parseInterface() {
     // A generic interface has no `Container*` form yet, so there is nothing to dispatch.
     if (!info.typeParams.empty()) return BlockStatement::create();
 
-    // C2a: one dispatch thunk per method, `intrinsic fn Shape.area(this: Shape*, ...) => R`. The body is built in IR
-    // (defineAtomicIntrinsic, "iface_dispatch:<slot>"): load the slot of the method table and call it with the object.
-    const FileSpan thunkSpan = errorSpanAtCurrentToken();
-    std::vector<std::shared_ptr<Statement>> thunks;
-    for (size_t slot = 0; slot < info.methods.size() && slot < methodParams.size(); ++slot) {
-        std::vector<std::shared_ptr<Statement>> ps;
-        auto self = std::make_shared<ParameterStatement>("this");
-        self->setType(Type::createPointerType(resolveType({info.name})));
-        self->setSpan(thunkSpan);
-        ps.push_back(self);
-        for (const auto& q : methodParams[slot]) ps.push_back(q->clone());
-        auto decl = std::make_shared<FunctionDeclaration>(info.name + "." + info.methods[slot].name, ps,
-                                                          BlockStatement::create(), info.methods[slot].returnType);
-        decl->isIntrinsic = true;
-        decl->intrinsicName = "iface_dispatch:" + std::to_string(slot);
-        decl->setSpan(thunkSpan);
-        thunks.push_back(decl);
-    }
+    auto thunks = dispatchThunks(info, methodParams, errorSpanAtCurrentToken());
     if (thunks.empty()) return BlockStatement::create();
     return std::make_shared<BlockStatement>(thunks);
 }
@@ -923,38 +972,24 @@ std::string Parser::parseInterfaceArgs(const std::string& name) {
             errorSpanAtCurrentToken());
         return name;
     }
-    const InterfaceInfo templ = found->second;
     eat(TokenTypes::LessThan);
-    std::vector<std::shared_ptr<Type>> args;
-    std::string spelled;
+    std::vector<std::string> tokens{name, "<"};
     while (true) {
-        auto arg = resolveType(parseType());
-        if (!arg) {
+        const auto arg = parseType();
+        if (arg.empty()) {
             console.reportError(Console::SYNTAX_ERROR, "Expected a type argument for '" + name + "'.", errorSpanAtCurrentToken());
             return name;
         }
-        spelled += (args.empty() ? "" : ", ") + arg->toString();
-        args.push_back(arg);
+        tokens.insert(tokens.end(), arg.begin(), arg.end());
         if (currentToken.getType() != TokenTypes::Comma) break;
+        tokens.push_back(",");
         eat(TokenTypes::Comma);
     }
-    eat(TokenTypes::GreaterThan, "Expected '>' after the type arguments.");
-    if (args.size() != templ.typeParams.size()) {
-        console.reportError(Console::SYNTAX_ERROR, "Wrong number of type arguments for '" + name + "'.", errorSpanAtCurrentToken());
-        return name;
-    }
-    const std::string full = templ.name + "<" + spelled + ">";
-    if (!reg.count(full)) {
-        InterfaceInfo instance{full, templ.methods, {}};
-        for (auto& method : instance.methods) {
-            for (size_t i = 0; i < args.size(); ++i) {
-                for (auto& p : method.paramTypes) p = substituteTypeParam(p, templ.typeParams[i], args[i]);
-                method.returnType = substituteTypeParam(method.returnType, templ.typeParams[i], args[i]);
-            }
-        }
-        reg[full] = instance;
-    }
-    return full;
+    tokens.push_back(">");
+    if (currentToken.getType() == TokenTypes::ShiftRight) { eat(TokenTypes::ShiftRight); g_boundClosedTypeParams = true; }
+    else eat(TokenTypes::GreaterThan, "Expected '>' after the type arguments.");
+    const auto type = std::dynamic_pointer_cast<UserDefinedType>(resolveType(tokens));
+    return type ? type->name : name;
 }
 
 // `Circle can Shape, Printable` after the type (the caller handles the terminating `;`).

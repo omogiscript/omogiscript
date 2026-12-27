@@ -147,6 +147,9 @@ void Parser::parseProgram() {
             }
             continue; // Continue to avoid crashing, but report error
         }
+        auto& thunks = pendingInterfaceThunks();   // generic interface instances first used by this statement
+        statements.insert(statements.end(), thunks.begin(), thunks.end());
+        thunks.clear();
         statements.push_back(stmt);
     }
 

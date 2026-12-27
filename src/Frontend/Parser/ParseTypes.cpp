@@ -18,6 +18,8 @@ namespace Omogiscript {
 // Defined in Types.cpp: records `type Name = <tokens>;` so resolveType can substitute the alias.
 void registerTypeAlias(const std::string& name, const std::vector<std::string>& tokens);
 
+extern bool g_boundClosedTypeParams;   // ParseObjects.cpp
+
 bool Parser::tryParseTypeParametersLookahead(int& i) {
     // No span needed since this is a lookahead function
     if ((i == 0 ? currentToken.getType() : lexer.peekToken(i).getType()) != TokenTypes::LessThan)
@@ -258,7 +260,8 @@ parameterType Parser::parseTypeParametersForDeclaration() {
             }
         }
 
-        eat(TokenTypes::GreaterThan, [&]() {
+        if (g_boundClosedTypeParams) g_boundClosedTypeParams = false;
+        else eat(TokenTypes::GreaterThan, [&]() {
             std::string suggestion = Console::formatString(
                 "To resolve this:\n"
                 "1. Close type parameters with '>'\n"

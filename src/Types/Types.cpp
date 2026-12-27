@@ -129,6 +129,9 @@ static const std::vector<std::string>* findTypeAlias(const std::string& name) {
     return &it->second;
 }
 
+bool instantiateGenericInterface(const std::string& base, const std::string& name,
+                                 const std::vector<std::shared_ptr<Type>>& args);   // ParseObjects.cpp
+
 std::shared_ptr<Type> resolveType(const std::vector<std::string>& dataTypes) {
     if (dataTypes.empty()) {
         TYPE_ERROR("Empty type specification");
@@ -404,7 +407,8 @@ std::shared_ptr<Type> resolveType(const std::vector<std::string>& dataTypes) {
     } else {
         std::string udtName = hasGenericArgs ? baseType + "_" + mangleTypeTokens(genericArgTokens) : baseType;
         type = Type::createUserDefinedType(udtName);
-        if (hasGenericArgs) {
+        // A generic interface instance is a plain interface under this name, not a generic struct.
+        if (hasGenericArgs && !instantiateGenericInterface(baseType, udtName, genericArgs)) {
             if (auto udt = std::dynamic_pointer_cast<UserDefinedType>(type)) {
                 udt->templateName = baseType;
                 udt->typeArgs = genericArgs;

@@ -1,0 +1,10 @@
+// Expected: 7, then 2
+module C = import "standard/1/Console.oms";
+interface Container<T> { get() => T; }
+struct Box can Container<i64> { x: i64; constructor(n: i64) { this.x = n; } get() => i64 { return this.x; } }
+struct Two can Container<i64> { y: i64; get() => i64 { return 2; } }
+function show(c: Container<i64>*) => void { C.println(`${c.get()}`); }
+let b = Box(7);
+let t: Two;
+show(&b);
+show(&t);

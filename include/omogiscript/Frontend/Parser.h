@@ -238,6 +238,7 @@ struct InterfaceInfo {
     std::vector<std::string> typeParams;             // `interface Container<T>`: the template, not usable without arguments
 };
 void normalizeInterfacePromises();
+std::vector<std::shared_ptr<Statement>>& pendingInterfaceThunks();
 std::string canonicalInterfaceName(const std::string& n);
 std::map<std::string, InterfaceInfo>& interfaceRegistry();                      // interface name -> signatures
 std::map<std::string, std::vector<std::string>>& typeInterfaces();              // type name -> interfaces it promises

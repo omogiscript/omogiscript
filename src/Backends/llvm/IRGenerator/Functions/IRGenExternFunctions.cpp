@@ -230,11 +230,14 @@ bool stripCMarker(llvm::FunctionType*& type) {
     return true;
 }
 
+static llvm::Value* toCPointer(llvm::IRBuilder<>& b, llvm::Value* pointer);
+
 llvm::CallInst* emitCCall(llvm::IRBuilder<>& b, llvm::FunctionType* type, llvm::Value* pointer,
                           std::vector<llvm::Value*> args) {
     llvm::Module& module = *b.GetInsertBlock()->getModule();
     const llvm::Triple& triple = module.getTargetTriple();
     useCallbackThunks(args);
+    pointer = toCPointer(b, pointer);
     if (triple.getArch() != llvm::Triple::x86_64 || !cabiHasStruct(type)) return b.CreateCall(type, pointer, args);
     llvm::Function* raw = llvm::Function::Create(type, llvm::Function::ExternalLinkage, "__cabi.target", &module);
     llvm::Function* wrapper = cabiWrap(raw, triple.isOSWindows(), true);
@@ -306,6 +309,22 @@ llvm::Function* cCallbackThunk(llvm::Function* fn) {
         b.CreateRet(call);
     }
     return thunk;
+}
+
+// A pointer only known at run time may be an OmogiScript function that was stored in an `extern fn` variable,
+// field or array. C code (and calls through `extern fn`) need its thunk, so swap it in when the address matches.
+static llvm::Value* toCPointer(llvm::IRBuilder<>& b, llvm::Value* pointer) {
+    llvm::Module& module = *b.GetInsertBlock()->getModule();
+    std::vector<llvm::Function*> candidates;
+    for (llvm::Function& f : module)
+        if (!f.isIntrinsic() && !f.getName().starts_with("__c") && !f.hasFnAttribute("os.cextern") &&
+            cabiHasStruct(f.getFunctionType()))
+            candidates.push_back(&f);
+    for (llvm::Function* f : candidates) {
+        llvm::Function* thunk = cCallbackThunk(f);
+        if (thunk != f) pointer = b.CreateSelect(b.CreateICmpEQ(pointer, f), thunk, pointer);
+    }
+    return pointer;
 }
 
 void useCallbackThunks(std::vector<llvm::Value*>& args) {

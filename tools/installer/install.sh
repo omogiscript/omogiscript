@@ -39,7 +39,7 @@ main() {
     case ":$PATH:" in
         *":$bin:"*) ;;
         *)  case "${SHELL:-}" in */zsh) rc="$HOME/.zshrc" ;; *) rc="$HOME/.bashrc" ;; esac
-            echo "export PATH=\"$bin:\$PATH\"" >> "$rc"
+            echo "export PATH=\"$bin:\$PATH\" # added by OmogiScript" >> "$rc"
             echo "Added $bin to PATH. Open a new terminal to use oms." ;;
     esac
 

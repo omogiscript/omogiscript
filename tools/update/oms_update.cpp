@@ -188,6 +188,44 @@ static void deleteLater(const fs::path& dir, const std::vector<fs::path>& locked
 }
 #endif
 
+// Undoes what the one-command installers add outside the install folder
+static void removeInstallerExtras(const fs::path& dir) {
+#ifdef _WIN32
+    HKEY key;
+    if (RegOpenKeyExW(HKEY_CURRENT_USER, L"Environment", 0, KEY_READ | KEY_WRITE, &key) != ERROR_SUCCESS) return;
+    wchar_t value[32768] = {};
+    DWORD size = sizeof(value) - sizeof(wchar_t);
+    if (RegQueryValueExW(key, L"OMOGISCRIPT_ROOT", nullptr, nullptr, reinterpret_cast<BYTE*>(value), &size) == ERROR_SUCCESS
+        && _wcsicmp(value, dir.wstring().c_str()) == 0)
+        RegDeleteValueW(key, L"OMOGISCRIPT_ROOT");
+    RegCloseKey(key);
+#else
+    const char* home = std::getenv("HOME");
+    if (!home || !*home) return;
+    std::error_code ec;
+    // The launcher, only if it points at this install
+    const fs::path launcher = fs::path(home) / ".local" / "bin" / "oms";
+    if (fs::is_regular_file(launcher, ec)) {
+        std::ifstream in(launcher);
+        const std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+        if (text.find('"' + dir.string() + "/oms\"") != std::string::npos) fs::remove(launcher, ec);
+    }
+    // The PATH lines the installer marked
+    for (const char* name : {".bashrc", ".zshrc"}) {
+        const fs::path rc = fs::path(home) / name;
+        std::ifstream in(rc);
+        std::string kept, line;
+        bool found = false;
+        while (std::getline(in, line)) {
+            if (line.find("# added by OmogiScript") != std::string::npos) found = true;
+            else kept += line + "\n";
+        }
+        in.close();
+        if (found) std::ofstream(rc) << kept;
+    }
+#endif
+}
+
 static void uninstall(const fs::path& dir, bool purge, bool yes) {
 #ifdef _WIN32
     if (fs::exists(dir / "unins000.exe"))
@@ -203,6 +241,10 @@ static void uninstall(const fs::path& dir, bool purge, bool yes) {
     const fs::path cache = cacheDir();
     std::cout << "This removes the " << files.size() << " files OmogiScript installed in " << dir.string() << "\n";
     if (purge && !cache.empty()) std::cout << "and the build cache in " << cache.string() << "\n";
+#ifdef _WIN32
+    const fs::path sdk = cache.empty() ? fs::path() : cache.parent_path() / "android-sdk";
+    if (purge && !sdk.empty() && fs::exists(sdk)) std::cout << "and the Android SDK in " << sdk.string() << "\n";
+#endif
     std::cout << "Your own files and projects are kept.\n";
     if (!yes) {
         std::cout << "Continue? [y/N] " << std::flush;
@@ -221,8 +263,13 @@ static void uninstall(const fs::path& dir, bool purge, bool yes) {
     }
     std::error_code ec;
     if (purge && !cache.empty()) fs::remove_all(cache, ec);
+    removeInstallerExtras(dir);
 #ifdef _WIN32
     removeFromUserPath(dir);
+    if (purge && !sdk.empty()) {
+        fs::remove_all(sdk, ec);
+        fs::remove(cache.parent_path(), ec);   // only succeeds if now empty
+    }
     if (!locked.empty()) deleteLater(dir, locked);
 #else
     for (const auto& rel : locked) std::cerr << "Could not remove " << (dir / rel).string() << "\n";

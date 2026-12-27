@@ -121,13 +121,13 @@ function settingsSave() => void {
     out.appendInt(G_SORT);
     out.append("|");
     out.appendInt(G_FILT + 1);
-    for (let k: int = 0; k < NBASE; k = k + 1) {
+    for (let k: int = 0; k < NBASE; k++) {
         out.append("|");
         out.appendInt(BIND[k]);
     }
     out.append("|");
     out.appendInt(G_RESUME + 1);
-    for (let k: int = NBASE; k < NACT; k = k + 1) {
+    for (let k: int = NBASE; k < NACT; k++) {
         out.append("|");
         out.appendInt(BIND[k]);
     }
@@ -146,7 +146,7 @@ function settingsSave() => void {
 function settingsLoad() => bool {
     let ok: bool = false;
     let n: int = 0;
-    for (let k: int = 0; k < 48; k = k + 1) { SNUM[k] = 0; }
+    for (k in 0..<48) { SNUM[k] = 0; }
     let sp: Str.String;
     profDirStr(PROF, &sp);
     sp.append("/settings.txt");
@@ -166,11 +166,11 @@ function settingsLoad() => bool {
         let go: bool = true;
         while (go && pos < n) {
             let b: int = LIBBUF[pos];
-            pos = pos + 1;
+            pos++;
             if (b == 10) {
                 go = false;
             } else if (b == 124) {
-                if (fld < 47) { fld = fld + 1; }
+                if (fld < 47) { fld++; }
             } else if (b >= 48 && b <= 57) {
                 SNUM[fld] = SNUM[fld] * 10 + (b - 48);
             }
@@ -180,14 +180,14 @@ function settingsLoad() => bool {
         G_PAD = SNUM[2] % 2;
         G_SORT = SNUM[3] % 3;
         G_FILT = SNUM[4] - 1;
-        if (G_FILT > 5) { G_FILT = -1; }
-        for (let k: int = 0; k < NBASE; k = k + 1) {
+        if (G_FILT > CORE_N + 1) { G_FILT = -1; }
+        for (let k: int = 0; k < NBASE; k++) {
             let v: int = SNUM[5 + k];
             if (v >= 32 && v <= 348) { BIND[k] = v; }
         }
         if (SNUM[5 + NBASE] == 1) { G_RESUME = 0; }
         if (SNUM[5 + NBASE] == 2) { G_RESUME = 1; }
-        for (let k: int = NBASE; k < NACT; k = k + 1) {
+        for (let k: int = NBASE; k < NACT; k++) {
             let v: int = SNUM[6 + k];                 // after the auto-resume field
             if (v >= 32 && v <= 348) { BIND[k] = v; }
         }

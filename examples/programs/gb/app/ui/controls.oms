@@ -32,7 +32,7 @@ function ctlAdd(type: int, act: int, label: char*, round: int, w: int, h: int, p
     let i: int = CT_N;
     CT_TYPE[i] = type; CT_ACT[i] = act; CT_LABEL[i] = label; CT_ROUND[i] = round; CT_W[i] = w; CT_H[i] = h;
     CT_PA[i] = pa; CT_PX[i] = px; CT_PY[i] = py; CT_LA[i] = la; CT_LX[i] = lx; CT_LY[i] = ly;
-    CT_N = CT_N + 1;
+    CT_N++;
 }
 
 // Face buttons A (upper right) and B (lower left of it), 76 px round. y = top offset of the cluster in portrait.
@@ -65,7 +65,7 @@ let STK_R: int = 75;
 let STK_CX: float = 0.0; let STK_CY: float = 0.0;
 
 function ctlInit(padRow: UI.Node*) => void {
-    for (let i: int = 0; i < 40; i = i + 1) {
+    for (i in 0..<40) {
         let b: UI.Node* = mkBtn(padRow, "");
         b.setAttr("class", "padb");
         b.setAttr("hidden", "hidden");
@@ -102,7 +102,7 @@ function ctlPlace(n: UI.Node*, act: int, label: char*, round: int, x: int, y: in
 function ctlDir(unused: int, label: char*, act: int, x: int, y: int, w: int, h: int) => void {
     let n: UI.Node* = CN[CN_USED];
     ctlPlace(n, act, label, 0, x, y, w, h);
-    CN_USED = CN_USED + 1;
+    CN_USED++;
 }
 
 function ctlPortraitH(kind: int) => int {
@@ -124,12 +124,12 @@ function ctlApply(padRow: UI.Node*, kind: int, wW: int, wH: int, topY: int, inse
         padRow.setAttr("class", "padpanel");
         padRow.setStyle(`position: relative; height: ${CT_PH + inset}px;`);
     }
-    for (let i: int = 0; i < 40; i = i + 1) { CN[i].setAttr("hidden", "hidden"); CN_ACT[i] = 0 - 1; }
-    for (let a: int = 0; a < 30; a = a + 1) { PADN[a] = nullptr; }
+    for (i in 0..<40) { CN[i].setAttr("hidden", "hidden"); CN_ACT[i] = 0 - 1; }
+    for (a in 0..<30) { PADN[a] = nullptr; }
     STK_BASE.setAttr("hidden", "hidden");
     STK_MASK = 0;
     CN_USED = 0;
-    for (let i: int = 0; i < CT_N; i = i + 1) {
+    for (let i: int = 0; i < CT_N; i++) {
         let an: int = CT_PA[i]; let ox: int = CT_PX[i]; let oy: int = CT_PY[i];
         if (land) { an = CT_LA[i]; ox = CT_LX[i]; oy = CT_LY[i]; }
         let w: int = CT_W[i]; let h: int = CT_H[i];
@@ -138,7 +138,7 @@ function ctlApply(padRow: UI.Node*, kind: int, wW: int, wH: int, topY: int, inse
         if (CT_TYPE[i] == CW_BUTTON) {
             let n: UI.Node* = CN[CN_USED];
             ctlPlace(n, CT_ACT[i], CT_LABEL[i], CT_ROUND[i], x, y, w, h);
-            CN_USED = CN_USED + 1;
+            CN_USED++;
         } else if (CT_TYPE[i] == CW_DPAD) {
             ctlDir(0, "^", 2, x + 69, y, 62, 50);        // up
             ctlDir(0, "<", 1, x, y + 57, 62, 50);                // left
@@ -162,7 +162,7 @@ function ctlSqrt(v: float) => float {
     if (v <= 0.0) { return 0.0; }
     let x: float = v;
     if (x > 1.0) { x = v / 2.0; } else { x = 1.0; }
-    for (let i: int = 0; i < 12; i = i + 1) { x = 0.5 * (x + v / x); }
+    for (i in 0..<12) { x = 0.5 * (x + v / x); }
     return x;
 }
 
@@ -170,7 +170,7 @@ function ctlSqrt(v: float) => float {
 // win.mx / win.my are window (pen) pixels, the same space as the node boxes.
 function ctlInput(kind: int, win: C.Win*, pressedNow: bool, down: bool) => int {
     let cur: int = 0;
-    for (let i: int = 0; i < CN_USED; i = i + 1) {
+    for (let i: int = 0; i < CN_USED; i++) {
         let a: int = CN_ACT[i];
         if (a >= 0) {
             if (coreAt(kind).analog() && a < 4) {
@@ -211,7 +211,7 @@ function ctlInput(kind: int, win: C.Win*, pressedNow: bool, down: bool) => int {
         if (mask != STK_MASK) { STK_MASK = mask; }
         let half: int = STK_R - 30;
         STK_THUMB.setStyle(`position: absolute; left: ${half + (tx as int)}px; top: ${half + (ty as int)}px; width: 60px; height: 60px; border-radius: 30px;`);
-        for (let u: int = 0; u < 4; u = u + 1) {
+        for (u in 0..<4) {
             if ((mask & (1 << u)) != 0) {
                 if (coreAt(kind).analog()) { cur = cur | (65536 << u); }
                 else {

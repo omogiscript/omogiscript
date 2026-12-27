@@ -16,6 +16,16 @@ extern "shell32.dll" {
 }
 extern "ole32.dll" {
     fn CoTaskMemFree(p: void*) => void;
+    fn CoInitializeEx(reserved: void*, flags: u32) => int;
+    fn CoUninitialize() => void;
+    fn CoCreateInstance(clsid: void*, outer: void*, context: u32, iid: void*, out: void**) => int;
+}
+extern "kernel32.dll" {
+    fn MultiByteToWideChar(page: u32, flags: u32, s: char*, n: int, out: u16*, cap: int) => int;
+    fn WideCharToMultiByte(page: u32, flags: u32, s: u16*, n: int, out: char*, cap: int, def: char*, used: int*) => int;
+}
+extern "user32.dll" {
+    fn GetActiveWindow() => void*;
 }
 
 let OFN_OVERWRITEPROMPT: u32 = 0x2;
@@ -23,6 +33,7 @@ let OFN_NOCHANGEDIR: u32 = 0x8;
 let OFN_PATHMUSTEXIST: u32 = 0x800;
 let OFN_FILEMUSTEXIST: u32 = 0x1000;
 let BIF_RETURNONLYFSDIRS: u32 = 0x1;
+let SIGDN_FILESYSPATH: u32 = 0x80058000;
 let PATH_CAP: int = 1024;
 
 function put32(buf: u8*, off: int, v: u32) => void { let q: u32* = &buf[off] as u32*; q[0] = v; }    // GUESS: &buf[i] as T* and q[0] = v
@@ -81,8 +92,77 @@ function fileDialog(title: char*, desc: char*, pattern: char*, save: bool) => ch
 function openFile(title: char*, desc: char*, pattern: char*) => char* { return fileDialog(title, desc, pattern, false); }
 function saveFile(title: char*, desc: char*, pattern: char*) => char* { return fileDialog(title, desc, pattern, true); }
 
-// BROWSEINFOA (64 bytes): hwndOwner@0 pidlRoot@8 pszDisplayName@16 lpszTitle@24 ulFlags@32
+// ---- choose a folder: the File Explorer dialog (IFileOpenDialog, Windows Vista and later), called through its
+// COM method table. Method numbers: 2 Release, 3 Show, 9 SetOptions, 10 GetOptions, 17 SetTitle, 20 GetResult;
+// IShellItem: 2 Release, 5 GetDisplayName.
+function comMethod(obj: void*, n: int) => void* {
+    let table: void** = *(obj as void***);
+    return table[n];
+}
+function comRelease(obj: void*) => void {
+    let release: fn(void*) => u32 = comMethod(obj, 2) as fn(void*) => u32;
+    release(obj);
+}
+function guid(a: u32, b: u32, c: u32, d: u32) => u32* {
+    let g: u32* = CMem.malloc(16) as u32*;
+    g[0] = a; g[1] = b; g[2] = c; g[3] = d;
+    return g;
+}
+
+// returns false when the dialog could not be created at all (then the old tree dialog is used)
+function explorerFolder(title: char*, out: char*, cap: int) => bool {
+    let started: int = CoInitializeEx(nullptr, 6);              // apartment threaded, no OLE1 DDE
+    let clsid: u32* = guid(0xDC1C5A9C, 0x4DDEE88A, 0xF860A1A5, 0xF7AE202A);     // FileOpenDialog
+    let iid: u32* = guid(0xD57C7288, 0x4768D4AD, 0x969D02BE, 0x60D93295);       // IFileOpenDialog
+    let dialog: void* = nullptr;
+    let hr: int = CoCreateInstance(clsid as void*, nullptr, 1, iid as void*, &dialog);
+    CMem.free(clsid as void*); CMem.free(iid as void*);
+    let made: bool = hr >= 0 && dialog != nullptr;
+    if (made) {
+        let getOptions: fn(void*, u32*) => int = comMethod(dialog, 10) as fn(void*, u32*) => int;
+        let setOptions: fn(void*, u32) => int = comMethod(dialog, 9) as fn(void*, u32) => int;
+        let options: u32 = 0;
+        getOptions(dialog, &options);
+        setOptions(dialog, options | 0x20 | 0x40 | 0x8);        // pick folders, real folders only, keep the working folder
+
+        let wide: u16* = CMem.malloc(1024) as u16*;
+        CMem.memset(wide as void*, 0, 1024);
+        MultiByteToWideChar(65001, 0, title, -1, wide, 511);    // UTF-8 title
+        let setTitle: fn(void*, u16*) => int = comMethod(dialog, 17) as fn(void*, u16*) => int;
+        setTitle(dialog, wide);
+        CMem.free(wide as void*);
+
+        let show: fn(void*, void*) => int = comMethod(dialog, 3) as fn(void*, void*) => int;
+        if (show(dialog, GetActiveWindow()) >= 0) {             // fails when the user cancels
+            let item: void* = nullptr;
+            let getResult: fn(void*, void**) => int = comMethod(dialog, 20) as fn(void*, void**) => int;
+            if (getResult(dialog, &item) >= 0 && item != nullptr) {
+                let path: u16* = nullptr;
+                let getName: fn(void*, u32, u16**) => int = comMethod(item, 5) as fn(void*, u32, u16**) => int;
+                if (getName(item, SIGDN_FILESYSPATH, &path) >= 0 && path != nullptr) {          // file system path
+                    // the system code page, like the other dialogs here and the ...A file functions that use the path
+                    if (WideCharToMultiByte(0, 0, path, -1, out, cap, nullptr, nullptr) == 0) out[0] = 0 as char;
+                    CoTaskMemFree(path as void*);
+                }
+                comRelease(item);
+            }
+        }
+        comRelease(dialog);
+    }
+    if (started >= 0) CoUninitialize();
+    return made;
+}
+
 function pickFolder(title: char*) => char* {
+    let out: char* = CMem.malloc(PATH_CAP as u64) as char*;
+    CMem.memset(out as void*, 0, PATH_CAP as u64);
+    if (explorerFolder(title, out, PATH_CAP)) return out;        // "" if cancelled
+    CMem.free(out as void*);
+    return pickFolderTree(title);
+}
+
+// BROWSEINFOA (64 bytes): hwndOwner@0 pidlRoot@8 pszDisplayName@16 lpszTitle@24 ulFlags@32
+function pickFolderTree(title: char*) => char* {
     let bi: u8* = CMem.malloc(64) as u8*;
     CMem.memset(bi as void*, 0, 64);
     let name: u8* = CMem.malloc(PATH_CAP as u64) as u8*;

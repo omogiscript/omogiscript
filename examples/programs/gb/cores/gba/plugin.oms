@@ -39,6 +39,12 @@ class GbaCore : Core {
     }
     public override thumbW() => int { return 240; }
     public override thumbH() => int { return 160; }
+    public override cardClass(plat: int) => char* { return "gcard pgba"; }
+    public override badgeClass(plat: int) => char* { return "bgba"; }
+    public override css() => char* { return ".bgba { background-color: #2F7BD9; color: #ffffff; padding: 4px 10px; border-radius: 8px; }"; }
+    public override coverW() => int { return 218; }
+    public override coverH() => int { return 145; }
+    public override coverClass() => char* { return "coverwide"; }
     public override snapshot(size: int*) => u8* { size[0] = 153600; return this.m.framebuffer(); }
     public override keyCount() => int { return 10; }
     public override setKey(i: int, down: bool) => void { this.m.setKey(i, down); }

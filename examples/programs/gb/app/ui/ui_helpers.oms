@@ -52,8 +52,8 @@ function paintIcon(light: bool) => void {
     let cg: int = 0xC8;
     let cb: int = 0x57;
     if (light) { cr = 0x3B; cg = 0x3F; cb = 0x63; }
-    for (let y: int = 0; y < 24; y = y + 1) {
-        for (let x: int = 0; x < 24; x = x + 1) {
+    for (y in 0..<24) {
+        for (x in 0..<24) {
             let dx: float = (x as float) + 0.5 - 12.0;
             let dy: float = (y as float) + 0.5 - 12.0;
             let d2: float = dx * dx + dy * dy;
@@ -93,11 +93,30 @@ function css2(ui: UI.Ui*, light: bool, d: char*, l: char*) => void {
     if (light) { ui.addCss(l); } else { ui.addCss(d); }
 }
 
+// Fixed sizes and spacing of single widgets.
+function layoutCss(ui: UI.Ui*) => void {
+    ui.addCss(".cover { width: 182px; height: 164px; margin-left: 18px; }");
+    ui.addCss(".coverwide { width: 218px; height: 145px; margin-top: 9px; }");
+    ui.addCss(".cover43 { width: 218px; height: 164px; }");
+    ui.addCss(".lib { display: flex; height: calc(100vh - 36px); }");
+    ui.addCss(".side { display: flex; flex-direction: column; width: 176px; flex-shrink: 0; padding: 16px 10px; gap: 4px; }");
+    ui.addCss(".side-h { display: block; font-size: 12px; font-weight: bold; padding: 0px 10px 8px 10px; }");
+    ui.addCss(".lib-main { display: flex; flex-direction: column; flex-grow: 1; min-width: 0px; }");
+    ui.addCss(".lib-top { display: flex; align-items: center; gap: 8px; padding: 8px 12px; }");
+    ui.addCss(".u-tb { height: 26px; overflow: hidden; padding-top: 6px; }");
+    ui.addCss(".u-mb { height: 22px; overflow: hidden; }");
+    ui.addCss(".u-ini { display: block; width: 64px; text-align: center; font-size: 30px; font-weight: bold; color: #ffffff; padding: 14px 0px 0px 0px; }");
+    ui.addCss(".u-stb { height: 26px; overflow: hidden; padding-top: 6px; }");
+    ui.addCss(".u-smb { height: 22px; overflow: hidden; }");
+    ui.addCss(".u-sunIm { width: 24px; height: 24px; margin-left: 4px; margin-top: 1px; }");
+}
+
 // Whole stylesheet, in cascade order (later wins at equal specificity). Call again with the other value to switch theme.
 function applyTheme(ui: UI.Ui*, root: UI.Node*, light: bool) => void {
     // no clearCss(): that would also drop the TitleBar.oms defaults. Later rules win at equal specificity, so re-adding the whole sheet switches theme.
-    if (light) { root.style("background-color: #eceef5;"); } else { root.style("background-color: #111118;"); }
+    if (light) { root.style("background-color: #f3f4f8;"); } else { root.style("background-color: #0e1016;"); }
     let plat0: int = Sys.platform()[0];
+    layoutCss(ui);
     if (plat0 == 97) {                          // 'a' = "android": keep the title bar clear of the status bar
         TOP_PAD = ANDROID_TOP_PAD;
         let padS: Str.String;
@@ -106,63 +125,67 @@ function applyTheme(ui: UI.Ui*, root: UI.Node*, light: bool) => void {
         padS.append("px;");
         root.style(padS.cstr());
     }
-    css2(ui, light, ".btn { background-color: #2a2a3d; color: #e8e8f0; border-radius: 10px; border: 1px solid #3d3d57; padding: 8px 14px; text-align: center; cursor: pointer; white-space: nowrap; }", ".btn { background-color: #ffffff; color: #23233a; border-radius: 10px; border: 1px solid #c3c8de; padding: 8px 14px; text-align: center; cursor: pointer; white-space: nowrap; }");
-    css2(ui, light, ".btn:hover { background-color: #3a3a58; border-color: #5B7CFA; }", ".btn:hover { background-color: #eef1ff; border-color: #5B7CFA; }");
-    ui.addCss(".primary { background-color: #5B7CFA; color: #ffffff; border-color: #7f9bff; font-weight: bold; }");
-    ui.addCss(".primary:hover { background-color: #6f8cff; }");
-    css2(ui, light, ".mini { background-color: #2a2a3d; color: #e8e8f0; border-radius: 8px; border: 1px solid #3d3d57; padding: 6px 0px; text-align: center; cursor: pointer; }", ".mini { background-color: #ffffff; color: #23233a; border-radius: 8px; border: 1px solid #c3c8de; padding: 6px 0px; text-align: center; cursor: pointer; }");
-    css2(ui, light, ".mini:hover { background-color: #3a3a58; border-color: #5B7CFA; }", ".mini:hover { background-color: #eef1ff; border-color: #5B7CFA; }");
-    css2(ui, light, "input { background-color: #1b1b27; color: #ffffff; border-radius: 8px; border: 1px solid #3d3d57; }", "input { background-color: #ffffff; color: #1b1b27; border-radius: 8px; border: 1px solid #c3c8de; }");
-    css2(ui, light, "button:hover { background-color: #3f3f58; }", "button:hover { background-color: #e3e6f4; }");
-    css2(ui, light, ".gcard { background-color: #1b1b27; border: 2px solid #2a2a3d; border-radius: 14px; box-shadow: 0px 4px 12px rgba(0,0,0,0.45); cursor: pointer; }", ".gcard { background-color: #ffffff; border: 2px solid #d6d9e8; border-radius: 14px; box-shadow: 0px 4px 12px rgba(30,40,90,0.14); cursor: pointer; }");
-    css2(ui, light, ".gcard:hover { background-color: #26263a; }", ".gcard:hover { background-color: #f3f5ff; }");
-    ui.addCss(".pgb { border-color: #4a6a2a; }");
-    ui.addCss(".pgbc { border-color: #5a3d8a; }");
-    ui.addCss(".pgba { border-color: #2a5a9a; }");
-    ui.addCss(".pps1 { border-color: #5a5f6e; }");
-    ui.addCss(".pn64 { border-color: #2e8b57; }");
-    css2(ui, light, ".sel { border-color: #8FA8FF; background-color: #22223a; }", ".sel { border-color: #5B7CFA; background-color: #e6ecff; }");
-    css2(ui, light, ".sel:hover { background-color: #22223a; }", ".sel:hover { background-color: #e6ecff; }");
-    css2(ui, light, ".chip { background-color: #1f1f2e; color: #b8b8cc; border-radius: 16px; border: 1px solid #34344c; padding: 6px 16px; text-align: center; cursor: pointer; }", ".chip { background-color: #e4e7f2; color: #4a4d68; border-radius: 16px; border: 1px solid #cfd3e6; padding: 6px 16px; text-align: center; cursor: pointer; }");
-    css2(ui, light, ".chip:hover { background-color: #2c2c42; }", ".chip:hover { background-color: #d8dcee; }");
-    ui.addCss(".on { background-color: #5B7CFA; color: #ffffff; border-color: #5B7CFA; }");
-    ui.addCss(".on:hover { background-color: #5B7CFA; }");
-    css2(ui, light, ".bar { background-color: #181824; background-image: linear-gradient(180deg, #23233a, #151522); }", ".bar { background-color: #f4f5fa; background-image: linear-gradient(180deg, #ffffff, #e9ebf4); }");
-    css2(ui, light, ".bar2 { background-color: #14141e; background-image: linear-gradient(180deg, #181826, #12121c); }", ".bar2 { background-color: #eceef5; background-image: linear-gradient(180deg, #f1f2f8, #e6e8f1); }");
+    css2(ui, light, ".btn { background-color: #1e2230; color: #e8ecf8; border-radius: 8px; border: 1px solid #2a2f40; padding: 8px 14px; text-align: center; cursor: pointer; white-space: nowrap; }", ".btn { background-color: #ffffff; color: #1c2030; border-radius: 8px; border: 1px solid #d5d9e4; padding: 8px 14px; text-align: center; cursor: pointer; white-space: nowrap; }");
+    css2(ui, light, ".btn:hover { background-color: #2b3148; }", ".btn:hover { background-color: #eef1f8; }");
+    ui.addCss(".primary { background-color: #3563d9; color: #ffffff; border-color: #3563d9; font-weight: bold; }");
+    ui.addCss(".primary:hover { background-color: #4574e8; }");
+    css2(ui, light, ".mini { background-color: #1e2230; color: #e8ecf8; border-radius: 6px; border: 1px solid #2a2f40; padding: 6px 0px; text-align: center; cursor: pointer; white-space: nowrap; }", ".mini { background-color: #ffffff; color: #1c2030; border-radius: 6px; border: 1px solid #d5d9e4; padding: 6px 0px; text-align: center; cursor: pointer; white-space: nowrap; }");
+    css2(ui, light, ".mini:hover { background-color: #2b3148; }", ".mini:hover { background-color: #eef1f8; }");
+    css2(ui, light, "input { background-color: #12141c; color: #e8ecf8; border-radius: 8px; border: 1px solid #2a2f40; padding: 0px 10px; }", "input { background-color: #ffffff; color: #1c2030; border-radius: 8px; border: 1px solid #d5d9e4; padding: 0px 10px; }");
+    css2(ui, light, "button:hover { background-color: #2b3148; }", "button:hover { background-color: #eef1f8; }");
+    css2(ui, light, ".gcard { background-color: #161923; border: 1px solid #232838; border-radius: 10px; cursor: pointer; }", ".gcard { background-color: #ffffff; border: 1px solid #dde0ea; border-radius: 10px; cursor: pointer; }");
+    css2(ui, light, ".gcard:hover { background-color: #1e2230; }", ".gcard:hover { background-color: #f5f7fc; }");
+    for (i in 1..<CORE_N + 1) { ui.addCss(CORES[i].css()); }
+    css2(ui, light, ".sel { border-color: #3563d9; background-color: #1b2238; }", ".sel { border-color: #3563d9; background-color: #e8eefc; }");
+    css2(ui, light, ".sel:hover { background-color: #1b2238; }", ".sel:hover { background-color: #e8eefc; }");
+    css2(ui, light, ".chip { background-color: #1e2230; color: #e8ecf8; border-radius: 8px; border: 1px solid #2a2f40; padding: 7px 14px; text-align: center; cursor: pointer; white-space: nowrap; }", ".chip { background-color: #ffffff; color: #1c2030; border-radius: 8px; border: 1px solid #d5d9e4; padding: 7px 14px; text-align: center; cursor: pointer; white-space: nowrap; }");
+    css2(ui, light, ".chip:hover { background-color: #2b3148; }", ".chip:hover { background-color: #eef1f8; }");
+    ui.addCss(".on { background-color: #3563d9; color: #ffffff; border-color: #3563d9; }");
+    ui.addCss(".on:hover { background-color: #3563d9; }");
+    css2(ui, light, ".bar { background-color: #161923; }", ".bar { background-color: #ffffff; }");
+    css2(ui, light, ".bar2 { background-color: #0e1016; }", ".bar2 { background-color: #f3f4f8; }");
     css2(ui, light, ".padb { background-color: #2b2b44; color: #ffffff; border-radius: 12px; border: 1px solid #4a4a72; padding: 0px; white-space: nowrap; }", ".padb { background-color: #ffffff; color: #23233a; border-radius: 12px; border: 1px solid #b9bfd8; padding: 0px; white-space: nowrap; }");
     css2(ui, light, ".padb:hover { background-color: #36365a; }", ".padb:hover { background-color: #eef1ff; }");
-    ui.addCss(".padb:active { background-color: #5B7CFA; }");
+    ui.addCss(".padb:active { background-color: #3563d9; }");
     ui.addCss(".abtn { background-color: #8E3B6B; color: #ffffff; border-radius: 38px; border: 2px solid #b05a8c; font-size: 22px; font-weight: bold; padding: 0px; }");
     ui.addCss(".abtn:hover { background-color: #a64a80; }");
     ui.addCss(".abtn:active { background-color: #d9689f; }");
-    ui.addCss(".hot { background-color: #5B7CFA; border-color: #8FA8FF; color: #ffffff; }");
-    ui.addCss(".hot:hover { background-color: #5B7CFA; }");
+    ui.addCss(".hot { background-color: #3563d9; border-color: #8FA8FF; color: #ffffff; }");
+    ui.addCss(".hot:hover { background-color: #3563d9; }");
     css2(ui, light, ".padpanel { background-color: #14141e; background-image: linear-gradient(180deg, #1a1a2a, #0e0e16); }", ".padpanel { background-color: #e3e6f0; background-image: linear-gradient(180deg, #eef0f7, #dcdfeb); }");
     css2(ui, light, ".pbtn { display: block; background-color: #1b1b27; color: #ffffff; border-radius: 14px; border: 2px solid #34344c; font-size: 20px; margin-bottom: 10px; padding: 14px 0px; text-align: center; cursor: pointer; }", ".pbtn { display: block; background-color: #ffffff; color: #23233a; border-radius: 14px; border: 2px solid #cfd3e6; font-size: 20px; margin-bottom: 10px; padding: 14px 0px; text-align: center; cursor: pointer; }");
-    css2(ui, light, ".pbtn:hover { background-color: #2c2c42; border-color: #5B7CFA; }", ".pbtn:hover { background-color: #eef1ff; border-color: #5B7CFA; }");
+    css2(ui, light, ".pbtn:hover { background-color: #2c2c42; border-color: #3563d9; }", ".pbtn:hover { background-color: #eef1ff; border-color: #3563d9; }");
     // profile cards
-    css2(ui, light, ".pcard { background-color: #1b1b27; border: 2px solid #2a2a3d; border-radius: 18px; box-shadow: 0px 6px 16px rgba(0,0,0,0.45); cursor: pointer; }", ".pcard { background-color: #ffffff; border: 2px solid #d6d9e8; border-radius: 18px; box-shadow: 0px 6px 16px rgba(30,40,90,0.14); cursor: pointer; }");
-    css2(ui, light, ".pcard:hover { background-color: #26263a; border-color: #5B7CFA; }", ".pcard:hover { background-color: #f3f5ff; border-color: #5B7CFA; }");
-    css2(ui, light, ".padd { background-color: #14141e; border: 1px solid #2a2a3d; border-radius: 14px; }", ".padd { background-color: #f4f5fa; border: 1px solid #d6d9e8; border-radius: 14px; }");
+    css2(ui, light, ".pcard { background-color: #161923; border: 1px solid #232838; border-radius: 10px; cursor: pointer; }", ".pcard { background-color: #ffffff; border: 1px solid #dde0ea; border-radius: 10px; cursor: pointer; }");
+    css2(ui, light, ".pcard:hover { background-color: #1e2230; border-color: #3563d9; }", ".pcard:hover { background-color: #f5f7fc; border-color: #3563d9; }");
+    css2(ui, light, ".padd { background-color: #12141c; border: 1px solid #232838; border-radius: 10px; }", ".padd { background-color: #ffffff; border: 1px solid #dde0ea; border-radius: 10px; }");
     // text roles
     css2(ui, light, ".tx { color: #ffffff; }", ".tx { color: #1b1b27; }");
     css2(ui, light, ".dim { color: #9a9ab0; }", ".dim { color: #6b6e88; }");
     css2(ui, light, ".hl { color: #8FA8FF; }", ".hl { color: #3b52c4; }");
-    css2(ui, light, ".thumb { background-color: #23232f; }", ".thumb { background-color: #dfe2ee; }");
+    css2(ui, light, ".thumb { background-color: #0e1016; }", ".thumb { background-color: #e9ebf2; }");
     css2(ui, light, ".ph { color: #55556a; }", ".ph { color: #a0a4bf; }");
+    ui.addCss(".tb .tbb { height: 28px; }");
+    // library sidebar
+    css2(ui, light, ".side { background-color: #12141c; }", ".side { background-color: #ffffff; }");
+    css2(ui, light, ".side-h { color: #6d7088; }", ".side-h { color: #8a8ea6; }");
+    css2(ui, light, ".side .chip { background-color: #12141c; border-color: #12141c; text-align: left; padding: 9px 10px; }", ".side .chip { background-color: #ffffff; border-color: #ffffff; text-align: left; padding: 9px 10px; }");
+    css2(ui, light, ".side .chip:hover { background-color: #1e2230; }", ".side .chip:hover { background-color: #eef1f8; }");
+    ui.addCss(".side .on { background-color: #3563d9; border-color: #3563d9; color: #ffffff; }");
+    ui.addCss(".side .on:hover { background-color: #3563d9; }");
     // title bar (TitleBar.oms classes + our compact buttons)
-    css2(ui, light, ".tb { background-color: #12121c; background-image: linear-gradient(180deg, #1c1c2c, #12121c); border-bottom: 1px solid #2a2a3d; }", ".tb { background-color: #f6f7fb; background-image: linear-gradient(180deg, #ffffff, #eceef6); border-bottom: 1px solid #d6d9e8; }");
-    css2(ui, light, ".tb-title { color: #8FA8FF; font-weight: bold; font-size: 16px; }", ".tb-title { color: #3b52c4; font-weight: bold; font-size: 16px; }");
-    css2(ui, light, ".tb-btn { color: #e8e8f0; background-color: #12121c; }", ".tb-btn { color: #23233a; background-color: #f6f7fb; }");
+    css2(ui, light, ".tb { background-color: #161923; border-bottom: 1px solid #232838; }", ".tb { background-color: #ffffff; border-bottom: 1px solid #dde0ea; }");
+    css2(ui, light, ".tb-title { color: #e8ecf8; font-weight: bold; font-size: 16px; }", ".tb-title { color: #3b52c4; font-weight: bold; font-size: 16px; }");
+    css2(ui, light, ".tb-btn { color: #e8ecf8; background-color: #161923; }", ".tb-btn { color: #1c2030; background-color: #ffffff; }");
     css2(ui, light, ".tb-btn:hover { background-color: #2c2c42; }", ".tb-btn:hover { background-color: #dfe3f1; }");
     ui.addCss(".tb-close:hover { background-color: #c0392b; color: #ffffff; }");
     css2(ui, light, ".tbb { background-color: #23233a; color: #e8e8f0; border-radius: 7px; border: 1px solid #3d3d57; padding: 3px 9px; font-size: 13px; text-align: center; cursor: pointer; white-space: nowrap; }", ".tbb { background-color: #ffffff; color: #23233a; border-radius: 7px; border: 1px solid #c3c8de; padding: 3px 9px; font-size: 13px; text-align: center; cursor: pointer; white-space: nowrap; }");
-    css2(ui, light, ".tbb:hover { background-color: #3a3a58; border-color: #5B7CFA; }", ".tbb:hover { background-color: #eef1ff; border-color: #5B7CFA; }");
-    ui.addCss(".tbp { background-color: #5B7CFA; color: #ffffff; border-color: #7f9bff; font-weight: bold; }");
+    css2(ui, light, ".tbb:hover { background-color: #3a3a58; border-color: #3563d9; }", ".tbb:hover { background-color: #eef1ff; border-color: #3563d9; }");
+    ui.addCss(".tbp { background-color: #3563d9; color: #ffffff; border-color: #7f9bff; font-weight: bold; }");
     ui.addCss(".tbp:hover { background-color: #6f8cff; }");
     ui.addCss(".tbicon { padding: 0px; }");
     ui.addCss(".stickbase { background-color: rgba(43,43,68,0.6); border: 2px solid #4a4a72; }");
-    ui.addCss(".stickthumb { background-color: #5B7CFA; border: 2px solid #8FA8FF; }");
+    ui.addCss(".stickthumb { background-color: #3563d9; border: 2px solid #8FA8FF; }");
     ui.addCss(".padover .padb { background-color: rgba(43,43,68,0.72); }");
     ui.addCss(".padover .abtn { background-color: rgba(142,59,107,0.78); }");
 }
@@ -172,7 +195,7 @@ let INITB: u8[4];
 
 // Avatar background per profile index.
 function avStyle(i: int) => char* {
-    if (i == 0) { return "width: 64px; height: 64px; margin-left: 58px; border-radius: 32px; background-color: #5B7CFA;"; }
+    if (i == 0) { return "width: 64px; height: 64px; margin-left: 58px; border-radius: 32px; background-color: #3563d9;"; }
     if (i == 1) { return "width: 64px; height: 64px; margin-left: 58px; border-radius: 32px; background-color: #e0568c;"; }
     if (i == 2) { return "width: 64px; height: 64px; margin-left: 58px; border-radius: 32px; background-color: #2fa86b;"; }
     if (i == 3) { return "width: 64px; height: 64px; margin-left: 58px; border-radius: 32px; background-color: #e08a2f;"; }
@@ -183,7 +206,7 @@ function avStyle(i: int) => char* {
 // First letter of a profile name, upper case, as a C string in INITB ("?" for non-ASCII).
 function initialOf(name: char*) => char* {
     let c: int = name[0];
-    if (c >= 97 && c <= 122) { c = c - 32; }
+    if (c >= 97 && c <= 122) { c -= 32; }
     if (c < 33 || c > 126) { c = 63; }
     INITB[0] = c as u8;
     INITB[1] = 0 as u8;

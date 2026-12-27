@@ -14,7 +14,7 @@ function profSet(i: int, src: char*) => void {
         } else {
             if (c < 32) { c = 32; }
             PNAME[i * 24 + n] = c as u8;
-            n = n + 1;
+            n++;
         }
     }
     PNAME[i * 24 + n] = 0 as u8;
@@ -22,7 +22,7 @@ function profSet(i: int, src: char*) => void {
 
 function profilesSave() => void {
     let out: Str.String;
-    for (let i: int = 0; i < PCOUNT; i = i + 1) {
+    for (let i: int = 0; i < PCOUNT; i++) {
         out.append(profName(i));
         out.append("\n");
     }
@@ -55,21 +55,21 @@ function profilesLoad() => void {
     let len: int = 0;
     while (pos < n) {
         let b: int = PBUF[pos];
-        pos = pos + 1;
+        pos++;
         if (b == 10 || b == 13) {
             if (len > 0 && PCOUNT < 6) {
                 PNAME[PCOUNT * 24 + len] = 0 as u8;
-                PCOUNT = PCOUNT + 1;
+                PCOUNT++;
             }
             len = 0;
         } else if (len < 22 && PCOUNT < 6) {
             PNAME[PCOUNT * 24 + len] = b as u8;
-            len = len + 1;
+            len++;
         }
     }
     if (len > 0 && PCOUNT < 6) {
         PNAME[PCOUNT * 24 + len] = 0 as u8;
-        PCOUNT = PCOUNT + 1;
+        PCOUNT++;
     }
     if (PCOUNT == 0) {
         profSet(0, "Player 1");
@@ -129,7 +129,7 @@ function migrateLegacy() => void {
             np.append("/profiles.txt");
             if (hasProf && !Fs.exists(np.cstr())) { Fs.copy("gb_profiles.txt", np.cstr(), false); }
             profilesLoad();
-            for (let p: int = 0; p < PCOUNT; p = p + 1) {
+            for (let p: int = 0; p < PCOUNT; p++) {
                 let ln: Str.String;
                 legacyLibName(p, &ln);
                 if (Fs.exists(ln.cstr())) {
@@ -141,7 +141,7 @@ function migrateLegacy() => void {
                         ensureProfileDirs(p);
                         defaultSettings();
                         libLoadFrom(ln.cstr(), true);
-                        for (let i: int = 0; i < LCOUNT; i = i + 1) {
+                        for (let i: int = 0; i < LCOUNT; i++) {
                             migrateFile(i, p, "saves", ".sav");
                             migrateFile(i, p, "states", ".state");
                             migrateFile(i, p, "thumbs", ".thumb");
@@ -175,7 +175,7 @@ function openProfile(p: int) => void {
         if (p != 0) {
             libFileFor(0);
             libLoadFrom(LIB_FILE, false);
-            for (let i: int = 0; i < LCOUNT; i = i + 1) {
+            for (let i: int = 0; i < LCOUNT; i++) {
                 LPLAYS[i] = 0;
                 LSECS[i] = 0;
                 LLAST[i] = 0;

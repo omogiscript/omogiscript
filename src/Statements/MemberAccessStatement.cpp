@@ -21,6 +21,7 @@
 #include <omogiscript/Core/utils.h>
 #include <omogiscript/omogiscript_pch.h>
 #include <omogiscript/Semantic/Symboltable.h>
+#include <omogiscript/Semantic/MemberSuggestions.h>
 #include <omogiscript/Safety/SafeRegions.h>
 #include <omogiscript/Safety/NullCheckLint.h>
 #include <omogiscript/Expressions/EntityExpressions.h>
@@ -613,7 +614,14 @@ std::shared_ptr<Expression> MemberAccess::express(SymbolTableType scope) {
             }
             return result;
         } else {
-            console.reportError(Console::SEMANTIC_ERROR, "Method '" + methodName + "' not found in scope", getSpan());
+            const size_t dot = methodName.rfind('.');
+            const std::string owner = methodName.substr(0, dot), wanted = methodName.substr(dot + 1);
+            std::vector<std::string> members = scope->overloadNamesAfter(owner + ".");
+            if (auto userType = std::dynamic_pointer_cast<UserDefinedType>(scope->getType(owner))) {
+                for (const auto& field : userType->paramTypes) members.push_back(field->getParameterName());
+            }
+            console.reportError(Console::SEMANTIC_ERROR,
+                                "Method '" + methodName + "' not found in scope." + didYouMean(wanted, members), getSpan());
             return nullptr;
         }
     }
@@ -824,6 +832,18 @@ void MemberAccess::validateAccessChain(SymbolTableType scope) {
         if (std::dynamic_pointer_cast<ModuleExpression>(scope->get(memberName)) ||
             std::dynamic_pointer_cast<ModuleExpression>(scope->get(baseName + "." + memberName))) continue;
 
+        // The context of a statement in a method body starts with the class name, so the next entry is often not a
+        // member at all but a local, parameter or global (`ds.append(...)` gave "Member 'ds' not found in class
+        // 'C'"). Only declared members are checked here; a real `C.missing` is still reported when express()
+        // resolves it.
+        if (auto cls = std::dynamic_pointer_cast<ClassExpression>(scope->get(baseName))) {
+            bool declared = false;
+            for (const auto& m : cls->members) {
+                if (m->getName() == memberName) { declared = true; break; }
+            }
+            if (!declared) continue;
+        }
+
         // `M.Pair<int>(3, 4)` reaches here as the member `Pair_int` of module `M`, before anything has created that
         // instance of the generic class: create it on demand (the same step a bare `Pair<int>(...)` call takes).
         if (!scope->get(baseName + "." + memberName)) {
@@ -993,13 +1013,15 @@ int MemberAccess::findMemberIndex(std::shared_ptr<UserDefinedType> userType) {
     }
     
     std::string available;
+    std::vector<std::string> names;
     for (size_t i = 0; i < userType->paramTypes.size(); ++i) {
         if (userType->paramTypes[i]->getParameterName() == kClassBaseField) continue;   // internal: the embedded base
+        names.push_back(userType->paramTypes[i]->getParameterName());
         available += "[" + std::to_string(i) + "] '" +
                      userType->paramTypes[i]->getParameterName() + "' ";
     }
     console.reportError(Console::TYPE_ERROR, "Type '" + userType->name + "' has no member '" + memberName +
-                  "'. Members: " + available, getSpan());
+                  "'." + didYouMean(memberName, names) + " Members: " + available, getSpan());
     return -1;
 }
 

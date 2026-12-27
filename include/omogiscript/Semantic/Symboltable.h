@@ -339,6 +339,24 @@ public:
         }();
     }
 
+    // What follows `prefix` in the names of the functions visible from here (`"List."` gives the method names).
+    // Only used to word error messages.
+    std::vector<std::string> overloadNamesAfter(const std::string& prefix) const {
+        std::vector<std::string> names;
+        auto collect = [&](const std::string& full) {
+            if (full.size() <= prefix.size() || full.compare(0, prefix.size(), prefix) != 0) return;
+            const size_t paren = full.find('(', prefix.size());
+            std::string rest = full.substr(prefix.size(), paren == std::string::npos ? paren : paren - prefix.size());
+            if (rest.find('.') == std::string::npos) names.push_back(rest);
+        };
+        for (const auto& entry : overloads_) collect(entry.first);
+        for (const auto& entry : symbols_) collect(entry.first);
+        if (auto parent = parent_.lock()) {
+            for (auto& n : parent->overloadNamesAfter(prefix)) names.push_back(n);
+        }
+        return names;
+    }
+
     std::vector<T> getOverloads(const std::string& name) const {
         return threadSafeMode_ ? withReadLock([&]() {
             auto it = overloads_.find(name);

@@ -3,7 +3,7 @@
 // True when the path ends in ".gba" (any letter case).
 function isGbaPath(path: char*) => bool {
     let n: int = 0;
-    while (path[n] != 0 as char) { n = n + 1; }
+    while (path[n] != 0 as char) { n++; }
     let r: bool = false;
     if (n >= 4) {
         let c0: int = path[n - 4];

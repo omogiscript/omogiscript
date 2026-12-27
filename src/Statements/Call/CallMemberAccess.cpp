@@ -1,4 +1,5 @@
 #include "CallInternal.h"
+#include <omogiscript/Semantic/MemberSuggestions.h>
 
 namespace Omogiscript {
 
@@ -122,6 +123,10 @@ std::shared_ptr<Expression> Call::handleMemberAccessCall(
     }
     
     if (!method) {
+        std::vector<std::string> members = scope->overloadNamesAfter(baseTypeName + ".");
+        if (auto userType = std::dynamic_pointer_cast<UserDefinedType>(scope->getType(baseTypeName))) {
+            for (const auto& field : userType->paramTypes) members.push_back(field->getParameterName());
+        }
         std::string suggestion = Console::formatString(
             "To resolve this:\n"
             "1. Check method '%s' exists in type '%s'\n"
@@ -131,7 +136,7 @@ std::shared_ptr<Expression> Call::handleMemberAccessCall(
         );
         console.reportError(
             Console::SEMANTIC_ERROR,
-            Console::formatString("Method '%s' not found", methodName.c_str()),
+            Console::formatString("Method '%s' not found", methodName.c_str()) + "." + didYouMean(callee, members),
             suggestion,
             this->getSpan()
         );

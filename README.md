@@ -238,7 +238,7 @@ Runnable examples are in [`examples/`](examples/): programs (browser, omsgrep, e
 Honest list, so nothing surprises you:
 
 - **`safe` blocks are partial.** Only some static checks exist. Do not treat `safe` code as memory-safe. Inside `safe` there are runtime checks for divide by zero, fixed array bounds, shift counts, null pointers and signed integer overflow (`--checks=all` applies them everywhere), but no narrowing or raw-pointer bounds checks; `--safety-check` is a compile-time lint that finds some of these mistakes.
-- **`try`/`catch` is experimental.**
+- **`try`/`catch` limits:** a thrown value must fit in 64 bytes, a caught derived class is sliced to the base type, and under the JIT, UEFI and wasm it is not thread-safe.
 - **Narrowing warns but wraps:** out-of-range literals and implicit narrowing produce a warning and still wrap (they are errors inside `safe`, at the sites it covers).
 - **`.value` on an empty `T?` stops the program** with an error; check `!= null` or use `valueOr`.
 - **Text templates:** a template used inline uses 64 rotating 512-byte buffers, so print it at once or store it with `let`; a text of 512 bytes or more gets its own heap block and is not cut off (never freed). A stored one is never freed either.

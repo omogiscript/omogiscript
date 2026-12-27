@@ -21,6 +21,14 @@ class Core {
     public virtual afterResume(save: char*) => void { }
     public virtual thumbW() => int { return 160; }
     public virtual thumbH() => int { return 144; }
+    // library look. plat is the platform number (0 and 1 are both core 1)
+    public virtual label(plat: int) => char* { return this.name(); }
+    public virtual cardClass(plat: int) => char* { return "gcard pother"; }
+    public virtual badgeClass(plat: int) => char* { return "bother"; }
+    public virtual css() => char* { return ".bother { background-color: #5A5F6E; color: #ffffff; padding: 4px 10px; border-radius: 8px; }"; }
+    public virtual coverW() => int { return 182; }
+    public virtual coverH() => int { return 164; }
+    public virtual coverClass() => char* { return "cover"; }
     public virtual snapshot(size: int*) => u8* { size[0] = 0; return nullptr; }
 
     // running (ctx is the EmuCtx*)
@@ -54,7 +62,7 @@ let CORES: Core*[16];
 let CORE_N: int = 0;
 
 function addCore(c: Core*) => void {
-    CORE_N = CORE_N + 1;
+    CORE_N++;
     c.id = CORE_N;
     CORES[CORE_N] = c;
 }
@@ -70,6 +78,12 @@ function coreForPlat(plat: int) => Core* {
     return coreAt(plat);
 }
 
+// Saved filter number of a platform (3 is taken by favourites).
+function platFilter(plat: int) => int {
+    if (plat < 3) { return plat; }
+    return plat + 1;
+}
+
 function clearAllAudio() => void {
-    for (let i: int = 1; i <= CORE_N; i = i + 1) { CORES[i].clearAudio(); }
+    for (let i: int = 1; i <= CORE_N; i++) { CORES[i].clearAudio(); }
 }

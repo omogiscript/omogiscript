@@ -24,9 +24,9 @@ function psThumb() => void {
     let h: int = PS1.ps1Height();
     if (w < 1) { w = 1; }
     if (h < 1) { h = 1; }
-    for (let y: int = 0; y < 120; y = y + 1) {
+    for (y in 0..<120) {
         let sy: int = (y * h) / 120;
-        for (let x: int = 0; x < 160; x = x + 1) {
+        for (x in 0..<160) {
             let sx: int = (x * w) / 160;
             let si: int = (sy * w + sx) * 4;
             let di: int = (y * 160 + x) * 4;
@@ -45,9 +45,9 @@ function n64Thumb() => void {
     let h: int = N64.n64Height();
     if (w < 1) { w = 1; }
     if (h < 1) { h = 1; }
-    for (let y: int = 0; y < 120; y = y + 1) {
+    for (y in 0..<120) {
         let sy: int = (y * h) / 120;
-        for (let x: int = 0; x < 160; x = x + 1) {
+        for (x in 0..<160) {
             let sx: int = (x * w) / 160;
             let si: int = (sy * w + sx) * 4;
             let di: int = (y * 160 + x) * 4;

@@ -18,7 +18,7 @@ function setBuf(dst: u8*, cap: int, src: char*) => void {
             go = false;
         } else {
             dst[n] = c as u8;
-            n = n + 1;
+            n++;
         }
     }
     dst[n] = 0 as u8;
@@ -113,7 +113,7 @@ function ensureProfileDirs(p: int) => void {
 
 function hasExt(path: char*, a: int, b: int, c: int) => bool {
     let n: int = 0;
-    while (path[n] != 0 as char) { n = n + 1; }
+    while (path[n] != 0 as char) { n++; }
     let r: bool = false;
     if (n >= 4) {
         let c0: int = path[n - 4];

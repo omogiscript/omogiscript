@@ -1,7 +1,7 @@
 // examples/programs/gb/app/input/input_map.oms
 // [emu] examples/programs/gb/app/input/input_map.oms: texture clear, native pad bit mapping. Included by emu.oms (textual paste, order matters).
 function clearTex(pen: C.Pen2D*) => void {
-    for (let j: int = 0; j < 48; j = j + 1) {
+    for (j in 0..<48) {
         if (TEXI[j] != 0) { pen.freeImage(TEXI[j]); }
         TEXI[j] = 0;
         TEXS[j] = -1;

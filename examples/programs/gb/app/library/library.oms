@@ -48,13 +48,13 @@ function idCompute(slot: int) => bool {
         let m2: u32 = 0x2545F491;
         h1 = h1 ^ (sz as u32);
         h2 = h2 + (sz as u32);
-        for (let i: int = 0; i < n; i = i + 1) {
+        for (let i: int = 0; i < n; i++) {
             let c: u32 = IDBUF[i] as u32;
             h1 = (h1 ^ c) * m1;
             h2 = (h2 ^ c) * m2;
             h2 = h2 ^ (h2 >> (15 as u32));
         }
-        for (let k: int = 0; k < 8; k = k + 1) {
+        for (k in 0..<8) {
             let sh: u32 = (28 - k * 4) as u32;
             let d1: int = ((h1 >> sh) & (15 as u32)) as int;
             let d2: int = ((h2 >> sh) & (15 as u32)) as int;
@@ -87,7 +87,7 @@ function gameFile(slot: int, sub: char*, ext: char*, out: Str.String*) => void {
 // Same for a two-letter extension such as ".gb" (a = 'g', b = 'b').
 function hasExt2(path: char*, a: int, b: int) => bool {
     let n: int = 0;
-    while (path[n] != 0 as char) { n = n + 1; }
+    while (path[n] != 0 as char) { n++; }
     let r: bool = false;
     if (n >= 3) {
         let c0: int = path[n - 3];
@@ -134,25 +134,25 @@ function deriveName(slot: int) => void {
         } else {
             if (c == 92 || c == 47) { start = n + 1; dot = -1; }
             if (c == 46) { dot = n; }
-            n = n + 1;
+            n++;
         }
     }
     let stop: int = n;
     if (dot > start) { stop = dot; }
     let cut: int = stop;
-    for (let k: int = start; k < stop; k = k + 1) {
+    for (let k: int = start; k < stop; k++) {
         let c: int = LPATH[po + k];
         if (cut == stop && (c == 40 || c == 91) && k > start) { cut = k; }
     }
     let tgo: bool = true;
     while (tgo && cut > start) {
         let tc: int = LPATH[po + cut - 1];
-        if (tc == 32) { cut = cut - 1; } else { tgo = false; }
+        if (tc == 32) { cut--; } else { tgo = false; }
     }
     let m: int = 0;
     while (start + m < cut && m < 46) {
         LNAME[no + m] = LPATH[po + start + m];
-        m = m + 1;
+        m++;
     }
     LNAME[no + m] = 0 as u8;
 }
@@ -160,14 +160,14 @@ function deriveName(slot: int) => void {
 // True when the two paths have the same characters (== on two char* only compares addresses).
 function samePath(a: char*, b: char*) => bool {
     let i: int = 0;
-    while (a[i] != 0 as char && a[i] == b[i]) { i = i + 1; }
+    while (a[i] != 0 as char && a[i] == b[i]) { i++; }
     return a[i] == b[i];
 }
 
 // Adds a ROM path to the library (or finds it). Returns its slot, -1 when the library is full.
 function libAdd(path: char*) => int {
     let found: int = -1;
-    for (let i: int = 0; i < LCOUNT; i = i + 1) {
+    for (let i: int = 0; i < LCOUNT; i++) {
         let cur: char* = pathAt(i);
         if (found < 0 && samePath(cur, path)) { found = i; }
     }
@@ -181,7 +181,7 @@ function libAdd(path: char*) => int {
                 go = false;
             } else {
                 LPATH[off + n] = c as u8;
-                n = n + 1;
+                n++;
             }
         }
         LPATH[off + n] = 0 as u8;
@@ -193,28 +193,28 @@ function libAdd(path: char*) => int {
         deriveName(LCOUNT);
         idCompute(LCOUNT);
         found = LCOUNT;
-        LCOUNT = LCOUNT + 1;
+        LCOUNT++;
     }
     return found;
 }
 
 function libRemove(slot: int) => void {
-    for (let i: int = slot; i < LCOUNT - 1; i = i + 1) {
-        for (let k: int = 0; k < 260; k = k + 1) { LPATH[i * 260 + k] = LPATH[(i + 1) * 260 + k]; }
-        for (let k: int = 0; k < 48; k = k + 1) { LNAME[i * 48 + k] = LNAME[(i + 1) * 48 + k]; }
+    for (let i: int = slot; i < LCOUNT - 1; i++) {
+        for (k in 0..<260) { LPATH[i * 260 + k] = LPATH[(i + 1) * 260 + k]; }
+        for (k in 0..<48) { LNAME[i * 48 + k] = LNAME[(i + 1) * 48 + k]; }
         LPLAYS[i] = LPLAYS[i + 1];
         LSECS[i] = LSECS[i + 1];
         LLAST[i] = LLAST[i + 1];
         LFAV[i] = LFAV[i + 1];
         LPLAT[i] = LPLAT[i + 1];
-        for (let k: int = 0; k < 20; k = k + 1) { LID[i * 20 + k] = LID[(i + 1) * 20 + k]; }
+        for (k in 0..<20) { LID[i * 20 + k] = LID[(i + 1) * 20 + k]; }
     }
-    if (LCOUNT > 0) { LCOUNT = LCOUNT - 1; }
+    if (LCOUNT > 0) { LCOUNT--; }
 }
 
 function libSave() => void {
     let out: Str.String;
-    for (let i: int = 0; i < LCOUNT; i = i + 1) {
+    for (let i: int = 0; i < LCOUNT; i++) {
         out.appendInt(LPLAYS[i]);
         out.append("|");
         out.appendInt(LSECS[i]);
@@ -254,7 +254,7 @@ function libLoadFrom(file: char*, legacy: bool) => bool {
     }
     let pos: int = 0;
     while (pos < n) {
-        for (let k: int = 0; k < 8; k = k + 1) { NUM[k] = 0; }
+        for (k in 0..<8) { NUM[k] = 0; }
         let fld: int = 0;
         let col: int = 0;
         let hdr: bool = false;
@@ -265,7 +265,7 @@ function libLoadFrom(file: char*, legacy: bool) => bool {
         let eol: bool = false;
         while (!eol && pos < n) {
             let b: int = LIBBUF[pos];
-            pos = pos + 1;
+            pos++;
             if (b == 10) {
                 eol = true;
             } else if (b != 13) {
@@ -273,7 +273,7 @@ function libLoadFrom(file: char*, legacy: bool) => bool {
                     hdr = true;
                 } else if (hdr || fld < 4) {
                     if (b == 124) {
-                        if (fld < 7) { fld = fld + 1; }
+                        if (fld < 7) { fld++; }
                     } else if (b >= 48 && b <= 57) {
                         NUM[fld] = NUM[fld] * 10 + (b - 48);
                     }
@@ -282,15 +282,15 @@ function libLoadFrom(file: char*, legacy: bool) => bool {
                         fld = 5;
                     } else if (idlen < 16 && LCOUNT < 400) {
                         LID[ioff + idlen] = b as u8;
-                        idlen = idlen + 1;
+                        idlen++;
                     }
                 } else {
                     if (plen < 259 && LCOUNT < 400) {
                         LPATH[off + plen] = b as u8;
-                        plen = plen + 1;
+                        plen++;
                     }
                 }
-                col = col + 1;
+                col++;
             }
         }
         if (hdr) {
@@ -300,7 +300,7 @@ function libLoadFrom(file: char*, legacy: bool) => bool {
                 G_PAD = 1 - (NUM[2] % 2);
                 G_SORT = NUM[3] % 3;
                 G_FILT = NUM[4] - 1;
-                if (G_FILT > 4) { G_FILT = -1; }
+                if (G_FILT > CORE_N + 1) { G_FILT = -1; }
             }
         } else if (plen > 0 && LCOUNT < 400) {
             LPATH[off + plen] = 0 as u8;
@@ -311,11 +311,11 @@ function libLoadFrom(file: char*, legacy: bool) => bool {
             LFAV[LCOUNT] = NUM[3] % 2;
             setPlat(LCOUNT);
             deriveName(LCOUNT);
-            LCOUNT = LCOUNT + 1;
+            LCOUNT++;
         }
     }
     // games without a stored id (old files, hand-edited files): work it out from the ROM
-    for (let i: int = 0; i < LCOUNT; i = i + 1) {
+    for (let i: int = 0; i < LCOUNT; i++) {
         let c0: int = LID[i * 20];
         if (c0 == 0) { idCompute(i); }
     }
@@ -325,19 +325,19 @@ function libLoadFrom(file: char*, legacy: bool) => bool {
 // Case-insensitive substring test of the game name.
 function nameHas(slot: int, q: char*) => bool {
     let qn: int = 0;
-    while (q[qn] != 0 as char) { qn = qn + 1; }
+    while (q[qn] != 0 as char) { qn++; }
     let no: int = slot * 48;
     let nl: int = 0;
     let go: bool = true;
     while (go) {
         let c: int = LNAME[no + nl];
-        if (c == 0) { go = false; } else { nl = nl + 1; }
+        if (c == 0) { go = false; } else { nl++; }
     }
     let ok: bool = false;
     if (qn == 0) { ok = true; }
-    for (let i: int = 0; i + qn <= nl; i = i + 1) {
+    for (let i: int = 0; i + qn <= nl; i++) {
         let m: bool = true;
-        for (let k: int = 0; k < qn; k = k + 1) {
+        for (let k: int = 0; k < qn; k++) {
             let a: int = LNAME[no + i + k];
             let b: int = q[k];
             if (lc(a) != lc(b)) { m = false; }
@@ -364,7 +364,7 @@ function cmpName(a: int, b: int) => int {
         } else if (ca == 0) {
             go = false;
         } else {
-            k = k + 1;
+            k++;
         }
     }
     return r;
@@ -385,19 +385,17 @@ function before(a: int, b: int, mode: int) => bool {
 
 function rebuildView(q: char*) => void {
     VCOUNT = 0;
-    for (let i: int = 0; i < LCOUNT; i = i + 1) {
+    for (let i: int = 0; i < LCOUNT; i++) {
         let ok: bool = true;
-        if (G_FILT >= 0 && G_FILT <= 2 && LPLAT[i] != G_FILT) { ok = false; }
+        if (G_FILT >= 0 && G_FILT != 3 && platFilter(LPLAT[i]) != G_FILT) { ok = false; }
         if (G_FILT == 3 && LFAV[i] == 0) { ok = false; }
-        if (G_FILT == 4 && LPLAT[i] != 3) { ok = false; }
-        if (G_FILT == 5 && LPLAT[i] != 4) { ok = false; }
         if (ok && !nameHas(i, q)) { ok = false; }
         if (ok) {
             VIEW[VCOUNT] = i;
-            VCOUNT = VCOUNT + 1;
+            VCOUNT++;
         }
     }
-    for (let i: int = 1; i < VCOUNT; i = i + 1) {
+    for (let i: int = 1; i < VCOUNT; i++) {
         let j: int = i;
         let go: bool = true;
         while (go && j > 0) {
@@ -406,7 +404,7 @@ function rebuildView(q: char*) => void {
             if (before(x, y, G_SORT)) {
                 VIEW[j] = y;
                 VIEW[j - 1] = x;
-                j = j - 1;
+                j--;
             } else {
                 go = false;
             }

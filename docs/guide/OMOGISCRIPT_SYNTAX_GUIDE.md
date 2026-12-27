@@ -192,7 +192,7 @@ Control flow: `if/else while for(let i: int = 0; i < n; i = i + 1) do{}while swi
   }
   ```
   `match` is a contextual keyword (only before `(`). The value is evaluated once. Unlike `switch`, a `break` or `continue` in an arm acts on the enclosing loop [test]. An arm is one statement or a `{ }` block; `break` and `continue` are allowed as arms. Errors: an arm after `_`, `_` mixed with other patterns, an empty match. A value matching no arm with no `_` does nothing (no exhaustiveness check outside `safe`, §18) [test, S09a/b]. Use literal patterns; identifier and enum patterns are untested.
-- **`try` / `catch` / `throw`** [test, experimental]:
+- **`try` / `catch` / `throw`** [test]:
   ```
   try { throw "boom"; } catch (e: char*) { Console.println(e); }
   try { f(); } catch (e: int) { } catch (e: Err) { } catch { }     // clauses are tried in order; `catch { }` last

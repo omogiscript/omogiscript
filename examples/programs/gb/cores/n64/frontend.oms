@@ -18,9 +18,9 @@ function n64Grab() => void {
         PSSHOW[i + 4] = p[i + 4]; PSSHOW[i + 5] = p[i + 5]; PSSHOW[i + 6] = p[i + 6]; PSSHOW[i + 7] = p[i + 7];
         PSSHOW[i + 8] = p[i + 8]; PSSHOW[i + 9] = p[i + 9]; PSSHOW[i + 10] = p[i + 10]; PSSHOW[i + 11] = p[i + 11];
         PSSHOW[i + 12] = p[i + 12]; PSSHOW[i + 13] = p[i + 13]; PSSHOW[i + 14] = p[i + 14]; PSSHOW[i + 15] = p[i + 15];
-        i = i + 16;
+        i += 16;
     }
-    while (i < n) { PSSHOW[i] = p[i]; i = i + 1; }
+    while (i < n) { PSSHOW[i] = p[i]; i++; }
 }
 
 function n64Start(path: char*) => bool {

@@ -108,16 +108,16 @@ struct PcmOut {
     chkAt(site: int) => void {
         let e: int = AL.alGetError();
         if (e != 0) {
-            this.errN = this.errN + 1;
+            this.errN++;
             this.lastErr = e;
             this.errSite = site;
-            ALERRS[site] = ALERRS[site] + 1;
+            ALERRS[site]++;
         }
     }
 
     // free ring: every buffer is free again
     resetFree() => void {
-        for (let i: int = 0; i < NBUF; i = i + 1) { FREE[i] = BUFS[i]; }
+        for (let i: int = 0; i < NBUF; i++) { FREE[i] = BUFS[i]; }
         this.fHead = 0;
         this.freeN = NBUF;
     }
@@ -126,7 +126,7 @@ struct PcmOut {
     popFree() => u32 {
         let b: u32 = FREE[this.fHead];
         this.fHead = (this.fHead + 1) % NBUF;
-        this.freeN = this.freeN - 1;
+        this.freeN--;
         return b;
     }
 
@@ -134,7 +134,7 @@ struct PcmOut {
     pushFree(b: u32) => void {
         if (this.freeN < NBUF) {
             FREE[(this.fHead + this.freeN) % NBUF] = b;
-            this.freeN = this.freeN + 1;
+            this.freeN++;
         }
     }
 
@@ -143,7 +143,7 @@ struct PcmOut {
         let done: int = 0;
         AL.alGetSourcei(this.src, AL_BUFFERS_PROCESSED, &done);
         this.chkAt(1);
-        for (let i: int = 0; i < done; i = i + 1) {
+        for (let i: int = 0; i < done; i++) {
             let b: u32 = 0;
             AL.alSourceUnqueueBuffers(this.src, 1, &b);
             this.chkAt(2);
@@ -174,13 +174,13 @@ struct PcmOut {
             return;
         }
         if (this.preN == 0) {
-            for (let i: int = 0; i < n; i = i + 1) { PRE0[i] = STAGE[i]; }
+            for (let i: int = 0; i < n; i++) { PRE0[i] = STAGE[i]; }
         } else if (this.preN == 1) {
-            for (let i: int = 0; i < n; i = i + 1) { PRE1[i] = STAGE[i]; }
+            for (let i: int = 0; i < n; i++) { PRE1[i] = STAGE[i]; }
         } else {
-            for (let i: int = 0; i < n; i = i + 1) { PRE2[i] = STAGE[i]; }
+            for (let i: int = 0; i < n; i++) { PRE2[i] = STAGE[i]; }
         }
-        this.preN = this.preN + 1;
+        this.preN++;
         this.stageN = 0;
         // (re)start only with 3 chunks (about 70 ms) in hand: a restart with 2 left almost no cushion and underran again at once
         if (this.preN < 3) { return; }
@@ -204,7 +204,7 @@ struct PcmOut {
         this.chkAt(4);
         this.preN = 0;
         AL.alSourcePlay(this.src);
-        this.plays = this.plays + 1;
+        this.plays++;
         this.chkAt(5);
     }
 
@@ -219,7 +219,7 @@ struct PcmOut {
             let n: int = frames - pushed;
             let room: int = this.chunk - this.stageN;
             if (n > room) { n = room; }
-            for (let i: int = 0; i < n * ch; i = i + 1) { STAGE[this.stageN * ch + i] = samples[pushed * ch + i]; }
+            for (let i: int = 0; i < n * ch; i++) { STAGE[this.stageN * ch + i] = samples[pushed * ch + i]; }
             this.stageN = this.stageN + n;
             pushed = pushed + n;
             if (this.stageN == this.chunk) {

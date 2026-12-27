@@ -34,15 +34,21 @@ class N64Core : Core {
     public override stateLoad(slot: int, n: int) => int { return loadN64State(slot, n); }
     public override thumbW() => int { return 160; }
     public override thumbH() => int { return 120; }
+    public override cardClass(plat: int) => char* { return "gcard pn64"; }
+    public override badgeClass(plat: int) => char* { return "bn64"; }
+    public override css() => char* { return ".bn64 { background-color: #2E8B57; color: #ffffff; padding: 4px 10px; border-radius: 8px; }"; }
+    public override coverW() => int { return 218; }
+    public override coverH() => int { return 164; }
+    public override coverClass() => char* { return "cover43"; }
     public override snapshot(size: int*) => u8* { n64Thumb(); size[0] = 76800; return &PTHB[0]; }
     public override setKey(i: int, down: bool) => void { N64.n64SetButton(i, down); }
     public override keysDone(keys: int) => void {          // analog stick from bits 16-19 (opposite directions cancel)
         let sx: int = 0;
         let sy: int = 0;
-        if ((keys & 65536) != 0) { sx = sx + 80; }
-        if ((keys & 131072) != 0) { sx = sx - 80; }
-        if ((keys & 262144) != 0) { sy = sy + 80; }
-        if ((keys & 524288) != 0) { sy = sy - 80; }
+        if ((keys & 65536) != 0) { sx += 80; }
+        if ((keys & 131072) != 0) { sx -= 80; }
+        if ((keys & 262144) != 0) { sy += 80; }
+        if ((keys & 524288) != 0) { sy -= 80; }
         N64.n64SetStick(sx, sy);
     }
     public override fastFrames() => int { return 2; }
@@ -59,7 +65,7 @@ class N64Core : Core {
         n64Grab();
         c.fm.unlock();
         this.ns = this.ns + (Time.monotonicNs() - q0);
-        this.frames = this.frames + 1;
+        this.frames++;
         if (this.frames >= 60) {
             if (LOG_EMU && c.log.load() != 0) {
                 Console.print("n64: average ms per frame "); Console.print((this.ns / 60000000) as int);

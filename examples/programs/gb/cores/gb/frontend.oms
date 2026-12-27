@@ -19,7 +19,7 @@ function loadFile(path: char*) => int {
 // Loads the .sav file (if any) into cart RAM and the MBC3 clock, and remembers it as the last saved state.
 function loadSave(gb: GB.GameBoy*, path: char*) => void {
     let n: int = gb.ramBytes;
-    for (let i: int = 0; i < 131072; i = i + 1) { SAVEBUF[i] = 0 as u8; }
+    for (i in 0..<131072) { SAVEBUF[i] = 0 as u8; }
     if (gb.battery && (n > 0 || gb.rtc)) {
         let f: IO.File;
         if (f.open(path, IO.MODE_READ)) {
@@ -35,7 +35,7 @@ function loadSave(gb: GB.GameBoy*, path: char*) => void {
             f.close();
         }
         let p: u8* = gb.ramPtr();
-        for (let i: int = 0; i < n; i = i + 1) { SAVEBUF[i] = p[i]; }
+        for (let i: int = 0; i < n; i++) { SAVEBUF[i] = p[i]; }
     }
 }
 
@@ -49,7 +49,7 @@ function syncSave(gb: GB.GameBoy*, path: char*, force: bool) => bool {
         let diff: bool = false;
         if (force && gb.rtc) { diff = true; }
         if (gb.rtcDirty) { diff = true; }
-        for (let i: int = 0; i < n; i = i + 1) {
+        for (let i: int = 0; i < n; i++) {
             if (p[i] != SAVEBUF[i]) { diff = true; }
         }
         if (diff) {
@@ -62,7 +62,7 @@ function syncSave(gb: GB.GameBoy*, path: char*, force: bool) => bool {
                     f.writeBytes(RTCB as void*, 16 as u64);
                 }
                 f.close();
-                for (let i: int = 0; i < n; i = i + 1) { SAVEBUF[i] = p[i]; }
+                for (let i: int = 0; i < n; i++) { SAVEBUF[i] = p[i]; }
                 gb.rtcDirty = false;
                 wrote = true;
             }

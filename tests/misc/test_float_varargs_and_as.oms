@@ -1,0 +1,19 @@
+// float arguments to printf-style functions, and `<` after a cast to a built-in type.
+module Test = import "standard/1/Test.oms";
+module Str = import "standard/1/String.oms";
+include "standard/1/c/console.oms";
+
+function main() => int {
+    let f: float = 1.5;
+    let buf: char[32];
+    snprintf(&buf[0], 32 as u64, "%.2f", f);
+    let s: Str.String;
+    s.set(&buf[0]);
+    Test.check(s.length() == (4 as u64) && buf[0] == '1' && buf[2] == '5', "varargs", "a float prints as itself");
+
+    let x: i64 = -1;
+    let y: int = 5;
+    Test.check(x as int < 0, "cast", "compare with a literal");
+    Test.check(x as int < y, "cast", "compare with a variable");
+    return Test.summary();
+}

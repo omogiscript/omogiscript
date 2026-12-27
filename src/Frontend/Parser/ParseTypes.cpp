@@ -1,3 +1,4 @@
+#include <unordered_set>
 #include <omogiscript/Core/Core.h>
 #include <omogiscript/Core/utils.h>
 #include <omogiscript/Frontend/Lexer.h>
@@ -707,7 +708,13 @@ std::vector<std::string> Parser::parseType() {
         }
 
         // Generic type arguments: List<i64>, Map<string, List<i64>>
-        if (currentToken.getType() == TokenTypes::LessThan) {
+        // A built-in type (or a pointer) never takes any, so there `<` is the comparison: `x as int < 0`.
+        static const std::unordered_set<std::string> neverGeneric = {
+            "int", "int8", "int16", "int32", "int64", "uint", "uint8", "uint16", "uint32", "uint64",
+            "i8", "i16", "i32", "i64", "u8", "u16", "u32", "u64", "usize", "half", "float", "double",
+            "f16", "f32", "f64", "bool", "char", "*"};
+        if (currentToken.getType() == TokenTypes::LessThan &&
+            !(!dataTypes.empty() && neverGeneric.count(dataTypes.back()))) {
             dataTypes.push_back("<");
             prevColumn = currentToken.getColumn();
             eat(TokenTypes::LessThan);

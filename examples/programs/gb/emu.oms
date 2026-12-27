@@ -91,13 +91,13 @@ include "./app/session/emu_thread.oms";
 
 function argIs(a: char*, b: char*) => bool {
     let i: int = 0;
-    while (a[i] != 0 as char && a[i] == b[i]) { i = i + 1; }
+    while (a[i] != 0 as char && a[i] == b[i]) { i++; }
     return a[i] == b[i];
 }
 
 function hexApp(s: Str.String*, v: i64) => void {
     let hx: char* = "0123456789ABCDEF";
-    for (let i: int = 7; i >= 0; i = i - 1) { s.appendChar(hx[((v >> (i * 4)) & 15) as int]); }
+    for (let i: int = 7; i >= 0; i--) { s.appendChar(hx[((v >> (i * 4)) & 15) as int]); }
 }
 
 function main(argc: int, argv: char**) => int {
@@ -118,12 +118,12 @@ function main(argc: int, argv: char**) => int {
     startScreen = 2;
     let startPath: char* = ROM_PATH;
     let dbg: bool = false;                    // debug mode: --debug on the command line, F9 toggles while running
-    for (let ai: int = 1; ai < argc; ai = ai + 1) {
+    for (let ai: int = 1; ai < argc; ai++) {
         let av: char* = argv[ai];
         if (argIs(av, "--debug") || argIs(av, "-debug") || argIs(av, "debug")) { dbg = true; } else { startPath = av; }
     }
     let dbgFromCli: bool = dbg;               // --debug given: show the Debug button in the title bar
-    for (let ci: int = 1; ci <= CORE_N; ci = ci + 1) { CORES[ci].setDebug(dbg); }
+    for (let ci: int = 1; ci <= CORE_N; ci++) { CORES[ci].setDebug(dbg); }
     if (dbg) { Console.setLogging(true); Console.setCapture(true); }
     if (dbg) { Console.println("emu.oms debug mode: F9 toggle, D = OAM dump, K = state dump, I = missing SWI info"); }
     let launchSlot: int = -1;
@@ -141,6 +141,7 @@ function main(argc: int, argv: char**) => int {
 
     let ui: UI.Ui;
     ui.init(win);
+    UI.uiSetNativeInput(true);          // text boxes painted by Ui, so CSS applies to them
     let root: UI.Node* = ui.root();
     root.style("background-color: #111118;");
 
@@ -155,12 +156,15 @@ function main(argc: int, argv: char**) => int {
     let tools: UI.Node* = bar.content.row();
     tools.gap = 6.0;
     tools.grow = 1.0;
+    tools.style("align-items: center;");
     let lTools: UI.Node* = tools.row();
     lTools.gap = 6.0;
     lTools.grow = 1.0;
+    lTools.style("align-items: center;");
     let searchIn: UI.Node* = lTools.input();
     searchIn.width = 170.0;
-    searchIn.height = 26.0;
+    searchIn.height = 28.0;
+    searchIn.setAttr("placeholder", "Search games");
     searchIn.setAttr("data-nodrag", "1");
     let spH: UI.Node* = lTools.box();
     spH.grow = 1.0;
@@ -174,28 +178,28 @@ function main(argc: int, argv: char**) => int {
 
     // ---------- library screen ----------
     let libScr: UI.Node* = root.box();
-    let libChips: UI.Node* = libScr.row();
-    libChips.gap = 8.0;
-    libChips.padding = 8.0;
-    libChips.setAttr("class", "bar2");
-    libChips.setStyle("flex-wrap: wrap;");
-    let cAll: UI.Node* = mkBtn(libChips, "All");
-    let cGb: UI.Node* = mkBtn(libChips, "GB");
-    let cGbc: UI.Node* = mkBtn(libChips, "GBC");
-    let cGba: UI.Node* = mkBtn(libChips, "GBA");
-    let cPs1: UI.Node* = mkBtn(libChips, "PS1");
-    let cN64: UI.Node* = mkBtn(libChips, "N64");
-    let cFav: UI.Node* = mkBtn(libChips, "Fav");
-    let spC: UI.Node* = libChips.box();
-    spC.grow = 1.0;
-    let sortB: UI.Node* = mkBtn(libChips, "Sort: Recent");
-    let cntL: UI.Node* = libChips.label("");
-    cntL.setStyle("padding: 6px 10px;");
+    libScr.setAttr("class", "lib");
+    let side: UI.Node* = libScr.box();             // left: console filters
+    side.setAttr("class", "side");
+    let sideH: UI.Node* = side.label("LIBRARY");
+    sideH.setAttr("class", "side-h");
+    let libMain: UI.Node* = libScr.box();          // right: toolbar and games
+    libMain.setAttr("class", "lib-main");
+    let cAll: UI.Node* = mkBtn(side, "All games");
+    let cPlat: UI.Node*[20];                       // one filter button per platform: 0..CORE_N
+    for (p in 0..<CORE_N + 1) { cPlat[p] = mkBtn(side, coreAt(p).label(p)); }
+    let cFav: UI.Node* = mkBtn(side, "Favourites");
+    let libTop: UI.Node* = libMain.box();
+    libTop.setAttr("class", "lib-top");
+    let cntL: UI.Node* = libTop.label("");
     cntL.setAttr("class", "dim");
-    let emptyL: UI.Node* = libScr.label("No games here yet. Use Add game or Scan folder, or clear the filter and search.");
+    let spC: UI.Node* = libTop.box();
+    spC.grow = 1.0;
+    let sortB: UI.Node* = mkBtn(libTop, "Sort: Recent");
+    let emptyL: UI.Node* = libMain.label("No games here yet. Use Add game or Scan folder, or clear the filter and search.");
     emptyL.setStyle("font-size: 18px; padding: 40px;");
     emptyL.setAttr("class", "dim");
-    let listBox: UI.Node* = libScr.box();
+    let listBox: UI.Node* = libMain.box();
     let gridRows: UI.Node*[6];
     let rowN: UI.Node*[48];
     let favB: UI.Node*[48];
@@ -205,35 +209,36 @@ function main(argc: int, argv: char**) => int {
     let ttlN: UI.Node*[48];
     let chipN: UI.Node*[48];
     let metaN: UI.Node*[48];
-    for (let rr: int = 0; rr < 6; rr = rr + 1) {
+    for (rr in 0..<6) {
         let gr: UI.Node* = listBox.row();
         gr.gap = 12.0;
         gr.padding = 6.0;
         gridRows[rr] = gr;
-        for (let cc: int = 0; cc < 8; cc = cc + 1) {
+        for (cc in 0..<8) {
             let j: int = rr * 8 + cc;
             let r: UI.Node* = gr.box();
-            r.setStyle("width: 190px; height: 222px; padding: 10px;");
+            r.setStyle("width: 240px; height: 270px; padding: 10px;");
             r.setAttr("class", "gcard");
             let th: UI.Node* = r.box();
-            th.setStyle("width: 190px; height: 140px; border-radius: 10px; overflow: hidden;");
+            th.setStyle("width: 218px; height: 164px; border-radius: 6px; overflow: hidden;");
             th.setAttr("class", "thumb");
             let ph: UI.Node* = th.label("");
-            ph.setStyle("font-size: 28px; padding: 50px 60px;");
+            ph.setStyle("display: block; width: 218px; text-align: center; font-size: 28px; padding: 64px 0px;");
             ph.setAttr("class", "ph");
             let im: UI.Node* = th.newChild("img");
             let tb: UI.Node* = r.box();
-            tb.setStyle("height: 26px; overflow: hidden; padding-top: 6px;");
+            tb.setAttr("class", "u-tb");
             let tl: UI.Node* = tb.label("");
-            tl.setStyle("font-size: 16px; font-weight: bold; white-space: nowrap;");
+            tl.setStyle("display: block; width: 218px; overflow: hidden; text-overflow: ellipsis; font-size: 15px; font-weight: bold; white-space: nowrap;");
             tl.setAttr("class", "tx");
             let mb: UI.Node* = r.box();
-            mb.setStyle("height: 22px; overflow: hidden;");
+            mb.setAttr("class", "u-mb");
             let meta: UI.Node* = mb.label("");
             meta.setStyle("white-space: nowrap;");
             meta.setAttr("class", "dim");
             let br: UI.Node* = r.row();
             br.gap = 6.0;
+            br.style("align-items: center;");
             let chip: UI.Node* = br.label("");
             let spc: UI.Node* = br.box();
             spc.grow = 1.0;
@@ -275,20 +280,21 @@ function main(argc: int, argv: char**) => int {
     let profAvN: UI.Node*[6];
     let profInN: UI.Node*[6];
     let profNmN: UI.Node*[6];
-    for (let pr: int = 0; pr < 2; pr = pr + 1) {
+    for (pr in 0..<2) {
         let prr: UI.Node* = prC.row();
         prr.gap = 16.0;
-        for (let pc: int = 0; pc < 3; pc = pc + 1) {
+        prr.style("justify-content: center;");
+        for (pc in 0..<3) {
             let i: int = pr * 3 + pc;
             let card: UI.Node* = prr.box();
-            card.setStyle("width: 180px; height: 134px; padding: 18px 0px 0px 0px; margin-bottom: 16px;");
+            card.setStyle("width: 180px; height: 150px; padding: 18px 0px 0px 0px; margin-bottom: 16px;");
             card.setAttr("class", "pcard");
             let av: UI.Node* = card.box();
             av.setStyle(avStyle(i));
             let ini: UI.Node* = av.label("");
-            ini.setStyle("display: block; width: 64px; text-align: center; font-size: 30px; font-weight: bold; color: #ffffff; padding: 14px 0px 0px 0px;");
+            ini.setAttr("class", "u-ini");
             let nm: UI.Node* = card.label("");
-            nm.setStyle("display: block; width: 180px; height: 24px; text-align: center; font-size: 18px; font-weight: bold; white-space: nowrap; overflow: hidden; padding: 14px 0px 0px 0px;");
+            nm.setStyle("display: block; width: 180px; height: 40px; text-align: center; font-size: 18px; font-weight: bold; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 10px 0px 0px 0px;");
             nm.setAttr("class", "tx");
             profBN[i] = card;
             profAvN[i] = av;
@@ -297,17 +303,21 @@ function main(argc: int, argv: char**) => int {
         }
     }
     let prAddBox: UI.Node* = prC.box();
-    prAddBox.setStyle("width: 560px; padding: 14px 10px 14px 10px;");
+    prAddBox.setStyle("width: 520px; padding: 14px 10px 14px 10px;");
     prAddBox.setAttr("class", "padd");
     let prAddL: UI.Node* = prAddBox.label("Add a profile");
     prAddL.setStyle("display: block; font-size: 14px; padding: 0px 0px 8px 2px;");
     prAddL.setAttr("class", "dim");
     let prAdd: UI.Node* = prAddBox.row();
     prAdd.gap = 10.0;
+    prAdd.style("align-items: center;");
     let nameIn: UI.Node* = prAdd.input();
-    nameIn.width = 380.0;
+    nameIn.width = 340.0;
+    nameIn.height = 36.0;
+    nameIn.setAttr("placeholder", "Name");
     let addPB: UI.Node* = mkBtn(prAdd, "Add profile");
     addPB.width = 150.0;
+    addPB.height = 36.0;
     addPB.setAttr("class", "btn primary");
     let prHint: UI.Node* = prC.label("A new profile starts with the same games, empty stats and its own saves. Up to 6 profiles.");
     prHint.setStyle("display: block; width: 520px; text-align: center; font-size: 13px; padding: 14px 0px;");
@@ -327,11 +337,11 @@ function main(argc: int, argv: char**) => int {
     ctrlMsg.setStyle("padding: 4px 16px 10px 16px;");
     ctrlMsg.setAttr("class", "dim");
     let ctrlBN: UI.Node*[33];                      // 3 columns x 11 rows: room for NACT (30) actions
-    for (let rr: int = 0; rr < 11; rr = rr + 1) {
+    for (rr in 0..<11) {
         let crow: UI.Node* = ctrlScr.row();
         crow.gap = 12.0;
         crow.padding = 4.0;
-        for (let cc: int = 0; cc < 3; cc = cc + 1) {
+        for (cc in 0..<3) {
             let cbn: UI.Node* = mkBtn(crow, "");
             cbn.width = 300.0;
             cbn.height = 38.0;
@@ -368,7 +378,7 @@ function main(argc: int, argv: char**) => int {
     brMsg.setStyle("padding: 2px 16px 8px 16px;");
     brMsg.setAttr("class", "dim");
     let brRowB: UI.Node*[10];
-    for (let br: int = 0; br < 10; br = br + 1) {
+    for (br in 0..<10) {
         let bb: UI.Node* = mkBtn(brScr, "");
         bb.height = 52.0;
         brRowB[br] = bb;
@@ -395,7 +405,7 @@ function main(argc: int, argv: char**) => int {
     lgTitle.setStyle("font-size: 22px; font-weight: bold; padding: 6px 12px;");
     lgTitle.setAttr("class", "tx");
     let lgRowL: UI.Node*[40];
-    for (let lr: int = 0; lr < 40; lr = lr + 1) {
+    for (lr in 0..<40) {
         let ll: UI.Node* = lgScr.label("");
         ll.setStyle("font-size: 14px; padding: 1px 12px;");
         ll.setAttr("class", "dim");
@@ -423,14 +433,14 @@ function main(argc: int, argv: char**) => int {
     let stSaveB: UI.Node*[8];
     let stLoadB: UI.Node*[8];
     let stTex: u32[8];
-    for (let rr: int = 0; rr < 2; rr = rr + 1) {
+    for (rr in 0..<2) {
         let sgr: UI.Node* = stScr.row();
         sgr.gap = 12.0;
         sgr.padding = 6.0;
-        for (let cc: int = 0; cc < 4; cc = cc + 1) {
+        for (cc in 0..<4) {
             let si: int = rr * 4 + cc;
             let sc: UI.Node* = sgr.box();
-            sc.setStyle("width: 182px; height: 232px; padding: 8px;");
+            sc.setStyle("width: 186px; height: 232px; padding: 8px;");
             sc.setAttr("class", "gcard");
             let sth: UI.Node* = sc.box();
             sth.setStyle("width: 166px; height: 124px; border-radius: 10px; overflow: hidden;");
@@ -440,12 +450,12 @@ function main(argc: int, argv: char**) => int {
             sph.setAttr("class", "ph");
             let sim: UI.Node* = sth.newChild("img");
             let stb: UI.Node* = sc.box();
-            stb.setStyle("height: 26px; overflow: hidden; padding-top: 6px;");
+            stb.setAttr("class", "u-stb");
             let stl: UI.Node* = stb.label("");
             stl.setStyle("font-size: 16px; font-weight: bold; white-space: nowrap;");
             stl.setAttr("class", "tx");
             let smb: UI.Node* = sc.box();
-            smb.setStyle("height: 22px; overflow: hidden;");
+            smb.setAttr("class", "u-smb");
             let smeta: UI.Node* = smb.label("");
             smeta.setStyle("white-space: nowrap;");
             smeta.setAttr("class", "dim");
@@ -503,11 +513,11 @@ function main(argc: int, argv: char**) => int {
     }
     let sunB: UI.Node* = tools.box();
     sunB.width = 34.0;
-    sunB.height = 26.0;
+    sunB.height = 28.0;
     sunB.setAttr("class", "tbb tbicon");
     sunB.setAttr("data-nodrag", "1");
     let sunIm: UI.Node* = sunB.newChild("img");
-    sunIm.setStyle("width: 24px; height: 24px; margin-left: 4px; margin-top: 1px;");
+    sunIm.setAttr("class", "u-sunIm");
     sunIm.markStyle();
     let gMid: UI.Node* = gameScr.box();
     gMid.height = 400.0;
@@ -605,7 +615,7 @@ function main(argc: int, argv: char**) => int {
             let winH: int = win.height();       // full window height (pen.* coordinates)
             let tbH: int = bar.height();
             let wH: int = winH - tbH - TOP_PAD;   // height below the title bar (all layout maths)
-            dbgFrame = dbgFrame + 1;
+            dbgFrame++;
             if (dbgFrame <= 5 || dbgFrame % 120 == 0) {
                 let dm: Str.String;
                 dm.set("dbg: frame ");
@@ -628,7 +638,7 @@ function main(argc: int, argv: char**) => int {
                 Console.setLogging(dbg);                // off = nothing printed anywhere
                 Console.setCapture(dbg);                // on = kept for the Log screen
                 ctx.em.lock();
-                for (let ci: int = 1; ci <= CORE_N; ci = ci + 1) { CORES[ci].setDebug(dbg); }
+                for (let ci: int = 1; ci <= CORE_N; ci++) { CORES[ci].setDebug(dbg); }
                 ctx.em.unlock();
                 if (dbg) { toastTxt = "Debug mode ON (see Log in the library)"; } else { toastTxt = "Debug mode off"; }
                 toastT = 2.0;
@@ -678,7 +688,7 @@ function main(argc: int, argv: char**) => int {
                     ctx.sp = savePath.cstr();
                     ctx.slot.store(curSlot as i64);
                     ctx.applied.store(0);
-                    LPLAYS[curSlot] = LPLAYS[curSlot] + 1;
+                    LPLAYS[curSlot]++;
                     LLAST[curSlot] = nowS;
                     libSave();
                     clearAllAudio();
@@ -726,7 +736,7 @@ function main(argc: int, argv: char**) => int {
                 // ================= PROFILES =================
                 if (win.keyPressed(256)) { win.close(); }
                 if (profDirty) {
-                    for (let i: int = 0; i < 6; i = i + 1) {
+                    for (i in 0..<6) {
                         let pb: UI.Node* = profBN[i];
                         if (i < PCOUNT) {
                             let pnm: UI.Node* = profNmN[i];
@@ -741,7 +751,7 @@ function main(argc: int, argv: char**) => int {
                     profDirty = false;
                 }
                 let chosen: int = -1;
-                for (let i: int = 0; i < PCOUNT; i = i + 1) {
+                for (let i: int = 0; i < PCOUNT; i++) {
                     let pb: UI.Node* = profBN[i];
                     if (pb.clicked) { chosen = i; }
                 }
@@ -757,7 +767,7 @@ function main(argc: int, argv: char**) => int {
                         } else {
                             profSet(PCOUNT, nv);
                         }
-                        PCOUNT = PCOUNT + 1;
+                        PCOUNT++;
                         profilesSave();
                         nameIn.setValue("");
                         profDirty = true;
@@ -825,11 +835,9 @@ function main(argc: int, argv: char**) => int {
                     ctrlScr.removeAttr("hidden");
                 }
                 if (cAll.clicked) { G_FILT = -1; viewDirty = true; }
-                if (cGb.clicked) { G_FILT = 0; viewDirty = true; }
-                if (cGbc.clicked) { G_FILT = 1; viewDirty = true; }
-                if (cGba.clicked) { G_FILT = 2; viewDirty = true; }
-                if (cPs1.clicked) { G_FILT = 4; viewDirty = true; }
-                if (cN64.clicked) { G_FILT = 5; viewDirty = true; }
+                for (p in 0..<CORE_N + 1) {
+                    if (cPlat[p].clicked) { G_FILT = platFilter(p); viewDirty = true; }
+                }
                 if (cFav.clicked) { G_FILT = 3; viewDirty = true; }
                 if (sortB.clicked) { G_SORT = (G_SORT + 1) % 3; viewDirty = true; }
                 if (searchIn.changed) { viewDirty = true; }
@@ -877,11 +885,7 @@ function main(argc: int, argv: char**) => int {
                 if (viewDirty) {
                     rebuildView(searchIn.getValue());
                     chipOn(cAll, G_FILT == -1);
-                    chipOn(cGb, G_FILT == 0);
-                    chipOn(cGbc, G_FILT == 1);
-                    chipOn(cGba, G_FILT == 2);
-                    chipOn(cPs1, G_FILT == 4);
-                    chipOn(cN64, G_FILT == 5);
+                    for (p in 0..<CORE_N + 1) { chipOn(cPlat[p], G_FILT == platFilter(p)); }
                     chipOn(cFav, G_FILT == 3);
                     let t5: char* = "Sort: Recent";
                     if (G_SORT == 1) { t5 = "Sort: A-Z"; }
@@ -900,10 +904,10 @@ function main(argc: int, argv: char**) => int {
                     libSave();
                 }
 
-                let cols: int = (wW - 12) / 226;
+                let cols: int = (wW - 188) / 252;
                 if (cols > 8) { cols = 8; }
                 if (cols < 1) { cols = 1; }
-                let rowsVis: int = (wH - LIST_Y) / 258;
+                let rowsVis: int = (wH - LIST_Y) / 282;
                 if (rowsVis > 6) { rowsVis = 6; }
                 if (rowsVis < 1) { rowsVis = 1; }
                 if (cols != lastCols || rowsVis != lastNvis) { lastCols = cols; lastNvis = rowsVis; rebind = true; }
@@ -913,8 +917,8 @@ function main(argc: int, argv: char**) => int {
                 if (maxTop < 0) { maxTop = 0; }
 
                 if (!typing && VCOUNT > 0) {
-                    if (win.keyPressed(262)) { sel = sel + 1; }
-                    if (win.keyPressed(263)) { sel = sel - 1; }
+                    if (win.keyPressed(262)) { sel++; }
+                    if (win.keyPressed(263)) { sel--; }
                     if (win.keyPressed(264)) { sel = sel + cols; }
                     if (win.keyPressed(265)) { sel = sel - cols; }
                     if (win.keyPressed(267)) { sel = sel + nvis; }
@@ -927,8 +931,8 @@ function main(argc: int, argv: char**) => int {
                 if (selRow < top) { top = selRow; rebind = true; }
                 if (selRow > top + rowsVis - 1) { top = selRow - rowsVis + 1; rebind = true; }
                 let wy: float = win.wheelY();
-                if (wy > 0.0 && top > 0) { top = top - 1; rebind = true; }
-                if (wy < 0.0 && top < maxTop) { top = top + 1; rebind = true; }
+                if (wy > 0.0 && top > 0) { top--; rebind = true; }
+                if (wy < 0.0 && top < maxTop) { top++; rebind = true; }
                 if (top > maxTop) { top = maxTop; rebind = true; }
                 if (top < 0) { top = 0; }
                 if (sel < top * cols) { sel = top * cols; }
@@ -938,8 +942,8 @@ function main(argc: int, argv: char**) => int {
 
                 // clicks on cards
                 let acted: bool = false;
-                for (let rr: int = 0; rr < rowsVis; rr = rr + 1) {
-                    for (let cc: int = 0; cc < cols; cc = cc + 1) {
+                for (let rr: int = 0; rr < rowsVis; rr++) {
+                    for (let cc: int = 0; cc < cols; cc++) {
                         let pj: int = rr * 8 + cc;
                         let idx: int = (top + rr) * cols + cc;
                         if (idx < VCOUNT && !acted) {
@@ -969,10 +973,10 @@ function main(argc: int, argv: char**) => int {
                 }
 
                 if (rebind || sel != lastSel) {
-                    for (let rr: int = 0; rr < 6; rr = rr + 1) {
+                    for (rr in 0..<6) {
                         let gr: UI.Node* = gridRows[rr];
                         let anyv: bool = false;
-                        for (let cc: int = 0; cc < 8; cc = cc + 1) {
+                        for (cc in 0..<8) {
                             let j: int = rr * 8 + cc;
                             let r: UI.Node* = rowN[j];
                             let idx: int = (top + rr) * cols + cc;
@@ -981,33 +985,19 @@ function main(argc: int, argv: char**) => int {
                                 let slot: int = VIEW[idx];
                                 let plat: int = LPLAT[slot];
                                 r.removeAttr("hidden");
-                                let cls: char* = "gcard pgb";
-                                if (plat == 1) { cls = "gcard pgbc"; }
-                                if (plat == 2) { cls = "gcard pgba"; }
-                                if (plat == 3) { cls = "gcard pps1"; }
-                                if (plat == 4) { cls = "gcard pn64"; }
-                                if (idx == sel) {
-                                    if (plat == 0) { cls = "gcard pgb sel"; }
-                                    if (plat == 1) { cls = "gcard pgbc sel"; }
-                                    if (plat == 2) { cls = "gcard pgba sel"; }
-                                    if (plat == 3) { cls = "gcard pps1 sel"; }
-                                    if (plat == 4) { cls = "gcard pn64 sel"; }
-                                }
-                                r.setAttr("class", cls);
+                                let look: Core* = coreAt(plat);
+                                let cls: Str.String;
+                                cls.append(look.cardClass(plat));
+                                if (idx == sel) { cls.append(" sel"); }
+                                r.setAttr("class", cls.cstr());
                                 let fb: UI.Node* = favB[j];
                                 if (LFAV[slot] != 0) { fb.setText("Fav*"); fb.setAttr("class", "mini on"); } else { fb.setText("Fav"); fb.setAttr("class", "mini"); }
                                 let tl: UI.Node* = ttlN[j];
                                 tl.setText(nameAt(slot));
                                 let chip: UI.Node* = chipN[j];
-                                let pn: char* = "GB";
-                                let cs: char* = "background-color: #7A9A3A; color: #ffffff; padding: 4px 10px; border-radius: 8px;";
-                                if (plat == 1) { pn = "GBC"; cs = "background-color: #8E5BD8; color: #ffffff; padding: 4px 10px; border-radius: 8px;"; }
-                                if (plat == 2) { pn = "GBA"; cs = "background-color: #2F7BD9; color: #ffffff; padding: 4px 10px; border-radius: 8px;"; }
-                                if (plat == 3) { pn = "PS1"; cs = "background-color: #5A5F6E; color: #ffffff; padding: 4px 10px; border-radius: 8px;"; }
-                                if (plat == 4) { pn = "N64"; cs = "background-color: #2E8B57; color: #ffffff; padding: 4px 10px; border-radius: 8px;"; }
-                                if (plat > 4) { pn = coreAt(plat).name(); cs = "background-color: #5A5F6E; color: #ffffff; padding: 4px 10px; border-radius: 8px;"; }
+                                let pn: char* = look.label(plat);
                                 chip.setText(pn);
-                                chip.setStyle(cs);
+                                chip.setAttr("class", look.badgeClass(plat));
                                 sub.clear();
                                 fmtAgo(LLAST[slot], nowS, &sub);
                                 sub.append(" | ");
@@ -1022,14 +1012,12 @@ function main(argc: int, argv: char**) => int {
                                 let im: UI.Node* = imN[j];
                                 let ph: UI.Node* = phN[j];
                                 if (TEXI[j] != 0) {
-                                    let ist: char* = "width: 154px; height: 140px; margin-left: 18px;";
-                                    let iw: int = 154;
-                                    let ih: int = 140;
-                                    if (plat == 2) { iw = 190; ih = 127; ist = "width: 190px; height: 127px; margin-top: 7px;"; }
+                                    let iw: int = look.coverW();
+                                    let ih: int = look.coverH();
                                     im.imgId = TEXI[j];
                                     im.imgW = iw;
                                     im.imgH = ih;
-                                    im.setStyle(ist);
+                                    im.setAttr("class", look.coverClass());
                                     im.markStyle();
                                     im.removeAttr("hidden");
                                     ph.setAttr("hidden", "hidden");
@@ -1056,7 +1044,7 @@ function main(argc: int, argv: char**) => int {
                         ctrlWait = -1;
                         ctrlDirty = true;
                     } else {
-                        for (let kc: int = 32; kc <= 348; kc = kc + 1) {
+                        for (let kc: int = 32; kc <= 348; kc++) {
                             if (capKey < 0 && win.keyPressed(kc)) { capKey = kc; }
                         }
                     }
@@ -1066,7 +1054,7 @@ function main(argc: int, argv: char**) => int {
                     } else if (capKey >= 0) {
                         let oldKey: int = BIND[ctrlWait];
                         let swapped: int = -1;
-                        for (let k: int = 0; k < NACT; k = k + 1) {
+                        for (let k: int = 0; k < NACT; k++) {
                             if (k != ctrlWait && BIND[k] == capKey) {
                                 BIND[k] = oldKey;
                                 swapped = k;
@@ -1091,7 +1079,7 @@ function main(argc: int, argv: char**) => int {
                 } else if (win.keyPressed(256) || ctrlBack.clicked) {
                     leave = true;
                 }
-                for (let i: int = 0; i < NACT; i = i + 1) {
+                for (let i: int = 0; i < NACT; i++) {
                     let cb: UI.Node* = ctrlBN[i];
                     if (cb.clicked) {
                         ctrlWait = i;
@@ -1107,7 +1095,7 @@ function main(argc: int, argv: char**) => int {
                     toastT = 2.5;
                 }
                 if (ctrlDirty) {
-                    for (let i: int = 0; i < 33; i = i + 1) {
+                    for (i in 0..<33) {
                         let cb: UI.Node* = ctrlBN[i];
                         if (i < NACT) {
                             cb.removeAttr("hidden");
@@ -1158,7 +1146,7 @@ function main(argc: int, argv: char**) => int {
                 if (brAllowB.clicked) { Perm.requestStorage(); }
                 // the answer arrives while the system page is open: reload the folder when access changes
                 if (!brHadAccess) {
-                    brAccessTick = brAccessTick + 1;
+                    brAccessTick++;
                     if (brAccessTick >= 30) {
                         brAccessTick = 0;
                         if (Perm.hasStorage()) { brHadAccess = true; brLoad(brPathC()); brDirty = true; }
@@ -1177,10 +1165,10 @@ function main(argc: int, argv: char**) => int {
                 if (brPages < 1) { brPages = 1; }
                 if (BR_PAGE > brPages - 1) { BR_PAGE = brPages - 1; brDirty = true; }
                 let bwy: float = win.wheelY();
-                if ((bwy > 0.0 || brPrev.clicked) && BR_PAGE > 0) { BR_PAGE = BR_PAGE - 1; brDirty = true; }
-                if ((bwy < 0.0 || brNext.clicked) && BR_PAGE < brPages - 1) { BR_PAGE = BR_PAGE + 1; brDirty = true; }
+                if ((bwy > 0.0 || brPrev.clicked) && BR_PAGE > 0) { BR_PAGE--; brDirty = true; }
+                if ((bwy < 0.0 || brNext.clicked) && BR_PAGE < brPages - 1) { BR_PAGE++; brDirty = true; }
                 let brClick: int = -1;
-                for (let bi: int = 0; bi < 10; bi = bi + 1) {
+                for (bi in 0..<10) {
                     let bn: UI.Node* = brRowB[bi];
                     if (bn.clicked && bi < brRows && BR_PAGE * brRows + bi < BR_N) { brClick = BR_PAGE * brRows + bi; }
                 }
@@ -1231,7 +1219,7 @@ function main(argc: int, argv: char**) => int {
                     bpg.append(" of ");
                     bpg.appendInt(brPages);
                     brPageL.setText(bpg.cstr());
-                    for (let bi: int = 0; bi < 10; bi = bi + 1) {
+                    for (bi in 0..<10) {
                         let bn: UI.Node* = brRowB[bi];
                         let bidx: int = BR_PAGE * brRows + bi;
                         if (bi < brRows && bidx < BR_N) {
@@ -1281,7 +1269,7 @@ function main(argc: int, argv: char**) => int {
                     let lgEnd: int = lgTotal - lgOff;
                     let lgFirst: int = lgEnd - lgRows;
                     if (lgFirst < 0) { lgFirst = 0; }
-                    for (let lr: int = 0; lr < 40; lr = lr + 1) {
+                    for (lr in 0..<40) {
                         let ln: UI.Node* = lgRowL[lr];
                         let li: int = lgFirst + lr;
                         if (lr < lgRows && li < lgEnd) {
@@ -1312,7 +1300,7 @@ function main(argc: int, argv: char**) => int {
                     settingsSave();
                     stDirty = true;
                 }
-                for (let i: int = 0; i < 8; i = i + 1) {
+                for (i in 0..<8) {
                     let sb: UI.Node* = stSaveB[i];
                     let lb: UI.Node* = stLoadB[i];
                     if (sb.clicked) {
@@ -1357,7 +1345,7 @@ function main(argc: int, argv: char**) => int {
                     }
                 }
                 if (stDirty && !stLeave) {
-                    for (let i: int = 0; i < 8; i = i + 1) {
+                    for (i in 0..<8) {
                         if (stTex[i] != 0) { pen.freeImage(stTex[i]); }
                         stTex[i] = loadStateThumb(curSlot, i, pen);
                         let stWhen: int = ST_WHEN;
@@ -1404,7 +1392,7 @@ function main(argc: int, argv: char**) => int {
                     stDirty = false;
                 }
                 if (stLeave) {
-                    for (let i: int = 0; i < 8; i = i + 1) {
+                    for (i in 0..<8) {
                         if (stTex[i] != 0) { pen.freeImage(stTex[i]); }
                         stTex[i] = 0;
                     }
@@ -1535,7 +1523,7 @@ function main(argc: int, argv: char**) => int {
                 let land: bool = (wW * 10 > wH * 15);
                 if (padOn && !land) { padH = ctlPortraitH(kind) + ANDROID_BOTTOM_PAD_NOW; }
                 let padSig: int = wW * 3 + wH * 1009 + kind * 31 + tbH * 7 + padH;
-                if (land) { padSig = padSig + 1; }
+                if (land) { padSig++; }
                 if (padSig != lastPadSig) {
                     lastPadSig = padSig;
                     ctlApply(padRow, kind, wW, wH, tbH + TOP_PAD, ANDROID_BOTTOM_PAD_NOW, land);
@@ -1561,7 +1549,7 @@ function main(argc: int, argv: char**) => int {
 
                 if (dbg) { coreAt(kind).debugKeys(win); }
                 let cur: int = 0;
-                for (let u: int = 0; u < NACT; u = u + 1) {
+                for (let u: int = 0; u < NACT; u++) {
                     let nb0: int = nativeBit(kind, u);          // -1 for the non-button actions 10..16
                     if (nb0 >= 0 && win.keyDown(BIND[u])) { cur = cur | (1 << nb0); }
                 }
@@ -1576,7 +1564,7 @@ function main(argc: int, argv: char**) => int {
                 if (padOn && kb != prevKb) {
                     // light up the on-screen button while its keyboard key is held
                     let kchg: int = kb ^ prevKb;
-                    for (let u: int = 0; u < NACT; u = u + 1) {
+                    for (let u: int = 0; u < NACT; u++) {
                         let nb: int = nativeBit(kind, u);
                         if (nb >= 0 && (kchg & (1 << nb)) != 0) {
                             let hn: UI.Node* = PADN[u];

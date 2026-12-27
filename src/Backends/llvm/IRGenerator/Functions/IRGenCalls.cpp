@@ -172,6 +172,15 @@ llvm::Value* IRGenerator::createCall(
         }
     }
 
+    // C's default argument promotion: a variadic callee (printf) reads every floating-point argument as a
+    // double, so a float passed as-is prints garbage.
+    for (size_t i = fixedParams; isVarArg && i < args.size(); ++i) {
+        llvm::Type* t = args[i]->getType();
+        if (t->isFloatTy() || t->isHalfTy() || t->isBFloatTy()) {
+            args[i] = Builder->CreateFPExt(args[i], Builder->getDoubleTy(), "vararg.double");
+        }
+    }
+
     // 5. Create the call
     llvm::CallInst* call = nullptr;
     

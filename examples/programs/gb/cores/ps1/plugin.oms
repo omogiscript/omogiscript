@@ -23,6 +23,12 @@ class Ps1Core : Core {
     public override stateAuto(slot: int) => void { ps1AutoState(slot, nullptr, nullptr); }
     public override thumbW() => int { return 160; }
     public override thumbH() => int { return 120; }
+    public override cardClass(plat: int) => char* { return "gcard pps1"; }
+    public override badgeClass(plat: int) => char* { return "bps1"; }
+    public override css() => char* { return ".bps1 { background-color: #5A5F6E; color: #ffffff; padding: 4px 10px; border-radius: 8px; }"; }
+    public override coverW() => int { return 218; }
+    public override coverH() => int { return 164; }
+    public override coverClass() => char* { return "cover43"; }
     public override snapshot(size: int*) => u8* { psThumb(); size[0] = 76800; return &PTHB[0]; }
     public override setKey(i: int, down: bool) => void { PS1.ps1SetButton(i, down); }
     public override fastFrames() => int { return 4; }
@@ -38,7 +44,7 @@ class Ps1Core : Core {
         let fns: u64 = Time.monotonicNs() - p0;
         this.psNs = this.psNs + fns;
         if (fns > this.psMaxNs) { this.psMaxNs = fns; }
-        this.psN = this.psN + 1;
+        this.psN++;
         c.fm.lock();
         psGrab();
         c.fm.unlock();

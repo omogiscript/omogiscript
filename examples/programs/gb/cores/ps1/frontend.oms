@@ -7,7 +7,7 @@ function psGrab() => void {
     PSH = PS1.ps1Height();
     let p: u8* = PS1.ps1Pixels();
     let n: int = PSW * PSH * 4;
-    for (let i: int = 0; i < n; i = i + 1) { PSSHOW[i] = p[i]; }
+    for (let i: int = 0; i < n; i++) { PSSHOW[i] = p[i]; }
 }
 
 function bmpPut32(off: int, v: int) => void {
@@ -22,7 +22,7 @@ function psShot(path: char*) => bool {
     let ok: bool = false;
     let w: int = PSW;
     let h: int = PSH;
-    for (let i: int = 0; i < 54; i = i + 1) { BMPHDR[i] = 0 as u8; }
+    for (i in 0..<54) { BMPHDR[i] = 0 as u8; }
     BMPHDR[0] = 66 as u8;
     BMPHDR[1] = 77 as u8;
     bmpPut32(2, 54 + w * h * 3);
@@ -36,8 +36,8 @@ function psShot(path: char*) => bool {
     let f: IO.File;
     if (f.open(path, IO.MODE_WRITE)) {
         f.writeBytes(BMPHDR as void*, 54 as u64);
-        for (let y: int = h - 1; y >= 0; y = y - 1) {
-            for (let x: int = 0; x < w; x = x + 1) {
+        for (let y: int = h - 1; y >= 0; y--) {
+            for (let x: int = 0; x < w; x++) {
                 let s: int = (y * w + x) * 4;
                 BMPROW[x * 3] = PSSHOW[s + 2];
                 BMPROW[x * 3 + 1] = PSSHOW[s + 1];

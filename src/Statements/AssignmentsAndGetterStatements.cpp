@@ -10,6 +10,7 @@
 #include <omogiscript/Statements/AccessStatements.h>
 #include <omogiscript/Statements/LiteralStatements.h>
 #include <omogiscript/Statements/FunctionStatement.h>
+#include <omogiscript/Statements/BareFunction.h>
 #include <omogiscript/Statements/AssignmentAndGetterStatements.h>
 #include <omogiscript/Statements/CallableStatement.h>      // Call (used to build default struct instances)
 
@@ -1021,6 +1022,18 @@ std::shared_ptr<Expression> AssignVariable::express(SymbolTableType scope) {
                     suggestion,
                     value->getSpan()
                 );
+                declareAfterFailure();
+                return nullptr;
+            }
+
+            if (!implicitStructDefault && type->isPointer() && type->getPointeeType() &&
+                !type->getPointeeType()->isFunction() && isUncalledFunction(value, result, scope)) {
+                console.reportError(
+                    Console::TYPE_ERROR,
+                    "A function name was assigned to '" + variable + "', which is '" + type->toString() + "'",
+                    "To resolve this:\n1. To store what the function returns, call it: `name()`\n"
+                    "2. To store the function's address on purpose, cast it: `name as void*`",
+                    value->getSpan());
                 declareAfterFailure();
                 return nullptr;
             }

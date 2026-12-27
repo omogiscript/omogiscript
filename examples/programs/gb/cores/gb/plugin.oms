@@ -14,7 +14,7 @@ class GbCore : Core {
         if (!this.m.loadRom(RBUF, n)) { return false; }
         // don't carry the previous game's cart RAM over
         let p: u8* = this.m.ramPtr();
-        for (let i: int = 0; i < this.m.ramBytes; i = i + 1) { p[i] = 0 as u8; }
+        for (let i: int = 0; i < this.m.ramBytes; i++) { p[i] = 0 as u8; }
         loadSave(this.m, save);
         this.rtcAcc = 0.0;
         return true;
@@ -33,7 +33,7 @@ class GbCore : Core {
     public restoreRam() => void {
         if (this.m.battery && this.m.ramBytes > 0) {
             let rp: u8* = this.m.ramPtr();
-            for (let i: int = 0; i < this.m.ramBytes; i = i + 1) { rp[i] = SAVEBUF[i]; }
+            for (let i: int = 0; i < this.m.ramBytes; i++) { rp[i] = SAVEBUF[i]; }
         }
     }
     public override restart(path: char*, save: char*, dbg: bool) => bool {
@@ -56,6 +56,19 @@ class GbCore : Core {
         }
         return res;
     }
+    public override label(plat: int) => char* {
+        if (plat == 1) { return "GBC"; }
+        return "GB";
+    }
+    public override cardClass(plat: int) => char* {
+        if (plat == 1) { return "gcard pgbc"; }
+        return "gcard pgb";
+    }
+    public override badgeClass(plat: int) => char* {
+        if (plat == 1) { return "bgbc"; }
+        return "bgb";
+    }
+    public override css() => char* { return ".bgb { background-color: #7A9A3A; color: #ffffff; padding: 4px 10px; border-radius: 8px; } .bgbc { background-color: #8E5BD8; color: #ffffff; padding: 4px 10px; border-radius: 8px; }"; }
     public override snapshot(size: int*) => u8* {
         size[0] = 92160;
         if (this.m.cgb) { return this.m.framebufferRgba(); }
@@ -89,7 +102,7 @@ class GbCore : Core {
         if (this.m.cgb) { return pen.createImage(this.m.framebufferRgba(), 160, 144); }
         let fb: u8* = this.m.framebuffer();
         let po: int = pal * 12;
-        for (let i: int = 0; i < 23040; i = i + 1) {
+        for (i in 0..<23040) {
             let sv: int = fb[i];
             let o: int = i * 4;
             let q: int = po + sv * 3;

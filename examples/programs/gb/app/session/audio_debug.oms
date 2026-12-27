@@ -63,7 +63,7 @@ let SND_WZERO: int = 0;        // pushes with 0 frames
 
 function sndFlush(c: EmuCtx*) => void {
     if (!c.sndOk) { return; }
-    SND_FLUSHES = SND_FLUSHES + 1;
+    SND_FLUSHES++;
     c.am.lock();
     c.snd.flush();
     c.am.unlock();
@@ -87,20 +87,20 @@ function sndPush(c: EmuCtx*, p: i16*, n: int) => void {
     SND_EPL = c.snd.siteErr(5);
     SND_ERRS = c.snd.spatErr();
     c.am.unlock();
-    SND_PUSHES = SND_PUSHES + 1;
+    SND_PUSHES++;
     SND_OFFERED = SND_OFFERED + n;
     SND_ACCEPTED = SND_ACCEPTED + got;
-    if (q == 0) { SND_EMPTY = SND_EMPTY + 1; }
+    if (q == 0) { SND_EMPTY++; }
     if (SND_XLOG && c.log.load() != 0) {
-        SND_XN = SND_XN + 1;
-        SND_WN = SND_WN + 1;
+        SND_XN++;
+        SND_WN++;
         if (n < SND_WNMIN) { SND_WNMIN = n; }
         if (n > SND_WNMAX) { SND_WNMAX = n; }
         if (q < SND_WQMIN) { SND_WQMIN = q; }
         if (q > SND_WQMAX) { SND_WQMAX = q; }
-        if (q == 0) { SND_WEMPTY = SND_WEMPTY + 1; }
-        if (got < n) { SND_WPART = SND_WPART + 1; }
-        if (n == 0) { SND_WZERO = SND_WZERO + 1; }
+        if (q == 0) { SND_WEMPTY++; }
+        if (got < n) { SND_WPART++; }
+        if (n == 0) { SND_WZERO++; }
         if (SND_XN <= 200) {
             Console.print("snd push #"); Console.print(SND_XN);
             Console.print(": offered="); Console.print(n);
@@ -155,14 +155,14 @@ function wavPut32(off: int, v: int) => void {
 
 function wavCapture(p: i16*, frames: int) => void {
     if (WAV_DONE) { return; }
-    if (WAV_SKIP > 0) { WAV_SKIP = WAV_SKIP - 1; return; }
+    if (WAV_SKIP > 0) { WAV_SKIP--; return; }
     let n: int = frames * 2;
     if (WAV_N + n > WAV_MAX) { n = WAV_MAX - WAV_N; }
-    for (let i: int = 0; i < n; i = i + 1) { WAVBUF[WAV_N + i] = p[i]; }
+    for (let i: int = 0; i < n; i++) { WAVBUF[WAV_N + i] = p[i]; }
     WAV_N = WAV_N + n;
     if (WAV_N >= WAV_MAX) {
         WAV_DONE = true;
-        for (let i: int = 0; i < 44; i = i + 1) { WAVHDR[i] = 0 as u8; }
+        for (i in 0..<44) { WAVHDR[i] = 0 as u8; }
         WAVHDR[0] = 82 as u8; WAVHDR[1] = 73 as u8; WAVHDR[2] = 70 as u8; WAVHDR[3] = 70 as u8;     // RIFF
         wavPut32(4, 36 + WAV_N * 2);
         WAVHDR[8] = 87 as u8; WAVHDR[9] = 65 as u8; WAVHDR[10] = 86 as u8; WAVHDR[11] = 69 as u8;   // WAVE
@@ -198,13 +198,13 @@ let TONE_PH: int = 0;
 function toneFill(frames: int) => int {
     let n: int = frames;
     if (n > 2048) { n = 2048; }
-    for (let i: int = 0; i < n; i = i + 1) {
+    for (let i: int = 0; i < n; i++) {
         let pos: int = TONE_PH % 100;
         let v: int = 0;
         if (pos < 50) { v = pos * 320 - 8000; } else { v = (100 - pos) * 320 - 8000; }
         TONEBUF[i * 2] = v as i16;
         TONEBUF[i * 2 + 1] = v as i16;
-        TONE_PH = TONE_PH + 1;
+        TONE_PH++;
     }
     return n;
 }

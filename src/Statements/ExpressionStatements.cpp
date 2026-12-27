@@ -251,6 +251,58 @@ std::shared_ptr<Expression> ASTTernaryExpression::express(SymbolTableType scope)
     return ternaryExpr;
 }
 
+namespace {
+
+// `j < xs.len` with `j: int = -1` is false: the signed side is read as unsigned, so -1 becomes a huge number.
+// Behaviour is unchanged; this only points it out. u8/u16 are not listed: they promote to int without loss.
+void warnSignedUnsignedCompare(const Token& op, const std::shared_ptr<Statement>& left,
+                               const std::shared_ptr<Statement>& right, const std::shared_ptr<Type>& leftType,
+                               const std::shared_ptr<Type>& rightType, const FileSpan& span) {
+    const auto t = op.getType();
+    if (t != TokenTypes::LessThan && t != TokenTypes::LessEqual && t != TokenTypes::GreaterThan &&
+        t != TokenTypes::GreaterEqual) return;
+    if (!leftType || !rightType || !span.hasPosition() || SafeRegions::isStandardLibrary(span.start.filePath)) return;
+
+    auto wideUnsigned = [](const std::shared_ptr<Type>& ty) {
+        const Kind k = ty->getKind();
+        return k == Kind::UInt32 || k == Kind::UInt64 || k == Kind::UInt128;
+    };
+    const bool leftSigned = leftType->isSigned() && wideUnsigned(rightType);
+    if (!leftSigned && !(rightType->isSigned() && wideUnsigned(leftType))) return;
+
+    // A literal such as `len > 0` cannot be negative. `__reN` is the hidden end of a `for (i in a..<b)` range.
+    for (const auto& operand : {left, right}) {
+        if (std::dynamic_pointer_cast<IntegerLiteral>(operand)) return;
+        if (auto name = std::dynamic_pointer_cast<GetVariable>(operand); name && name->getName().rfind("__re", 0) == 0) return;
+    }
+
+    // Spelled the way source code spells them: `int`, `u64`, not 'Int32', 'UInt64'.
+    auto spelling = [](const std::shared_ptr<Type>& ty) -> std::string {
+        switch (ty->getKind()) {
+            case Kind::Int32: return "int";
+            case Kind::Int8: return "i8";
+            case Kind::Int16: return "i16";
+            case Kind::Int64: return "i64";
+            case Kind::UInt32: return "u32";
+            case Kind::UInt64: return "u64";
+            default: return ty->toString();
+        }
+    };
+    const std::string signedName = spelling(leftSigned ? leftType : rightType);
+    const std::string unsignedName = spelling(leftSigned ? rightType : leftType);
+    const char* side = leftSigned ? "right" : "left";
+    console.reportSafety(false,
+        "Comparing signed '" + signedName + "' with unsigned '" + unsignedName +
+            "': a negative value is treated as a huge number",
+        std::string("To fix this, pick one:\n") +
+            "1. Compare as signed: cast the " + side + " side, `value as i64` (for a length: `xs.len as i64`)\n" +
+            "2. If the signed value cannot be negative, cast it instead: `value as u64`\n" +
+            "3. If it can be negative, test that first: `i >= 0 && i as u64 < xs.len`",
+        span);
+}
+
+} // namespace
+
 std::shared_ptr<Expression> ASTBinaryExpression::express(SymbolTableType scope) {
     setSpan(getSpan());
     // An operand the parser could not build (it has already reported the syntax error) is a null node here.
@@ -500,6 +552,8 @@ std::shared_ptr<Expression> ASTBinaryExpression::express(SymbolTableType scope) 
         resolveAliasType(rightType, scope);
         if (type) resolveAliasType(type, scope);
     }
+
+    warnSignedUnsignedCompare(op, leftOrig, rightOrig, leftType, rightType, getSpan());
 
     // Null-coalescing `opt ?? fallback`: the payload of a `T?` when present, else the fallback. Same lowering as
     // `opt.valueOr(fallback)` (the fallback is evaluated eagerly).

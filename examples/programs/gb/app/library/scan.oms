@@ -53,7 +53,7 @@ function scanFolder(path: char*, depth: int) => int {
     let es: L.List<Fs.Entry>;
     if (Fs.scan(path, &es)) {
         let n: int = es.len as int;
-        for (let i: int = 0; i < n; i = i + 1) {
+        for (let i: int = 0; i < n; i++) {
             let e: Fs.Entry* = es.ptr(i as u64);
             let nm: char* = e.name.cstr();
             let c0: int = nm[0];
@@ -67,8 +67,8 @@ function scanFolder(path: char*, depth: int) => int {
                 } else if (scanAccepts(full.cstr())) {
                     let was: int = LCOUNT;
                     let sl: int = libAdd(full.cstr());
-                    if (LCOUNT > was) { added = added + 1; }
-                    if (sl < 0) { SKIPPED = SKIPPED + 1; }
+                    if (LCOUNT > was) { added++; }
+                    if (sl < 0) { SKIPPED++; }
                 }
             }
         }

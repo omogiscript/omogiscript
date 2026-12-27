@@ -1,4 +1,5 @@
 #include "CallInternal.h"
+#include <omogiscript/Statements/BareFunction.h>
 
 namespace Omogiscript { std::string canonicalInterfaceName(const std::string& n); }
 
@@ -47,6 +48,18 @@ bool pointeesSameTypeSpelling(const std::shared_ptr<Type>& from, const std::shar
     }
     return false;
 }
+bool isBareFunctionAsDataPointer(const std::shared_ptr<Statement>& arg, const std::shared_ptr<Expression>& value,
+                                 const std::shared_ptr<Type>& want, SymbolTableType scope) {
+    return want && want->isPointer() && !resolveFunctionPointerType(want, scope).fn && isUncalledFunction(arg, value, scope);
+}
+
+void reportBareFunction(const std::string& paramName, const std::shared_ptr<Type>& want, const auto& span) {
+    console.reportError(Console::TYPE_ERROR,
+        "A function name was passed to parameter '" + paramName + "', which expects '" + want->toString() + "'",
+        "To resolve this:\n1. To pass what the function returns, call it: `name()`\n"
+        "2. To pass the function's address on purpose, cast it: `name as void*`", span);
+}
+
 } // namespace
 
 std::vector<std::shared_ptr<FunctionInputExpression>> Call::evaluateArguments(SymbolTableType scope) {
@@ -188,6 +201,10 @@ bool Call::processNamedArguments(
                     suggestion,
                     namedArg->getSpan()
                 );
+                return false;
+            }
+            if (isBareFunctionAsDataPointer(namedArg->value, evaluated, param->getType(), scope)) {
+                reportBareFunction(paramName, param->getType(), namedArg->getSpan());
                 return false;
             }
             // `T&` parameter: pass the object's address (same rule as for positional arguments).
@@ -535,6 +552,11 @@ bool Call::processRegularPositionalArgument(
             suggestion,
             reportSpan
         );
+        return false;
+    }
+
+    if (isBareFunctionAsDataPointer(arg, value, param->getType(), scope)) {
+        reportBareFunction(param->name, param->getType(), reportSpan);
         return false;
     }
 

@@ -251,8 +251,11 @@
         f.scale = this.emScale(font, size as float);
         let g: Fnt.Glyph;
         g.bitmap = nullptr; g.w = 0; g.h = 0; g.xoff = 0; g.yoff = 0; g.advance = 0;
-        if (cp >= BY_INDEX) g.bitmap = FT.stbtt_GetGlyphBitmap(&f.info as void*, f.scale, f.scale, cp - BY_INDEX, &g.w, &g.h, &g.xoff, &g.yoff);
-        else f.glyph(cp, &g);
+        let phase: int = cp / GLYPH_PHASE;                           // quarter-pixel shift, 0..3
+        let code: int = cp % GLYPH_PHASE;
+        let index: int = 0;
+        if (code >= BY_INDEX) index = code - BY_INDEX; else index = FT.stbtt_FindGlyphIndex(&f.info as void*, code);
+        g.bitmap = FT.stbtt_GetGlyphBitmapSubpixel(&f.info as void*, f.scale, f.scale, (phase as float) * 0.25, 0.0, index, &g.w, &g.h, &g.xoff, &g.yoff);
         let gw: int = 0; let gh: int = 0;
         if (g.bitmap != nullptr && g.w > 0 && g.h > 0 && g.w < PAGE_DIM - 2 && g.h < PAGE_DIM - 2) { gw = g.w; gh = g.h; }
         if (gw > 0) {
@@ -290,7 +293,7 @@
             if (this.hbFonts[i] != nullptr) { this.hb.fontDestroy(this.hbFonts[i]); this.hbFonts[i] = nullptr; }
         }
         for (let i: int = 0; i < this.fontCount; i++) { this.fonts[i].free(); CMem.free(this.fonts[i] as void*); }
-        this.fontCount = 0; this.fallbackCount = 0; this.uiFont = 0; this.uiFontBold = 0;
+        this.fontCount = 0; this.fallbackCount = 0; this.uiFont = 0; this.uiFontBold = 0; this.builtin[0] = 0; this.builtin[1] = 0;
         for (let p: int = 0; p < 4; p++) { if (this.pagePx[p] != nullptr) CMem.free(this.pagePx[p] as void*); this.pagePx[p] = nullptr; this.pageImg[p] = 0; }
         if (this.glyphCache != nullptr) CMem.free(this.glyphCache as void*);
         this.glyphCache = nullptr; this.pageCount = 0;
@@ -320,13 +323,24 @@
             if (cp == 9) pen = pen + px * 2.0;
             else if (cp >= 32) {
                 let used: int = this.fontFor(font, cp);
-                let e: CachedGlyph* = this.glyphOf(used, size, cp);
+                // untransformed text: no scaling of the bitmap, and the fraction of a pixel is rasterised in, so
+                // spacing stays even
+                let phase: int = 0; let left: float = pen;
+                if (upright) {
+                    let at: float = pen + this.xfE;
+                    let whole: int = at as int; if (at < (whole as float)) whole = whole - 1;
+                    phase = ((at - (whole as float)) * 4.0 + 0.5) as int;
+                    if (phase >= 4) { phase = 0; whole = whole + 1; }
+                    left = (whole as float) - this.xfE;
+                }
+                let e: CachedGlyph* = this.glyphOf(used, size, cp + phase * GLYPH_PHASE);
                 if (e != nullptr && e.w > 0) {
-                    let gx: float = pen + (e.xo as float) * k;
-                    let gy: float = base + (e.yo as float) * k;
-                    if (upright) { gx = snap(gx + this.xfE) - this.xfE; gy = snap(gy + this.xfF) - this.xfF; }
+                    let gs: float = k; if (upright && size < 200) gs = 1.0;
+                    let gx: float = left + (e.xo as float) * gs;
+                    let gy: float = base + (e.yo as float) * gs;
+                    if (upright) gy = snap(gy + this.xfF) - this.xfF;
                     let d: float = PAGE_DIM as float;
-                    this.quad(gx, gy, (e.w as float) * k, (e.h as float) * k, (e.x as float) / d, (e.y as float) / d,
+                    this.quad(gx, gy, (e.w as float) * gs, (e.h as float) * gs, (e.x as float) / d, (e.y as float) / d,
                               ((e.x + e.w) as float) / d, ((e.y + e.h) as float) / d, c, this.pageImg[e.page], 0);
                 }
                 pen = pen + this.advanceOf(font, used, cp, next, px);
@@ -465,4 +479,30 @@
         if (f == 0) f = this.loadFont(c);
         if (f == 0) f = this.loadFont(d);
         return f;
+    }
+
+    // ---- the built-in proportional font (IBM Plex Sans, ASCII), rendered at the exact size asked for ----
+    builtinFont(bold: bool) => int {
+        let at: int = 0; if (bold) at = 1;
+        if (this.builtin[at] != 0) return this.builtin[at];
+        if (this.fontCount >= 16) return 0;
+        let f: Fnt.Font* = CMem.malloc(sizeof(Fnt.Font)) as Fnt.Font*;
+        if (f == nullptr) return 0;
+        CMem.memset(f as void*, 0, sizeof(Fnt.Font));
+        if (!F.propLoad(f, at)) { CMem.free(f as void*); return 0; }
+        this.fonts[this.fontCount] = f;
+        this.fontCount = this.fontCount + 1;
+        this.builtin[at] = this.fontCount;
+        return this.fontCount;
+    }
+
+    // which font textProp uses for s[from .. from + len): the UI font, else the built-in one when it has every
+    // character, else 0 (the pre-baked atlas with its look-alike replacements)
+    propFace(s: char*, from: int, len: int, bold: bool) => int {
+        if (this.uiFont != 0) { if (bold) return this.uiFontBold; return this.uiFont; }
+        for (let i: int = from; i < from + len; i++) {
+            let ch: int = (s[i] as int) & 255;
+            if (ch >= 127 || (ch < 32 && ch != 0 && ch != 10)) return 0;
+        }
+        return this.builtinFont(bold);
     }

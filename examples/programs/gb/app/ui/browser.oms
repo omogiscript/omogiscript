@@ -24,7 +24,7 @@ function brSetPath(p: char*) => void {
             go = false;
         } else {
             BR_PATH[n] = c as u8;
-            n = n + 1;
+            n++;
         }
     }
     BR_PATH[n] = 0 as u8;
@@ -41,7 +41,7 @@ function brLess(a: int, b: int) => bool {
         let cb: int = lc(BR_NAME[b * 120 + k] as int);
         if (ca != cb) { return ca < cb; }
         if (ca == 0) { return false; }
-        k = k + 1;
+        k++;
     }
     return false;
 }
@@ -56,7 +56,7 @@ function brLoad(path: char*) => void {
     if (Fs.scan(path, &es)) {
         BR_OK = true;
         let n: int = es.len as int;
-        for (let i: int = 0; i < n; i = i + 1) {
+        for (let i: int = 0; i < n; i++) {
             let e: Fs.Entry* = es.ptr(i as u64);
             let nm: char* = e.name.cstr();
             let c0: int = nm[0];
@@ -73,13 +73,13 @@ function brLoad(path: char*) => void {
                         go = false;
                     } else {
                         BR_NAME[off + k] = c as u8;
-                        k = k + 1;
+                        k++;
                     }
                 }
                 BR_NAME[off + k] = 0 as u8;
                 if (e.isDir) { BR_ISDIR[BR_N] = 1 as u8; } else { BR_ISDIR[BR_N] = 0 as u8; }
                 BR_ORD[BR_N] = BR_N;
-                BR_N = BR_N + 1;
+                BR_N++;
             }
         }
         Fs.freeEntries(&es);
@@ -87,7 +87,7 @@ function brLoad(path: char*) => void {
         Console.println("browser: cannot open folder");
         Console.println(path);
     }
-    for (let i: int = 1; i < BR_N; i = i + 1) {
+    for (let i: int = 1; i < BR_N; i++) {
         let j: int = i;
         let go: bool = true;
         while (go && j > 0) {
@@ -96,7 +96,7 @@ function brLoad(path: char*) => void {
             if (brLess(x, y)) {
                 BR_ORD[j] = y;
                 BR_ORD[j - 1] = x;
-                j = j - 1;
+                j--;
             } else {
                 go = false;
             }
@@ -107,9 +107,9 @@ function brLoad(path: char*) => void {
 // Parent folder of BR_PATH ("/" stays "/").
 function brGoUp() => void {
     let n: int = 0;
-    while ((BR_PATH[n] as int) != 0) { n = n + 1; }
-    while (n > 1 && (BR_PATH[n - 1] as int) == 47) { n = n - 1; }
-    while (n > 1 && (BR_PATH[n - 1] as int) != 47) { n = n - 1; }
-    if (n > 1) { n = n - 1; }
+    while ((BR_PATH[n] as int) != 0) { n++; }
+    while (n > 1 && (BR_PATH[n - 1] as int) == 47) { n--; }
+    while (n > 1 && (BR_PATH[n - 1] as int) != 47) { n--; }
+    if (n > 1) { n--; }
     BR_PATH[n] = 0 as u8;
 }

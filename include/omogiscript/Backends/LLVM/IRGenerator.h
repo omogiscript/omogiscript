@@ -145,6 +145,7 @@ public:
     IRGenerator(const Config& configs);
 
     std::unique_ptr<llvm::Module> getModule() { return std::move(Module); }
+    llvm::Module* peekModule() const { return Module.get(); }   // look without taking ownership
     llvm::Module* getCurrentModule() { return currentModule; }
     std::unique_ptr<llvm::LLVMContext> getContext() { return std::move(Context); }
     llvm::IRBuilder<>* getBuilder() { return Builder.get(); }

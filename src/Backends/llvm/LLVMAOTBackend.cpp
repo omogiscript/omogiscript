@@ -519,8 +519,8 @@ void LLVMAOTBackend::emitToFile(const Config& config) {
                 extraObjects_.clear();
                 unsigned parts = 1;
                 if (!config.uefi && config.entry.empty() && !config.security.enableAddressSanitizer &&
-                    irGen && irGen->getModule())
-                    parts = codegenPartCount(*irGen->getModule());
+                    irGen && irGen->peekModule())
+                    parts = codegenPartCount(*irGen->peekModule());
                 if (parts > 1) {
                     PhaseTimer timer("object_ms");
                     auto module = irGen->getModule();

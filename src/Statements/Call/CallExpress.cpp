@@ -4,9 +4,35 @@
 
 namespace Omogiscript {
 
+// Gives each untyped lambda argument the function type the callee declares at that position.
+static void typeLambdaArguments(const std::string& callee, const std::vector<std::shared_ptr<Statement>>& args,
+                                const SymbolTableType& scope) {
+    for (size_t i = 0; i < args.size(); ++i) {
+        auto lambda = std::dynamic_pointer_cast<ASTUntypedLambda>(args[i]);
+        if (!lambda) continue;
+        auto candidates = scope->getOverloads(callee);
+        if (auto single = scope->get(callee); single && candidates.empty()) candidates.push_back(single);
+        std::shared_ptr<FunctionType> expected;
+        bool ambiguous = false;
+        for (const auto& candidate : candidates) {
+            auto function = std::dynamic_pointer_cast<FunctionExpression>(candidate);
+            if (!function || function->parameters.size() != args.size()) continue;
+            auto parameter = std::dynamic_pointer_cast<FunctionInputExpression>(function->parameters[i]);
+            if (!parameter) continue;
+            auto type = std::dynamic_pointer_cast<FunctionType>(parameter->getType());
+            if (!type || type->parameterTypes.size() != lambda->paramNames.size()) continue;
+            if (expected && expected->toString() != type->toString()) ambiguous = true;
+            expected = type;
+        }
+        lambda->expected = ambiguous ? nullptr : expected;
+    }
+}
+
 std::shared_ptr<Expression> Call::express(SymbolTableType scope) {
     setSpanFromPosition(span.start.line, span.start.col, span.start.filePath);
     DEBUG_LOG();
+
+    if (!std::dynamic_pointer_cast<MemberAccess>(expr)) typeLambdaArguments(callee, args, scope);
 
     if (auto memberAccess = std::dynamic_pointer_cast<MemberAccess>(expr)) {
         // `M.Pair<int>(3, 4)` arrives as callee "Pair_int" behind a module-qualified access. If that names an

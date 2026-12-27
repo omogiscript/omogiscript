@@ -98,4 +98,26 @@ public:
     }
 };
 
+// `x => x * 2` or `(a, b) => a + b` written as a call argument: the parameter types are not known until the callee is.
+// Call::express fills in `expected`; express() then declares an ordinary anonymous function with those types.
+class ASTUntypedLambda : public ASTExpression, public TypedStatement {
+public:
+    ASTUntypedLambda(const std::string& name, const std::vector<std::string>& paramNames,
+                     std::shared_ptr<Statement> body)
+        : name(name), paramNames(paramNames), body(body) {}
+    std::shared_ptr<Expression> express(SymbolTableType scope) override;
+    bool hasSideEffects() override { return false; }
+    bool isCompileTimeEvaluatable() override { return false; }
+    std::string toString() const override { return "untyped lambda " + name; }
+    std::shared_ptr<Statement> clone() const override {
+        auto copy = std::make_shared<ASTUntypedLambda>(name, paramNames, body->clone());
+        copy->setSpan(getSpan());
+        return copy;
+    }
+    std::string name;
+    std::vector<std::string> paramNames;
+    std::shared_ptr<Statement> body;   // an expression, or a block
+    std::shared_ptr<FunctionType> expected;
+};
+
 } // namespace Omogiscript

@@ -1,0 +1,15 @@
+// Run both ways: oms file, and oms --make.
+// Expect: 10, 8, 7.
+module Console = import "standard/1/Console.oms";
+
+function apply(f: fn(int) => int, v: int) => int { return f(v); }
+function applyC(f: closure(int) => int, v: int) => int { return f(v); }
+function combine(f: fn(int, int) => int) => int { return f(3, 4); }
+
+function run() => void {
+    let k: int = 3;
+    Console.println(apply(x => x * 2, 5));
+    Console.println(applyC((x) => x + k, 5));
+    Console.println(combine((a, b) => a + b));
+}
+run();

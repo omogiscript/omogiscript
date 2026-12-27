@@ -242,7 +242,7 @@ intrinsic fn rsqrt(x: f32) => f32 { }
   - Keyword form: `let add = function(x: int) => int { return x + 1; };` (needs `function` or `fn`, an explicit `=> R` and a `{ }` body).
   - Short block form: `let f = (x: int) => int { return x + 1; };` (no keyword, typed or empty parameters, explicit `=> R`, block body); also works as a call argument: `apply((x: int) => int { return x * 2; }, 4)`. `(1 + 2) * 3` and a match arm `(1) => ...` are unaffected.
   - Expression-bodied form `(x: int) => x + 1`: only in a `let` with a declared `fn(...) => R` or `closure(...) => R` type (`let c: closure(int) => int = (x: int) => x + 1;`, capturing locals works too). Anywhere else (`let f = (x: int) => x + 1;`, or as a call argument) it is a syntax error with a poor two-error message (`Expected token type: RightParen, found 'Colon'`, then `Unexpected token 'RightParen'`); use the block form there.
-  - `fn(x: int) => x + 1` is read as the function TYPE `fn(x: int) => x` followed by `+ 1`. A lambda that uses enclosing locals is a closure (below). Untyped parameters `(x) => ...` are not built.
+  - `fn(x: int) => x + 1` is read as the function TYPE `fn(x: int) => x` followed by `+ 1`. A lambda that uses enclosing locals is a closure (below). Untyped parameters work when the lambda is passed straight to a plain (not generic, not module-qualified, not method) function whose parameter is `fn(...)` or `closure(...)`: `apply(x => x * 2, 5)`, `combine((a, b) => a + b)`. The types come from that parameter [untested]. Elsewhere they are not built.
 - Varargs: only `extern "C"`. User-defined variadics are a compile error; pass a `List<T>`.
 - `T&` params: `f(b)` and `f(&b)` both work, writes go through; `T*` params work.
 

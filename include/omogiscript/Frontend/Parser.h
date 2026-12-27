@@ -133,6 +133,8 @@ class Parser {
         std::shared_ptr<Statement> parseStringTemplate();            
 
         std::shared_ptr<Statement> parseBlock();
+        bool startsUntypedLambda();
+        std::shared_ptr<Statement> parseUntypedLambda();
 
         std::shared_ptr<Statement> parseLambdaFunction(
             const std::string& name = "",

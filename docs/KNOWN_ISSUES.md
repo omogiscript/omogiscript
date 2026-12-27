@@ -54,7 +54,7 @@ C.println(S());
 
 - Generic interfaces: no default methods, no inheritance, and one declared in an imported module cannot be used (`can M.Container<i64>` is a syntax error).
 - Generic type unions: `<T: int | float>`. Interface bounds (`<T can Shape>`) work on functions, structs and classes; several go as `<T can A + B>`; the body check follows a `T` returned by `this.method()` or a generic function, but not one returned through another object, an array or a smart pointer.
-- Untyped lambdas: `(x) => x + 1`
+- Untyped lambdas only as direct arguments to plain functions: not with generic, module-qualified or method calls, nor in `let`
 - `safe` on class methods
 - Your own variadic functions (only `extern` ones take `...`)
 - Enum values written as expressions: `A = 1 << 2`

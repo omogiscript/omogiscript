@@ -333,6 +333,39 @@ void FunctionDeclaration::compileBody(SymbolTableType scope) {
     bodyCompiled = true;
 }
 
+std::shared_ptr<Expression> ASTUntypedLambda::express(SymbolTableType scope) {
+    if (!expected || expected->parameterTypes.size() != paramNames.size()) {
+        console.reportError(Console::TYPE_ERROR,
+            "Cannot work out the parameter types of this lambda",
+            "To resolve this:\n1. Pass it straight to a function (not a method) whose parameter is `fn(...)` or "
+            "`closure(...)` with the same number of parameters\n"
+            "2. Or declare it first: let f: fn(int) => int = (x: int) => x * 2;",
+            getSpan());
+        return nullptr;
+    }
+    std::vector<std::shared_ptr<Statement>> parameters;
+    for (size_t i = 0; i < paramNames.size(); ++i) {
+        auto param = std::make_shared<ParameterStatement>(paramNames[i], nullptr, false);
+        param->setType(expected->parameterTypes[i]);
+        param->setSpan(getSpan());
+        parameters.push_back(param);
+    }
+    auto returnType = expected->returnType ? expected->returnType : resolveType({"void"});
+    auto block = std::dynamic_pointer_cast<BlockStatement>(body);
+    if (!block) {
+        std::vector<std::shared_ptr<Statement>> stmts;
+        if (returnType->isVoidLike()) stmts.push_back(body);
+        else stmts.push_back(std::make_shared<ReturnStatement>(body));
+        block = std::make_shared<BlockStatement>(stmts);
+    }
+    auto function = std::make_shared<FunctionDeclaration>(name, parameters, block, returnType);
+    function->setSpan(getSpan());
+    extendContextOf(function);
+    auto result = function->express(scope);
+    if (result) this->type = result->getType();
+    return result;
+}
+
 std::shared_ptr<Expression> FunctionDeclaration::express(SymbolTableType scope) {
     setSpanFromPosition(span.start.line, span.start.col, span.start.filePath);
 

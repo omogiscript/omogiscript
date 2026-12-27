@@ -345,6 +345,10 @@ void GenericInstantiator::substituteInStatement(const std::shared_ptr<Statement>
         visit(u->getOperand());
         return;
     }
+    if (auto l = std::dynamic_pointer_cast<ASTUntypedLambda>(stmt)) {
+        visit(l->body);
+        return;
+    }
     if (auto b = std::dynamic_pointer_cast<ASTBindExpression>(stmt)) {
         visit(b->value);
         visit(b->body);

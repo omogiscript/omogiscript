@@ -1,3 +1,4 @@
+#include <omogiscript/Statements/FunctionStatement.h>
 #include <omogiscript/Statements/Statement.h>
 #include <omogiscript/Statements/CallableStatement.h>
 #include <omogiscript/Statements/LiteralStatements.h>
@@ -214,6 +215,40 @@ std::string Parser::generateSpecializedNameForCall(
     return oss.str();
 }
 
+// `x => ...` or `(a, b) => ...`. Only asked at the start of a call argument, so match arms are never affected.
+bool Parser::startsUntypedLambda() {
+    if (currentToken.getType() == TokenTypes::Identifier)
+        return lexer.peekToken(1).getType() == TokenTypes::Arrow;
+    if (currentToken.getType() != TokenTypes::LeftParen) return false;
+    for (int i = 1;; i += 2) {
+        if (lexer.peekToken(i).getType() != TokenTypes::Identifier) return false;
+        const TokenTypes next = lexer.peekToken(i + 1).getType();
+        if (next == TokenTypes::RightParen) return lexer.peekToken(i + 2).getType() == TokenTypes::Arrow;
+        if (next != TokenTypes::Comma) return false;
+    }
+}
+
+std::shared_ptr<Statement> Parser::parseUntypedLambda() {
+    static int counter = 0;
+    const Token start = currentToken;
+    const bool parens = currentToken.getType() == TokenTypes::LeftParen;
+    if (parens) eat(TokenTypes::LeftParen);
+    std::vector<std::string> names;
+    for (;;) {
+        names.push_back(currentToken.getValue());
+        eat(TokenTypes::Identifier);
+        if (currentToken.getType() != TokenTypes::Comma) break;
+        eat(TokenTypes::Comma);
+    }
+    if (parens) eat(TokenTypes::RightParen);
+    eat(TokenTypes::Arrow);
+    std::shared_ptr<Statement> body = currentToken.getType() == TokenTypes::LeftBrace ? parseBlock() : parseExpression();
+    if (!body) return nullptr;
+    auto lambda = std::make_shared<ASTUntypedLambda>("arrow_" + std::to_string(counter++), names, body);
+    lambda->setPosition(start, previousToken);
+    return lambda;
+}
+
 std::vector<std::shared_ptr<Statement>> Parser::parseArguments(TokenTypes start, TokenTypes end, TokenTypes assignOp) {
     Token startToken = currentToken;
 
@@ -288,7 +323,7 @@ std::vector<std::shared_ptr<Statement>> Parser::parseArguments(TokenTypes start,
                 return args;
             }
         } else {
-            arg = parseExpression();
+            arg = startsUntypedLambda() ? parseUntypedLambda() : parseExpression();
             if (!arg) {
                 console.reportError(
                     Console::SYNTAX_ERROR,

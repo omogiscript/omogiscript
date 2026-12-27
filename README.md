@@ -48,6 +48,22 @@ oms hello.oms
 
 ## Install
 
+**One command** installs the newest build, nightlies included.
+
+Linux x86_64:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/omogiscript/omogiscript/main/tools/installer/install.sh | sh
+```
+
+Windows x64 (PowerShell):
+
+```powershell
+irm https://raw.githubusercontent.com/omogiscript/omogiscript/main/tools/installer/install.ps1 | iex
+```
+
+To install by hand instead, follow the steps below.
+
 **Prebuilt (Windows x64 and Linux x86_64).** Download from [Releases](https://github.com/omogiscript/omogiscript/releases). Builds marked "Pre-release" are nightlies. Under "Assets", pick `omogiscript-<tag>-linux-x86_64.tar.gz` or `omogiscript-<tag>-windows-x64.zip`, plus `SHA256SUMS.txt`.
 
 ### Linux

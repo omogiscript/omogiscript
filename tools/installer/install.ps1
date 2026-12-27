@@ -1,0 +1,44 @@
+# Installs the newest OmogiScript build (nightlies included) for Windows x64.
+& {
+    $ErrorActionPreference = 'Stop'
+    $ProgressPreference = 'SilentlyContinue'
+    [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+    $repo = 'omogiscript/omogiscript'
+    $dest = Join-Path $env:LOCALAPPDATA 'OmogiScript'
+
+    $feed = (Invoke-WebRequest "https://github.com/$repo/releases.atom" -UseBasicParsing).Content
+    if ($feed -notmatch '/releases/tag/([^"]+)"') { throw 'Could not find a release.' }
+    $tag = $Matches[1]
+    $name = "omogiscript-$tag-windows-x64.zip"
+    $url = "https://github.com/$repo/releases/download/$tag"
+    $tmp = Join-Path $env:TEMP ([guid]::NewGuid())
+    New-Item -ItemType Directory $tmp | Out-Null
+    try {
+        Write-Host "Downloading $tag..."
+        Invoke-WebRequest "$url/$name" -OutFile "$tmp\$name" -UseBasicParsing
+        Invoke-WebRequest "$url/SHA256SUMS.txt" -OutFile "$tmp\sums.txt" -UseBasicParsing
+        $line = Get-Content "$tmp\sums.txt" | Where-Object { $_.EndsWith($name) }
+        if (-not $line -or (Get-FileHash "$tmp\$name").Hash -ne ($line -split '\s+')[0]) {
+            throw 'Checksum verification failed.'
+        }
+        Expand-Archive "$tmp\$name" "$tmp\x"
+        $root = (Get-ChildItem "$tmp\x" -Recurse -Filter oms.exe | Select-Object -First 1).DirectoryName
+        if (-not $root) { throw 'oms.exe not found in the download.' }
+        if ((Test-Path $dest) -and -not (Test-Path "$dest\version.json")) {
+            throw "$dest exists and is not an OmogiScript install."
+        }
+        if (Test-Path $dest) { Remove-Item $dest -Recurse -Force }
+        Move-Item $root $dest
+    } finally {
+        Remove-Item $tmp -Recurse -Force -ErrorAction SilentlyContinue
+    }
+
+    $path = [Environment]::GetEnvironmentVariable('Path', 'User')
+    if (($path -split ';') -notcontains $dest) {
+        [Environment]::SetEnvironmentVariable('Path', "$path;$dest", 'User')
+    }
+    [Environment]::SetEnvironmentVariable('OMOGISCRIPT_ROOT', $dest, 'User')
+    $env:Path += ";$dest"
+    $env:OMOGISCRIPT_ROOT = $dest
+    & "$dest\oms.exe" --version
+}

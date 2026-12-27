@@ -1,3 +1,4 @@
+#include <omogiscript/Backends/LLVM/CCall.h>
 #include <llvm/Analysis/CFG.h>
 #include "IRGenFunctionsInternal.h"
 
@@ -197,6 +198,7 @@ void IRGenerator::generateFunctionBody(
                         pty.push_back(t);
                     }
                 }
+                if (fn && fn->isExternC) pty.push_back(cMarkerType(*Context));
                 if (ok) {
                     activeScope->addType("*" + argName, llvm::FunctionType::get(retTy, pty, fn->isVarArg));
                     DEBUG_LOG("Registered function type for parameter '*" + argName + "'");

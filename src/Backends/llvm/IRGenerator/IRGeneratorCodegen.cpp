@@ -1,4 +1,5 @@
 // src/Backends/llvm/IRGenerator/IRGeneratorCodegen.cpp
+#include <omogiscript/Backends/LLVM/CCall.h>
 #include <cctype>
 #include <cstdio>
 #include <functional>
@@ -1748,6 +1749,7 @@ llvm::Value* IRGenerator::codegenImpl(std::shared_ptr<Expression> value, SymbolT
                 return nullptr;
             }
             auto* fnTy = llvm::cast<llvm::FunctionType>(llvmFnTy);
+            const bool cFunction = stripCMarker(fnTy);
 
             // Coerce each argument to the parameter type, as createCall does for named callees.
             // An array value (`msg` loaded as [N x T]) decays to a pointer to its first element.
@@ -1785,6 +1787,7 @@ llvm::Value* IRGenerator::codegenImpl(std::shared_ptr<Expression> value, SymbolT
             }
             if (SafeRegions::runtimeChecks(call->getSpan()))
                 emitRuntimeCheck(Builder->CreateIsNotNull(calleeVal), "call through a null function pointer", call->getSpan());
+            if (cFunction) return emitCCall(*Builder, fnTy, calleeVal, args);
             return Builder->CreateCall(fnTy, calleeVal, args);
         }
         

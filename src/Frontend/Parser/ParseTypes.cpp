@@ -402,9 +402,12 @@ std::vector<std::string> Parser::parseType() {
     const bool isClosureTypeStart = currentToken.getType() == TokenTypes::Identifier &&
                                     currentToken.getValue() == "closure" &&
                                     lexer.peekToken(1).getType() == TokenTypes::LeftParen;
+    const bool isExternFn = currentToken.getType() == TokenTypes::Extern &&
+                            lexer.peekToken(1).getType() == TokenTypes::Function;
+    if (isExternFn) eat(TokenTypes::Extern);
     if (currentToken.getType() == TokenTypes::Function || isClosureTypeStart) {
 
-        dataTypes.push_back(isClosureTypeStart ? "closure" : "fn");
+        dataTypes.push_back(isClosureTypeStart ? "closure" : isExternFn ? "externfn" : "fn");
         prevColumn = currentToken.getColumn();
         eat(isClosureTypeStart ? TokenTypes::Identifier : TokenTypes::Function, [&]() {
             std::string suggestion = Console::formatString(

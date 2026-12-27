@@ -1,3 +1,4 @@
+#include <omogiscript/Backends/LLVM/CCall.h>
 #include <sys/stat.h>
 #include "IRGenFunctionsInternal.h"
 
@@ -83,7 +84,7 @@ llvm::AllocaInst* cabiTemp(llvm::IRBuilder<>& b, const CAbiSlot& slot, const llv
 
 // Replaces the declaration `raw` with one that follows the C ABI, and returns an internal function with
 // the original signature that converts between the two. Returns `raw` when nothing needs converting.
-llvm::Function* cabiWrap(llvm::Function* raw, bool windows) {
+llvm::Function* cabiWrap(llvm::Function* raw, bool windows, bool indirectCall = false) {
     llvm::FunctionType* rawType = raw->getFunctionType();
     llvm::Module& module = *raw->getParent();
     const llvm::DataLayout& dl = module.getDataLayout();
@@ -152,7 +153,11 @@ llvm::Function* cabiWrap(llvm::Function* raw, bool windows) {
     target->setDLLStorageClass(raw->getDLLStorageClass());
     raw->eraseFromParent();
 
-    llvm::Function* wrapper = llvm::Function::Create(rawType, llvm::Function::InternalLinkage, "__cabi." + name, &module);
+    std::vector<llvm::Type*> wrapperParams(rawType->param_begin(), rawType->param_end());
+    if (indirectCall) wrapperParams.insert(wrapperParams.begin(), pointer);
+    llvm::Function* wrapper = llvm::Function::Create(
+        llvm::FunctionType::get(rawType->getReturnType(), wrapperParams, false),
+        llvm::Function::InternalLinkage, "__cabi." + name, &module);
     llvm::IRBuilder<> b(llvm::BasicBlock::Create(ctx, "entry", wrapper));
     std::vector<llvm::Value*> args;
     llvm::AllocaInst* resultTemp = nullptr;
@@ -161,7 +166,7 @@ llvm::Function* cabiWrap(llvm::Function* raw, bool windows) {
         if (result.indirect) args.push_back(resultTemp);
     }
     for (unsigned i = 0; i < rawType->getNumParams(); ++i) {
-        llvm::Value* value = wrapper->getArg(i);
+        llvm::Value* value = wrapper->getArg(i + (indirectCall ? 1 : 0));
         const CAbiSlot& slot = slots[i];
         if (!slot.original) { args.push_back(value); continue; }
         llvm::AllocaInst* temp = cabiTemp(b, slot, dl);
@@ -172,10 +177,12 @@ llvm::Function* cabiWrap(llvm::Function* raw, bool windows) {
                 b.CreateConstInBoundsGEP1_64(b.getInt8Ty(), temp, p * 8), llvm::Align(8)));
     }
 
-    llvm::CallInst* call = b.CreateCall(target, args);
+    llvm::CallInst* call = indirectCall
+        ? b.CreateCall(target->getFunctionType(), wrapper->getArg(0), args)
+        : b.CreateCall(target, args);
     call->setCallingConv(target->getCallingConv());
     auto addAttr = [&](unsigned index, llvm::Attribute attr) {
-        target->addParamAttr(index, attr);
+        target->addParamAttr(index, attr);   // the declaration records the lowering (see cCallbackThunk)
         call->addParamAttr(index, attr);
     };
     if (result.indirect) addAttr(0, llvm::Attribute::getWithStructRetType(ctx, result.original));
@@ -201,7 +208,110 @@ llvm::Function* cabiWrap(llvm::Function* raw, bool windows) {
     return wrapper;
 }
 
+bool cabiHasStruct(llvm::FunctionType* type) {
+    bool found = type->getReturnType()->isStructTy();
+    for (llvm::Type* t : type->params()) found = found || t->isStructTy();
+    return found;
+}
+
 } // namespace
+
+llvm::Type* cMarkerType(llvm::LLVMContext& context) {
+    llvm::StructType* marker = llvm::StructType::getTypeByName(context, "omogi.cabi");
+    return marker ? marker : llvm::StructType::create(context, {}, "omogi.cabi");
+}
+
+bool stripCMarker(llvm::FunctionType*& type) {
+    if (!type || type->getNumParams() == 0) return false;
+    auto* last = llvm::dyn_cast<llvm::StructType>(type->params().back());
+    if (!last || !last->hasName() || last->getName() != "omogi.cabi") return false;
+    std::vector<llvm::Type*> params(type->param_begin(), type->param_end() - 1);
+    type = llvm::FunctionType::get(type->getReturnType(), params, type->isVarArg());
+    return true;
+}
+
+llvm::CallInst* emitCCall(llvm::IRBuilder<>& b, llvm::FunctionType* type, llvm::Value* pointer,
+                          std::vector<llvm::Value*> args) {
+    llvm::Module& module = *b.GetInsertBlock()->getModule();
+    const llvm::Triple& triple = module.getTargetTriple();
+    useCallbackThunks(args);
+    if (triple.getArch() != llvm::Triple::x86_64 || !cabiHasStruct(type)) return b.CreateCall(type, pointer, args);
+    llvm::Function* raw = llvm::Function::Create(type, llvm::Function::ExternalLinkage, "__cabi.target", &module);
+    llvm::Function* wrapper = cabiWrap(raw, triple.isOSWindows(), true);
+    if (!wrapper->getName().starts_with("__cabi.")) { wrapper->eraseFromParent(); return b.CreateCall(type, pointer, args); }
+    // The declaration only carried the lowered signature; nothing refers to it.
+    for (llvm::Function& f : llvm::make_early_inc_range(module))
+        if (f.isDeclaration() && f.use_empty() && f.getName().starts_with("__cabi.target")) f.eraseFromParent();
+    args.insert(args.begin(), pointer);
+    return b.CreateCall(wrapper, args);
+}
+
+llvm::Function* cCallbackThunk(llvm::Function* fn) {
+    llvm::Module& module = *fn->getParent();
+    const llvm::Triple& triple = module.getTargetTriple();
+    llvm::FunctionType* type = fn->getFunctionType();
+    if (triple.getArch() != llvm::Triple::x86_64 || !cabiHasStruct(type) || type->isVarArg() ||
+        fn->hasFnAttribute("os.cextern") || fn->getName().starts_with("__cabi.")) return fn;
+    const std::string name = "__ccallback." + fn->getName().str();
+    if (llvm::Function* made = module.getFunction(name)) return made;
+
+    const llvm::DataLayout& dl = module.getDataLayout();
+    const bool windows = triple.isOSWindows();
+    // Lower a throwaway declaration of the same signature to learn what C passes.
+    llvm::Function* probe = llvm::Function::Create(type, llvm::Function::ExternalLinkage, "__cprobe", &module);
+    llvm::Function* wrapper = cabiWrap(probe, windows);
+    if (!wrapper->getName().starts_with("__cabi.")) { wrapper->eraseFromParent(); return fn; }
+    llvm::Function* lowered = module.getFunction("__cprobe");
+
+    llvm::Function* thunk = llvm::Function::Create(lowered->getFunctionType(), llvm::Function::InternalLinkage, name, &module);
+    thunk->setAttributes(lowered->getAttributes());
+    wrapper->eraseFromParent();
+    lowered->eraseFromParent();
+
+    llvm::IRBuilder<> b(llvm::BasicBlock::Create(module.getContext(), "entry", thunk));
+    const bool sret = thunk->arg_size() && thunk->hasParamAttribute(0, llvm::Attribute::StructRet);
+    unsigned next = sret ? 1 : 0;
+    std::vector<llvm::Value*> args;
+    for (llvm::Type* t : type->params()) {
+        auto* st = llvm::dyn_cast<llvm::StructType>(t);
+        if (!st) { args.push_back(thunk->getArg(next++)); continue; }
+        CAbiSlot slot;
+        slot.original = st;
+        cabiClassify(st, windows, dl, slot);
+        // In memory when classified so, or when the registers had run out: then C passed one pointer.
+        llvm::Argument* first = thunk->getArg(next);
+        const bool inMemory = slot.indirect || thunk->hasParamAttribute(next, llvm::Attribute::ByVal);
+        if (inMemory) { args.push_back(b.CreateLoad(st, first)); ++next; continue; }
+        llvm::AllocaInst* temp = cabiTemp(b, slot, dl);
+        for (size_t p = 0; p < slot.pieces.size(); ++p)
+            b.CreateAlignedStore(thunk->getArg(next++),
+                b.CreateConstInBoundsGEP1_64(b.getInt8Ty(), temp, p * 8), llvm::Align(8));
+        args.push_back(b.CreateLoad(st, temp));
+    }
+    llvm::CallInst* call = b.CreateCall(fn, args);
+
+    llvm::Type* returned = thunk->getReturnType();
+    if (sret) {
+        b.CreateStore(call, thunk->getArg(0));
+        b.CreateRetVoid();
+    } else if (returned->isVoidTy()) {
+        b.CreateRetVoid();
+    } else if (auto* st = llvm::dyn_cast<llvm::StructType>(type->getReturnType())) {
+        CAbiSlot slot;
+        slot.original = st;
+        llvm::AllocaInst* temp = cabiTemp(b, slot, dl);
+        b.CreateStore(call, temp);
+        b.CreateRet(b.CreateLoad(returned, temp));
+    } else {
+        b.CreateRet(call);
+    }
+    return thunk;
+}
+
+void useCallbackThunks(std::vector<llvm::Value*>& args) {
+    for (llvm::Value*& arg : args)
+        if (auto* fn = llvm::dyn_cast<llvm::Function>(arg)) arg = cCallbackThunk(fn);
+}
 // END C ABI
 
 llvm::Function* IRGenerator::createExternFunction(
@@ -745,6 +855,7 @@ llvm::Function* IRGenerator::createExternFunction(
     }
 
     const llvm::Triple& triple = Module->getTargetTriple();
+    function->addFnAttr("os.cextern");
     if (triple.getArch() == llvm::Triple::x86_64) function = cabiWrap(function, triple.isOSWindows());
 
     // Register under the mangled name (e.g. "fabs(Double)") for CallExpression's

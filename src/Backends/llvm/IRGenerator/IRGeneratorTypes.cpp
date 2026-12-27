@@ -1,3 +1,4 @@
+#include <omogiscript/Backends/LLVM/CCall.h>
 #include <omogiscript/Backends/LLVM/IRGenerator.h>
 #include <omogiscript/Semantic/Genericinstantiator.h>
 
@@ -155,6 +156,7 @@ llvm::Type* IRGenerator::resolveLLVMType(std::shared_ptr<Type> type) {
             paramTypes.push_back(paramLLVMType);
         }
 
+        if (funcType->isExternC) paramTypes.push_back(cMarkerType(context));
         // Create the LLVM function type with vararg info
         llvm::FunctionType* llvmFuncType = llvm::FunctionType::get(returnType, paramTypes, funcType->isVarArg);
         

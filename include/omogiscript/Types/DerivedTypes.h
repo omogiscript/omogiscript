@@ -357,6 +357,7 @@ public:
     std::shared_ptr<Type> returnType;
     bool isVarArg = false;
     bool isGeneric = false;
+    bool isExternC = false;   // extern fn(...) => R: a C function pointer
     bool isClosure = false;   // closure(T) => R: {code, env} pair (see IRGenerator::resolveLLVMType)
     std::vector<std::string> genericParameters;
 
@@ -406,7 +407,7 @@ public:
     }
 
     std::string toString() const override {
-        std::string result = isClosure ? "closure" : "fn";
+        std::string result = isClosure ? "closure" : isExternC ? "extern fn" : "fn";
         if (!functionName.empty()) {
             result += " " + functionName;
         }

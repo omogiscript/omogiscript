@@ -252,7 +252,7 @@ std::shared_ptr<Type> resolveType(const std::vector<std::string>& dataTypes) {
     }
 
     // Check for function type
-    if (dataTypes[index] == "fn" || dataTypes[index] == "closure") {
+    if (dataTypes[index] == "fn" || dataTypes[index] == "closure" || dataTypes[index] == "externfn") {
         return resolveFunctionType(dataTypes, index);
     }
 
@@ -475,11 +475,12 @@ std::shared_ptr<Type> resolveType(const std::vector<std::string>& dataTypes) {
 }
 
 std::shared_ptr<Type> resolveFunctionType(const std::vector<std::string>& dataTypes, size_t& index) {
-    if (index >= dataTypes.size() || (dataTypes[index] != "fn" && dataTypes[index] != "closure")) {
+    if (index >= dataTypes.size() || (dataTypes[index] != "fn" && dataTypes[index] != "closure" && dataTypes[index] != "externfn")) {
         TYPE_ERROR("Expected 'fn' or 'closure' keyword at token " + std::to_string(index));
         return Type::createInvalid();
     }
     const bool isClosureType = dataTypes[index] == "closure";
+    const bool isExternType = dataTypes[index] == "externfn";
     index++;
 
     if (index >= dataTypes.size() || dataTypes[index] != "(") {
@@ -564,6 +565,7 @@ std::shared_ptr<Type> resolveFunctionType(const std::vector<std::string>& dataTy
             fn->setParamName(i, paramNames[i]);
         }
         fn->isClosure = isClosureType;
+        fn->isExternC = isExternType;
     }
 
     DEBUG_LOG("Resolved function type: " + fnType->toString());

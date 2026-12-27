@@ -1,3 +1,4 @@
+#include <omogiscript/Backends/LLVM/CCall.h>
 #include "IRGenFunctionsInternal.h"
 
 namespace Omogiscript {
@@ -102,6 +103,11 @@ llvm::Value* IRGenerator::createCall(
             args.insert(args.begin(), closureEnvValue(ci->second));
         }
     }
+
+    const bool cFunction = stripCMarker(funcType);
+    if (auto* calleeFn = llvm::dyn_cast<llvm::Function>(funcValue);
+        cFunction || (calleeFn && (calleeFn->hasFnAttribute("os.cextern") || calleeFn->getName().starts_with("__cabi."))))
+        useCallbackThunks(args);
 
     // 3. Validate arguments
     bool isVarArg = funcType->isVarArg();
@@ -222,7 +228,8 @@ llvm::Value* IRGenerator::createCall(
         
         if (checkCall_ && loadedFuncPtr->getType()->isPointerTy())
             emitRuntimeCheck(Builder->CreateIsNotNull(loadedFuncPtr), "call through a null function pointer", callCheckSpan_);
-        call = Builder->CreateCall(funcType, loadedFuncPtr, args);
+        call = cFunction ? emitCCall(*Builder, funcType, loadedFuncPtr, args)
+                         : Builder->CreateCall(funcType, loadedFuncPtr, args);
     }
 
     emitErrorCheckAfterCall(call);   // a callee may have thrown (see IRGenTry.cpp)

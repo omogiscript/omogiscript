@@ -1,0 +1,3 @@
+// Expected: one error, Bad.get returns 'bool' but the interface requires 'i64'
+interface Container<T> { get() => T; }
+struct Bad can Container<i64> { x: i64; get() => bool { return true; } }

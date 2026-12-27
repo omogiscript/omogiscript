@@ -47,6 +47,19 @@ function str(s: char*) => void* {
     let f: fn(void*, char*) => void* = slot(envPtr, 167) as fn(void*, char*) => void*;
     return f(envPtr, s);
 }
+// copies a java.lang.String into out (cap bytes, NUL-terminated, cut to fit)
+function copyString(s: void*, out: u8*, cap: int) => bool {
+    if (s == nullptr || cap <= 0) return false;
+    let get: fn(void*, void*, u8*) => u8* = slot(envPtr, 169) as fn(void*, void*, u8*) => u8*;
+    let rel: fn(void*, void*, u8*) => void = slot(envPtr, 170) as fn(void*, void*, u8*) => void;
+    let p: u8* = get(envPtr, s, nullptr);
+    if (p == nullptr) return false;
+    let i: int = 0;
+    while (i < cap - 1 && p[i] != (0 as u8)) { out[i] = p[i]; i = i + 1; }
+    out[i] = 0 as u8;
+    rel(envPtr, s, p);
+    return true;
+}
 function objectArray(n: int, cls: void*) => void* {
     let f: fn(void*, int, void*, void*) => void* = slot(envPtr, 172) as fn(void*, int, void*, void*) => void*;
     return f(envPtr, n, cls, nullptr);

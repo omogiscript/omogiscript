@@ -428,6 +428,7 @@ struct Events {
         let old: Node* = this.focus;
         if (old != nullptr) { old.focus = false; old.markPaint(); this.push(EV_BLUR, old); }
         this.focus = n;
+        if (this.win != nullptr) this.win.uiText = niIs(n);
         if (n != nullptr) { n.focus = true; n.markPaint(); this.push(EV_FOCUS, n); }
         if (niIs(old)) old.markStyle();                                  // so :focus rules apply and clear
         if (niIs(n)) { n.caret = niCap(n); niClampCaret(n); n.anc = n.caret; n.niReveal = true; n.markStyle(); }   // caret to the end

@@ -698,6 +698,15 @@ std::string packageAndroidApk(const Config& config) {
     fs::remove(apk, ec);
     if (auto e = run({tc.aapt2().string(), "link", "--manifest", manifest.string(), "-I", tc.platform.path.string(), "-o", unaligned.string()}, "aapt2"); !e.empty()) return e;
     const fs::path jar = tc.java.path.parent_path() / (std::string("jar") + exe);
+    // extra shared libraries the app loads at run time (libharfbuzz.so)
+    const fs::path extraLibs = fs::path("dependencies") / "android" / "arm64-v8a";
+    if (fs::is_directory(extraLibs, ec)) {
+        for (const auto& entry : fs::directory_iterator(extraLibs, ec)) {
+            if (entry.path().extension() != ".so") continue;
+            fs::copy_file(entry.path(), lib.parent_path() / entry.path().filename(), fs::copy_options::overwrite_existing, ec);
+            if (ec) return "Could not add " + entry.path().string() + " to the APK: " + ec.message();
+        }
+    }
     if (auto e = run({jar.string(), "-uMf", unaligned.string(), "-C", stagingDir.string(), "lib"}, "Adding the library to the APK"); !e.empty()) return e;
     const fs::path zipalign = tc.buildTools.path / (std::string("zipalign") + exe);
     if (auto e = run({zipalign.string(), "-f", "4", unaligned.string(), apk.string()}, "zipalign"); !e.empty()) return e;

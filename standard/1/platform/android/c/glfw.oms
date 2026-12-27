@@ -8,6 +8,7 @@
 // glfwCreateWindow returns nullptr. When Android takes the window away (app in background) the framebuffer size
 // reads 0x0, which Canvas treats as "minimised"; the surface is rebuilt when the window comes back.
 module H = import "standard/1/Host.oms";
+module J = import "standard/1/c/jni.oms";
 module T = import "standard/1/c/time.oms";
 module CMem = import "standard/1/c/mem.oms";
 
@@ -225,6 +226,11 @@ function glfwPollEvents() => void {
         if (clientApi == GLFW_OPENGL_API_VALUE) { if (H.sGen() != boundGen) bindSurface(); }
         else { H.ack(H.sGen()); }
     }
+    if (charCb != nullptr) {
+        let cf: fn(void*, u32) => void = charCb as fn(void*, u32) => void;
+        let ch: int = H.takeChar();
+        while (ch != 0) { cf(winHandle(), ch as u32); ch = H.takeChar(); }
+    }
     let wx: float = H.sWheelX();
     let wy: float = H.sWheelY();
     if (scrollCb != nullptr && (wx != 0.0 || wy != 0.0)) {
@@ -255,21 +261,64 @@ function glfwGetMouseButton(w: void*, b: int) => int {
 }
 function glfwGetCursorPos(w: void*, x: double*, y: double*) => void { *x = H.sX() as double; *y = H.sY() as double; }
 function glfwSetScrollCallback(w: void*, cb: void*) => void { scrollCb = cb; }
-// typed characters: registered but never delivered on Android yet
+// typed characters come from Host's queue, delivered by glfwPollEvents
+let charCb: void* = nullptr;
 let userPtr: void* = nullptr;
 function glfwSetWindowUserPointer(w: void*, p: void*) => void { userPtr = p; }
 function glfwGetWindowUserPointer(w: void*) => void* { return userPtr; }
-function glfwSetCharCallback(w: void*, cb: void*) => void { }
+function glfwSetCharCallback(w: void*, cb: void*) => void { charCb = cb; }
 function glfwSetWindowRefreshCallback(w: void*, cb: void*) => void { }
 function glfwSetFramebufferSizeCallback(w: void*, cb: void*) => void { }
 
-// ---- clipboard (inside the app only: the system clipboard needs JNI) ----
+// ---- clipboard: the system one through JNI; clipBuf is the fallback when that fails ----
+function clipManager() => void* {
+    let a: u64[1];
+    a[0] = J.str("clipboard") as u64;
+    return J.callObject(H.activityObject(), "getSystemService", "(Ljava/lang/String;)Ljava/lang/Object;", &a[0]);
+}
+// NewStringUTF does not accept 4-byte UTF-8 (emoji): such text stays inside the app
+function jniSafe(s: char*) => bool {
+    let ok: bool = true;
+    let i: int = 0;
+    while (ok && s[i] != (0 as char)) { if ((s[i] as u8) >= (240 as u8)) ok = false; i = i + 1; }
+    return ok;
+}
+function systemCopy(s: char*) => void {
+    if (!jniSafe(s) || !J.start(H.javaVm())) return;
+    J.push();
+    let a: u64[2];
+    a[0] = J.str("text") as u64;
+    a[1] = J.str(s) as u64;
+    let clip: void* = J.staticObject(J.findClass("android/content/ClipData"), "newPlainText", "(Ljava/lang/CharSequence;Ljava/lang/CharSequence;)Landroid/content/ClipData;", &a[0]);
+    if (clip != nullptr) {
+        a[0] = clip as u64;
+        J.callVoid(clipManager(), "setPrimaryClip", "(Landroid/content/ClipData;)V", &a[0]);
+    }
+    J.pop();
+}
+function systemPaste() => void {
+    if (!J.start(H.javaVm())) return;
+    J.push();
+    let clip: void* = J.callObject(clipManager(), "getPrimaryClip", "()Landroid/content/ClipData;", nullptr);
+    if (clip != nullptr) {
+        let a: u64[1];
+        a[0] = 0 as u64;
+        let item: void* = J.callObject(clip, "getItemAt", "(I)Landroid/content/ClipData$Item;", &a[0]);
+        a[0] = H.activityObject() as u64;
+        let cs: void* = J.callObject(item, "coerceToText", "(Landroid/content/Context;)Ljava/lang/CharSequence;", &a[0]);
+        let js: void* = J.callObject(cs, "toString", "()Ljava/lang/String;", nullptr);
+        J.copyString(js, &clipBuf[0], 1024);
+    }
+    J.pop();
+}
 function glfwSetClipboardString(w: void*, s: char*) => void {
     let i: int = 0;
     while (i < 1023 && (s[i] as int) != 0) { clipBuf[i] = s[i] as u8; i = i + 1; }
     clipBuf[i] = 0 as u8;
+    systemCopy(s);
 }
 function glfwGetClipboardString(w: void*) => char* {
+    systemPaste();
     if (clipBuf[0] == 0) return nullptr;
     return &clipBuf[0] as char*;
 }

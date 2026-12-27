@@ -1,6 +1,6 @@
-// standard/1/platform/android/c/svg.oms  (Android overlay)
-// lunasvg is not built for Android yet: every call fails cleanly (0 / nullptr) so programs that import this still link.
-// Replace these bodies with the real bindings once the library is compiled with the NDK.
+// standard/1/c/svg.oms  (lunasvg via dependencies/lunasvg/src/svg_impl.cpp)
+extern "dependencies/lunasvg/bin/android/libomsvg.a" {
+    fn svg_size(data: char*, len: int, w: float*, h: float*) => int;
+    fn svg_rasterize(data: char*, len: int, w: int, h: int, rgb: u32, out: u8*) => int;
+}
 
-function svg_size(data: char*, len: int, w: float*, h: float*) => int { return 0; }
-function svg_rasterize(data: char*, len: int, w: int, h: int, rgb: u32, out: u8*) => int { return 0; }

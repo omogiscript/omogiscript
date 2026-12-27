@@ -175,6 +175,20 @@ module Json = import "json";
 - **Packages:** push, install and update libraries, with GitHub tags as the registry. In real use: cerqts builds on yaphe-engine and textkit-oms, and omscode on textkit-oms.
 - **One language for everything:** tools, tests, build steps and helper scripts are plain `.oms` files. No Python, PowerShell or Makefile layer.
 
+## Learn it once, add what you need
+
+A new kind of project should not mean starting over with a new language. The syntax and the `oms` command stay the same, and you learn the part your project needs.
+
+| You want to... | Start with |
+|---|---|
+| Write a quick script | `oms file.oms`, `Console`, `fs` |
+| Build a web server | `HttpServer`, `Json`, `--watch` |
+| Make a GUI or game | `Ui`, `Canvas` |
+| Ship a native program | `--make`, `defer`, `arena` |
+| Go to bare metal | `--target uefi`, `asm`, `volatile` |
+
+Each area still has its own concepts to learn, and platform support varies (see [Known issues](#known-issues)). One language does not mean one giant program: you can write small tools that each do one job, like `omsgrep`.
+
 The syntax is close to C++ and JavaScript, with C-like semantics: explicit types, pointers, manual memory with `defer`, `arena` and destructors, plus classes, interfaces, closures, generics, ranges and `match`.
 
 ## Performance
@@ -193,7 +207,9 @@ Safety help is there when you want it: the extension shows safety hints by defau
 
 ## Documentation
 
-**Start with the [syntax guide](docs/guide/OMOGISCRIPT_SYNTAX_GUIDE.md).** It is the complete reference for the language, the toolchain, FFI, bare metal, packages and editor tooling, and it is written so an AI assistant can follow it too.
+New here? Try [Your first 30 minutes](docs/guide/TUTORIAL.md).
+
+**For details, use the [syntax guide](docs/guide/OMOGISCRIPT_SYNTAX_GUIDE.md).** It is the complete reference for the language, the toolchain, FFI, bare metal, packages and editor tooling, and it is written so an AI assistant can follow it too.
 
 | If you want to... | Read |
 |---|---|

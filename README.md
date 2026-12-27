@@ -48,101 +48,23 @@ oms hello.oms
 
 ## Install
 
-**One command** installs the newest build, nightlies included.
-
-Linux x86_64:
+**Linux** (x86_64, Ubuntu 24.04 or newer):
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/omogiscript/omogiscript/main/tools/installer/install.sh | sh
 ```
 
-Windows x64 (PowerShell):
+**Windows** (x64, PowerShell):
 
 ```powershell
 irm https://raw.githubusercontent.com/omogiscript/omogiscript/main/tools/installer/install.ps1 | iex
 ```
 
-To install by hand instead, follow the steps below.
+Then open a new terminal and run `oms --version`.
 
-**Prebuilt (Windows x64 and Linux x86_64).** Download from [Releases](https://github.com/omogiscript/omogiscript/releases). Builds marked "Pre-release" are nightlies. Under "Assets", pick `omogiscript-<tag>-linux-x86_64.tar.gz` or `omogiscript-<tag>-windows-x64.zip`, plus `SHA256SUMS.txt`.
+To update, run `oms update`. To remove everything, run `oms uninstall --purge`.
 
-### Linux
-
-Tested on Ubuntu 24.04. The binaries need glibc 2.38 or newer, so Ubuntu 22.04 and Debian 12 are too old. Other distributions are untested and need the equivalent packages.
-
-1. Install the libraries. Console programs run without the graphics ones (GLFW, shaderc and so on).
-
-```bash
-sudo apt-get update
-sudo apt-get install -y curl libcurl4t64 libxml2 libglfw3 libgl1 libvulkan1 libshaderc1 libwebp7
-sudo apt-get install -y gcc g++    # for --make
-```
-
-2. Download, verify and extract. Replace the tag with the release you want.
-
-```bash
-TAG=nightly-2026-12-26-cae37fe
-URL=https://github.com/omogiscript/omogiscript/releases/download/$TAG
-curl -LO $URL/omogiscript-$TAG-linux-x86_64.tar.gz
-curl -LO $URL/SHA256SUMS.txt
-sha256sum -c --ignore-missing SHA256SUMS.txt
-tar -xzf omogiscript-$TAG-linux-x86_64.tar.gz
-cd omogiscript-$TAG-linux-x86_64
-```
-
-3. Add the folder to your PATH and check it works (bash; for zsh use `~/.zshrc`).
-
-```bash
-echo "export PATH=\"$PWD:\$PATH\"" >> ~/.bashrc
-source ~/.bashrc
-oms --version
-```
-
-If `--make` finds no compiler, builds that include automatic linker setup offer to install one, or you can run `oms --setup linux`.
-
-### Windows
-
-1. Download the `.zip` and `SHA256SUMS.txt`, and compare the hash shown by `Get-FileHash <zip file>` with the one listed.
-2. Extract the zip and open PowerShell in the folder that contains `oms.exe`.
-3. Add it to your PATH, then open a new terminal and run `oms --version`.
-
-```powershell
-$user = [Environment]::GetEnvironmentVariable("Path", "User")
-[Environment]::SetEnvironmentVariable("Path", "$user;$PWD", "User")
-```
-
-Native builds (`--make`) also need a C toolchain.
-
-**Windows installer.** You can build one with `tools/installer/build-installer.ps1` (needs Inno Setup 6). Its "Add OmogiScript to PATH" option sets up PATH for you.
-
-To build the engine from source instead, follow [`docs/compiler/buildinstructions.md`](docs/compiler/buildinstructions.md). LLVM is not in the repository (`dependencies/llvm` is git-ignored), so you have to supply it. The engine is built as `oms.exe`. Add that folder to your PATH.
-
-Check it works with `oms --version`.
-
-**Android (arm64).** `oms --target android --run file.oms` builds a debug APK, installs it with adb and starts it; `oms --setup android` finds or installs the SDK and NDK pieces. The standard library has Android overlays for windows, input, threads, files, audio and OpenGL ES. 
-
-Working on Android: the whole emulator suite, touch, rotation, the on-screen keyboard, storage, audio, threads, and 2D and 3D graphics. So far only arm64 on a single device has been tried.
-
- Details: [syntax guide, section 2](docs/guide/OMOGISCRIPT_SYNTAX_GUIDE.md).
-
-**Linux and macOS.** The engine builds on x86_64 Linux with LLVM 23 ([build steps](docs/guide/BUILD_LINUX.md)). The browser, emulators and other programs built so far run on Linux. Not every standard library module is necessarily covered. macOS and iOS are untested.
-
-## Updating
-
-Release builds tell you when a newer version is out.
-
-```
-oms update                     # install the latest on your channel
-oms update --check             # only look
-oms update --channel stable    # switch to official releases
-oms update --channel nightly   # switch to nightly builds
-oms uninstall                  # remove OmogiScript, keeping your own files
-oms uninstall --purge          # and the build cache
-```
-
-Stable is the recommended channel once an official release is out. Nightly has the newest changes, and the standard library may break between builds.
-
-Set `OMS_NO_UPDATE_CHECK=1` to turn off the update notice. Builds you compile yourself do not check for updates.
+See the [installation guide](docs/guide/INSTALL.md) for manual installs and Android, or the [build guide](docs/guide/BUILD.md) to build from source.
 
 ## Quick tour
 

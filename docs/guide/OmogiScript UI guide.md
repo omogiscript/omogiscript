@@ -2,6 +2,39 @@
 
 For people and AI assistants writing screens with `standard/1/Ui`. Written from the library source on 22 December 2026 and updated on 24 December 2026; the examples have not been compiled.
 
+## A counter
+
+```
+module C = import "standard/1/Canvas.oms";
+module UI = import "standard/1/Ui.oms";
+
+let app: C.Canvas;
+app.init();
+let win = app.createWindow("Counter", 320, 200);
+let ui: UI.Ui;
+ui.init(win);
+ui.addCss(".page { display: flex; flex-direction: column; gap: 8px; padding: 16px; }");
+
+let page: UI.Node* = ui.root().box();
+page.setAttr("class", "page");
+let shown: UI.Node* = page.label("Count: 0");
+let more: UI.Node* = page.button("Add one");
+let count: int = 0;
+
+while (app.frame()) {
+    ui.frame();
+    if (more.pressed) {
+        count = count + 1;
+        shown.setText(`Count: ${count}`);
+    }
+    app.present();
+}
+ui.destroy();
+app.quit();
+```
+
+`flex-direction` only works together with `display: flex`.
+
 ## Rules for AI assistants
 
 1. It is a CSS **subset**. Use only what this guide lists, and check the source before using anything else.

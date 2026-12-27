@@ -8,6 +8,7 @@
 | [`KNOWN_ISSUES.md`](KNOWN_ISSUES.md) | Known bugs and limits |
 | [`internal/`](internal/) | Design plans, handoff notes and context dumps for contributors. Not shipped with releases |
 
+New here? Read [`guide/TUTORIAL.md`](guide/TUTORIAL.md) and keep [`guide/COLLECTIONS.md`](guide/COLLECTIONS.md) open.
 Start with [`guide/gettingstarted.md`](guide/gettingstarted.md), or [`guide/OMOGISCRIPT_SYNTAX_GUIDE.md`](guide/OMOGISCRIPT_SYNTAX_GUIDE.md) for the whole language on one page.
 
 Runnable code lives in [`../examples/`](../examples/), tests in [`../tests/`](../tests/).

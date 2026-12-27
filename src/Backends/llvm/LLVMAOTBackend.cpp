@@ -9,6 +9,7 @@
 #include <omogiscript/Driver/BuildCache.h>
 #include <omogiscript/Driver/PhaseTimer.h>
 #include <omogiscript/Backends/LLVM/ParallelObjectEmitter.h>
+#include <omogiscript/Backends/LLVM/ElideErrorChecks.h>
 #include <omogiscript/Toolchain/Toolchain.h>
 #include <omogiscript/Core/utils.h>
 #include <omogiscript/Backends/LLVM/LLVMJITBackend.h>
@@ -390,6 +391,13 @@ void LLVMAOTBackend::execute(const std::vector<std::shared_ptr<Statement>>& stat
     irGen->printErrors();
 
     irGen->finalizeDebugInfo();   // -g: after addMainFunction, so the location repair sees every function
+
+    // The module is complete: drop error checks after calls that cannot throw.
+    if (auto* m = irGen->getCurrentModule(); m && !std::getenv("OMOGISCRIPT_KEEP_ERROR_CHECKS")) {
+        const ErrorCheckStats stats = elideErrorChecks(*m);
+        if (std::getenv("OMOGISCRIPT_TIMINGS"))
+            llvm::errs() << "error_checks_removed: " << stats.removed << " of " << stats.total << "\n";
+    }
 
     if (auto* vm = irGen->getCurrentModule(); vm && llvm::verifyModule(*vm, &llvm::errs())) {
         throw CompilationFailed("Module verification failed; no output was written");

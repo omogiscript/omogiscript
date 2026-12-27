@@ -465,7 +465,7 @@ public:
     bool errorStateIsThreadLocal() const;   // true for native AOT builds (see errorGlobal)
     llvm::Value* createTry(const std::shared_ptr<TryExpression>& tryExpr, SymbolTableType scope);
     llvm::Value* createThrow(const std::shared_ptr<ThrowExpression>& throwExpr, SymbolTableType scope);
-    void emitErrorExit(llvm::Value* skip = nullptr);   // flag is (or is about to be) set: run cleanups, go to handler or return
+    void emitErrorExit(llvm::Value* skip = nullptr, bool reraise = false);   // flag is (or is about to be) set: run cleanups, go to handler or return
     void emitErrorCheckAfterCall(llvm::CallInst* call);
     llvm::Value* createNew(const std::shared_ptr<NewExpression>& nw, SymbolTableType scope);
     // `delete p;`: null-check, run `<Struct>.destructor` if the pointee has one, then free().

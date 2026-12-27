@@ -386,6 +386,18 @@ void OsEmitter::emitVariable(std::ostream& os, const CVarDecl& var) const {
     os << m_opts.indent << (isConst ? "const " : "let ") << var.name << ": " << toOsType(var.type) << ";\n";
 }
 
+static bool onlyFloating(const CStructDecl& s) {
+    bool any = false;
+    for (const auto& f : s.fields) {
+        if (f.isStatic) continue;
+        const std::string os = OsEmitter::toOsType(f.type);
+        if (f.isBitField || f.type.pointers > 0 || (os.rfind("float", 0) != 0 && os.rfind("double", 0) != 0))
+            return false;
+        any = true;
+    }
+    return any;
+}
+
 // =============================================================================
 // emitStruct  — emits a real OS struct declaration (OUTSIDE the extern block)
 // =============================================================================
@@ -403,10 +415,40 @@ void OsEmitter::emitStruct(std::ostream& os, const CStructDecl& s, const CHeader
         if (s.kind == "union")                    why = "union";
         else if (anyBitfield)                     why = "bitfields";
         else if (!layoutMatches(s, result))       why = "layout not reproducible (anonymous members, packing, alignment or vtable)";
+        if (why && s.kind == "union" && onlyFloating(s) && (s.align == 4 || s.align == 8)) {
+            os << "// [union " << s.name << "] emitted as " << s.size << " bytes of floating-point storage\n";
+            os << "struct " << s.name << " {\n" << m_opts.indent << "bytes: " << (s.align == 4 ? "float" : "double")
+               << '[' << s.size / s.align << "];\n}\n";
+            return;
+        }
         if (why) {
             os << "// [" << s.kind << ' ' << s.name << "] emitted as a " << s.size << "-byte blob (align "
                << s.align << "): " << why << '\n';
             os << "struct " << s.name << " {\n" << m_opts.indent << "bytes: u8[" << s.size << "];\n}\n";
+            return;
+        }
+    }
+
+    // The built-in parser reports no sizes, so a union would otherwise become a struct with its members
+    // one after another. Emit storage as large and as aligned as its largest member instead.
+    if (s.isDefinition && s.size <= 0 && s.kind == "union" && !m_opts.structsAsOpaque) {
+        long long size = 0, align = 1;
+        bool known = !s.fields.empty();
+        for (const auto& f : s.fields) {
+            long long fs = 0, fa = 1;
+            if (f.isStatic) continue;
+            if (f.isBitField || !typeLayout(f.type, result, fs, fa)) { known = false; break; }
+            if (fs > size)  size = fs;
+            if (fa > align) align = fa;
+        }
+        if (known && size > 0 && (align == 1 || align == 2 || align == 4 || align == 8)) {
+            size = (size + align - 1) / align * align;
+            os << "// [union " << s.name << "] emitted as " << size << " bytes of storage\n";
+            // System V passes float-only unions in float registers, so the storage must be floating too.
+            const std::string element = onlyFloating(s) && align >= 4 ? (align == 4 ? "float" : "double")
+                                                                      : "u" + std::to_string(align * 8);
+            os << "struct " << s.name << " {\n" << m_opts.indent << "bytes: " << element << '['
+               << size / align << "];\n}\n";
             return;
         }
     }

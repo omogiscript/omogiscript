@@ -3,12 +3,220 @@
 
 namespace Omogiscript {
 
+// BEGIN C ABI
+// LLVM does not apply a C ABI to struct values: the front end has to. Without this, C functions that
+// take or return structs read the wrong registers. x86_64 only (System V and Windows).
+namespace {
+
+struct CAbiSlot {
+    llvm::Type* original = nullptr;
+    std::vector<llvm::Type*> pieces;   // register-sized values the struct travels in
+    bool indirect = false;             // passed or returned through memory
+};
+
+// System V: collect the scalar members of `type`. False when the layout is one we do not handle.
+bool cabiLeaves(llvm::Type* type, uint64_t offset, const llvm::DataLayout& dl,
+                std::vector<std::pair<uint64_t, llvm::Type*>>& out) {
+    if (auto* st = llvm::dyn_cast<llvm::StructType>(type)) {
+        const llvm::StructLayout* layout = dl.getStructLayout(st);
+        for (unsigned i = 0; i < st->getNumElements(); ++i)
+            if (!cabiLeaves(st->getElementType(i), offset + layout->getElementOffset(i).getFixedValue(), dl, out))
+                return false;
+        return true;
+    }
+    if (auto* at = llvm::dyn_cast<llvm::ArrayType>(type)) {
+        const uint64_t step = dl.getTypeAllocSize(at->getElementType()).getFixedValue();
+        for (uint64_t i = 0; i < at->getNumElements(); ++i)
+            if (!cabiLeaves(at->getElementType(), offset + i * step, dl, out)) return false;
+        return true;
+    }
+    if (!type->isIntegerTy() && !type->isPointerTy() && !type->isFloatTy() && !type->isDoubleTy()) return false;
+    out.emplace_back(offset, type);
+    return true;
+}
+
+bool cabiClassify(llvm::StructType* st, bool windows, const llvm::DataLayout& dl, CAbiSlot& slot) {
+    llvm::LLVMContext& ctx = st->getContext();
+    const uint64_t size = dl.getTypeAllocSize(st).getFixedValue();
+    if (size == 0) return false;
+
+    if (windows) {   // 1, 2, 4 and 8 bytes travel as an integer, everything else by address
+        if (size == 1 || size == 2 || size == 4 || size == 8)
+            slot.pieces.push_back(llvm::IntegerType::get(ctx, static_cast<unsigned>(size * 8)));
+        else
+            slot.indirect = true;
+        return true;
+    }
+
+    if (size > 16) { slot.indirect = true; return true; }
+    std::vector<std::pair<uint64_t, llvm::Type*>> leaves;
+    if (!cabiLeaves(st, 0, dl, leaves)) return false;
+    for (const auto& [offset, type] : leaves)
+        if (offset % dl.getABITypeAlign(type).value() != 0) { slot.indirect = true; return true; }
+
+    for (uint64_t start = 0; start < size; start += 8) {
+        bool integer = false, high = false, isDouble = false, any = false;
+        for (const auto& [offset, type] : leaves) {
+            if (offset < start || offset >= start + 8) continue;
+            any = true;
+            if (type->isIntegerTy() || type->isPointerTy()) integer = true;
+            if (type->isDoubleTy()) isDouble = true;
+            if (offset >= start + 4) high = true;
+        }
+        const unsigned bytes = static_cast<unsigned>(std::min<uint64_t>(8, size - start));
+        if (integer || !any)  slot.pieces.push_back(llvm::IntegerType::get(ctx, bytes * 8));
+        else if (isDouble)    slot.pieces.push_back(llvm::Type::getDoubleTy(ctx));
+        else if (high)        slot.pieces.push_back(llvm::FixedVectorType::get(llvm::Type::getFloatTy(ctx), 2));
+        else                  slot.pieces.push_back(llvm::Type::getFloatTy(ctx));
+    }
+    return true;
+}
+
+// Stack space that holds both the struct and the registers it is moved through.
+llvm::AllocaInst* cabiTemp(llvm::IRBuilder<>& b, const CAbiSlot& slot, const llvm::DataLayout& dl) {
+    const uint64_t size = dl.getTypeAllocSize(slot.original).getFixedValue();
+    auto* bytes = llvm::ArrayType::get(b.getInt8Ty(), std::max<uint64_t>((size + 7) / 8 * 8, 16));
+    llvm::AllocaInst* temp = b.CreateAlloca(size > 16 ? slot.original : static_cast<llvm::Type*>(bytes));
+    temp->setAlignment(llvm::Align(16));
+    return temp;
+}
+
+// Replaces the declaration `raw` with one that follows the C ABI, and returns an internal function with
+// the original signature that converts between the two. Returns `raw` when nothing needs converting.
+llvm::Function* cabiWrap(llvm::Function* raw, bool windows) {
+    llvm::FunctionType* rawType = raw->getFunctionType();
+    llvm::Module& module = *raw->getParent();
+    const llvm::DataLayout& dl = module.getDataLayout();
+    llvm::LLVMContext& ctx = module.getContext();
+
+    bool hasStruct = rawType->getReturnType()->isStructTy();
+    for (llvm::Type* t : rawType->params()) hasStruct = hasStruct || t->isStructTy();
+    if (!hasStruct || rawType->isVarArg() || !raw->isDeclaration() || !raw->use_empty()) return raw;
+
+    llvm::Type* pointer = llvm::PointerType::get(ctx, 0);
+    llvm::Type* loweredReturn = rawType->getReturnType();
+    CAbiSlot result;
+    int gprs = 6, sses = 8;   // System V argument registers
+    std::vector<llvm::Type*> loweredParams;
+    if (auto* st = llvm::dyn_cast<llvm::StructType>(loweredReturn)) {
+        result.original = st;
+        if (!cabiClassify(st, windows, dl, result)) return raw;
+        if (result.indirect) {
+            loweredReturn = llvm::Type::getVoidTy(ctx);
+            loweredParams.push_back(pointer);
+            --gprs;
+        } else if (result.pieces.size() == 1) {
+            loweredReturn = result.pieces[0];
+        } else {
+            loweredReturn = llvm::StructType::get(ctx, result.pieces);
+        }
+    }
+
+    std::vector<CAbiSlot> slots(rawType->getNumParams());
+    std::vector<std::pair<unsigned, llvm::Type*>> byVals;
+    for (unsigned i = 0; i < rawType->getNumParams(); ++i) {
+        llvm::Type* t = rawType->getParamType(i);
+        CAbiSlot& slot = slots[i];
+        auto* st = llvm::dyn_cast<llvm::StructType>(t);
+        if (!st) {
+            loweredParams.push_back(t);
+            // A scalar that no longer fits goes on the stack and uses up no register.
+            const int need = t->isIntegerTy(128) ? 2 : 1;
+            if (t->isFloatingPointTy() || t->isVectorTy()) sses = std::max(sses - 1, 0);
+            else if (gprs >= need) gprs -= need;
+            continue;
+        }
+        slot.original = st;
+        if (!cabiClassify(st, windows, dl, slot)) return raw;
+        if (!windows && !slot.indirect) {
+            int needGpr = 0, needSse = 0;
+            for (llvm::Type* piece : slot.pieces) (piece->isIntegerTy() ? needGpr : needSse)++;
+            // A struct is never split between registers and the stack.
+            if (needGpr > gprs || needSse > sses) slot.indirect = true;
+            else { gprs -= needGpr; sses -= needSse; }
+        }
+        if (slot.indirect) {
+            if (!windows) byVals.emplace_back(static_cast<unsigned>(loweredParams.size()), st);
+            else --gprs;
+            loweredParams.push_back(pointer);
+        } else {
+            loweredParams.insert(loweredParams.end(), slot.pieces.begin(), slot.pieces.end());
+        }
+    }
+
+    const std::string name = raw->getName().str();
+    raw->setName("");
+    llvm::Function* target = llvm::Function::Create(
+        llvm::FunctionType::get(loweredReturn, loweredParams, false), llvm::Function::ExternalLinkage, name, &module);
+    target->setCallingConv(raw->getCallingConv());
+    target->setDLLStorageClass(raw->getDLLStorageClass());
+    raw->eraseFromParent();
+
+    llvm::Function* wrapper = llvm::Function::Create(rawType, llvm::Function::InternalLinkage, "__cabi." + name, &module);
+    llvm::IRBuilder<> b(llvm::BasicBlock::Create(ctx, "entry", wrapper));
+    std::vector<llvm::Value*> args;
+    llvm::AllocaInst* resultTemp = nullptr;
+    if (result.original) {
+        resultTemp = cabiTemp(b, result, dl);
+        if (result.indirect) args.push_back(resultTemp);
+    }
+    for (unsigned i = 0; i < rawType->getNumParams(); ++i) {
+        llvm::Value* value = wrapper->getArg(i);
+        const CAbiSlot& slot = slots[i];
+        if (!slot.original) { args.push_back(value); continue; }
+        llvm::AllocaInst* temp = cabiTemp(b, slot, dl);
+        b.CreateStore(value, temp);
+        if (slot.indirect) { args.push_back(temp); continue; }
+        for (size_t p = 0; p < slot.pieces.size(); ++p)
+            args.push_back(b.CreateAlignedLoad(slot.pieces[p],
+                b.CreateConstInBoundsGEP1_64(b.getInt8Ty(), temp, p * 8), llvm::Align(8)));
+    }
+
+    llvm::CallInst* call = b.CreateCall(target, args);
+    call->setCallingConv(target->getCallingConv());
+    auto addAttr = [&](unsigned index, llvm::Attribute attr) {
+        target->addParamAttr(index, attr);
+        call->addParamAttr(index, attr);
+    };
+    if (result.indirect) addAttr(0, llvm::Attribute::getWithStructRetType(ctx, result.original));
+    for (const auto& [index, type] : byVals) {
+        addAttr(index, llvm::Attribute::getWithByValType(ctx, type));
+        addAttr(index, llvm::Attribute::getWithAlignment(ctx, std::max(llvm::Align(8), dl.getABITypeAlign(type))));
+    }
+
+    if (rawType->getReturnType()->isVoidTy()) {
+        b.CreateRetVoid();
+    } else if (!result.original) {
+        b.CreateRet(call);
+    } else {
+        if (!result.indirect) {
+            for (size_t p = 0; p < result.pieces.size(); ++p) {
+                llvm::Value* piece = result.pieces.size() == 1 ? static_cast<llvm::Value*>(call)
+                    : b.CreateExtractValue(call, {static_cast<unsigned>(p)});
+                b.CreateAlignedStore(piece, b.CreateConstInBoundsGEP1_64(b.getInt8Ty(), resultTemp, p * 8), llvm::Align(8));
+            }
+        }
+        b.CreateRet(b.CreateLoad(result.original, resultTemp));
+    }
+    return wrapper;
+}
+
+} // namespace
+// END C ABI
+
 llvm::Function* IRGenerator::createExternFunction(
     std::shared_ptr<FunctionExpression> func,
     SymbolTableType scope
 ) {
     std::string& name = func->mangledName;
     std::string& externName = func->externName;
+
+    // A struct-passing extern is called through its ABI wrapper (see cabiWrap), never directly.
+    if (llvm::Function* wrapper = Module->getFunction("__cabi." + externName)) {
+        activeScope->set(name, wrapper);
+        activeScope->set(externName, wrapper);
+        return wrapper;
+    }
 
     // Reuse an existing declaration of this extern. A C symbol has exactly one
     // linker-visible name; creating a second llvm::Function with the same
@@ -535,6 +743,9 @@ llvm::Function* IRGenerator::createExternFunction(
                      func->getSpan());
         return nullptr;
     }
+
+    const llvm::Triple& triple = Module->getTargetTriple();
+    if (triple.getArch() == llvm::Triple::x86_64) function = cabiWrap(function, triple.isOSWindows());
 
     // Register under the mangled name (e.g. "fabs(Double)") for CallExpression's
     // callee lookup.

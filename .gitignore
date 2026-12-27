@@ -104,3 +104,6 @@ examples/**/*.so
 examples/**/*.apk
 examples/**/*.ll
 examples/**/*.dbdependencies/harfbuzz/
+bench_keep.exe
+bench_oms.exe
+tests\probes\results

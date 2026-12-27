@@ -210,7 +210,7 @@ llvm::GlobalVariable* IRGenerator::errorGlobal(const char* name, llvm::Type* typ
 // here and the handler, then jump to the innermost try of this function, or return from the function leaving the
 // flag set for the caller's check. The flag is cleared while cleanups run so a destructor or defer that calls
 // functions does not mistake the in-flight error for its own.
-void IRGenerator::emitErrorExit(llvm::Value* skip) {
+void IRGenerator::emitErrorExit(llvm::Value* skip, bool reraise) {
     if (!Builder->GetInsertBlock() || currentBlockHasTerminator()) return;
     llvm::Function* function = Builder->GetInsertBlock()->getParent();
     llvm::GlobalVariable* flag = errorGlobal("__omogi_err_flag", Builder->getInt8Ty());
@@ -226,7 +226,8 @@ void IRGenerator::emitErrorExit(llvm::Value* skip) {
         suppressErrorChecks_ = savedSuppress;
     }
     if (currentBlockHasTerminator()) return;
-    Builder->CreateStore(Builder->getInt8(1), flag);
+    llvm::StoreInst* raise = Builder->CreateStore(Builder->getInt8(1), flag);
+    if (reraise) raise->setMetadata("omogi.reraise", llvm::MDNode::get(Builder->getContext(), {}));
 
     if (toHandler) {
         Builder->CreateBr(tryTargets_.back().dispatch);
@@ -255,10 +256,13 @@ void IRGenerator::emitErrorCheckAfterCall(llvm::CallInst* call) {
                                                 Builder->getInt8(0), "err.raised");
     llvm::BasicBlock* propagate = llvm::BasicBlock::Create(ctx, "err.propagate", function);
     llvm::BasicBlock* cont = llvm::BasicBlock::Create(ctx, "err.cont");
-    Builder->CreateCondBr(raised, propagate, cont);
+    llvm::Instruction* check = Builder->CreateCondBr(raised, propagate, cont);
+    llvm::MDNode* mark = llvm::MDNode::get(ctx, {});   // read by ElideErrorChecks.h
+    call->setMetadata("omogi.checked", mark);
+    check->setMetadata("omogi.errcheck", mark);
 
     Builder->SetInsertPoint(propagate);
-    emitErrorExit();
+    emitErrorExit(nullptr, /*reraise=*/true);
     cont->insertInto(function);
     Builder->SetInsertPoint(cont);
 }
@@ -491,7 +495,7 @@ llvm::Value* IRGenerator::createTry(const std::shared_ptr<TryExpression>& tryExp
     if (!sawCatchAll) {
         // Nothing matched: the error is still in flight. `tryTargets_` no longer holds this try, so this goes to
         // the enclosing try in this function, or returns with the flag set for the caller.
-        emitErrorExit();
+        emitErrorExit(nullptr, /*reraise=*/true);
     }
 
     end->insertInto(function);

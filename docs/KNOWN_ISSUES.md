@@ -47,8 +47,7 @@ C.println(S());
 
 ## Not built yet
 
-- `trait`
-- Generic type unions: `<T: int | float>`. Interface bounds (`<T can Shape>`) work on functions only; several go as `<T can A + B>`; the body check does not follow a `T` into return values or other calls.
+- Generic type unions: `<T: int | float>`. Interface bounds (`<T can Shape>`) work on functions, structs and classes; several go as `<T can A + B>`; the body check follows a `T` returned by `this.method()` or a generic function, but not one returned through another object, an array or a smart pointer.
 - Untyped lambdas: `(x) => x + 1`
 - `safe` on class methods
 - Your own variadic functions (only `extern` ones take `...`)

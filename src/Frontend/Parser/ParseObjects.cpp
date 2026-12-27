@@ -1,5 +1,6 @@
 // src\Parser\ParseObjects.cpp
 #include <set>
+#include <functional>
 #include <algorithm>
 #include <omogiscript/Statements/Statement.h>
 #include <omogiscript/Statements/CallableStatement.h>
@@ -98,6 +99,45 @@ static std::map<std::string, std::vector<std::string>>& interfaceParents() { sta
 static std::map<std::string, std::vector<std::vector<std::shared_ptr<Statement>>>>& interfaceParams() {
     static std::map<std::string, std::vector<std::vector<std::shared_ptr<Statement>>>> m; return m;
 }
+// Interface methods written with a body. Each is kept unattached (name without a type, no `this`) and copied
+// into every struct or base-less class that declares `can` and does not write the method itself.
+static std::map<std::string, std::vector<std::shared_ptr<FunctionDeclaration>>>& interfaceDefaults() {
+    static std::map<std::string, std::vector<std::shared_ptr<FunctionDeclaration>>> m; return m;
+}
+static std::vector<std::shared_ptr<FunctionDeclaration>> defaultMethodsFor(
+        const std::string& type, const std::vector<std::string>& promised, std::set<std::string> written) {
+    std::vector<std::shared_ptr<FunctionDeclaration>> out;
+    for (const auto& iface : promised) {
+        const auto found = interfaceDefaults().find(canonicalInterfaceName(iface));
+        if (found == interfaceDefaults().end()) continue;
+        for (const auto& method : found->second) {
+            if (!written.insert(method->getName()).second) continue;   // the type's own, or an earlier interface's
+            auto copy = std::dynamic_pointer_cast<FunctionDeclaration>(method->clone());
+            if (!copy) continue;
+            copy->setName(type + "." + method->getName());
+            copy->setSpan(method->getSpan());
+            out.push_back(copy);
+        }
+    }
+    return out;
+}
+// Types declared so far, so that a later `T can I;` in the same file can add I's defaults to T.
+struct DeclaredType {
+    std::string file;
+    std::set<std::string> written;   // method names it already has
+    std::function<void(const std::shared_ptr<FunctionDeclaration>&)> add;
+};
+static std::map<std::string, DeclaredType>& declaredTypes() { static std::map<std::string, DeclaredType> m; return m; }
+// A default method as a class member: public, so the interface can call it.
+static std::shared_ptr<ClassMember> defaultMember(const std::string& type,
+                                                  const std::shared_ptr<FunctionDeclaration>& method) {
+    method->pushContext(type);
+    MemberModifiers modifiers;
+    modifiers.accessExplicit = true;
+    auto member = std::make_shared<ClassMember>(method->getName().substr(type.size() + 1), nullptr, method, modifiers);
+    member->setSpan(method->getSpan());
+    return member;
+}
 // Records `type can A, B`. An interface also promises everything it extends; those implied names are added once, and
 // naming one of them explicitly as well is fine (naming the same interface twice yourself is still an error).
 static std::set<std::string>& impliedPromises() { static std::set<std::string> s; return s; }
@@ -123,6 +163,8 @@ void resetInterfaceRegistries() {
     interfaceSlotImpl().clear();
     interfaceParents().clear();
     interfaceParams().clear();
+    interfaceDefaults().clear();
+    declaredTypes().clear();
     impliedPromises().clear();
 }
 bool isInterfaceName(const std::string& n) { return interfaceRegistry().count(n) != 0; }
@@ -229,9 +271,10 @@ std::shared_ptr<Statement> Parser::parseClass() {
         }
     }
 
+    std::vector<std::string> promisedByClass;
     {   // `class C : Base can A, B {`
-        const auto promised = parseCanInterfaceList();
-        addPromises(className, promised);
+        promisedByClass = parseCanInterfaceList();
+        addPromises(className, promisedByClass);
     }
 
     std::shared_ptr<Type> thisType = Type::createUserDefinedType(className, Kind::Class);
@@ -488,7 +531,26 @@ std::shared_ptr<Statement> Parser::parseClass() {
         members.push_back(dtorMember);
     }    
 
+    // Not for a derived class: a default must not hide a method the base already has.
+    std::set<std::string> written;
+    if (parentClasses.empty()) {
+        for (const auto& member : members)
+            if (member) written.insert(member->getName());
+        for (const auto& method : defaultMethodsFor(className, promisedByClass, written)) {
+            written.insert(method->getName().substr(className.size() + 1));
+            members.push_back(defaultMember(className, method));
+        }
+    }
+
     auto classStatement = std::make_shared<ConstructClassPrototype>(className, parentClasses, members, types);
+    if (parentClasses.empty()) {
+        declaredTypes()[className] = {startToken.getFilePath(), written,
+            [classStatement, className](const std::shared_ptr<FunctionDeclaration>& method) {
+                classStatement->addMember(defaultMember(className, method));
+            }};
+    } else {
+        declaredTypes().erase(className);
+    }
     classStatement->setPosition(startToken, currentToken);
     return classStatement;
 }
@@ -672,6 +734,7 @@ std::shared_ptr<Statement> Parser::parseInterface() {
 
     // `interface B : A, C`: B starts with the methods of its parents (in order), so a type that `can B` implements them too.
     std::vector<std::string> parents;
+    std::vector<std::shared_ptr<FunctionDeclaration>> defaults;   // methods with a body, own and inherited
     if (currentToken.getType() == TokenTypes::Colon) {
         eat(TokenTypes::Colon);
         while (true) {
@@ -697,6 +760,7 @@ std::shared_ptr<Statement> Parser::parseInterface() {
                 info.methods.push_back(found->second.methods[i]);
                 methodParams.push_back(inherited[i]);
             }
+            for (const auto& method : interfaceDefaults()[parent]) defaults.push_back(method);
             for (const auto& up : interfaceParents()[parent]) parents.push_back(up);
             parents.push_back(parent);
             if (currentToken.getType() != TokenTypes::Comma) break;
@@ -729,10 +793,17 @@ std::shared_ptr<Statement> Parser::parseInterface() {
             eat(currentToken.getType());
             sig.returnType = resolveType(parseType());
         }
-        if (currentToken.getType() == TokenTypes::LeftBrace) {
-            console.reportError(Console::SYNTAX_ERROR, "Interface members are signatures only: '" + sig.name + "' cannot have a body.",
-                "To resolve this:\n1. End the signature with `;`\n2. Write the body in the type that implements the interface", errorSpanAtCurrentToken());
-            return nullptr;
+        if (currentToken.getType() == TokenTypes::LeftBrace) {   // a default body
+            const FileSpan bodySpan = errorSpanAtCurrentToken();
+            auto body = std::dynamic_pointer_cast<BlockStatement>(parseBlock());
+            if (!body) return nullptr;
+            auto method = std::make_shared<FunctionDeclaration>(sig.name, thisMethodParams, body, sig.returnType);
+            method->setSpan(bodySpan);
+            // A child's body replaces the one it inherited.
+            defaults.erase(std::remove_if(defaults.begin(), defaults.end(),
+                               [&](const std::shared_ptr<FunctionDeclaration>& d) { return d->getName() == sig.name; }),
+                           defaults.end());
+            defaults.push_back(method);
         }
         if (currentToken.getType() == TokenTypes::Semicolon) eat(TokenTypes::Semicolon);
         info.methods.push_back(sig);
@@ -746,6 +817,7 @@ std::shared_ptr<Statement> Parser::parseInterface() {
     reg[info.name] = info;
     interfaceParents()[info.name] = parents;
     interfaceParams()[info.name] = methodParams;
+    interfaceDefaults()[info.name] = defaults;
 
     // C2a: one dispatch thunk per method, `intrinsic fn Shape.area(this: Shape*, ...) => R`. The body is built in IR
     // (defineAtomicIntrinsic, "iface_dispatch:<slot>"): load the slot of the method table and call it with the object.
@@ -809,6 +881,7 @@ std::vector<std::string> Parser::parseCanInterfaceList() {
 // `Circle can Shape, Printable` after the type (the caller handles the terminating `;`).
 std::shared_ptr<Statement> Parser::parseCanInterface() {
     std::string typeName = currentToken.getValue();
+    const std::string file = currentToken.getFilePath();
     eat(TokenTypes::Identifier);
     while (currentToken.getValue() == ".") {
         eat(currentToken.getType());
@@ -818,6 +891,13 @@ std::shared_ptr<Statement> Parser::parseCanInterface() {
     const auto promised = parseCanInterfaceList();
     if (promised.empty()) return nullptr;
     addPromises(typeName, promised);
+    const auto declared = declaredTypes().find(typeName);
+    if (declared != declaredTypes().end() && declared->second.file == file) {
+        for (const auto& method : defaultMethodsFor(typeName, promised, declared->second.written)) {
+            declared->second.written.insert(method->getName().substr(typeName.size() + 1));
+            declared->second.add(method);
+        }
+    }
     return BlockStatement::create();
 }
 
@@ -832,9 +912,10 @@ std::shared_ptr<Statement> Parser::parseStruct() {
         typeParams = parseTypeParametersForDeclaration();
     }
 
+    std::vector<std::string> promisedByStruct;
     {   // `struct S can A, B {`
-        const auto promised = parseCanInterfaceList();
-        addPromises(structName, promised);
+        promisedByStruct = parseCanInterfaceList();
+        addPromises(structName, promisedByStruct);
     }
 
     std::shared_ptr<Type> thisType = Type::createUserDefinedType(structName, Kind::Struct);
@@ -1083,7 +1164,18 @@ std::shared_ptr<Statement> Parser::parseStruct() {
 
     eat(TokenTypes::RightBrace);
 
+    std::set<std::string> written;
+    for (const auto& member : body)
+        if (auto method = std::dynamic_pointer_cast<FunctionDeclaration>(member))
+            written.insert(method->getName().substr(method->getName().rfind('.') + 1));
+    for (const auto& method : defaultMethodsFor(structName, promisedByStruct, written)) {
+        written.insert(method->getName().substr(structName.size() + 1));
+        body.push_back(method);
+    }
+
     auto structStatement = std::make_shared<ConstructStructPrototype>(structName, body, typeParams);
+    declaredTypes()[structName] = {startToken.getFilePath(), written,
+        [structStatement](const std::shared_ptr<FunctionDeclaration>& method) { structStatement->addMember(method); }};
     structStatement->setPosition(startToken, currentToken);
     structStatement->setSpan(FileSpan(startToken.getLine(), startToken.getColumn(), startToken.getLine(),
                                       startToken.getColumn() + 6, startToken.getFilePath()));   // the `struct` keyword

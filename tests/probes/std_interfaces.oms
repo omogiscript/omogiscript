@@ -1,0 +1,15 @@
+// Expected: point, then 7
+module C = import "standard/1/Console.oms";
+module I = import "standard/1/Interfaces.oms";
+struct P can I.Printable, I.Hashable {
+    x: u64;
+    toString() => char* { return "point"; }
+    hash() => u64 { return this.x; }
+}
+function show<T can I.Printable + I.Hashable>(v: T*) => void {
+    C.println(`${v.toString()}`);
+    C.println(`${v.hash()}`);
+}
+let p: P;
+p.x = 7;
+show(&p);

@@ -1,0 +1,10 @@
+// Expected: 3 errors (draw, draw, field x). `return a.area()` is allowed.
+interface Shape { area() => i64; }
+function same<U>(x: U*) => U* { return x; }
+function f<T can Shape>(a: T*) => i64 {
+    let y = same(a);
+    y.draw();
+    same(a).draw();
+    let z = y.x;
+    return a.area();
+}

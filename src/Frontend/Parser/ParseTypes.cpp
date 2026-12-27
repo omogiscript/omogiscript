@@ -206,12 +206,21 @@ parameterType Parser::parseTypeParametersForDeclaration() {
             if (constraintList.empty() && currentToken.getType() == TokenTypes::Identifier &&
                 currentToken.getValue() == "can") {
                 eat(TokenTypes::Identifier);
-                std::string iface = currentToken.getValue();
-                eat(TokenTypes::Identifier, "Expected an interface name after 'can'.");
-                while (currentToken.getType() == TokenTypes::Plus) {   // `T can A + B`: stored as "A+B"
+                // `Shape` or `M.Shape`; `A + B` is stored as "A+B".
+                auto interfaceName = [&](const char* expected) {
+                    std::string name = currentToken.getValue();
+                    eat(TokenTypes::Identifier, expected);
+                    while (currentToken.getValue() == ".") {
+                        eat(currentToken.getType());
+                        name += "." + currentToken.getValue();
+                        eat(TokenTypes::Identifier, expected);
+                    }
+                    return name;
+                };
+                std::string iface = interfaceName("Expected an interface name after 'can'.");
+                while (currentToken.getType() == TokenTypes::Plus) {
                     eat(TokenTypes::Plus);
-                    iface += "+" + currentToken.getValue();
-                    eat(TokenTypes::Identifier, "Expected an interface name after '+'.");
+                    iface += "+" + interfaceName("Expected an interface name after '+'.");
                 }
                 constraintList.push_back({"can", iface});
             }

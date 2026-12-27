@@ -1,0 +1,3 @@
+// Common interfaces. Use: module I = import "standard/1/Interfaces.oms";  then `struct P can I.Printable`.
+interface Printable { toString() => char*; }
+interface Hashable { hash() => u64; }

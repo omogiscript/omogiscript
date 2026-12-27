@@ -1,0 +1,12 @@
+// Expected: 18, then 100
+module C = import "standard/1/Console.oms";
+interface Shape {
+    area() => i64;
+    twice() => i64 { return this.area() * 2; }
+}
+struct Sq can Shape { s: i64; constructor(n: i64) { this.s = n; } area() => i64 { return this.s * this.s; } }
+struct Fixed can Shape { x: i64; area() => i64 { return 1; } twice() => i64 { return 100; } }
+let a = Sq(3);
+let f: Fixed;
+C.println(`${a.twice()}`);
+C.println(`${f.twice()}`);

@@ -1,0 +1,6 @@
+// Expected: one error, P does not declare `can Shape`. No "Callable not found".
+interface Shape { area() => i64; }
+struct P { x: i64; }
+struct Box<T can Shape> { item: T*; }
+let p: P;
+let b: Box<P>;

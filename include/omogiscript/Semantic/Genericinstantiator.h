@@ -59,7 +59,10 @@ public:
 
     // `f<T can I>`: reports anything done to a T parameter that interface I does not provide.
     static void checkBoundBody(const std::string& name, const std::shared_ptr<FunctionDeclaration>& decl,
-                               const std::string& param, const std::string& bound);
+                               const std::string& param, const std::string& bound,
+                               const std::vector<std::pair<std::string, std::shared_ptr<Type>>>& fields = {});
+    // The same check for every method of every bounded generic struct and class.
+    static void checkBoundMethods();
 
     static std::string applyNameSubstitution(const std::string& name,
                                              const std::vector<GenericBinding>& bindings);
@@ -117,6 +120,13 @@ public:
     // in the template's declaring scope and queues its expression (see drainPending()).
     // Returns true when the instance exists afterwards; false when `callee` is not such a name.
     static bool ensureFunctionInstanceByCallee(const std::string& callee);
+
+    // Reports an error and returns false when `concrete` (or what it points to) does not declare every
+    // interface in `bounds` ("A+B"; empty means no bound).
+    static bool checkBounds(const std::string& owner, const std::string& param, const std::string& bounds,
+                            std::shared_ptr<Type> concrete, const FileSpan& span);
+    // True when `callee` names a template that already failed a bound, to avoid a second error.
+    static bool boundFailed(const std::string& callee);
 
     // Type-argument inference for a bare call `f(x, y)` of a lazy function template.
     // `callee` is the bare call-site name (no type suffix); `argTypes` are the evaluated argument types

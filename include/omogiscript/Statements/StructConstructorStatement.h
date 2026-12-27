@@ -24,6 +24,7 @@ public:
     };
 
     std::vector<std::shared_ptr<Statement>> getBody() const { return body; }
+    void addMember(const std::shared_ptr<Statement>& member) { body.push_back(member); }
 
     // Non-empty for `struct List<T> {...}`: this prototype is a template, not a concrete type.
     const GenericParamList& getTypeParams() const { return typeParams; }

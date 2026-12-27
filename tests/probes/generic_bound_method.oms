@@ -1,0 +1,6 @@
+// Expected: 2 errors (field, unknown method) in Box's methods, although Box is never used.
+interface Shape { area() => i64; }
+struct Box<T can Shape> {
+    item: T*;
+    bad() => i64 { let q = this.item.x; this.item.draw(); return this.item.area(); }
+}

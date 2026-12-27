@@ -77,6 +77,7 @@ public:
     };
 
     std::vector<std::shared_ptr<ClassMember>> getBody() const { return body; }
+    void addMember(const std::shared_ptr<ClassMember>& member) { body.push_back(member); }
     const std::vector<std::string>& getParentClasses() const { return parentClasses; }
 
     const GenericParamList& getTypeParams() const { return typeParams; }

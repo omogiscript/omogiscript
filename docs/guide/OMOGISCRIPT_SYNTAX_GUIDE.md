@@ -25,7 +25,7 @@ What it gives you:
 - **Speed** [author; Dec 2026 run, i7-1165G7, Windows, 14 benchmarks, best of 3, whole-process wall time, gcc -O3 -march=native baseline]: geomean slowdown vs C is 1.28x (AOT) and 1.26x (JIT run); Rust is 1.28x, Go 1.44x, Java 1.61x, .NET 1.61x, Node 2.59x in the same run. Every benchmark printed PASS and the other languages' output matched C. Treat OmogiScript as comparable to Rust on this suite, not faster. Faster than Rust on sieve and nbody (AOT); faster than C on fannkuch, matmul, sort and editdist (gcc is unusually slow on editdist, so check against clang before quoting it); level with C on crc32 and hash. Slower than C: `fib` (call-heavy recursion) 3.3x AOT and 4.7x JIT (Rust 1.7x), `trees` 3.2x (Rust 3.3x; Java's GC is faster than C), `collatz` 2.2x (Rust 1.1x), `sieve` 1.7-1.8x. The run used 3 repetitions, below the 5 that `benchmarks/BENCHMARKS.md` asks for, and the OS version, gcc version and commit were not recorded. Harness: `benchmarks/`, run `run_bench.ps1` (§12). Do not quote these figures without the setup.
 - Syntax is close to C++ and JavaScript, with C-like semantics: explicit types, pointers, manual memory with `defer`, `arena` and destructors.
 
-Compiler in beta; the gaps in §16 are open. The author's programs run on Windows, Linux and Android [author, 2026-12-22]; macOS and iOS are untested. Modules those programs do not use may still be missing outside Windows (§16).
+Compiler in beta; the gaps in §16 are open. The language runs on Windows, Linux and Android. Some standard library modules may not be ported to every platform yet (§16). macOS and iOS are untested.
 
 ## Start here
 
@@ -51,7 +51,7 @@ Compiler in beta; the gaps in §16 are open. The author's programs run on Window
 - Tell the user how to run what you wrote (§2), including `--watch` for servers.
 - C libraries: import the C header with `extern "lib.h", "lib.dll" { }`. Hand-write `extern` declarations only when no header exists. Do not retype prototypes from documentation (§11).
 - `safe` blocks and functions exist but are only partly implemented (§18). Never tell the user that code inside `safe` is memory-safe; check the §18 lists before claiming a check exists.
-- Interfaces and `can as` v1 are built (§7). Use only the forms listed there. Interface inheritance is built (`interface B : A, C`, declared parents first) [test, `conv/p_iface_inherit`]: B has its parents' methods and `can B` also satisfies `A*`; converting a `B*` value to an `A*` is not built. Generic interfaces, statics, default bodies and generic bounds (`T can I`) are NOT built; say so instead of guessing. A downcast `I*` to `T*` is unchecked.
+- Interfaces and `can as` v1 are built (§7). Use only the forms listed there. Interface inheritance is built (`interface B : A, C`, declared parents first) [test, `conv/p_iface_inherit`]: B has its parents' methods and `can B` also satisfies `A*`; converting a `B*` value to an `A*` is not built. Generic bounds (`<T can I>`, `<T can A + B>`) work on generic functions, structs and classes (§7). Default method bodies work (§7). Generic interfaces and statics are NOT built; say so instead of guessing. A downcast `I*` to `T*` is unchecked.
 - Imports: in new code use `module X = import "..."` or a textual `include "..."`. Do not write `import * from`, `import { a } from` or `import "x.oms" as X;` (§3): `import *` is known not to re-export through a module alias, and the other two are not verified. To re-export a file's names from a facade module, use `include`.
 - Packages (§19): use only the `oms pkg` commands listed there. Do not invent package names, versions or registry URLs; ask the user for the `github:owner/repo` they mean. To learn a package's API, give the user the `--doc-show` command on its `src/mod.oms` (§13), do not guess. Tell the user to commit `omogi.json` and `omogi.lock.json` and to ignore `.omogi/`, `bin/` and `bin-int/` (`oms pkg init` and project builds write a `.gitignore`; `oms pkg gitignore` fills in missing entries).
 - Text and input: read with `Console.input` / `readInt` / `readDouble` / `readChar` / `readYesNo` (§10); join text with `"Hello " + name` or a backtick template (§4); print a `Str.String` with `.cstr()` or `&s`. Do not write buffers by hand or `let x: string`.
@@ -234,7 +234,7 @@ intrinsic fn rsqrt(x: f32) => f32 { }
   - Two different types for one `T` is a compile error (`'T' would be both Int32 and Int64`); cast one argument or write `pick<i64>(..)`.
   - A type parameter no argument mentions needs `f<T>(..)`. Named arguments and method calls (`obj.m(..)`) are not inferred. Explicit `f<i32>(x)` always works.
 - Constrained generics infer too (`add(5, 6)`). With a module-qualified callee, or an `i64` variable mixed with a literal, write `add<i64>(..)`.
-- `<T extends ...>` goes **after** the function name. Multiple constrained params give a cartesian product. If any param is unconstrained, constraints are not enforced and instantiation is lazy. Uncalled generics are not type-checked.
+- `<T extends ...>` goes **after** the function name. Multiple constrained params give a cartesian product. If any param is unconstrained, constraints are not enforced and instantiation is lazy. Uncalled generics are not type-checked, apart from how they use a bounded `T` (§7).
 - Named args: `f(name = "x", count = 3)` [author, 2026-12-19: only `name = value` is accepted; `name: value` is a syntax error]; no positional after named; variadics cannot be named.
 - **Overloads** pick by param types [test, probe p06]; two functions that differ only by return type are a compile error [test, probe p05]. Ranking: exact (`int`≡`i32`) beats compatible (widening, decay, nullptr, `T` to `T?`) beats coerced. Ties go to the caller's module, then first-registered. A typed variable matches exactly; a bare literal `show(5)` ties `int` and `i64` and picks `int`. Ranking is skipped with named args. **Scalar literal against a struct overload** [test, probe_vec2_real.oms, 14 passed 0 failed, 2026-12-19]: with overloads such as `cross(a: Vec2, b: Vec2)`, `cross(s: Real, v: Vec2)` and `cross(v: Vec2, s: Real)`, a call `cross(2.0, a)` must pick the one whose parameter takes the scalar. Before the fix the first candidate stamped `Vec2` onto the literal and the call failed with `The specified type is 'Vec.Vec2' but value is a float`, and after a first fix a rejected candidate still reported `Cannot bind argument of type 'Half' to parameter 'b'`. The engine now skips a struct-by-value parameter for a scalar argument and skips a non-binding candidate quietly while another remains; the last candidate still reports its error. Overloaded `cross(Vec2, Vec2)`, `cross(Real, Vec2)` and `cross(Vec2, Real)` now resolve correctly; the probe covers literal arguments in both positions. Candidates are tried silently (`Console::QuietScope`); when none matches, only the first candidate's error is shown, followed by one `No matching overload found` error on the call [test, probe_overload_quiet.oms 16 passed; probe_overload_nomatch.oms output checked by eye, 2026-12-19].
 - Function pointers: pass by name (the target `fn` type picks the overload); call via `arr[i](v)`, `p.fn(v)`, `(*fp)(v)`. Tables work as global, local, struct field and paren form. Module-qualified functions work as values (`apply(M.twice, 4)`). As an HTTP handler or with an overloaded name, use a local wrapper.
@@ -337,7 +337,7 @@ class Counter {
     - brace literals and the implicit base ctor call;
     - function-pointer fields called as methods (unchecked);
     - destruction order of top-level objects at program end: verified under the JIT with no `main`; with `main` and under AOT not yet run;
-- `trait` does not parse today [test]; use `interface`. For smart pointers see below.
+- There is no `trait`; use `interface` with `can`. `standard/1/Interfaces.oms` has `Printable` (`toString() => char*`) and `Hashable` (`hash() => u64`). For smart pointers see below.
 
 ### Smart pointers (`standard/1/Memory.oms`)
 `Unique<T>`, `Shared<T>` and `Weak<T>` are library structs; give them a pointer from `new` and they `delete` it [test, Linux only, `tests/ownership/s01_smart_pointers.oms`].
@@ -387,9 +387,8 @@ class Circle can Shape { public r: i64; public area() => i64 { return this.r * 3
 Dog can Shape;                                    // free-form promise, after the type
 class Sq : Base can A, B { ... }                  // base class plus several interfaces
 ```
-- Members are signatures only: a body is a syntax error (n04). Not in v1: interface inheritance, generic interfaces, statics, default bodies.
+- A method may have a default body: `twice() => i64 { return this.area() * 2; }`. A struct, or a class with no base, that declares `can` on its own declaration gets the body unless it writes the method. `T can I;` written after the type in the same file does the same. Derived classes do not get defaults. The interface must be declared first. Not built: generic interfaces, statics.
 - Works for structs and classes. Conformance is exact: method name, parameter types and return type. Inherited methods count. Errors: missing method, wrong return type, wrong parameters, duplicate promise, undeclared interface (m01-m07).
-- `trait` stays as it is (untested, known defects); interfaces have their own checker [author].
 
 **`I*`: pointer to an interface** [test, f01-f06, g, h, j]
 - Only `I*` exists; there are no interface values. It is a fat pointer { object pointer, method table }; `s.area()` dispatches through the table.
@@ -398,7 +397,8 @@ class Sq : Base can A, B { ... }                  // base class plus several int
 - Downcast `s as Circle*` is an unchecked `as` (j04b) and is rejected inside `safe` (j04).
 
 **Known gaps** (design decisions are made; these are unbuilt or unpolished):
-- Not built: interface inheritance, generic interfaces, static members, default bodies, generic bound `T can I`.
+- Not built: generic interfaces, static members.
+- Generic bounds: `function f<T can Shape>(a: T*)`, `struct Box<T can Shape>`, `class Box<T can A + B>`. A type used for `T` must declare `can`. Bodies may only use the interface's methods on a `T` (parameters, locals, `this.field`, and a `T` returned by `this.method()` or a generic function). A function you pass a `T` to does not need the bound; its concrete type is checked when it is instantiated.
 - Two overloads that each need a conversion: the first is taken silently, no ambiguity error (e05).
 - Module-qualified and generic type names are not matched by the interface registry. Generic hooks and imported types were only recorded as running (e03, e04). Struct by-value parameters through `I*` are untested.
 - `return null;` compiles from `I*` functions (j01b) and from plain `T*` functions (author's probe, prints the expected `1`), although `null` is otherwise only for `T?` and `let p: T* = null` is an error (§4). So `return` does not apply the rule to any pointer; this is not specific to interfaces. Whether to reject `return null;` for pointers or leave it is undecided.
@@ -646,7 +646,7 @@ Open limits and defects:
 
 **Not yet built (packages, §19)**: `devDependencies` are read but not resolved; no sources other than GitHub tags, `--url` archives and local folders (no central registry, no plain `git` URLs); no solver across packages (you pick each of your own dependencies' versions, and a package sees only its own direct dependencies); no per-platform native manifest or build step; Git LFS files are not downloaded.
 
-**Not yet built**: traits, interface inheritance / generics / statics / default bodies / generic bounds (§7; interfaces and `can as` v1 are built), untyped lambda parameters `(x) => ...`, `private`/`protected` inheritance (§7), runtime safety checks beyond those in §18, and most of the static `safe` rules (§18). Ranges, `match`, `for-in` and classes are built (§5, §7).
+**Not yet built**: interface generics / statics (§7; interfaces, `can as` v1, interface inheritance and generic bounds are built), untyped lambda parameters `(x) => ...`, `private`/`protected` inheritance (§7), runtime safety checks beyond those in §18, and most of the static `safe` rules (§18). Ranges, `match`, `for-in` and classes are built (§5, §7).
 
 
 ## 17. Editor tooling (VS Code extension: language server, formatter, debugger)

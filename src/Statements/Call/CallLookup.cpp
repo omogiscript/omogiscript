@@ -1,3 +1,4 @@
+#include <omogiscript/Semantic/Genericinstantiator.h>
 #include "CallInternal.h"
 
 namespace Omogiscript {
@@ -222,7 +223,7 @@ std::shared_ptr<Expression> Call::findCallable(const std::string& contextualName
             }
         }
     }
-    if (!result) {
+    if (!result && !GenericInstantiator::boundFailed(callee)) {
         std::string suggestion = Console::formatString(
             "To resolve this:\n"
             "1. Verify function '%s' is defined\n"

@@ -1,9 +1,7 @@
 <!-- OMOGISCRIPT_INTERFACES_AND_CAN_AS_GUIDE.md -->
 # Interfaces and `can as`: a beginner's guide
 
-> **Status (2026-12-09): approved, not built yet.** The compiler does not accept this code today, so do not try to run the examples below. Read it to learn the idea. When `OMOGISCRIPT_SYNTAX_GUIDE.md` §16 stops listing these under "Not yet built", this guide becomes runnable.
->
-> Labels used below: **(approved)** the author decided it. **(draft)** a spelling that may still change. **(open)** not decided yet, see section 6.
+> **Status (2026-12-27): built and tested.** `can as`, interfaces, default method bodies and generic bounds all work. The exact rules are in `OMOGISCRIPT_SYNTAX_GUIDE.md` §7.
 
 You need the basics first: functions, `let`, structs and classes (syntax guide §5 to §7). Nothing else.
 
@@ -21,7 +19,7 @@ Num can * (o: Num*) => int { ... }     // a Num can be multiplied
 
 That line teaches the compiler a new ability: after it, `a * b` works for `Num`.
 
-This guide adds two more abilities:
+This guide covers two more abilities:
 
 | New thing | What it says | One-line example |
 |---|---|---|
@@ -42,52 +40,39 @@ add(a, b);                                  // add wants numbers, so the compile
 
 `Console.input` returns text. The compiler has no idea how to turn text into a number, so it stops. Nothing in `Console.oms` or the String type does that conversion for you today.
 
-### The fix **(approved)**
+### The fix
 
 You write the conversion once, next to the type, using `can as`:
 
 ```omogiscript
-Str.String can as i64 { return atoll(this.cstr()); }     // (draft: this exact form)
+struct Meters { v: i64; }
+
+Meters can as i64 { return this.v; }
 ```
 
-Read it out loud: *"A String can be used as an i64, and here is how."*
+Read it out loud: *"Meters can be used as an i64, and here is how."* A conversion takes no parameters (the value is `this`), and it must return the type named after `as`. The same works for library types such as `Str.String`.
 
-`atoll` is a C function that turns text into a number. You declare it once with `extern "C" fn atoll(s: char*) => i64;`, the same way `Console.oms` declares `snprintf` (syntax guide §11).
-
-### Using it, explicitly **(approved)**
+### Using it
 
 ```omogiscript
-let n = a as i64;      // you wrote `as`, so anyone reading the code can see a conversion happens
+let n = m as i64;      // you wrote `as`, so anyone reading the code can see a conversion happens
 ```
 
-`as` already exists for built-in types (`x as int`). `can as` lets your own types and library types take part in the same operator.
+### Letting the compiler pick it
 
-### Letting the compiler pick it **(approved as an idea, details open)**
-
-You already know how operator overloading feels: you write `a + b` and the compiler finds the matching `can +`. The same idea applies here: if you pass a String where an `i64` is expected, the compiler looks for a `can as i64` and uses it.
+Mark the conversion `implicit`, and the compiler may use it by itself:
 
 ```omogiscript
-add(a, b);             // with the hook above, the compiler may convert for you
+Meters can implicit as i64 { return this.v; }
 ```
 
-How far the compiler is allowed to go is not decided yet (section 6, questions 1 and 2). The reason for caution is simple: widening a small integer to a big one can never go wrong, but turning text into a number can. `"abc"` is not a number.
+It only does this for **call arguments**, not for `let`, assignments, `return` or operators. A plain `can as` is never used on its own.
 
 ### Rules of thumb
 
 - **While you are learning, write `as` yourself.** It shows you where conversions happen.
-- **A conversion should do one obvious thing.** `String as i64` should mean "read the number in this text", not something clever.
-- **Think about failure.** If the text is not a number, what should happen? That choice is still open for the language, so for now decide it in your own program and write it down in a comment.
-
-### Another small example **(draft)**
-
-```omogiscript
-struct Celsius { deg: f64; }
-
-Celsius can as f64 { return this.deg; }
-
-let t = Celsius { deg: 21.5 };
-let x: f64 = t as f64;          // 21.5
-```
+- **A conversion should do one obvious thing.**
+- **Think about failure.** There is no built-in way for a conversion to fail, so your code decides what it returns for bad input.
 
 ---
 
@@ -104,7 +89,7 @@ class Rect   { ... area() => f64 { ... } }
 
 You want ONE function that prints the area of either. Without a shared promise you would write `printCircleArea` and `printRectArea`.
 
-### An interface is a promise **(approved)**
+### An interface is a promise
 
 ```omogiscript
 interface Shape {
@@ -112,9 +97,9 @@ interface Shape {
 }
 ```
 
-This says: *"Anything that is a Shape has an `area()` method that returns an `f64`."* An interface has no data and no code of its own, only the list of promises.
+This says: *"Anything that is a Shape has an `area()` method that returns an `f64`."* An interface has no data, only the list of promises (a method may also have a default body, shown below).
 
-### Keeping the promise **(draft)**
+### Keeping the promise
 
 A class says it keeps the promise with `can`, then writes the method:
 
@@ -131,7 +116,7 @@ class Rect can Shape {
 }
 ```
 
-### Using it **(draft)**
+### Using it
 
 ```omogiscript
 function show(s: Shape*) => void {
@@ -145,9 +130,32 @@ function show(s: Shape*) => void {
 
 A class can have **one** parent (`class D : B`). A class should be able to keep **many** promises. That is the main reason interfaces exist: they let one type be "a Shape and Printable and Comparable" without needing several parents.
 
-### What the compiler should check **(draft intent)**
+### What the compiler checks
 
-If you write `class Circle can Shape` and forget `area`, you should get an error that names the missing method. The check must look at the method's name, its parameter types and its return type. (Today's `override` check only compares the name and the number of parameters, which is too loose for this.)
+If you write `class Circle can Shape` and forget `area`, you get an error that names the missing method. The method's name, parameter types and return type must all match.
+
+### Default methods
+
+```omogiscript
+interface Shape {
+    area() => f64;
+    twice() => f64 { return this.area() * 2.0; }
+}
+```
+
+A struct, or a class with no parent, that says `can Shape` (on its declaration, or later in the same file) gets `twice()` for free. If it writes its own `twice()`, that one is used. Declare the interface before the type.
+
+### One interface can extend another
+
+`interface Solid : Shape { volume() => f64; }` includes everything in `Shape`.
+
+### Generic bounds
+
+```omogiscript
+function total<T can Shape>(a: T*, b: T*) => f64 { return a.area() + b.area(); }
+```
+
+`T can Shape` means only types that declare `can Shape` may be used as `T`, and the function may only use `Shape`'s methods on a `T`. Structs and classes take bounds too (`struct Box<T can Shape>`), and several are written `T can A + B`.
 
 ---
 
@@ -156,8 +164,8 @@ If you write `class Circle can Shape` and forget `area`, you should get an error
 | I want to... | Use | Built today? |
 |---|---|---|
 | make `a + b` work on my own type | `can +` | yes |
-| turn one type into another, like text into a number | `can as` | no |
-| write one function that works with many types that share behavior | `interface` | no |
+| turn one type into another, like text into a number | `can as` | yes |
+| write one function that works with many types that share behavior | `interface` | yes |
 | give a class a parent and inherit its code | `class D : B` | yes |
 
 ---
@@ -168,24 +176,19 @@ All of these are the same family: **`can` followed by an ability.**
 
 ```
 Num   can *            (o: Num*) => int { ... }    // built
-Str.String can as i64                    { ... }    // approved, not built
-Circle can Shape                                    // approved, not built
+Str.String can as i64                    { ... }    // built
+Circle can Shape                                    // built
 ```
 
 If you remember one thing: **`can` introduces something a type is able to do.**
 
 ---
 
-## 6. Not decided yet **(open)**
+## 6. Not built yet
 
-These are design questions, not bugs. Do not assume an answer in your own code.
-
-1. **Does every `can as` act on its own, or only ones you mark** (for example `can implicit as`)? A marker keeps surprising conversions out of your code.
-2. **Can a conversion fail?** Text that is not a number: should the result be "empty" (`i64?`) or just `0`?
-3. **Spelling of the return type.** `can as i64 { }` as shown here, or written like operators, `can as i64 () => i64 { }`. Also whether `this` can be used inside a conversion written outside the type.
-4. **How `interface` relates to the older `trait` draft.** Keep both, merge them, or replace one. (`trait` has known defects and is not built.)
-5. **What goes inside an interface.** Only method signatures, or also default method bodies. How `class C can A, B` combines with `class C : Parent`.
-6. **How calls are resolved.** At compile time through a generic bound (`T can Shape`), at run time through a pointer to the interface (`Shape*`), or both.
+- Generic interfaces (`interface Container<T>`) and static interface members.
+- Turning a child interface pointer (`Solid*`) into its parent (`Shape*`).
+- Defaults for classes that have a parent, or for `T can I;` written in a different file from the type.
 
 ---
 

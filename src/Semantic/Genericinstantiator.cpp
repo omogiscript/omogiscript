@@ -652,6 +652,33 @@ bool GenericInstantiator::ensureInstance(const std::shared_ptr<UserDefinedType>&
         return false;
     }
 
+    // `struct Box<T can Shape>` / `class Box<T can Shape>`: the parser stores {"can", "A+B"}.
+    FileSpan declared{};   // the template has no span of its own: take the first member that has one
+    auto take = [&](const std::shared_ptr<Statement>& m) {
+        if (m && declared.start.filePath.empty()) declared = m->getSpan();
+    };
+    for (const auto& m : tmpl.body) take(m);
+    const auto withMembers = classTemplates().find(tmpl.name);
+    if (withMembers != classTemplates().end() && declared.start.filePath.empty()) {
+        for (const auto& cm : withMembers->second.members)
+            if (cm && declared.start.filePath.empty()) declared = cm->getSpan();
+    }
+    for (size_t i = 0; i < tmpl.typeParams.size(); ++i) {
+        const auto& c = tmpl.typeParams[i].second;
+        if (c.size() != 1 || c[0].size() != 2 || c[0][0] != "can" || !udt->typeArgs[i]) continue;
+        // `Box<T>` in a template's own signatures is a placeholder, not a use: nothing to check yet.
+        auto arg = udt->typeArgs[i];
+        while (arg->isPointer() && arg->getPointeeType()) arg = arg->getPointeeType();
+        const std::string argName = arg->toString();
+        bool placeholder = argName.size() == 1 && argName[0] >= 'A' && argName[0] <= 'Z' &&
+                           !(tmpl.scope && tmpl.scope->getType(argName));
+        for (const auto& [unused, other] : templates())
+            for (const auto& p : other.typeParams)
+                if (p.first == argName) placeholder = true;
+        if (!placeholder && !checkBounds(tmpl.name, tmpl.typeParams[i].first, c[0][1], udt->typeArgs[i], declared))
+            return false;
+    }
+
     // Instance name keeps the template's module prefix: Core.List + i64 -> Core.List_i64.
     const std::string suffix = "_" + mangleTypeArgs(udt->typeArgs);
     const std::string instName = tmpl.name + suffix;
@@ -955,9 +982,50 @@ bool decodeSpelling(const std::string& piece, SymbolTableType scope, std::vector
 }
 } // namespace
 
+namespace {
+std::set<std::string>& failedBounds() { static std::set<std::string> s; return s; }   // bare template names
+}
+
+bool GenericInstantiator::boundFailed(const std::string& callee) {
+    const std::string bare = bareName(callee);
+    for (const auto& name : failedBounds())
+        if (bare == name || bare.rfind(name + "_", 0) == 0) return true;
+    return false;
+}
+
+bool GenericInstantiator::checkBounds(const std::string& owner, const std::string& param, const std::string& bounds,
+                                      std::shared_ptr<Type> concrete, const FileSpan& span) {
+    if (bounds.empty() || !concrete) return true;
+    normalizeInterfacePromises();
+    while (concrete->isPointer() && concrete->getPointeeType()) concrete = concrete->getPointeeType();
+    const std::string typeName = concrete->toString();
+    for (const auto& bound : splitOn(bounds, "+")) {
+        bool ok = false;
+        const auto it = typeInterfaces().find(typeName);
+        if (it != typeInterfaces().end())
+            for (const auto& have : it->second)
+                if (canonicalInterfaceName(have) == canonicalInterfaceName(bound)) ok = true;
+        if (ok) continue;
+        std::string methods;
+        const auto iface = interfaceRegistry().find(canonicalInterfaceName(bound));
+        if (iface != interfaceRegistry().end())
+            for (const auto& m : iface->second.methods) methods += (methods.empty() ? "" : ", ") + m.name + "()";
+        console.reportError(Console::SEMANTIC_ERROR,
+            "'" + typeName + "' cannot be used as '" + param + "' in '" + owner + "': it does not declare 'can " +
+                bound + "'",
+            "Declare `can " + bound + "` on '" + typeName + "'" + (methods.empty() ? "" : " and give it: " + methods),
+            span);
+        failedBounds().insert(bareName(owner));
+        return false;
+    }
+    return true;
+}
+
+
 // The body of `f<T can I>` may only call I's methods on a parameter of type T: no fields, no operators.
 void GenericInstantiator::checkBoundBody(const std::string& name, const std::shared_ptr<FunctionDeclaration>& decl,
-                           const std::string& param, const std::string& bound) {
+                           const std::string& param, const std::string& bound,
+                           const std::vector<std::pair<std::string, std::shared_ptr<Type>>>& fields) {
     std::set<std::string> allowed;   // method names of every interface in `A+B`
     for (const auto& one : splitOn(bound, "+")) {
         const auto iface = interfaceRegistry().find(canonicalInterfaceName(one));
@@ -983,9 +1051,58 @@ void GenericInstantiator::checkBoundBody(const std::string& name, const std::sha
     for (const auto& p : decl->parameters) {
         if (auto ps = std::dynamic_pointer_cast<ParameterStatement>(p)) track(ps->getName(), ps->getType());
     }
-    auto nameOf = [](const std::shared_ptr<Statement>& s) {
-        auto v = std::dynamic_pointer_cast<GetVariable>(s);
-        return v ? v->getName() : std::string();
+    for (const auto& field : fields) track("this." + field.first, field.second);
+    // The name of a value: `x`, `this.x`, `this.get()`, or `same(a)` when a generic function hands a T back.
+    std::function<std::string(const std::shared_ptr<Statement>&)> nameOf =
+        [&](const std::shared_ptr<Statement>& s) -> std::string {
+        if (auto v = std::dynamic_pointer_cast<GetVariable>(s)) return v->getName();
+        auto isThis = [](const std::shared_ptr<Statement>& o) {
+            auto self = std::dynamic_pointer_cast<GetVariable>(o);
+            return self && self->getName() == "this";
+        };
+        if (auto m = std::dynamic_pointer_cast<MemberAccess>(s)) {
+            if (!isThis(m->getObject())) return "";
+            return "this." + m->getMemberName() + (m->isMethodCall() ? "()" : "");
+        }
+        auto call = std::dynamic_pointer_cast<Call>(s);
+        if (!call || !call->instanceName.empty()) return "";
+        if (isThis(call->expr)) return "this." + bareName(call->callee) + "()";
+
+        // `same<U>(x: U*) => U*` called with one of our T values returns a T.
+        const std::string callee = bareName(call->callee);   // `same`, or `same_T` for `same<T>(...)`
+        const FunctionTemplate* found = nullptr;
+        for (const auto& [key, tmpl] : functionTemplates())
+            if (callee == key || callee.rfind(key + "_", 0) == 0)
+                if (!found || key.size() > bareName(found->name).size()) found = &tmpl;
+        if (!found || !found->decl->returnType) return "";
+        auto stripped = [](std::string t) {
+            t.erase(std::remove_if(t.begin(), t.end(), [](char c) { return c == '*' || c == '&' || c == ' '; }), t.end());
+            return t;
+        };
+        const std::string returned = found->decl->returnType->toString();
+        const std::string returnedParam = stripped(returned);
+        if (std::find(found->paramNames.begin(), found->paramNames.end(), returnedParam) == found->paramNames.end())
+            return "";
+        size_t i = 0;
+        for (const auto& p : found->decl->parameters) {
+            auto ps = std::dynamic_pointer_cast<ParameterStatement>(p);
+            if (!ps) continue;
+            if (i < call->args.size() && ps->getType() && stripped(ps->getType()->toString()) == returnedParam) {
+                auto arg = call->args[i];
+                if (auto address = std::dynamic_pointer_cast<ReferenceTo>(arg)) arg = address->referent;
+                // `&a` may keep just the name instead of an expression.
+                auto named = std::dynamic_pointer_cast<ReferenceTo>(arg);
+                const std::string from = named ? std::string(named->getName()) : nameOf(arg);
+                if (values.count(from)) {
+                    const std::string result = callee + "(" + from + ")";
+                    values.insert(result);
+                    if (returned.find('*') == std::string::npos) byValue.insert(result);
+                    return result;
+                }
+            }
+            ++i;
+        }
+        return "";
     };
     auto fail = [&](const std::string& what) {
         console.reportError(Console::SEMANTIC_ERROR, what + " in '" + name + "': '" + param + " can " + bound +
@@ -1015,7 +1132,40 @@ void GenericInstantiator::checkBoundBody(const std::string& name, const std::sha
     bodyVisitor = nullptr;
 }
 
+void GenericInstantiator::checkBoundMethods() {
+    std::set<std::string> seen;   // templates are registered under the full and the bare name
+    for (const auto& [key, tmpl] : templates()) {
+        if (!seen.insert(tmpl.name).second) continue;
+        std::vector<std::pair<std::string, std::shared_ptr<Type>>> fields;
+        std::vector<std::shared_ptr<FunctionDeclaration>> methods;   // their results are tracked like fields
+        for (const auto& member : tmpl.body) {
+            if (auto method = std::dynamic_pointer_cast<FunctionDeclaration>(member)) methods.push_back(method);
+            else if (auto field = std::dynamic_pointer_cast<ParameterStatement>(member))
+                fields.push_back({field->getName(), field->getType()});
+        }
+        const auto cit = classTemplates().find(tmpl.name);
+        if (cit != classTemplates().end()) {
+            for (const auto& cm : cit->second.members) {
+                if (!cm) continue;
+                if (auto method = std::dynamic_pointer_cast<FunctionDeclaration>(cm->getDefaultValue()))
+                    methods.push_back(method);
+                else fields.push_back({cm->getName(), cm->getType()});
+            }
+        }
+        for (const auto& method : methods)
+            fields.push_back({bareName(method->getName()) + "()", method->returnType});
+        for (const auto& c : tmpl.typeParams) {
+            if (c.second.size() != 1 || c.second[0].size() != 2 || c.second[0][0] != "can") continue;
+            for (const auto& method : methods) {
+                if (SafeRegions::isStandardLibrary(method->getSpan().start.filePath)) continue;
+                checkBoundBody(method->getName(), method, c.first, c.second[0][1], fields);
+            }
+        }
+    }
+}
+
 void GenericInstantiator::checkUncalledTemplates() {
+    checkBoundMethods();
     for (const auto& [key, tmpl] : functionTemplates()) {
         const FileSpan span = tmpl.decl->getSpan();
         if (!tmpl.scope || SafeRegions::isStandardLibrary(span.start.filePath)) continue;
@@ -1106,31 +1256,10 @@ bool GenericInstantiator::ensureFunctionInstanceByCallee(const std::string& call
     if (functionInstances().count(instName)) return true;
 
     // `T can Shape`: the concrete type (or what it points to) must declare the interface.
-    normalizeInterfacePromises();
     for (size_t i = 0; i < tmpl.decl->typeParams.size() && i < typeArgs.size(); ++i) {
-        const std::string& bounds = tmpl.decl->typeParams[i].second;
-        if (bounds.empty()) continue;
-        auto concrete = typeArgs[i];
-        while (concrete->isPointer() && concrete->getPointeeType()) concrete = concrete->getPointeeType();
-        const std::string typeName = concrete->toString();
-        for (const auto& bound : splitOn(bounds, "+")) {
-        bool ok = false;
-        const auto it = typeInterfaces().find(typeName);
-        if (it != typeInterfaces().end())
-            for (const auto& have : it->second)
-                if (canonicalInterfaceName(have) == canonicalInterfaceName(bound)) ok = true;
-        if (ok) continue;
-        std::string methods;
-        const auto iface = interfaceRegistry().find(canonicalInterfaceName(bound));
-        if (iface != interfaceRegistry().end())
-            for (const auto& m : iface->second.methods) methods += (methods.empty() ? "" : ", ") + m.name + "()";
-        console.reportError(Console::SEMANTIC_ERROR,
-            "'" + typeName + "' cannot be used as '" + tmpl.paramNames[i] + "' in '" + tmpl.name + "': it does not declare 'can " +
-                bound + "'",
-            "Declare `can " + bound + "` on '" + typeName + "'" + (methods.empty() ? "" : " and give it: " + methods),
-            tmpl.decl->getSpan());
-        return false;
-        }
+        if (!checkBounds(tmpl.name, tmpl.paramNames[i], tmpl.decl->typeParams[i].second, typeArgs[i],
+                         tmpl.decl->getSpan()))
+            return false;
     }
     functionInstances()[instName] = true;          // mark first: guards recursive generics
 

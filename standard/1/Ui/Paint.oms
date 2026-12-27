@@ -211,9 +211,15 @@ struct Painter {
 
     // right-click menu, above the page and any select list
     paintCtx() => void {
+        if (this.ctx == nullptr || this.tui) return;
         let c: CtxMenu* = this.ctx;
-        if (c == nullptr || this.tui) return;
-        if (!c.isOpen()) return;
+        while (c != nullptr) {
+            if (c.isOpen()) this.paintMenuBox(c);
+            c = c.child;
+        }
+    }
+
+    paintMenuBox(c: CtxMenu*) => void {
         this.fam = 0;
         this.fillR(c.x, c.y, c.w, c.h, DEF_MENU_LINE, 8.0);
         this.fillR(c.x + 1.0, c.y + 1.0, c.w - 2.0, c.h - 2.0, DEF_MENU_BG, 7.0);
@@ -222,11 +228,12 @@ struct Painter {
             let ry: float = c.y + 1.0 + (i as float) * c.rowH;
             let on: bool = true;
             if (i == 0 && !c.isApp) on = this.sel != nullptr && this.sel.active();       // Copy needs a selection
-            if (i == c.hover && on) this.fillR(c.x + 3.0, ry, c.w - 6.0, c.rowH, DEF_ACCENT, 5.0);
+            if ((i == c.hover || i == c.openRow) && on) this.fillR(c.x + 3.0, ry, c.w - 6.0, c.rowH, DEF_ACCENT, 5.0);
             let col: u32 = DEF_TEXT;
             if (!on) col = DEF_DIM;
             let lbl: char* = c.label(i);
             this.text(c.x + 10.0, ry + (c.rowH - this.m.lineH) * 0.5, lbl, 0, strLen(lbl), this.m.cellH, col, 0);
+            if (c.subAt(i) != nullptr) this.text(c.x + c.w - 18.0, ry + (c.rowH - this.m.lineH) * 0.5, ">", 0, 1, this.m.cellH, col, 0);
             i = i + 1;
         }
     }

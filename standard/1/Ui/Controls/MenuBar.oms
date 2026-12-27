@@ -1,0 +1,42 @@
+// A row of menu titles. Click one to open it; while it is open, hovering another title switches to it.
+// Call update() every frame after ui.frame().
+struct UiMenuBar {
+    ui: Ui* = nullptr;
+    row: Node* = nullptr;
+    btns: Node*[8];
+    menus: UiMenu*[8];
+    count: int = 0;
+    open: int = 0 - 1;
+
+    init(u: Ui*, parent: Node*) => void {
+        this.ui = u; this.count = 0; this.open = 0 - 1;
+        this.row = parent.box();
+        this.row.style("display: flex; flex-direction: row;");
+    }
+
+    add(title: char*, m: UiMenu*) => bool {
+        if (this.row == nullptr || this.count >= 8) return false;
+        let b: Node* = this.row.button(title);
+        b.style("background-color: transparent; border: none; padding: 4px 10px;");
+        this.btns[this.count] = b; this.menus[this.count] = m;
+        this.count = this.count + 1;
+        return true;
+    }
+
+    show(i: int) => void {
+        let b: Node* = this.btns[i];
+        this.ui.openMenuTree(b.box.x, b.box.y + b.box.h, this.menus[i]);
+        this.open = i;
+    }
+
+    update() => void {
+        if (this.ui == nullptr) return;
+        let shown: bool = this.ui.ev.ctx.isOpen() && this.open >= 0 && this.ui.ev.ctx.tree == this.menus[this.open];
+        for (let i: int = 0; i < this.count; i = i + 1) {
+            let clicked: bool = this.btns[i].clicked;
+            let hovered: bool = shown && i != this.open && this.ui.hovered() == this.btns[i];
+            if (clicked || hovered) { this.show(i); shown = true; }
+        }
+        if (!this.ui.ev.ctx.isOpen()) this.open = 0 - 1;
+    }
+}

@@ -215,6 +215,8 @@ struct Events {
     pop: Popup;                        // the open <select> list (Popup.oms); closed when pop.owner == nullptr
     sel: Selection;                    // page-text selection (Selection.oms)
     ctx: CtxMenu;                      // right-click menu
+    ctxSub: CtxMenu; ctxSub2: CtxMenu; ctxSub3: CtxMenu;   // submenu boxes
+    cellW: float = 8.0;                // for sizing submenus
     ctxEnabled: bool = true;           // false: a right press never opens it (Ui.setContextMenu)
     modal: Node* = nullptr;            // open modal dialog (Ui.showModal); nothing outside it gets input
     viewW: float = 0.0; viewH: float = 0.0;   // window size in pixels, set by Ui each frame (0 = unknown)
@@ -224,7 +226,8 @@ struct Events {
         this.q = CMem.malloc((EV_QCAP as u64) * sizeof(Event)) as Event*;
         this.qHead = 0; this.qCount = 0;
         this.hot = nullptr; this.down = nullptr; this.focus = nullptr;
-        this.pop.reset(); this.sel.reset(); this.ctx.reset();
+        this.pop.reset(); this.sel.reset(); this.ctx.reset(); this.ctxSub.reset(); this.ctxSub2.reset(); this.ctxSub3.reset();
+        this.ctx.next = &this.ctxSub; this.ctxSub.next = &this.ctxSub2; this.ctxSub2.next = &this.ctxSub3;
         this.ctxEnabled = true;
         this.loadImages = true; this.imgCount = 0;          // field defaults do not run here
         this.fileFn = nullptr; this.fileUser = nullptr;
@@ -845,11 +848,15 @@ struct Events {
     selMouse(root: Node*, mx: float, my: float, inside: bool) => void {
         let c: CtxMenu* = &this.ctx;
         if (c.isOpen()) {
+            let over: CtxMenu* = c.boxAt(mx, my);
             if (mx != c.lastX || my != c.lastY) {
                 c.lastX = mx; c.lastY = my;
-                if (inside) {
-                    let r: int = c.rowAt(mx, my);
-                    if (r != c.hover) { c.hover = r; root.markPaint(); }
+                if (over != nullptr) {
+                    let r: int = over.rowAt(mx, my);
+                    if (r >= 0) {
+                        over.openSub(r, this.viewW, this.viewH, this.cellW);
+                        over.hover = r; root.markPaint();
+                    }
                 }
             }
             if (this.win.mousePressed() || this.win.rightPressed()) {
@@ -858,7 +865,12 @@ struct Events {
             }
             if (this.win.mouseReleased() && c.isOpen() && c.grab) {
                 c.grab = false;
-                if (inside) this.ctxRun(root, c.rowAt(mx, my));
+                if (over != nullptr) {
+                    let row: int = over.rowAt(mx, my);
+                    if (over.subAt(row) != nullptr) { over.openSub(row, this.viewW, this.viewH, this.cellW); root.markPaint(); }
+                    else if (over.tree == nullptr) this.ctxRun(root, row);
+                    else if (row >= 0) { c.picked = over.tree.ids[row]; this.ctxClose(root); }
+                }
             }
             if (c.isOpen()) return;                                       // the menu owns the mouse while it is open
         }

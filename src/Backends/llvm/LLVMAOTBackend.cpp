@@ -1,6 +1,7 @@
 // LLVMAOTBackend.cpp
 // src/Backends/llvm/LLVMAOTBackend.cpp
 #include <cctype>
+#include <omogiscript/Semantic/Genericinstantiator.h>
 #include <algorithm>
 #include <cstdlib>
 #include <omogiscript/Backends/LLVM/LLVMAOTBackend.h>
@@ -313,6 +314,7 @@ void LLVMAOTBackend::execute(const std::vector<std::shared_ptr<Statement>>& stat
     }
 
     checkInterfaceConformance(scope);
+    GenericInstantiator::checkUncalledTemplates();
     irGen->compileAllFunctionBodies(scope);
     irGen->finalizeGlobalInitializers();
     irGen->finalize();

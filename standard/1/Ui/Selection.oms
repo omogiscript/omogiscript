@@ -186,12 +186,45 @@ function selectAllText(root: Node*, s: Selection*) => void {
 let CTX_COUNT: int = 2;
 let CTX_MAX: int = 16;                 // most rows in an app menu
 
+function menuWidth(rows: char**, n: int, cellW: float) => float {
+    let w: float = 128.0;
+    for (let i: int = 0; i < n && i < CTX_MAX; i = i + 1)
+        w = maxF(w, (strLen(rows[i]) as float) * cellW + 36.0);      // room for the submenu arrow
+    return w;
+}
+
 function ctxLabel(i: int) => char* {
     if (i == 0) return "Copy";
     return "Select all";
 }
 
+// A menu for Ui.openMenuTree: up to 16 rows, each an item with an id (0 or more) or a submenu.
+// Labels and submenus are borrowed: keep them alive while the menu is open.
+struct UiMenu {
+    count: int = 0;
+    labels: char*[16];
+    ids: int[16];
+    subs: UiMenu*[16];
+
+    clear() => void { this.count = 0; }
+    add(label: char*, id: int) => bool {
+        if (this.count >= CTX_MAX) return false;
+        this.labels[this.count] = label; this.ids[this.count] = id; this.subs[this.count] = nullptr;
+        this.count = this.count + 1;
+        return true;
+    }
+    addSub(label: char*, m: UiMenu*) => bool {
+        if (!this.add(label, 0 - 1)) return false;
+        this.subs[this.count - 1] = m;
+        return true;
+    }
+}
+
 struct CtxMenu {
+    tree: UiMenu* = nullptr;               // set for openMenuTree levels
+    child: CtxMenu* = nullptr;             // the open submenu box
+    next: CtxMenu* = nullptr;              // box a submenu of this one would use (none at the deepest level)
+    openRow: int = 0 - 1;                  // row whose submenu is showing
     isOn: bool = false;
     x: float = 0.0; y: float = 0.0; w: float = 0.0; h: float = 0.0;
     rowH: float = 26.0; count: int = 2; hover: int = 0 - 1;
@@ -206,10 +239,11 @@ struct CtxMenu {
         return ctxLabel(i);
     }
 
-    reset() => void { this.isApp = false; this.picked = 0 - 1; this.isOn = false; this.hover = 0 - 1; this.grab = false; this.count = CTX_COUNT; this.rowH = 26.0; }
+    reset() => void { this.tree = nullptr; this.child = nullptr; this.openRow = 0 - 1; this.isApp = false; this.picked = 0 - 1; this.isOn = false; this.hover = 0 - 1; this.grab = false; this.count = CTX_COUNT; this.rowH = 26.0; }
     isOpen() => bool { return this.isOn; }
 
     show(mx: float, my: float, vw: float, vh: float) => void {
+        this.closeSub(); this.tree = nullptr;
         this.isApp = false; this.isOn = true; this.count = CTX_COUNT; this.rowH = 26.0;
         this.w = 128.0; this.h = (this.count as float) * this.rowH + 2.0;
         this.x = mx; this.y = my;
@@ -221,6 +255,7 @@ struct CtxMenu {
     // app rows, width wide, kept inside the vw x vh window. The strings are borrowed, not copied.
     showApp(mx: float, my: float, vw: float, vh: float, rows: char**, n: int, width: float) => void {
         if (n > CTX_MAX) n = CTX_MAX;
+        this.closeSub(); this.tree = nullptr;
         for (let i: int = 0; i < n; i = i + 1) this.items[i] = rows[i];
         this.isApp = true; this.isOn = true; this.count = n; this.rowH = 26.0; this.picked = 0 - 1;
         this.w = width; this.h = (n as float) * this.rowH + 2.0;
@@ -230,15 +265,51 @@ struct CtxMenu {
         this.hover = 0 - 1; this.grab = false; this.lastX = mx; this.lastY = my;
     }
 
-    close() => void { this.isOn = false; this.hover = 0 - 1; this.grab = false; }
+    closeSub() => void {
+        if (this.child != nullptr) this.child.close();
+        this.child = nullptr; this.openRow = 0 - 1;
+    }
 
-    contains(mx: float, my: float) => bool {
+    subAt(row: int) => UiMenu* {
+        let m: UiMenu* = nullptr;
+        if (this.tree != nullptr && row >= 0 && row < this.count) m = this.tree.subs[row];
+        return m;
+    }
+
+    // shows row's submenu beside this box (to the left when the right side has no room)
+    openSub(row: int, vw: float, vh: float, cellW: float) => void {
+        if (row == this.openRow) return;
+        this.closeSub();
+        let m: UiMenu* = this.subAt(row);
+        if (m == nullptr || this.next == nullptr || m.count <= 0) return;
+        let c: CtxMenu* = this.next;
+        let width: float = menuWidth(&m.labels[0], m.count, cellW);
+        let sx: float = this.x + this.w - 2.0;
+        if (vw > 0.0 && sx + width > vw) sx = maxF(0.0, this.x - width + 2.0);
+        c.showApp(sx, this.y + (row as float) * this.rowH, vw, vh, &m.labels[0], m.count, width);
+        c.tree = m;
+        this.child = c; this.openRow = row;
+    }
+
+    // the deepest open box under the point, or nullptr
+    boxAt(mx: float, my: float) => CtxMenu* {
+        let r: CtxMenu* = nullptr;
+        if (this.child != nullptr) r = this.child.boxAt(mx, my);
+        if (r == nullptr && this.inBox(mx, my)) r = this;
+        return r;
+    }
+
+    close() => void { this.closeSub(); this.isOn = false; this.hover = 0 - 1; this.grab = false; }
+
+    contains(mx: float, my: float) => bool { return this.boxAt(mx, my) != nullptr; }
+
+    inBox(mx: float, my: float) => bool {
         if (!this.isOn) return false;
         return mx >= this.x && mx < this.x + this.w && my >= this.y && my < this.y + this.h;
     }
 
     rowAt(mx: float, my: float) => int {
-        if (!this.contains(mx, my)) return 0 - 1;
+        if (!this.inBox(mx, my)) return 0 - 1;
         let i: int = ((my - this.y - 1.0) / this.rowH) as int;
         if (my - this.y - 1.0 < 0.0 || i >= this.count) return 0 - 1;
         return i;

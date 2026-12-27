@@ -1,0 +1,5 @@
+// Expected: one warning, unknown function 'nope'; then "ran".
+module C = import "standard/1/Console.oms";
+function g(a: int) => int { return a; }
+function f<T>(a: T) => int { return g(1) + nope(a); }
+C.println("ran");

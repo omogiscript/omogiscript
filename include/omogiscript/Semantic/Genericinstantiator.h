@@ -53,6 +53,10 @@ public:
 
     // `sort_T` -> `sort_i64` for {T: i64}. Single pass; matches "_<Param>" only at a boundary
     // (end of string, or followed by '_', '.', '(').
+    // After every statement has been expressed: warns about calls to functions that do not exist inside generic
+    // functions that were never called (their bodies are not type-checked, there is no concrete T).
+    static void checkUncalledTemplates();
+
     static std::string applyNameSubstitution(const std::string& name,
                                              const std::vector<GenericBinding>& bindings);
 

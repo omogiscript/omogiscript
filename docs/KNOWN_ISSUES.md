@@ -43,7 +43,7 @@ C.println(S());
 
 ## Not checked
 
-- An uncalled generic function body is never checked, so errors in it stay hidden.
+- An uncalled generic function body is not type-checked. Only calls to unknown functions in it give a warning.
 
 ## Not built yet
 

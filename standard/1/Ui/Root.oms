@@ -130,13 +130,20 @@ struct Ui {
         if (!this.ready || this.win == nullptr || count <= 0) return;
         if (this.ev.pop.isOpen()) this.ev.popClose();
         let width: float = 128.0;
-        for (let i: int = 0; i < count && i < CTX_MAX; i = i + 1)
-            width = maxF(width, (strLen(items[i]) as float) * this.m.cellW + 20.0);
+        width = menuWidth(items, count, this.m.cellW);
         this.ev.ctx.showApp(x, y, this.vw, this.vh, items, count, width);
         this.rootNode.markPaint();
     }
 
-    // The row picked from openMenu (0 = first), returned once; -1 when there is none.
+    // Like openMenu, with submenus (up to 3 levels below the first). menuPicked() then returns the item's id.
+    openMenuTree(x: float, y: float, m: UiMenu*) => void {
+        if (!this.ready || this.win == nullptr || m == nullptr || m.count <= 0) return;
+        this.openMenu(x, y, &m.labels[0], m.count);
+        this.ev.cellW = this.m.cellW;
+        this.ev.ctx.tree = m;
+    }
+
+    // The row picked from openMenu (0 = first), or the id picked from openMenuTree; returned once, -1 when there is none.
     menuPicked() => int {
         let row: int = this.ev.ctx.picked;
         this.ev.ctx.picked = 0 - 1;
@@ -259,7 +266,11 @@ struct Ui {
         if (this.backend == BK_GUI) {
             ctlGeom(root, 0.0, 0.0, 0.0, 0.0, w, h, false);
             if (this.ev.modal != nullptr) ctlHideOutside(root, this.ev.modal);
-            if (this.ev.ctx.isOpen()) ctlHideUnder(root, nullptr, this.ev.ctx.x, this.ev.ctx.y, this.ev.ctx.w, this.ev.ctx.h);
+            let mb: CtxMenu* = &this.ev.ctx;
+            while (mb != nullptr) {
+                if (mb.isOpen()) ctlHideUnder(root, nullptr, mb.x, mb.y, mb.w, mb.h);
+                mb = mb.child;
+            }
             if (this.ev.cpick.isOpen()) ctlHideUnder(root, nullptr, this.ev.cpick.x, this.ev.cpick.y, CP_W, CP_H);
             if (this.ev.pop.isOpen()) ctlHideUnder(root, this.ev.pop.owner, this.ev.pop.x, this.ev.pop.y, this.ev.pop.w, this.ev.pop.h);
         }

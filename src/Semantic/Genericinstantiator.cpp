@@ -2,6 +2,9 @@
 #include <omogiscript/Semantic/Genericinstantiator.h>
 
 #include <algorithm>
+#include <functional>
+#include <set>
+#include <omogiscript/Safety/SafeRegions.h>
 #include <omogiscript/Core/Core.h>
 #include <omogiscript/Semantic/FunctionAttributes.h>
 #include <omogiscript/Core/Console.h>
@@ -194,6 +197,9 @@ std::shared_ptr<Type> substituteTypeParam(
 // ---------------------------------------------------------------------------
 // Body substitution
 // ---------------------------------------------------------------------------
+// Set while checkUncalledTemplates() walks a body: substituteInStatement already knows every node's children.
+static std::function<void(const std::shared_ptr<Statement>&)> bodyVisitor;
+
 std::string GenericInstantiator::applyNameSubstitution(const std::string& name,
                                                        const std::vector<GenericBinding>& bindings) {
     std::string out;
@@ -240,7 +246,8 @@ static void renameCastHookForInstance(const std::shared_ptr<FunctionDeclaration>
 
 void GenericInstantiator::substituteInStatement(const std::shared_ptr<Statement>& stmt,
                                                 const std::vector<GenericBinding>& bindings) {
-    if (!stmt || bindings.empty()) return;
+    if (!stmt || (bindings.empty() && !bodyVisitor)) return;
+    if (bodyVisitor) bodyVisitor(stmt);
 
     auto applyType = [&](std::shared_ptr<Type> t) -> std::shared_ptr<Type> {
         if (!t) return t;
@@ -946,6 +953,50 @@ bool decodeSpelling(const std::string& piece, SymbolTableType scope, std::vector
     return true;
 }
 } // namespace
+
+void GenericInstantiator::checkUncalledTemplates() {
+    for (const auto& [key, tmpl] : functionTemplates()) {
+        const FileSpan span = tmpl.decl->getSpan();
+        if (!tmpl.scope || SafeRegions::isStandardLibrary(span.start.filePath)) continue;
+        bool called = false;
+        for (const auto& [inst, unused] : functionInstances())
+            if (inst.rfind(tmpl.name + "_", 0) == 0) called = true;
+        if (called) continue;
+
+        std::set<std::string> locals;     // parameters and locals: they may hold a function pointer
+        std::set<std::string> callees;    // plain `name(...)` calls
+        bodyVisitor = [&](const std::shared_ptr<Statement>& s) {
+            if (auto call = std::dynamic_pointer_cast<Call>(s)) {
+                // A plain `name(...)` carries its own name as `expr`; `a.name(...)` carries the receiver.
+                auto self = std::dynamic_pointer_cast<NamedStatement>(call->expr);
+                if ((!call->expr || (self && self->getName() == call->callee)) && call->instanceName.empty() &&
+                    call->callee.find_first_of(".<:") == std::string::npos) callees.insert(call->callee);
+            } else if (auto named = std::dynamic_pointer_cast<Assignment>(s)) {
+                locals.insert(named->getName());
+            }
+        };
+        for (const auto& p : tmpl.decl->parameters) {
+            if (auto named = std::dynamic_pointer_cast<NamedStatement>(p)) locals.insert(named->getName());
+        }
+        substituteInStatement(tmpl.decl->body, {});
+        bodyVisitor = nullptr;
+
+        const auto symbols = tmpl.scope->getAllSymbolNames(true);
+        for (const auto& name : callees) {
+            bool known = locals.count(name) || tmpl.scope->getType(name) || hasTemplate(name);
+            for (const auto& symbol : symbols) {
+                const std::string bare = bareName(symbol.substr(0, symbol.find('(')));
+                if (bare == name) known = true;
+            }
+            for (const auto& [other, t] : functionTemplates())      // `g<T>()` is spelled g_T
+                if (name == other || name.rfind(other + "_", 0) == 0) known = true;
+            if (!known) {
+                console.reportWarning("unknown function '" + name + "' in generic function '" + tmpl.name +
+                                      "', which is never called", span);
+            }
+        }
+    }
+}
 
 void GenericInstantiator::registerFunctionTemplate(const std::string& name,
                                                    const std::shared_ptr<FunctionDeclaration>& decl,

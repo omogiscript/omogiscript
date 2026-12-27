@@ -342,6 +342,7 @@ std::shared_ptr<Expression> FunctionDeclaration::express(SymbolTableType scope) 
             auto copy = std::dynamic_pointer_cast<FunctionDeclaration>(clone());
             copy->typeParams = typeParams;
             copy->isStatic = isStatic;
+            copy->setSpan(getSpan());
             GenericInstantiator::registerFunctionTemplate(name, copy, scope);
             isRegistered = true;
         }

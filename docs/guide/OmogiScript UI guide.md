@@ -140,6 +140,24 @@ let row: int = ui.menuPicked();      // -1 when nothing was picked
 
 Up to 16 rows. `ui.setContextMenu(false)` turns off the built-in Copy / Select all menu. Your `openMenu` call replaces it for that press.
 
+### Submenus and a menu bar
+
+```
+let recent: UI.UiMenu; recent.add("Game one", 10);
+let file: UI.UiMenu;   file.add("Add game", 1); file.addSub("Recent", &recent);
+let view: UI.UiMenu;   view.add("Sort", 2);
+
+let bar: UI.UiMenuBar;
+bar.init(&ui, ui.root());
+bar.add("File", &file); bar.add("View", &view);
+
+// every frame, after ui.frame()
+bar.update();
+let id: int = ui.menuPicked();       // the item's id, -1 when nothing was picked
+```
+
+`ui.openMenuTree(x, y, &file)` opens the same menu as a popup. Submenus open on hover, up to 3 levels deep.
+
 ## Terminal UI
 
 The same node tree can draw to a terminal. Start with `ui.initTui(80, 24)`, call `ui.frame()`, then print `ui.tuiText()`. Keyboard and mouse input are not wired up for the terminal yet.

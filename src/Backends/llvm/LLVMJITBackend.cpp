@@ -1,5 +1,6 @@
 // LLVMJITBackend.cpp
 #include <cstdlib>
+#include <omogiscript/Semantic/Genericinstantiator.h>
 #include <system_error>
 #include <llvm/Support/raw_ostream.h>
 #include <llvm/Support/Format.h>
@@ -407,6 +408,7 @@ void LLVMJITBackend::execute(const std::vector<std::shared_ptr<Statement>>& stat
     }
 
     guard("checking interface conformance", [&] { checkInterfaceConformance(scope); });
+    guard("checking uncalled generics", [&] { GenericInstantiator::checkUncalledTemplates(); });
 
     auto phaseStart = Clock::now();
     guard("compiling function bodies", [&] { irGen->compileAllFunctionBodies(scope); });

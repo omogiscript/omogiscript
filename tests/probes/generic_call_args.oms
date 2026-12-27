@@ -1,0 +1,16 @@
+// Expect: 7, 7, 3
+module C = import "standard/1/Console.oms";
+
+struct B<T> { v: T; }
+struct N { x: i64; }
+
+function infer<U>(a: U*) => i64 { return a.v; }
+function two<T, U>(a: U, b: i64) => i64 { return b; }
+
+let b: B<i64>;
+b.v = 7;
+C.println(infer(&b));
+
+let n: N;
+C.println(two<i64, N>(n, 7));
+C.println(two<B<i64>, N>(n, 3));

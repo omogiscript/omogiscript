@@ -7,6 +7,7 @@
 #include <omogiscript/Backends/LLVM/LLVMAOTBackend.h>
 #include <omogiscript/Diagnostics/CompilationErrors.h>
 #include <omogiscript/Driver/BuildCache.h>
+#include <omogiscript/Driver/PhaseTimer.h>
 #include <omogiscript/Toolchain/Toolchain.h>
 #include <omogiscript/Core/utils.h>
 #include <omogiscript/Backends/LLVM/LLVMJITBackend.h>
@@ -274,6 +275,7 @@ void LLVMAOTBackend::execute(const std::vector<std::shared_ptr<Statement>>& stat
         DEBUG_LOG("Module loading skipped due to missing IRGenerator::loadModule");
     }
 
+    PhaseTimer irTimer("ir_ms");   // type checking and IR generation
     size_t errorCount = 0;
     for (const auto& statement : statements) {
         
@@ -400,7 +402,10 @@ void LLVMAOTBackend::execute(const std::vector<std::shared_ptr<Statement>>& stat
         }
     }
 
+    irTimer.stop();
+
     if (config.optimization.level > 0) {
+        PhaseTimer optimizeTimer("optimize_ms");
         // Skip custom passes due to missing addCustomPass
         irGen->optimizeModule(config.optimization.level);
     }
@@ -603,6 +608,7 @@ void LLVMAOTBackend::emitToFile(const Config& config) {
 }
 
 void LLVMAOTBackend::emitObjectFile(const std::string& objFile, const std::shared_ptr<llvm::TargetMachine>& tm) {
+    PhaseTimer timer("object_ms");
     std::error_code ec;
     llvm::raw_fd_ostream dest(objFile, ec, llvm::sys::fs::OF_None);
     if (ec) {
@@ -1196,6 +1202,7 @@ std::string bundledLinkerPath() {
 } // namespace
 
 void LLVMAOTBackend::linkExecutable(const std::string& objFile, const std::string& exeFile, const Config& config) {
+    PhaseTimer timer("link_ms");
     std::vector<std::string> additionalLibs = linkerDependencies.getLinkerFlags();
     // `-lopengl32.dll` names no library the linker can find (it looks for libopengl32.dll.a /
     // opengl32.dll.lib), and the MSVC path would turn it into `opengl32.dll.lib`. Use the bare name.

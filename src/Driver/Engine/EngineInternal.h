@@ -304,6 +304,7 @@ std::vector<std::string> stdPlatformsFor(TargetOS os) {
         case TargetOS::Linux:   return {"linux", "desktop"};
         case TargetOS::MacOS:   return {"macos", "desktop"};
         case TargetOS::Android: return {"android"};
+        case TargetOS::WebAssembly: return {"wasm"};
         default:                return {};
     }
 }

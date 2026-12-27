@@ -1,0 +1,5 @@
+// Expect: one error saying to use `can`.
+interface Shape { area() => i64; }
+class Square implements Shape {
+    public area() => i64 { return 4; }
+}

@@ -1288,6 +1288,30 @@ void GenericInstantiator::registerFunctionTemplate(const std::string& name,
 
 bool GenericInstantiator::hasFunctionTemplates() { return !functionTemplates().empty(); }
 
+// `f<i64, Box<i32>>` is spelled "i64_Box_i32": split it into one piece per argument, using each
+// generic type's arity to keep its own arguments with it.
+static std::vector<std::string> splitArgs(const std::string& tail) {
+    const auto parts = splitOn(tail, "_");
+    size_t idx = 0;
+    std::function<bool(std::string&)> one = [&](std::string& out) -> bool {
+        if (idx >= parts.size()) return false;
+        const std::string name = parts[idx++];
+        out += (out.empty() ? "" : "_") + name;
+        const int arity = GenericInstantiator::hasTemplate(name) ? GenericInstantiator::templateArity(name) : 0;
+        for (int k = 0; k < arity; ++k)
+            if (!one(out)) return false;
+        while (idx < parts.size() && (parts[idx] == "ptr" || parts[idx] == "ref")) out += "_" + parts[idx++];
+        return true;
+    };
+    std::vector<std::string> pieces;
+    while (idx < parts.size()) {
+        std::string piece;
+        if (!one(piece)) return {};
+        pieces.push_back(piece);
+    }
+    return pieces;
+}
+
 bool GenericInstantiator::ensureFunctionInstanceByCallee(const std::string& callee) {
     const std::string bare = bareName(callee);
 
@@ -1302,7 +1326,8 @@ bool GenericInstantiator::ensureFunctionInstanceByCallee(const std::string& call
     const FunctionTemplate& tmpl = *best;
 
     const std::string tail = bare.substr(bareName(tmpl.name).size() + 1);
-    const auto pieces = splitOn(tail, "__");
+    auto pieces = splitOn(tail, "__");
+    if (pieces.size() != tmpl.paramNames.size() && tmpl.paramNames.size() > 1) pieces = splitArgs(tail);
     if (pieces.size() != tmpl.paramNames.size()) return false;
 
     std::vector<std::shared_ptr<Type>> typeArgs;
@@ -1488,6 +1513,17 @@ bool unifyType(const std::shared_ptr<Type>& param, const std::shared_ptr<Type>& 
 }
 } // namespace
 
+// How `f<...>` spells a type argument in the callee name: `B<i64>*` -> "B_i64_ptr".
+static std::string calleeSpelling(const std::shared_ptr<Type>& type) {
+    if (auto p = std::dynamic_pointer_cast<PointerType>(type)) return calleeSpelling(p->pointeeType) + "_ptr";
+    if (auto r = std::dynamic_pointer_cast<ReferenceType>(type)) return calleeSpelling(r->referentType) + "_ref";
+    auto udt = std::dynamic_pointer_cast<UserDefinedType>(type);
+    if (!udt || udt->typeArgs.empty() || udt->templateName.empty()) return mangleTypeName(type);
+    std::string out = udt->templateName;
+    for (const auto& a : udt->typeArgs) out += "_" + calleeSpelling(a);
+    return out;
+}
+
 bool GenericInstantiator::inferFunctionTypeArgs(const std::string& callee,
                                                 const std::vector<std::shared_ptr<Type>>& argTypes,
                                                 const std::vector<bool>& literalInts,
@@ -1535,7 +1571,7 @@ bool GenericInstantiator::inferFunctionTypeArgs(const std::string& callee,
             return false;
         }
         if (i) joined += "__";
-        joined += mangleTypeName(b->second);
+        joined += calleeSpelling(b->second);
     }
     suffix = joined;
     return true;

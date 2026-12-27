@@ -1,0 +1,4 @@
+// Run: oms --make --target wasm -o hello.wasm tests/probes/wasm_hello.oms
+module Console = import "standard/1/Console.oms";
+
+Console.println("hello");

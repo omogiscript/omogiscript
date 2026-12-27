@@ -262,7 +262,8 @@ std::shared_ptr<Statement> Parser::parseClass() {
     if (currentToken.getType() == TokenTypes::Colon) {
         eat(TokenTypes::Colon);
         while (currentToken.getType() != TokenTypes::LeftBrace &&
-               !(currentToken.getType() == TokenTypes::Identifier && currentToken.getValue() == "can")) {
+               !(currentToken.getType() == TokenTypes::Identifier &&
+                 (currentToken.getValue() == "can" || currentToken.getValue() == "implements"))) {
             if (currentToken.getType() == TokenTypes::Comma) eat(TokenTypes::Comma);
             if (currentToken.getType() == TokenTypes::Public || currentToken.getType() == TokenTypes::Private)
                 eat(currentToken.getType()); // Ignore for now
@@ -946,7 +947,14 @@ bool Parser::isCanInterfaceAhead() {
 // `can A, B` (current token = `can`). Interface names may be module-qualified (`M.Shape`).
 std::vector<std::string> Parser::parseCanInterfaceList() {
     std::vector<std::string> names;
-    if (currentToken.getType() != TokenTypes::Identifier || currentToken.getValue() != "can") return names;
+    if (currentToken.getType() != TokenTypes::Identifier) return names;
+    if (currentToken.getValue() == "implements") {
+        // Report it once, then read the list as `can` so no follow-on errors appear.
+        console.reportError(Console::SYNTAX_ERROR, "OmogiScript uses 'can', not 'implements': `class Square can Shape`.",
+            errorSpanAtCurrentToken());
+    } else if (currentToken.getValue() != "can") {
+        return names;
+    }
     eat(TokenTypes::Identifier);
     while (true) {
         if (currentToken.getType() != TokenTypes::Identifier) {

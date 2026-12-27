@@ -31,6 +31,35 @@ function tbBtn(par: UI.Node*, t: char*) => UI.Node* {
     return b;
 }
 
+// A clickable box holding one icon (a box, because a button's own widget would cover the image).
+function iconBtn(par: UI.Node*, cls: char*, src: char*) => UI.Node* {
+    let b: UI.Node* = par.box();
+    b.setAttr("class", cls);
+    b.setAttr("data-nodrag", "1");
+    let im: UI.Node* = b.newChild("img");
+    im.setAttr("class", "ico");
+    im.setAttr("src", src);
+    return b;
+}
+
+// Shows tip next to n while the pointer is on it. side: to the right of n, else below it.
+function tipFor(tip: UI.Node*, n: UI.Node*, text: char*, side: bool, shown: bool*) => void {
+    if (!n.hover || shown[0]) { return; }
+    shown[0] = true;
+    let x: int = n.box.x as int;
+    let y: int = n.box.y as int;
+    if (side) { x = x + (n.box.w as int) + 8; y = y + 6; } else { y = y + (n.box.h as int) + 6; }
+    let st: Str.String;
+    st.set("left: ");
+    st.appendInt(x);
+    st.append("px; top: ");
+    st.appendInt(y);
+    st.append("px;");
+    tip.setText(text);
+    tip.setStyle(st.cstr());
+    tip.removeAttr("hidden");
+}
+
 function chipOn(n: UI.Node*, on: bool) => void {
     if (on) { n.setAttr("class", "chip on"); } else { n.setAttr("class", "chip"); }
 }
@@ -99,7 +128,7 @@ function layoutCss(ui: UI.Ui*) => void {
     ui.addCss(".coverwide { width: 218px; height: 145px; margin-top: 9px; }");
     ui.addCss(".cover43 { width: 218px; height: 164px; }");
     ui.addCss(".lib { display: flex; height: calc(100vh - 36px); }");
-    ui.addCss(".side { display: flex; flex-direction: column; width: 176px; flex-shrink: 0; padding: 16px 10px; gap: 4px; }");
+    ui.addCss(".side { display: flex; flex-direction: column; width: 56px; flex-shrink: 0; padding: 10px 8px; gap: 6px; }");
     ui.addCss(".side-h { display: block; font-size: 12px; font-weight: bold; padding: 0px 10px 8px 10px; }");
     ui.addCss(".lib-main { display: flex; flex-direction: column; flex-grow: 1; min-width: 0px; }");
     ui.addCss(".lib-top { display: flex; align-items: center; gap: 8px; padding: 8px 12px; }");
@@ -166,10 +195,14 @@ function applyTheme(ui: UI.Ui*, root: UI.Node*, light: bool) => void {
     css2(ui, light, ".thumb { background-color: #0e1016; }", ".thumb { background-color: #e9ebf2; }");
     css2(ui, light, ".ph { color: #55556a; }", ".ph { color: #a0a4bf; }");
     ui.addCss(".tb .tbb { height: 28px; }");
+    ui.addCss(".ico { width: 20px; height: 20px; }");
+    ui.addCss(".tb .tbicon { width: 34px; padding: 3px 6px; }");
+    ui.addCss(".tip { display: block; position: fixed; z-index: 100; padding: 5px 9px; border-radius: 6px; font-size: 13px; white-space: nowrap; }");
+    css2(ui, light, ".tip { background-color: #2b3148; color: #e8ecf8; }", ".tip { background-color: #1c2030; color: #ffffff; }");
     // library sidebar
     css2(ui, light, ".side { background-color: #12141c; }", ".side { background-color: #ffffff; }");
     css2(ui, light, ".side-h { color: #6d7088; }", ".side-h { color: #8a8ea6; }");
-    css2(ui, light, ".side .chip { background-color: #12141c; border-color: #12141c; text-align: left; padding: 9px 10px; }", ".side .chip { background-color: #ffffff; border-color: #ffffff; text-align: left; padding: 9px 10px; }");
+    css2(ui, light, ".side .chip { background-color: #12141c; border-color: #12141c; width: 40px; height: 40px; padding: 10px; }", ".side .chip { background-color: #ffffff; border-color: #ffffff; width: 40px; height: 40px; padding: 10px; }");
     css2(ui, light, ".side .chip:hover { background-color: #1e2230; }", ".side .chip:hover { background-color: #eef1f8; }");
     ui.addCss(".side .on { background-color: #3563d9; border-color: #3563d9; color: #ffffff; }");
     ui.addCss(".side .on:hover { background-color: #3563d9; }");

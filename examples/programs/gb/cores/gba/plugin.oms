@@ -45,6 +45,7 @@ class GbaCore : Core {
     public override coverW() => int { return 218; }
     public override coverH() => int { return 145; }
     public override coverClass() => char* { return "coverwide"; }
+    public override icon(plat: int) => char* { return "examples/programs/gb/cores/gba/icon.svg"; }
     public override snapshot(size: int*) => u8* { size[0] = 153600; return this.m.framebuffer(); }
     public override keyCount() => int { return 10; }
     public override setKey(i: int, down: bool) => void { this.m.setKey(i, down); }

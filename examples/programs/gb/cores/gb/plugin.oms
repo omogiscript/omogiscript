@@ -69,6 +69,10 @@ class GbCore : Core {
         return "bgb";
     }
     public override css() => char* { return ".bgb { background-color: #7A9A3A; color: #ffffff; padding: 4px 10px; border-radius: 8px; } .bgbc { background-color: #8E5BD8; color: #ffffff; padding: 4px 10px; border-radius: 8px; }"; }
+    public override icon(plat: int) => char* {
+        if (plat == 1) { return "examples/programs/gb/cores/gb/icon_color.svg"; }
+        return "examples/programs/gb/cores/gb/icon.svg";
+    }
     public override snapshot(size: int*) => u8* {
         size[0] = 92160;
         if (this.m.cgb) { return this.m.framebufferRgba(); }

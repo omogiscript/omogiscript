@@ -29,6 +29,7 @@ class Ps1Core : Core {
     public override coverW() => int { return 218; }
     public override coverH() => int { return 164; }
     public override coverClass() => char* { return "cover43"; }
+    public override icon(plat: int) => char* { return "examples/programs/gb/cores/ps1/icon.svg"; }
     public override snapshot(size: int*) => u8* { psThumb(); size[0] = 76800; return &PTHB[0]; }
     public override setKey(i: int, down: bool) => void { PS1.ps1SetButton(i, down); }
     public override fastFrames() => int { return 4; }

@@ -170,8 +170,8 @@ function main(argc: int, argv: char**) => int {
     spH.grow = 1.0;
     let profBtn: UI.Node* = tbBtn(lTools, "Profile");
     let addB: UI.Node* = tbBtn(lTools, "Add game");
-    let scanB: UI.Node* = tbBtn(lTools, "Scan folder");
-    let ctrlB: UI.Node* = tbBtn(lTools, "Controls");
+    let scanB: UI.Node* = iconBtn(lTools, "tbb tbicon", "examples/programs/gb/assets/icons/scan.svg");
+    let ctrlB: UI.Node* = iconBtn(lTools, "tbb tbicon", "examples/programs/gb/assets/icons/controls.svg");
     let logB: UI.Node* = tbBtn(lTools, "Log");            // debug log screen; only shown while Debug is on
     logB.setAttr("hidden", "hidden");
     addB.setAttr("class", "tbb tbp");
@@ -181,14 +181,12 @@ function main(argc: int, argv: char**) => int {
     libScr.setAttr("class", "lib");
     let side: UI.Node* = libScr.box();             // left: console filters
     side.setAttr("class", "side");
-    let sideH: UI.Node* = side.label("LIBRARY");
-    sideH.setAttr("class", "side-h");
     let libMain: UI.Node* = libScr.box();          // right: toolbar and games
     libMain.setAttr("class", "lib-main");
-    let cAll: UI.Node* = mkBtn(side, "All games");
+    let cAll: UI.Node* = iconBtn(side, "chip", "examples/programs/gb/assets/icons/all.svg");
     let cPlat: UI.Node*[20];                       // one filter button per platform: 0..CORE_N
-    for (p in 0..<CORE_N + 1) { cPlat[p] = mkBtn(side, coreAt(p).label(p)); }
-    let cFav: UI.Node* = mkBtn(side, "Favourites");
+    for (p in 0..<CORE_N + 1) { cPlat[p] = iconBtn(side, "chip", coreAt(p).icon(p)); }
+    let cFav: UI.Node* = iconBtn(side, "chip", "examples/programs/gb/assets/icons/fav.svg");
     let libTop: UI.Node* = libMain.box();
     libTop.setAttr("class", "lib-top");
     let cntL: UI.Node* = libTop.label("");
@@ -519,6 +517,9 @@ function main(argc: int, argv: char**) => int {
     let sunIm: UI.Node* = sunB.newChild("img");
     sunIm.setAttr("class", "u-sunIm");
     sunIm.markStyle();
+    let tip: UI.Node* = root.box();                // one tooltip, moved to whichever icon is hovered
+    tip.setAttr("class", "tip");
+    tip.setAttr("hidden", "hidden");
     let gMid: UI.Node* = gameScr.box();
     gMid.height = 400.0;
     // pad panel = column: [centre strip: shoulders, Select/Start] over [d-pad ... A/B]. Two rows so it fits a 480 px wide phone.
@@ -604,6 +605,14 @@ function main(argc: int, argv: char**) => int {
     while (app.frame()) {
         if (win.isOpen) {
             ui.frame();
+            let tipOn: bool = false;
+            tipFor(tip, cAll, "All games", true, &tipOn);
+            for (p in 0..<CORE_N + 1) { tipFor(tip, cPlat[p], coreAt(p).label(p), true, &tipOn); }
+            tipFor(tip, cFav, "Favourites", true, &tipOn);
+            tipFor(tip, scanB, "Scan folder", false, &tipOn);
+            tipFor(tip, ctrlB, "Controls", false, &tipOn);
+            tipFor(tip, sunB, "Light / dark", false, &tipOn);
+            if (!tipOn) { tip.setAttr("hidden", "hidden"); }
             bar.update();
             let pen: C.Pen2D* = win.context2d();
             let now: u64 = Time.monotonicNs();
@@ -904,7 +913,7 @@ function main(argc: int, argv: char**) => int {
                     libSave();
                 }
 
-                let cols: int = (wW - 188) / 252;
+                let cols: int = (wW - 68) / 252;
                 if (cols > 8) { cols = 8; }
                 if (cols < 1) { cols = 1; }
                 let rowsVis: int = (wH - LIST_Y) / 282;

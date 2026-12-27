@@ -26,6 +26,7 @@ class Core {
     public virtual cardClass(plat: int) => char* { return "gcard pother"; }
     public virtual badgeClass(plat: int) => char* { return "bother"; }
     public virtual css() => char* { return ".bother { background-color: #5A5F6E; color: #ffffff; padding: 4px 10px; border-radius: 8px; }"; }
+    public virtual icon(plat: int) => char* { return "examples/programs/gb/assets/icons/chip.svg"; }
     public virtual coverW() => int { return 182; }
     public virtual coverH() => int { return 164; }
     public virtual coverClass() => char* { return "cover"; }

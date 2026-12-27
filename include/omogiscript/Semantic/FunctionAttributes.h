@@ -55,4 +55,17 @@ inline bool isUnionName(const std::string& name) {
     return dot != std::string::npos && registry.count(name.substr(dot + 1)) > 0;
 }
 
+// `name: u32 : 4;` inside a struct: struct name -> field name -> width in bits.
+inline std::unordered_map<std::string, std::unordered_map<std::string, unsigned>>& bitfieldRegistry() {
+    static std::unordered_map<std::string, std::unordered_map<std::string, unsigned>> registry;
+    return registry;
+}
+
+inline const std::unordered_map<std::string, unsigned>* bitfieldsOf(const std::string& name) {
+    auto& registry = bitfieldRegistry();
+    auto it = registry.find(name);
+    if (it == registry.end() && name.rfind('.') != std::string::npos) it = registry.find(name.substr(name.rfind('.') + 1));
+    return it == registry.end() ? nullptr : &it->second;
+}
+
 } // namespace Omogiscript

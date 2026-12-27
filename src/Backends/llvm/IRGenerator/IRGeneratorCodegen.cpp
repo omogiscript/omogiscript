@@ -534,7 +534,11 @@ llvm::Value* IRGenerator::codegenImpl(std::shared_ptr<Expression> value, SymbolT
             return nullptr;
         }
         llvm::Module* m = currentModule ? &*currentModule : &*Module;
-        const uint64_t off = unionMembers().count(st) ? 0
+        if (bitMember(st, static_cast<unsigned>(fieldIndex))) {
+            console.reportError(Console::SEMANTIC_ERROR, "offsetof: a bitfield has no byte offset", oo->getSpan());
+            return nullptr;
+        }
+        const uint64_t off = customLayouts().count(st) ? customLayouts()[st][fieldIndex].offset
             : m->getDataLayout().getStructLayout(st)->getElementOffset(static_cast<unsigned>(fieldIndex));
         return llvm::ConstantInt::get(llvm::Type::getInt32Ty(*Context), off);
     }
@@ -879,6 +883,10 @@ llvm::Value* IRGenerator::codegenImpl(std::shared_ptr<Expression> value, SymbolT
                     if ((unsigned)member->index >= memberCount(structType)) {
                         console.reportError(Console::SEMANTIC_ERROR, "Member index " + std::to_string(member->index) + " out of range for '" +
                                       member->member + "'", member->getSpan());
+                        return nullptr;
+                    }
+                    if (bitMember(structType, (unsigned)member->index)) {
+                        console.reportError(Console::SEMANTIC_ERROR, "Cannot take the address of bitfield '" + member->member + "'", member->getSpan());
                         return nullptr;
                     }
                     return memberPointer(*Builder, structType, baseAddr, (unsigned)member->index,
@@ -1998,13 +2006,70 @@ llvm::Value* IRGenerator::codegenImpl(std::shared_ptr<Expression> value, SymbolT
             if (floating && align == 8) element = llvm::Type::getDoubleTy(*Context);
             const uint64_t step = dl.getTypeAllocSize(element).getFixedValue();
             createStructType(structExpr->name, { llvm::ArrayType::get(element, (size + step - 1) / step) });
-            if (auto* st = llvm::StructType::getTypeByName(*Context, structExpr->name)) unionMembers()[st] = fieldTypes;
+            if (auto* st = llvm::StructType::getTypeByName(*Context, structExpr->name)) {
+                for (llvm::Type* t : fieldTypes) customLayouts()[st].push_back({ t });
+            }
+        } else if (const auto* widths = bitfieldsOf(structExpr->name)) {
+            // C layout: MSVC rules on Windows (MinGW's default too), the System V / GCC rules elsewhere.
+            const llvm::DataLayout& dl = Module->getDataLayout();
+            const bool microsoft = Module->getTargetTriple().isOSWindows();
+            std::vector<MemberLayout> members;
+            uint64_t bit = 0, align = 1, unitStart = 0;
+            unsigned unitBits = 0, used = 0;   // Microsoft: the storage unit being filled
+            size_t index = 0;
+            for (const auto& field : structExpr->parameters) {
+                auto input = std::dynamic_pointer_cast<FunctionInputExpression>(field);
+                if (!input) continue;
+                MemberLayout m;
+                m.type = fieldTypes[index++];
+                const uint64_t typeAlign = dl.getABITypeAlign(m.type).value();
+                align = std::max(align, typeAlign);
+                auto width = widths->find(input->name);
+                if (width == widths->end()) {
+                    bit = llvm::alignTo(bit, typeAlign * 8);
+                    m.offset = bit / 8;
+                    bit += dl.getTypeAllocSize(m.type).getFixedValue() * 8;
+                    unitBits = 0;
+                } else {
+                    const unsigned typeBits = m.type->isIntegerTy(1) ? 8
+                        : (m.type->isIntegerTy() ? m.type->getIntegerBitWidth() : 0);
+                    m.width = width->second;
+                    if (!typeBits || m.width > typeBits || isPackedStruct(structExpr->name)) {
+                        console.reportError(Console::TYPE_ERROR, "Bitfield '" + input->name +
+                            "' needs an integer or bool type at least as wide as the field, in a struct that is not packed.",
+                            structExpr->getSpan());
+                        return nullptr;
+                    }
+                    m.isSigned = input->getType()->isSigned();
+                    uint64_t at = bit;
+                    if (microsoft) {
+                        if (unitBits != typeBits || used + m.width > typeBits) {
+                            unitStart = llvm::alignTo(bit, typeAlign * 8);
+                            unitBits = typeBits;
+                            used = 0;
+                            bit = unitStart + typeBits;
+                        }
+                        at = unitStart + used;
+                        used += m.width;
+                    } else {
+                        if (at / typeBits != (at + m.width - 1) / typeBits) at = llvm::alignTo(at, typeBits);
+                        bit = at + m.width;
+                    }
+                    m.offset = at / 8;
+                    m.shift = static_cast<unsigned>(at % 8);
+                }
+                members.push_back(m);
+            }
+            const uint64_t bytes = llvm::alignTo(llvm::alignTo(bit, 8) / 8, align);
+            createStructType(structExpr->name, { llvm::ArrayType::get(
+                llvm::IntegerType::get(*Context, static_cast<unsigned>(align * 8)), bytes / align) });
+            if (auto* st = llvm::StructType::getTypeByName(*Context, structExpr->name)) customLayouts()[st] = members;
         } else {
             createStructType(structExpr->name, fieldTypes);
         }
 
         // Debug info (-g): member names and Omogiscript type spellings, aligned with fieldTypes.
-        if (debugInfo_ && !isUnion) {
+        if (debugInfo_ && !isUnion && !bitfieldsOf(structExpr->name)) {
             std::vector<std::string> memberNames, memberTypes;
             for (const auto& field : structExpr->parameters) {
                 if (auto input = std::dynamic_pointer_cast<FunctionInputExpression>(field)) {

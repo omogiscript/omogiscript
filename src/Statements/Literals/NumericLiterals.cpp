@@ -57,9 +57,14 @@ std::shared_ptr<Expression> IntegerLiteral::express(SymbolTableType scope) {
     std::shared_ptr<Expression> result;
 
     if (!type) {
-        DEBUG_LOG("Creating a 32-bit integer");
-        type = Type::createPrimitiveType(Kind::Int32);
-        result = std::make_shared<Integer<int32_t>>(static_cast<int32_t>(value));
+        // Int32 unless the value does not fit: narrowing it silently turned 123456789012 into -1097262572.
+        if (value >= INT32_MIN && value <= INT32_MAX) {
+            type = Type::createPrimitiveType(Kind::Int32);
+            result = std::make_shared<Integer<int32_t>>(static_cast<int32_t>(value));
+        } else {
+            type = Type::createPrimitiveType(Kind::Int64);
+            result = std::make_shared<Integer<int64_t>>(value);
+        }
         result->setSpan(this->getSpan());
         return result;
     }

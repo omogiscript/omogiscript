@@ -47,6 +47,7 @@ extern "C" fn free(p: void*) => void;
 extern "C" fn memcpy(dst: void*, src: void*, n: u64) => void*;
 extern "C" fn memmove(dst: void*, src: void*, n: u64) => void*;
 extern "C" fn memcmp(a: void*, b: void*, n: u64) => int;
+extern "C" fn memchr(p: void*, value: int, n: u64) => void*;
 extern "C" fn strlen(s: char*) => u64;
 extern "C" fn strcmp(a: char*, b: char*) => int;
 extern "C" fn strstr(hay: char*, needle: char*) => char*;
@@ -300,10 +301,19 @@ struct String {
 
     /// Appends the decimal text of `v`.
     appendInt(v: i64) => bool {
-        let tmp: [32]char;
-        // FIX: parenthesize & before cast
-        snprintf((&tmp) as char*, 32, "%lld", v);
-        return this.append((&tmp) as char*);
+        // Digits are written by hand, last first: much cheaper than snprintf.
+        let tmp: [24]char;
+        let at: u64 = 24;
+        let u: u64 = v as u64;
+        if (v < 0) u = 0 - u;   // unsigned, so the smallest i64 works too
+        while (true) {
+            at = at - 1;
+            tmp[at] = (48 + (u % 10)) as char;
+            u = u / 10;
+            if (u == 0) break;
+        }
+        if (v < 0) { at = at - 1; tmp[at] = 45 as char; }
+        return this.appendN(&tmp[at], 24 - at);
     }
 
     /// Appends `v` as text with up to 10 significant digits (`3`, `0.5`, `1234567`, never `3.000000`).
@@ -378,9 +388,20 @@ struct String {
 
     /// Returns the byte index of the first match of `needle`, or `-1` if there is none.
     indexOf(needle: char*) => i64 {
-        let p = strstr(this.cstr(), needle);
-        if (p == nullptr) return -1;
-        return ((p as u64) - (this.cstr() as u64)) as i64;
+        // Jump between candidates for the first byte, then compare. Searches all len bytes, NULs included.
+        let base: char* = this.cstr();
+        let n: u64 = strlen(needle);
+        if (n == 0) return 0;
+        let end: u64 = this.len;
+        let at: u64 = 0;
+        while (at + n <= end) {
+            let p = memchr((&base[at]) as void*, needle[0] as int, end - n + 1 - at);
+            if (p == nullptr) break;
+            at = (p as u64) - (base as u64);
+            if (memcmp(p, needle as void*, n) == 0) return at as i64;
+            at = at + 1;
+        }
+        return -1;
     }
 
     /// `true` if `needle` occurs anywhere in the string.

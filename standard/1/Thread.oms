@@ -33,20 +33,54 @@ function currentId() => u32 { return CT.GetCurrentThreadId(); }
 
 // Sized for the largest target: CRITICAL_SECTION is 40 bytes on x64, pthread_mutex_t up to 64. Declared as u64s so it is 8-byte aligned: a [40]u8 has alignment 1, and ARM64
 // faults (SIGBUS) on a misaligned mutex when the struct holding it puts it at an odd offset.
+// An SRW lock (far faster under contention than a critical section) plus the owner's thread id, because
+// an SRW lock cannot be taken twice by one thread and Mutex can: lock() as often as you unlock().
 struct Mutex {
-    cs: [8]u64;
-    init() => void { CT.InitializeCriticalSection(&this.cs as void*); }
-    lock() => void { CT.EnterCriticalSection(&this.cs as void*); }
-    tryLock() => bool { return CT.TryEnterCriticalSection(&this.cs as void*) != 0; }
-    unlock() => void { CT.LeaveCriticalSection(&this.cs as void*); }
-    free() => void { CT.DeleteCriticalSection(&this.cs as void*); }
+    cs: [8]u64;          // the lock itself
+    owner: i64 = 0;      // thread id of the holder, 0 when free
+    depth: i64 = 0;      // how many times the holder has locked it
+    init() => void { CT.InitializeSRWLock(&this.cs as void*); this.owner = 0; this.depth = 0; }
+    lock() => void {
+        let me: i64 = CT.GetCurrentThreadId() as i64;
+        // Only this thread ever stores its own id, so this cannot be true by accident. owner is written only
+        // while the lock is held, so plain stores are enough (atomic ones cost noticeably more).
+        if (CT.atomic_load_i64(&this.owner) == me) { this.depth = this.depth + 1; return; }
+        CT.AcquireSRWLockExclusive(&this.cs as void*);
+        this.owner = me;
+        this.depth = 1;
+    }
+    tryLock() => bool {
+        let me: i64 = CT.GetCurrentThreadId() as i64;
+        if (CT.atomic_load_i64(&this.owner) == me) { this.depth = this.depth + 1; return true; }
+        if (CT.TryAcquireSRWLockExclusive(&this.cs as void*) == 0) return false;
+        this.owner = me;
+        this.depth = 1;
+        return true;
+    }
+    unlock() => void {
+        if (this.depth > 1) { this.depth = this.depth - 1; return; }
+        this.depth = 0;
+        this.owner = 0;
+        CT.ReleaseSRWLockExclusive(&this.cs as void*);
+    }
+    free() => void { }   // an SRW lock holds no resources
 }
 
 struct Cond {
     cv: [6]u64;  // CONDITION_VARIABLE is 8 bytes, pthread_cond_t 48
     init() => void { CT.InitializeConditionVariable(&this.cv as void*); }
-    wait(m: Mutex*) => void { CT.SleepConditionVariableCS(&this.cv as void*, &m.cs as void*, 0xFFFFFFFF); }
-    waitMs(m: Mutex*, ms: u32) => bool { return CT.SleepConditionVariableCS(&this.cv as void*, &m.cs as void*, ms) != 0; }
+    wait(m: Mutex*) => void { this.waitMs(m, 0xFFFFFFFF); }
+    // The caller holds m. It is fully released while asleep and held again, as deeply as before, on return.
+    waitMs(m: Mutex*, ms: u32) => bool {
+        let me: i64 = m.owner;
+        let depth: i64 = m.depth;
+        m.depth = 0;
+        m.owner = 0;
+        let woken: bool = CT.SleepConditionVariableSRW(&this.cv as void*, &m.cs as void*, ms, 0) != 0;
+        m.owner = me;
+        m.depth = depth;
+        return woken;
+    }
     signal() => void { CT.WakeConditionVariable(&this.cv as void*); }
     broadcast() => void { CT.WakeAllConditionVariable(&this.cv as void*); }
 }

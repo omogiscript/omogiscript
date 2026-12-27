@@ -14,6 +14,11 @@ extern "C" fn InitializeConditionVariable(cv: void*) => void;
 extern "C" fn SleepConditionVariableCS(cv: void*, cs: void*, ms: u32) => int;
 extern "C" fn WakeConditionVariable(cv: void*) => void;
 extern "C" fn WakeAllConditionVariable(cv: void*) => void;
+extern "C" fn InitializeSRWLock(l: void*) => void;
+extern "C" fn AcquireSRWLockExclusive(l: void*) => void;
+extern "C" fn TryAcquireSRWLockExclusive(l: void*) => u8;
+extern "C" fn ReleaseSRWLockExclusive(l: void*) => void;
+extern "C" fn SleepConditionVariableSRW(cv: void*, l: void*, ms: u32, flags: u32) => int;
 extern "C" fn SwitchToThread() => int;
 extern "C" fn GetActiveProcessorCount(group: u16) => u32;
 

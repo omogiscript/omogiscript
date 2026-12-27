@@ -287,12 +287,21 @@ llvm::Value* IRGenerator::handleMemberAccess(
             valueToStore = generateCast(valueToStore, currentType);
             if (!valueToStore) return nullptr;
         }
+        if (const MemberLayout* bits = bitMember(structType, fieldIndex))
+            return storeBits(*Builder, *bits, currentPtr, valueToStore, throughVolatilePointer(expr->expr));
         Builder->CreateStore(valueToStore, currentPtr, throughVolatilePointer(expr->expr));
         return valueToStore;
     }
     
     // Aggregates (structs and arrays) evaluate to their address, like array-to-pointer decay
     // in C. Loading an array member by value broke '&this.array' and 'this.array[i]'.
+    if (const MemberLayout* bits = bitMember(structType, fieldIndex)) {
+        if (preservePointer) {
+            console.reportError(Console::SEMANTIC_ERROR, "A bitfield has no address: read it into a variable first.", expr->getSpan());
+            return nullptr;
+        }
+        return loadBits(*Builder, *bits, currentPtr, throughVolatilePointer(expr->expr));
+    }
     if (!preservePointer && !currentType->isStructTy() && !currentType->isArrayTy()) {
         return Builder->CreateLoad(currentType, currentPtr, throughVolatilePointer(expr->expr));
     }
@@ -397,12 +406,16 @@ llvm::Value* IRGenerator::handleArrowAccess(
             valueToStore = generateCast(valueToStore, fieldType);
             if (!valueToStore) return nullptr;
         }
+        if (const MemberLayout* bits = bitMember(structType, fieldIndex))
+            return storeBits(*Builder, *bits, fieldPtr, valueToStore, throughVolatilePointer(expr->expr));
         Builder->CreateStore(valueToStore, fieldPtr, throughVolatilePointer(expr->expr));
         return valueToStore;
     }
 
     // Getter: aggregates evaluate to their address (like array decay), so chained
     // access such as p->inner.x or p->arr[i] keeps working
+    if (const MemberLayout* bits = bitMember(structType, fieldIndex))
+        return loadBits(*Builder, *bits, fieldPtr, throughVolatilePointer(expr->expr));
     if (fieldType->isStructTy() || fieldType->isArrayTy()) {
         return fieldPtr;
     }

@@ -1,4 +1,5 @@
 // src\Parser\ParseObjects.cpp
+#include <omogiscript/Semantic/FunctionAttributes.h>
 #include <set>
 #include <functional>
 #include <algorithm>
@@ -1267,6 +1268,19 @@ std::shared_ptr<Statement> Parser::parseStruct() {
             if (currentToken.getType() == TokenTypes::Colon) {
                 eat(TokenTypes::Colon);
                 type = parseType();
+            }
+
+            if (!type.empty() && currentToken.getType() == TokenTypes::Colon) {   // bitfield: `x: u32 : 4;`
+                eat(TokenTypes::Colon);
+                const int64_t width = currentToken.getType() == TokenTypes::IntegerLiteral ? currentToken.getIntValue() : 0;
+                if (width < 1 || width > 64) {
+                    console.reportError(Console::SYNTAX_ERROR,
+                        "A bitfield width must be a whole number from 1 to 64.", errorSpanAtCurrentToken());
+                    skipBadMember();
+                    continue;
+                }
+                bitfieldRegistry()[structName][fieldName] = static_cast<unsigned>(width);
+                eat(currentToken.getType());
             }
 
             if (currentToken.getType() == TokenTypes::Assign) {

@@ -231,13 +231,13 @@ llvm::Value* IRGenerator::createStructInstance(
     }
 
     // `let v: Value;` arrives with one zero default per member. A union is just its zeroed storage.
-    if (unionMembers().count(structType)) {
+    if (customLayouts().count(structType)) {
         llvm::Type* storage = structType->getElementType(0);
         if (!(args.size() == 1 && args[0]->getType() == storage)) {
             for (llvm::Value* arg : args) {
                 auto* c = llvm::dyn_cast<llvm::Constant>(arg);
                 if (!c || !c->isNullValue()) {
-                    console.reportError(Console::TYPE_ERROR, "Union '" + structName +
+                    console.reportError(Console::TYPE_ERROR, "'" + structName +
                         "' takes no constructor arguments: declare it, then assign one member.", FileSpan{});
                     return nullptr;
                 }
@@ -438,6 +438,7 @@ llvm::Value* IRGenerator::loadMemberFromStruct(llvm::Value* structPtr, llvm::Str
 
     llvm::Value* memberPtr = memberPointer(*Builder, structType, structPtr, memberIndex);
 
+    if (const MemberLayout* bits = bitMember(structType, memberIndex)) return loadBits(*Builder, *bits, memberPtr, false);
     return Builder->CreateLoad(memberType(structType, memberIndex), memberPtr);
 }
 
@@ -447,6 +448,7 @@ llvm::Value* IRGenerator::loadMemberFromClass(llvm::Value* classPtr, llvm::Struc
 
     llvm::Value* memberPtr = memberPointer(*Builder, classType, classPtr, memberIndex);
 
+    if (const MemberLayout* bits = bitMember(classType, memberIndex)) return loadBits(*Builder, *bits, memberPtr, false);
     return Builder->CreateLoad(memberType(classType, memberIndex), memberPtr);
 }
 

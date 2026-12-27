@@ -1,0 +1,13 @@
+// Run both ways: oms file, and oms --make.
+// Expect: 5, 5, called, 9. `fallback` must run once only.
+module Console = import "standard/1/Console.oms";
+
+function fallback() => int { Console.println("called"); return 9; }
+function some() => int? { return 5; }
+function none() => int? { return null; }
+
+let a = some();
+let b = none();
+Console.println(a ?? fallback());
+Console.println(a.valueOr(fallback()));
+Console.println(b ?? fallback());

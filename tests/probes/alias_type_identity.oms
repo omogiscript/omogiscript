@@ -1,0 +1,9 @@
+// Run both ways: oms file, and oms --make.
+// Expect: ok. The alias chosen for String.oms must not change the type's identity.
+module Console = import "standard/1/Console.oms";
+module S = import "standard/1/String.oms";
+module L = import "standard/1/List.oms";
+module Fs = import "standard/1/fs.oms";
+
+let names: L.List<S.String>;
+if (Fs.listDir(".", &names)) { Console.println("ok"); }

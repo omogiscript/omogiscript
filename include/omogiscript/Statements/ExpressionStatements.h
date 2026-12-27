@@ -165,4 +165,25 @@ public TypedStatement {
         std::shared_ptr<Statement> falsey;
 };
 
+// Evaluates `value` once, names it `name`, then evaluates `body` (a `match` on a call or a literal).
+// It stays where the match is written, so it only runs when the match does.
+class ASTBindExpression : public ASTExpression, public TypedStatement {
+        friend class GenericInstantiator;
+    public:
+        ASTBindExpression(const std::string& name, std::shared_ptr<Statement> value, std::shared_ptr<Statement> body)
+            : name(name), value(value), body(body) {}
+        std::shared_ptr<Expression> express(SymbolTableType scope) override;
+        bool hasSideEffects() override { return true; }
+        bool isCompileTimeEvaluatable() override { return false; }
+        std::string toString() const override { return "match on " + value->toString() + ": " + body->toString(); }
+        std::shared_ptr<Statement> clone() const override {
+            auto copy = std::make_shared<ASTBindExpression>(name, value->clone(), body->clone());
+            copy->setSpan(getSpan());
+            return copy;
+        }
+        std::string name;
+        std::shared_ptr<Statement> value;
+        std::shared_ptr<Statement> body;
+};
+
 }// namespace Omogiscript

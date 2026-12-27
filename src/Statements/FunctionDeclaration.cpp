@@ -276,6 +276,7 @@ void FunctionDeclaration::compileBody(SymbolTableType scope) {
     if (bodyCompiled) {
         return;
     }
+    SafeRegions::EnterFunction inFunction(localScope.get());
 
     auto overloads = scope->getOverloads(name);
     if (!overloads.empty()) {

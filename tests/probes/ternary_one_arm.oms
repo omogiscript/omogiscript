@@ -1,0 +1,10 @@
+// Run both ways: oms file, and oms --make.
+// Expect exactly: A, then D, then 55. B and C must not print.
+module Console = import "standard/1/Console.oms";
+
+function say(s: char*) => int { Console.println(s); return 1; }
+function fib(n: int) => int { return n < 2 ? n : fib(n - 1) + fib(n - 2); }
+
+let x = 1 > 0 ? say("A") : say("B");
+let y = 1 < 0 ? say("C") : say("D");
+Console.println(fib(10));

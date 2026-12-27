@@ -252,7 +252,7 @@ public:
     llvm::Value* createNullValue(llvm::Type* type);
     llvm::Value* createNullPointer(llvm::Type* pointeeType);
     llvm::Value* createNullableValue(llvm::Value* opt);
-    llvm::Value* createNullableValueOr(llvm::Value* opt, llvm::Value* fallback);
+    llvm::Value* createNullableValueOr(llvm::Value* opt, const std::function<llvm::Value*()>& emitFallback);
     llvm::Value* createRawPointer(uintptr_t address, llvm::Type* pointeeType);
     
     llvm::Value* create8BitInteger(int8_t value);
@@ -473,7 +473,8 @@ public:
     bool isNullableStruct(llvm::Type* type);
     llvm::Value* createUnaryExpression(llvm::Value* operand, TokenTypes op, bool isPostfix);
     llvm::Value* createBinaryExpression(llvm::Value* left, TokenTypes op, llvm::Value* right, bool isUnsigned = false);
-    llvm::Value* createTernaryExpression(llvm::Value* cond, llvm::Value* truthy, llvm::Value* falsey);
+    llvm::Value* createTernaryExpression(llvm::Value* cond,
+        const std::function<llvm::Value*()>& emitTruthy, const std::function<llvm::Value*()>& emitFalsey);
 
     llvm::Value* createObjectInstance(
         const std::string& objectType,

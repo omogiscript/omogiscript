@@ -268,6 +268,8 @@ DebugTypeHint makeDebugTypeHint(const std::shared_ptr<Type>& type);   // IRGenAs
 // With -g every expression is emitted under its own source location (the line the debugger steps on);
 // the parent's location comes back afterwards so the instructions that follow a nested expression
 // (branches, the implicit return) are attributed to the enclosing statement.
+void markUnsignedStorage(const llvm::Value* storage);   // IRGenAssignmentsAndGetters.cpp
+
 llvm::Value* IRGenerator::codegen(std::shared_ptr<Expression> value, SymbolTableType scope) {
     if (!debugInfo_ || !value || !Builder->GetInsertBlock()) return codegenImpl(value, scope);
 
@@ -452,8 +454,8 @@ llvm::Value* IRGenerator::codegenImpl(std::shared_ptr<Expression> value, SymbolT
 
     if (auto nvo = std::dynamic_pointer_cast<NullableValueOrExpression>(value)) {
         llvm::Value* opt = codegen(nvo->optional, scope);
-        llvm::Value* fallback = codegen(nvo->fallback, scope);
-        return (opt && fallback) ? createNullableValueOr(opt, fallback) : nullptr;
+        // The fallback is generated inside its own block, so it only runs when the optional is empty.
+        return opt ? createNullableValueOr(opt, [&] { return codegen(nvo->fallback, scope); }) : nullptr;
     }
 
     if (auto so = std::dynamic_pointer_cast<SizeOfExpression>(value)) {
@@ -1564,13 +1566,27 @@ llvm::Value* IRGenerator::codegenImpl(std::shared_ptr<Expression> value, SymbolT
         return result;
     }
 
+    if (auto bound = std::dynamic_pointer_cast<BindExpression>(value)) {
+        llvm::Value* v = codegen(bound->value, scope);
+        if (!v) return nullptr;
+        // Allocated in the entry block, so a match inside a loop does not grow the stack.
+        llvm::BasicBlock& entry = Builder->GetInsertBlock()->getParent()->getEntryBlock();
+        llvm::IRBuilder<> allocas(&entry, entry.begin());
+        llvm::AllocaInst* slot = allocas.CreateAlloca(v->getType(), nullptr, bound->name);
+        Builder->CreateStore(v, slot);
+        if (unsignedValues.count(v) > 0) markUnsignedStorage(slot);
+        activeScope->set(bound->name, slot);
+        return codegen(bound->body, scope);
+    }
+
     if (auto ternary = std::dynamic_pointer_cast<TernaryExpression>(value)) {
         DEBUG_LOG("Creating a ternary expression");
         llvm::Value* cond = codegen(ternary->condition, scope);
-        llvm::Value* truthy = codegen(ternary->truthy, scope);
-        llvm::Value* falsey = codegen(ternary->falsey, scope);
-        if (!cond || !truthy || !falsey) return nullptr;
-        return createTernaryExpression(cond, truthy, falsey);
+        if (!cond) return nullptr;
+        // Each arm is generated inside its own block, so only the chosen one runs.
+        return createTernaryExpression(cond,
+            [&] { return codegen(ternary->truthy, scope); },
+            [&] { return codegen(ternary->falsey, scope); });
     }
 
     if (auto var = std::dynamic_pointer_cast<VariableAccessExpression>(value)) {

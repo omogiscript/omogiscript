@@ -1,0 +1,23 @@
+// Run: oms --safety-check tests/probes/return_local_address.oms
+// Expect: warnings for `local` and `param`, none for `global`.
+let total: i64 = 1;
+
+function local() => i64* {
+    let x: i64 = 5;
+    return &x;
+}
+
+function param(n: i64) => i64* {
+    if (n > 0) {
+        return &n;
+    }
+    return nullptr;
+}
+
+function global() => i64* {
+    return &total;
+}
+
+local();
+param(1);
+global();

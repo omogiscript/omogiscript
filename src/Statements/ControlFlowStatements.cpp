@@ -12,6 +12,7 @@
 #include <omogiscript/Types/Types.h>
 #include <omogiscript/Types/DerivedTypes.h>
 #include <omogiscript/Expressions/CastExpression.h>
+#include <omogiscript/Expressions/GetterExpressions.h>
 #include <omogiscript/Expressions/LiteralExpressions.h>
 #include <omogiscript/Safety/SafeRegions.h>
 #include <omogiscript/Safety/SafeRanges.h>
@@ -53,6 +54,27 @@ void inheritEnclosingType(Statement* self, const std::shared_ptr<Body>& body) {
 }
 } // namespace
 
+// `return &x;` where `x` is a local or a by-value parameter: the pointer outlives the variable.
+static void checkReturnedLocalAddress(const std::shared_ptr<Statement>& value, const SymbolTableType& scope,
+                                      const FileSpan& span) {
+    if (!SafeRegions::linting(span) && !SafeRegions::contains(span)) return;
+    auto address = std::dynamic_pointer_cast<AddressOf>(value);
+    if (!address) return;
+    const auto found = scope->lookup(address->getName());
+    // A reference points at storage owned elsewhere.
+    if (!found.isVariable() || std::dynamic_pointer_cast<ReferenceExpression>(scope->get(address->getName()))) return;
+    // Find the scope that declares the name, then see whether it sits inside the function being compiled.
+    auto owner = scope;
+    while (owner && !owner->getLocalSymbol(address->getName())) owner = owner->getParent();
+    for (; owner; owner = owner->getParent()) {
+        if (owner.get() != SafeRegions::functionScope()) continue;
+        console.reportSafety(SafeRegions::contains(span),
+            "'&" + address->getName() + "' returns the address of a local variable, which is gone when the function returns",
+            "Return the value itself, or allocate it with `new` and `delete` it in the caller", span);
+        return;
+    }
+}
+
 std::shared_ptr<Expression> ReturnStatement::express(SymbolTableType scope) {
     if (type) {
         DEBUG_LOG("[Return] Creating a return value of kind '" + type->toString() + "'.");
@@ -76,6 +98,7 @@ std::shared_ptr<Expression> ReturnStatement::express(SymbolTableType scope) {
                 }
             }
         };
+        checkReturnedLocalAddress(returnValue, scope, getSpan());
         if (stampType) stampReturnValue();
         result = returnValue->express(scope);
         if (!stampType && (!result || !result->getType() || result->getType()->isInvalid())) {

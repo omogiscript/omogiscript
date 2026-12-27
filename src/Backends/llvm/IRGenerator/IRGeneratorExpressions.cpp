@@ -491,61 +491,60 @@ llvm::Value* IRGenerator::createBinaryExpression(llvm::Value* left, TokenTypes o
     return nullptr;
 }
 
-llvm::Value* IRGenerator::createTernaryExpression(llvm::Value* cond, llvm::Value* truthy, llvm::Value* falsey) {
-    if (!cond || !truthy || !falsey) {
+llvm::Value* IRGenerator::createTernaryExpression(llvm::Value* cond,
+        const std::function<llvm::Value*()>& emitTruthy, const std::function<llvm::Value*()>& emitFalsey) {
+    if (!cond) {
         console.reportError(Console::SEMANTIC_ERROR, "Invalid ternary operation", FileSpan{});
         return nullptr;
-    };
+    }
 
     // Convert condition to bool if needed
     if (!cond->getType()->isIntegerTy(1)) {
-        cond = Builder->CreateICmpNE(
-            cond, 
-            llvm::ConstantInt::get(cond->getType(), 0),
-            "booltmp"
-        );
+        cond = Builder->CreateICmpNE(cond, llvm::Constant::getNullValue(cond->getType()), "booltmp");
     }
 
+    llvm::Function* fn = Builder->GetInsertBlock()->getParent();
+    llvm::BasicBlock* trueBB = llvm::BasicBlock::Create(*Context, "true", fn);
+    llvm::BasicBlock* falseBB = llvm::BasicBlock::Create(*Context, "false", fn);
+    llvm::BasicBlock* mergeBB = llvm::BasicBlock::Create(*Context, "merge", fn);
+    Builder->CreateCondBr(cond, trueBB, falseBB);
+
+    // An arm may open blocks of its own, so remember where each one ends.
+    Builder->SetInsertPoint(trueBB);
+    llvm::Value* truthy = emitTruthy();
+    if (!truthy) return nullptr;
+    llvm::BasicBlock* trueEnd = Builder->GetInsertBlock();
+
+    Builder->SetInsertPoint(falseBB);
+    llvm::Value* falsey = emitFalsey();
+    if (!falsey) return nullptr;
+    llvm::BasicBlock* falseEnd = Builder->GetInsertBlock();
+
     // Both arms must have the same type for the PHI (`c ? u8_var : 5` gave a module verification
-    // failure). Widen the narrower integer arm here, before branching: both values already exist.
+    // failure). Widen the narrower integer arm at the end of its own block.
     if (truthy->getType() != falsey->getType() &&
         truthy->getType()->isIntegerTy() && falsey->getType()->isIntegerTy()) {
         const bool bothUnsigned = unsignedValues.count(truthy) > 0 && unsignedValues.count(falsey) > 0;
         const bool truthyWider = truthy->getType()->getIntegerBitWidth() > falsey->getType()->getIntegerBitWidth();
         llvm::Type* common = truthyWider ? truthy->getType() : falsey->getType();
+        Builder->SetInsertPoint(trueEnd);
         truthy = generateCast(truthy, common);
+        Builder->SetInsertPoint(falseEnd);
         falsey = generateCast(falsey, common);
         if (!truthy || !falsey) return nullptr;
         if (bothUnsigned) { unsignedValues.insert(truthy); unsignedValues.insert(falsey); }
     }
 
-    llvm::Function* fn = Builder->GetInsertBlock()->getParent();
-    
-    // Create blocks for the true/false/merge cases
-    llvm::BasicBlock* trueBB = llvm::BasicBlock::Create(*Context, "true", fn);
-    llvm::BasicBlock* falseBB = llvm::BasicBlock::Create(*Context, "false", fn);
-    llvm::BasicBlock* mergeBB = llvm::BasicBlock::Create(*Context, "merge", fn);
-
-    Builder->CreateCondBr(cond, trueBB, falseBB);
-
-    // Emit true value
-    Builder->SetInsertPoint(trueBB);
+    Builder->SetInsertPoint(trueEnd);
     Builder->CreateBr(mergeBB);
-    trueBB = Builder->GetInsertBlock();
-
-    // Emit false value
-    Builder->SetInsertPoint(falseBB);
+    Builder->SetInsertPoint(falseEnd);
     Builder->CreateBr(mergeBB);
-    falseBB = Builder->GetInsertBlock();
 
-    // Create PHI node
     Builder->SetInsertPoint(mergeBB);
     llvm::PHINode* phi = Builder->CreatePHI(truthy->getType(), 2, "ternarytmp");
-    phi->addIncoming(truthy, trueBB);
-    phi->addIncoming(falsey, falseBB);
-
+    phi->addIncoming(truthy, trueEnd);
+    phi->addIncoming(falsey, falseEnd);
     if (unsignedValues.count(truthy) > 0 && unsignedValues.count(falsey) > 0) unsignedValues.insert(phi);
-
     return phi;
 }
 

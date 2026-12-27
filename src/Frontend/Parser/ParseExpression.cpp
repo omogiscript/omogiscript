@@ -66,6 +66,8 @@ bool Parser::isMatchExpressionAhead() {
 // the statement form (`p`, `p, q`, `a...b`, `a..<b`, `_`). A ternary cannot declare a temporary, so the value being
 // matched is re-read by every condition: it must be a variable or a field access (no calls, no side effects).
 // The `_` arm is required (a value has to exist for every input).
+int nextDesugarId();   // ParseControlFlow.cpp
+
 std::shared_ptr<Statement> Parser::parseMatchExpression() {
     const Token startToken = currentToken;
     const FileSpan span(startToken.getLine(), startToken.getColumn(), startToken.getLine(),
@@ -100,12 +102,16 @@ std::shared_ptr<Statement> Parser::parseMatchExpression() {
                             discTok.getColumn() + static_cast<int>(std::max<size_t>(1, discTok.getValue().size())),
                             discTok.getFilePath());
 
+    // The arm tests each read the value. A variable or field can be read again freely; anything else (a call, a
+    // literal) is evaluated once into a hidden temporary that the tests read instead.
+    std::shared_ptr<Statement> boundValue;
+    std::string boundName;
     if (!std::dynamic_pointer_cast<GetVariable>(disc) && !std::dynamic_pointer_cast<MemberAccess>(disc)) {
-        console.reportError(Console::SYNTAX_ERROR,
-            "The value of a match expression must be a variable or a field",
-            "To resolve this:\n1. Store the value first: let v = f(x); then match (v) { ... }\n"
-            "2. A match expression re-reads its value in every arm test, so a call would run more than once", discSpan);
-        return recoverFromBadMatch();
+        boundValue = disc;
+        boundName = "__m" + std::to_string(nextDesugarId());
+        auto temp = std::make_shared<GetVariable>(boundName);
+        temp->setSpan(discSpan);
+        disc = temp;
     }
 
     auto skipBlank = [&]() {
@@ -210,6 +216,10 @@ std::shared_ptr<Statement> Parser::parseMatchExpression() {
         auto ternary = std::make_shared<ASTTernaryExpression>(it->first, it->second, result);
         ternary->setSpan(span);
         result = ternary;
+    }
+    if (boundValue) {
+        result = std::make_shared<ASTBindExpression>(boundName, boundValue, result);
+        result->setSpan(span);
     }
     return result;
 }

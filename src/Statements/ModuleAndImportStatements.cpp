@@ -1191,8 +1191,15 @@ std::shared_ptr<Expression> ImportModule::express(SymbolTableType scope) {
 }
 
 std::string canonicalTypeName(const std::string& name) {
-    auto it = typeAliases().find(name);
-    return it == typeAliases().end() ? name : it->second;
+    // An alias can point at another alias (`S.String` -> `Str.String` -> `String`): follow it to the end,
+    // so every spelling of one type gets the same name. The step limit guards against a cycle.
+    std::string current = name;
+    for (size_t step = 0; step < typeAliases().size(); ++step) {
+        auto it = typeAliases().find(current);
+        if (it == typeAliases().end()) break;
+        current = it->second;
+    }
+    return current;
 }
 
 bool isInterfaceName(const std::string& n);

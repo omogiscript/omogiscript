@@ -108,6 +108,24 @@ bool hasImplicitConversion(SymbolTableType scope, const std::shared_ptr<Type>& f
     return hasOperatorMethod(scope, from, castHookSuffix(to, true));
 }
 
+std::shared_ptr<Expression> ASTBindExpression::express(SymbolTableType scope) {
+    extendContextOf(value);
+    extendContextOf(body);
+    auto valueExpr = value->express(scope);
+    if (!valueExpr) return nullptr;
+
+    auto inner = scope->createChildScope("match");
+    inner->setVariable(name, valueExpr);
+    if (auto typed = std::dynamic_pointer_cast<TypedStatement>(body)) typed->setType(type);
+    auto bodyExpr = body->express(inner);
+    if (!bodyExpr) return nullptr;
+
+    this->type = bodyExpr->getType();
+    auto bound = std::make_shared<BindExpression>(name, valueExpr, bodyExpr);
+    bound->setSpan(getSpan());
+    return bound;
+}
+
 std::shared_ptr<Expression> ASTTernaryExpression::express(SymbolTableType scope) {
     setSpan(getSpan());
     if (auto stmt = std::dynamic_pointer_cast<TypedStatement>(truthy)) {
@@ -556,7 +574,7 @@ std::shared_ptr<Expression> ASTBinaryExpression::express(SymbolTableType scope) 
     warnSignedUnsignedCompare(op, leftOrig, rightOrig, leftType, rightType, getSpan());
 
     // Null-coalescing `opt ?? fallback`: the payload of a `T?` when present, else the fallback. Same lowering as
-    // `opt.valueOr(fallback)` (the fallback is evaluated eagerly).
+    // `opt.valueOr(fallback)` (the fallback only runs when the optional is empty).
     if (op.getType() == TokenTypes::NullCoalescing) {
         auto nullable = std::dynamic_pointer_cast<NullableType>(leftType);
         if (!nullable) {

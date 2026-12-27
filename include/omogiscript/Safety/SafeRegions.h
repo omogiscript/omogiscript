@@ -77,6 +77,18 @@ inline bool linting(const FileSpan& span) {
     return checkEverything() && span.hasPosition() && !isStandardLibrary(span.start.filePath);
 }
 
+// The scope of the function whose body is being compiled, so `return &x` can tell a local from a global.
+inline const void*& functionScope() {
+    static const void* scope = nullptr;
+    return scope;
+}
+
+struct EnterFunction {
+    const void* outer = functionScope();
+    explicit EnterFunction(const void* scope) { functionScope() = scope; }
+    ~EnterFunction() { functionScope() = outer; }
+};
+
 // A statement `match`, recorded by the parser under the name of its hidden temp, for the exhaustiveness check.
 struct MatchInfo {
     FileSpan span;

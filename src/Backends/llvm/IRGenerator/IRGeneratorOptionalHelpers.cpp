@@ -78,17 +78,33 @@ llvm::Value* IRGenerator::createNullableValue(llvm::Value* opt) {
     return Builder->CreateExtractValue(opt, {1}, "nullable_value");
 }
 
-// `opt.valueOr(d)`: the payload when hasValue, else `d` (evaluated eagerly).
-llvm::Value* IRGenerator::createNullableValueOr(llvm::Value* opt, llvm::Value* fallback) {
-    if (!opt || !fallback || !isNullableStruct(opt->getType())) {
+// `opt.valueOr(d)`: the payload when hasValue, else `d`, which only runs then.
+llvm::Value* IRGenerator::createNullableValueOr(llvm::Value* opt, const std::function<llvm::Value*()>& emitFallback) {
+    if (!opt || !isNullableStruct(opt->getType())) {
         console.reportError(Console::TYPE_ERROR, ".valueOr used on a non-optional value", FileSpan{});
         return nullptr;
     }
     llvm::Value* has = Builder->CreateExtractValue(opt, {0}, "nullable_has");
     llvm::Value* val = Builder->CreateExtractValue(opt, {1}, "nullable_value");
-    llvm::Value* alt = generateCast(fallback, val->getType());
+
+    llvm::Function* fn = Builder->GetInsertBlock()->getParent();
+    llvm::BasicBlock* hasEnd = Builder->GetInsertBlock();
+    llvm::BasicBlock* emptyBB = llvm::BasicBlock::Create(*Context, "or.empty", fn);
+    llvm::BasicBlock* mergeBB = llvm::BasicBlock::Create(*Context, "or.merge", fn);
+    Builder->CreateCondBr(has, mergeBB, emptyBB);
+
+    Builder->SetInsertPoint(emptyBB);
+    llvm::Value* fallback = emitFallback();
+    llvm::Value* alt = fallback ? generateCast(fallback, val->getType()) : nullptr;
     if (!alt) return nullptr;
-    return Builder->CreateSelect(has, val, alt, "nullable_or");
+    llvm::BasicBlock* emptyEnd = Builder->GetInsertBlock();   // the fallback may have opened blocks
+    Builder->CreateBr(mergeBB);
+
+    Builder->SetInsertPoint(mergeBB);
+    llvm::PHINode* phi = Builder->CreatePHI(val->getType(), 2, "nullable_or");
+    phi->addIncoming(val, hasEnd);
+    phi->addIncoming(alt, emptyEnd);
+    return phi;
 }
 
 } // namespace Omogiscript

@@ -54,6 +54,25 @@ struct TernaryExpression : public Expression {
     }
 };
 
+// `value` evaluated once into the local `name`, which `body` reads.
+struct BindExpression : public Expression {
+    std::string name;
+    std::shared_ptr<Expression> value;
+    std::shared_ptr<Expression> body;
+
+    BindExpression(const std::string& name, std::shared_ptr<Expression> value, std::shared_ptr<Expression> body)
+        : name(name), value(value), body(body) {
+        type = body->type;
+        rootType = body->rootType;
+    }
+
+    std::string toString() const override { return "(" + name + " = " + value->toString() + "; " + body->toString() + ")"; }
+
+    std::shared_ptr<Expression> clone() const override {
+        return std::make_shared<BindExpression>(name, value->clone(), body->clone());
+    }
+};
+
 struct UnaryExpression : public Expression {
     Token op;
     std::shared_ptr<Expression> operand;

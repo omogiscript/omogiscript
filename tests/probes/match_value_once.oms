@@ -1,0 +1,12 @@
+// Run both ways: oms file, and oms --make.
+// Expect: called, 20, 50, 0. `pick` must run once for the first match and not at all for the skipped one.
+module Console = import "standard/1/Console.oms";
+
+function pick() => int { Console.println("called"); return 2; }
+
+let a = match (pick()) { 1 => 10, 2 => 20, _ => 0 };
+Console.println(a);
+let b = match (5) { 1...9 => 50, _ => 0 };
+Console.println(b);
+let c = 1 < 0 ? match (pick()) { 2 => 1, _ => 2 } : 0;
+Console.println(c);

@@ -203,6 +203,9 @@ class Parser {
         std::shared_ptr<Statement> parseCanInterface();
         // `can A, B` after a type header; the current token must be `can`. Returns the interface names.
         std::vector<std::string> parseCanInterfaceList();
+        // After an interface name: reads `<i64, ...>` of a generic interface and registers that instance.
+        // Returns the name to record (`Container<i64>`), or `name` unchanged for a plain interface.
+        std::string parseInterfaceArgs(const std::string& name);
 
         
         std::shared_ptr<Statement> parseTernaryExpression();   
@@ -232,6 +235,7 @@ struct InterfaceMethodSig {
 struct InterfaceInfo {
     std::string name;
     std::vector<InterfaceMethodSig> methods;
+    std::vector<std::string> typeParams;             // `interface Container<T>`: the template, not usable without arguments
 };
 void normalizeInterfacePromises();
 std::string canonicalInterfaceName(const std::string& n);

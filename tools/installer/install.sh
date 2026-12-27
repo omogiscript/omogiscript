@@ -2,6 +2,25 @@
 # Installs the newest OmogiScript build (nightlies included) for Linux x86_64.
 set -eu
 
+# Libraries oms needs, plus gcc/g++ for native builds (--make).
+install_deps() {
+    pkgs="libcurl4t64 libxml2 libglfw3 libgl1 libvulkan1 libshaderc1 libwebp7 gcc g++"
+    if ! command -v apt-get >/dev/null; then
+        echo "Not an apt system. Please install the equivalents of: $pkgs"
+        return
+    fi
+    missing=""
+    for p in $pkgs; do
+        dpkg-query -W -f='${Status}' "$p" 2>/dev/null | grep -q "ok installed" || missing="$missing $p"
+    done
+    [ -n "$missing" ] || return 0
+    sudo=""
+    [ "$(id -u)" = 0 ] || sudo="sudo"
+    echo "Installing required packages:$missing"
+    { $sudo apt-get update -qq </dev/null && $sudo apt-get install -y -qq $missing </dev/null; } ||
+        echo "Could not install packages. Run: sudo apt-get install$missing"
+}
+
 main() {
     repo=omogiscript/omogiscript
     dest="${OMS_HOME:-$HOME/.local/share/omogiscript}"
@@ -31,6 +50,8 @@ main() {
     rm -rf "$dest"
     mv "$tmp/$name" "$dest"
 
+    install_deps
+
     # A wrapper, so older builds also find the standard library.
     rm -f "$bin/oms"
     printf '#!/bin/sh\nOMOGISCRIPT_ROOT="%s" exec "%s/oms" "$@"\n' "$dest" "$dest" > "$bin/oms"
@@ -45,11 +66,9 @@ main() {
 
     printf 'module Console = import "standard/1/Console.oms";\nfunction main() => int { Console.println("OmogiScript works"); return 0; }\n' > "$tmp/hello.oms"
     if ! (cd "$tmp" && "$bin/oms" hello.oms); then
-        echo "Installed, but the test program failed. On Ubuntu 24.04, try:"
-        echo "  sudo apt-get install -y libcurl4t64 libxml2 libglfw3 libgl1 libvulkan1 libshaderc1 libwebp7"
+        echo "Installed, but the test program failed. See the messages above."
         exit 1
     fi
-    command -v gcc >/dev/null || echo "Note: native builds (--make) need a C toolchain: oms --setup linux"
 }
 
 main "$@"

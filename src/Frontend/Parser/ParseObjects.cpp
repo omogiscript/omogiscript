@@ -91,6 +91,8 @@ extern std::string g_lastParentInitName;   // ParseFunctions.cpp
 extern std::shared_ptr<Type> g_canAsShortReturn;   // ParseFunctions.cpp (short form of `can as T { }`)
 extern bool g_canAsNoParams;                       // ParseFunctions.cpp (full form: no parameters allowed)
 std::string canonicalInterfaceName(const std::string& n);   // ModuleAndImportStatements.cpp: `M.I` / `m.I` -> registered `I`
+std::shared_ptr<Type> substituteTypeParam(const std::shared_ptr<Type>& type, const std::string& name,
+                                          const std::shared_ptr<Type>& concrete);   // Genericinstantiator.cpp
 std::map<std::string, InterfaceInfo>& interfaceRegistry() { static std::map<std::string, InterfaceInfo> m; return m; }
 std::map<std::string, std::vector<std::string>>& typeInterfaces() { static std::map<std::string, std::vector<std::string>> m; return m; }
 // ---- Stage C2a accessors (used by the IR generator and the conformance pass) ----
@@ -720,7 +722,7 @@ std::shared_ptr<Statement> Parser::parseOutOfStructOperator() {
 bool Parser::isInterfaceAhead() {
     return currentToken.getType() == TokenTypes::Identifier && currentToken.getValue() == "interface" &&
            lexer.peekToken(1).getType() == TokenTypes::Identifier &&
-           (lexer.peekToken(2).getType() == TokenTypes::LeftBrace || lexer.peekToken(2).getType() == TokenTypes::Colon);
+           (lexer.peekToken(2).getType() == TokenTypes::LeftBrace || lexer.peekToken(2).getType() == TokenTypes::Colon || lexer.peekToken(2).getType() == TokenTypes::LessThan);
 }
 
 // interface Shape { area() => f64; scale(f: f64) => void; }
@@ -731,6 +733,21 @@ std::shared_ptr<Statement> Parser::parseInterface() {
     std::vector<std::vector<std::shared_ptr<Statement>>> methodParams;   // C2a: parameters per method, for the dispatch thunks
     info.name = currentToken.getValue();
     eat(TokenTypes::Identifier);
+
+    // `interface Container<T>`: only the signatures are kept; `can Container<i64>` makes the instance.
+    if (currentToken.getType() == TokenTypes::LessThan) {
+        for (const auto& param : parseTypeParametersForDeclaration()) {
+            if (!param.second.empty())
+                console.reportError(Console::SYNTAX_ERROR, "A generic interface cannot bound its type parameter '" + param.first + "' yet.",
+                    errorSpanAtCurrentToken());
+            info.typeParams.push_back(param.first);
+        }
+        if (currentToken.getType() == TokenTypes::Colon) {
+            console.reportError(Console::SYNTAX_ERROR, "Generic interface '" + info.name + "' cannot extend another interface yet.",
+                errorSpanAtCurrentToken());
+            return nullptr;
+        }
+    }
 
     // `interface B : A, C`: B starts with the methods of its parents (in order), so a type that `can B` implements them too.
     std::vector<std::string> parents;
@@ -750,6 +767,11 @@ std::shared_ptr<Statement> Parser::parseInterface() {
             if (found == interfaceRegistry().end()) {
                 console.reportError(Console::SYNTAX_ERROR, "Interface '" + info.name + "' extends unknown interface '" + parent + "'.",
                     "To resolve this:\n1. Declare '" + parent + "' before '" + info.name + "'", errorSpanAtCurrentToken());
+                return nullptr;
+            }
+            if (!found->second.typeParams.empty()) {
+                console.reportError(Console::SYNTAX_ERROR, "Interface '" + info.name + "' cannot extend generic interface '" + parent + "' yet.",
+                    errorSpanAtCurrentToken());
                 return nullptr;
             }
             const auto inherited = interfaceParams()[parent];
@@ -795,6 +817,11 @@ std::shared_ptr<Statement> Parser::parseInterface() {
         }
         if (currentToken.getType() == TokenTypes::LeftBrace) {   // a default body
             const FileSpan bodySpan = errorSpanAtCurrentToken();
+            if (!info.typeParams.empty()) {
+                console.reportError(Console::SYNTAX_ERROR, "Generic interface '" + info.name + "' cannot have default methods yet.",
+                    bodySpan);
+                return nullptr;
+            }
             auto body = std::dynamic_pointer_cast<BlockStatement>(parseBlock());
             if (!body) return nullptr;
             auto method = std::make_shared<FunctionDeclaration>(sig.name, thisMethodParams, body, sig.returnType);
@@ -818,6 +845,9 @@ std::shared_ptr<Statement> Parser::parseInterface() {
     interfaceParents()[info.name] = parents;
     interfaceParams()[info.name] = methodParams;
     interfaceDefaults()[info.name] = defaults;
+
+    // A generic interface has no `Container*` form yet, so there is nothing to dispatch.
+    if (!info.typeParams.empty()) return BlockStatement::create();
 
     // C2a: one dispatch thunk per method, `intrinsic fn Shape.area(this: Shape*, ...) => R`. The body is built in IR
     // (defineAtomicIntrinsic, "iface_dispatch:<slot>"): load the slot of the method table and call it with the object.
@@ -871,11 +901,60 @@ std::vector<std::string> Parser::parseCanInterfaceList() {
             n += "." + currentToken.getValue();
             eat(TokenTypes::Identifier);
         }
-        names.push_back(n);
+        names.push_back(parseInterfaceArgs(n));
         if (currentToken.getType() == TokenTypes::Comma) { eat(TokenTypes::Comma); continue; }
         break;
     }
     return names;
+}
+
+std::string Parser::parseInterfaceArgs(const std::string& name) {
+    auto& reg = interfaceRegistry();
+    const auto found = reg.find(canonicalInterfaceName(name));
+    const bool generic = found != reg.end() && !found->second.typeParams.empty();
+    if (currentToken.getType() != TokenTypes::LessThan) {
+        if (generic)
+            console.reportError(Console::SYNTAX_ERROR, "Generic interface '" + name + "' needs type arguments.",
+                "To resolve this:\n1. Write `" + name + "<i64>`", errorSpanAtCurrentToken());
+        return name;
+    }
+    if (!generic) {
+        console.reportError(Console::SYNTAX_ERROR, "'" + name + "' is not a generic interface declared before this point.",
+            errorSpanAtCurrentToken());
+        return name;
+    }
+    const InterfaceInfo templ = found->second;
+    eat(TokenTypes::LessThan);
+    std::vector<std::shared_ptr<Type>> args;
+    std::string spelled;
+    while (true) {
+        auto arg = resolveType(parseType());
+        if (!arg) {
+            console.reportError(Console::SYNTAX_ERROR, "Expected a type argument for '" + name + "'.", errorSpanAtCurrentToken());
+            return name;
+        }
+        spelled += (args.empty() ? "" : ", ") + arg->toString();
+        args.push_back(arg);
+        if (currentToken.getType() != TokenTypes::Comma) break;
+        eat(TokenTypes::Comma);
+    }
+    eat(TokenTypes::GreaterThan, "Expected '>' after the type arguments.");
+    if (args.size() != templ.typeParams.size()) {
+        console.reportError(Console::SYNTAX_ERROR, "Wrong number of type arguments for '" + name + "'.", errorSpanAtCurrentToken());
+        return name;
+    }
+    const std::string full = templ.name + "<" + spelled + ">";
+    if (!reg.count(full)) {
+        InterfaceInfo instance{full, templ.methods, {}};
+        for (auto& method : instance.methods) {
+            for (size_t i = 0; i < args.size(); ++i) {
+                for (auto& p : method.paramTypes) p = substituteTypeParam(p, templ.typeParams[i], args[i]);
+                method.returnType = substituteTypeParam(method.returnType, templ.typeParams[i], args[i]);
+            }
+        }
+        reg[full] = instance;
+    }
+    return full;
 }
 
 // `Circle can Shape, Printable` after the type (the caller handles the terminating `;`).

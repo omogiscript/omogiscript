@@ -42,4 +42,16 @@
     $env:Path += ";$dest"
     $env:OMOGISCRIPT_ROOT = $dest
     & "$dest\oms.exe" --version
+
+    # Running scripts needs nothing else. Native builds (--make) need a C++ compiler.
+    if (-not (Get-Command clang++, g++, link -ErrorAction SilentlyContinue)) {
+        $id = 'BrechtSanders.WinLibs.POSIX.UCRT'
+        if ((Get-Command winget -ErrorAction SilentlyContinue) -and
+            (Read-Host "Install a C++ compiler (WinLibs, a large download) for --make? [y/N]") -eq 'y') {
+            winget install -e --id $id
+            Write-Host 'Open a new terminal before using --make.'
+        } else {
+            Write-Host "For --make, later run: winget install -e --id $id"
+        }
+    }
 }

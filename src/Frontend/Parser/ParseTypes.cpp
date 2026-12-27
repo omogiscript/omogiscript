@@ -215,7 +215,7 @@ parameterType Parser::parseTypeParametersForDeclaration() {
                         name += "." + currentToken.getValue();
                         eat(TokenTypes::Identifier, expected);
                     }
-                    return name;
+                    return parseInterfaceArgs(name);
                 };
                 std::string iface = interfaceName("Expected an interface name after 'can'.");
                 while (currentToken.getType() == TokenTypes::Plus) {

@@ -4,7 +4,7 @@
     $ProgressPreference = 'SilentlyContinue'
     [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
     $repo = 'omogiscript/omogiscript'
-    $dest = Join-Path $env:LOCALAPPDATA 'OmogiScript'
+    $dest = Join-Path $env:LOCALAPPDATA 'Programs\OmogiScript'
 
     $feed = (Invoke-WebRequest "https://github.com/$repo/releases.atom" -UseBasicParsing).Content
     if ($feed -notmatch '/releases/tag/([^"]+)"') { throw 'Could not find a release.' }
@@ -28,6 +28,7 @@
             throw "$dest exists and is not an OmogiScript install."
         }
         if (Test-Path $dest) { Remove-Item $dest -Recurse -Force }
+        New-Item -ItemType Directory (Split-Path $dest) -Force | Out-Null
         Move-Item $root $dest
     } finally {
         Remove-Item $tmp -Recurse -Force -ErrorAction SilentlyContinue

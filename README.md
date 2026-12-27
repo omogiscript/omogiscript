@@ -76,7 +76,7 @@ See the [installation guide](docs/guide/INSTALL.md) for manual installs and Andr
 
 ```
 oms file.oms                      # run (JIT)
-oms file.oms --watch              # restart on change; use for servers
+oms --watch file.oms              # restart on change; use for servers
 oms --make -o out.exe file.oms    # native build (-O 0..3)
 oms --target linux --make -o out file.oms
 oms --target uefi --make file.oms                    # build a UEFI app (see below)

@@ -1,5 +1,5 @@
 /// grep clone in OmogiScript.
-///   Build:  oms.exe grep\main.oms --make -o grep.exe
+///   Build:  oms.exe --make -o grep.exe grep\main.oms
 ///   Run:    grep.exe [OPTIONS] PATTERN [FILE...]
 /// Run/build from the project root: import paths are relative to the launch folder.
 /// Exit codes: 0 = a line was selected, 1 = none, 2 = error.

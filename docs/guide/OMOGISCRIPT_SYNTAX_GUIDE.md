@@ -17,7 +17,7 @@ One language, one toolchain, from a script to bare metal. It is a systems langua
 
 What it gives you:
 - **Script-like**: `oms file.oms` runs through the JIT; `--watch` restarts on change. No build system needed.
-- **Native**: `oms file.oms --make -o out.exe` builds AOT through LLVM (`-O 0..3`). Targets: windows, linux, macos, android, ios, wasm, uefi.
+- **Native**: `oms --make -o out.exe file.oms` builds AOT through LLVM (`-O 0..3`). Targets: windows, linux, macos, android, ios, wasm, uefi.
 - **C interop**: import a C or C++ header and call the library directly (libclang-based, §11). The standard library is built this way over sqlite, libcurl, Vulkan, OpenGL, GLFW, OpenAL, OpenSSL, ffmpeg and others.
 - **Bare metal**: freestanding UEFI apps, inline `asm`, `interrupt`/`naked` functions, `packed`, `align`, `volatile` (§14).
 - **Single language**: tools, tests, build steps and helper scripts are plain `.oms` files run by the JIT. No `.py`, `.ps1` or Makefile layer.
@@ -67,9 +67,9 @@ Compiler in beta; the gaps in §16 are open. The language runs on Windows, Linux
 Engine: `.\bin\Release-windows-x86_64\oms.exe` (below: `oms`; the Windows installer adds it to PATH). Run from the project root. A path given on the command line is relative to the launch folder (a leading `/` means the drive root); how `import` and `include` paths inside source resolve is in §3.
 ```
 oms file.oms                      // run (JIT is the default)       oms - < file.oms   // source from stdin
-oms file.oms --watch              // restart on change (also imports); use for servers. --watch-interval <ms>, --watch-no-clear
-oms file.oms --make -o out.exe    // AOT build.  --dry = compile only.  --entry <fn>.  -O 0..3.  --target windows|linux|macos|android|ios|wasm|uefi
-oms file.oms --target uefi --make -o out.efi --run   // freestanding UEFI app, then boot in QEMU (§14)
+oms --watch file.oms              // restart on change (also imports); use for servers. --watch-interval <ms>, --watch-no-clear
+oms --make -o out.exe file.oms    // AOT build.  --dry = compile only.  --entry <fn>.  -O 0..3.  --target windows|linux|macos|android|ios|wasm|uefi
+oms --target uefi --make -o out.efi --run file.oms   // freestanding UEFI app, then boot in QEMU (§14)
 oms a.oms b.oms                    // extra files are processed too
 oms --help | --version | --list-targets
 oms pkg <command> | oms i github:user/repo[@tag]   // package manager, see §19 (`oms pckg` = `oms pkg`; `oms i` = `oms install`)

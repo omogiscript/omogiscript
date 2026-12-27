@@ -46,7 +46,7 @@ printf("Hello, OmogiScript!\n");
 Run it with the JIT:
 
 ```bash
-./bin/Release-windows-x86_64/oms.exe hello.oms --execute
+./bin/Release-windows-x86_64/oms.exe --execute hello.oms
 ```
 
 Expected output:
@@ -60,15 +60,15 @@ Every statement ends with a semicolon.
 ## 4. Compile to an executable
 
 ```bash
-./bin/Release-windows-x86_64/oms.exe hello.oms --make -o hello.exe
+./bin/Release-windows-x86_64/oms.exe --make -o hello.exe hello.oms
 ./hello.exe
 ```
 
 | Goal | Command |
 |---|---|
-| Run immediately (JIT) | `oms.exe file.oms --execute` |
-| Compile to a standalone executable (AOT) | `oms.exe file.oms --make -o out.exe` |
-| Run with a custom entry function | `oms.exe file.oms --entry=myStart` |
+| Run immediately (JIT) | `oms.exe --execute file.oms` |
+| Compile to a standalone executable (AOT) | `oms.exe --make -o out.exe file.oms` |
+| Run with a custom entry function | `oms.exe --entry=myStart file.oms` |
 | Verbose compiler logs | add `--debug` |
 | Cross-compile | add `--target-os linux` (AOT only) |
 

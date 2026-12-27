@@ -40,7 +40,7 @@ function customStart() => void {
 
 Compile and run with:
 ```bash
-./path/to/oms.exe program.oms --entry=customStart
+./path/to/oms.exe --entry=customStart program.oms
 ```
 
 ## Running OS Programs
@@ -55,7 +55,7 @@ OS programs can be executed in two primary ways, leveraging its LLVM-based compi
 
 2. **AOT Compilation**: Generate standalone executables for distribution using the `--make` flag. For example:
    ```bash
-   ./path/to/oms.exe examples/graphics/opengl/shaders/starlikeglad.oms --make -o myappname.exe
+   ./path/to/oms.exe --make -o myappname.exe examples/graphics/opengl/shaders/starlikeglad.oms
    ```
    This command compiles `starlikeglad.oms` into a standalone executable named `myappname.exe`, optimized for portability like C++ binaries.
 
@@ -119,7 +119,7 @@ Run with:
 
 Or compile to an executable:
 ```bash
-./path/to/oms.exe sdl_example.oms --make -o sdl_example.exe
+./path/to/oms.exe --make -o sdl_example.exe sdl_example.oms
 ```
 
 This example shows how OS can link to SDL2's dynamic (`.dll`) and static (`.a`) libraries, initialize a window, and handle events, demonstrating its ability to integrate with widely used C libraries.

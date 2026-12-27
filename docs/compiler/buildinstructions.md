@@ -56,13 +56,13 @@ oms.exe [options] file.oms
 
 ```bash
 # JIT
-oms.exe examples/types.oms --execute
+oms.exe --execute examples/types.oms
 
 # JIT with debug logs
-oms.exe examples/types.oms --execute --debug
+oms.exe --execute --debug examples/types.oms
 
 # AOT: standalone executable
-oms.exe examples/types.oms --make -o types.exe
+oms.exe --make -o types.exe examples/types.oms
 ```
 
 ## Command-line reference
@@ -181,7 +181,7 @@ For `--make`, the compiler generates linker arguments from the library paths in 
 ```bash
 ./tools/scripts/premake/premake5.exe gmake2     # when project structure changed
 make config=debug
-./bin/Debug-windows-x86_64/oms.exe examples/types.oms --execute --debug
+./bin/Debug-windows-x86_64/oms.exe --execute --debug examples/types.oms
 make config=release                        # when ready
 ```
 

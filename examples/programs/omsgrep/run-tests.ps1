@@ -22,7 +22,7 @@
 
     Modes
       jit  (default)  every test starts oms.exe and JIT-compiles main.oms (slow: about 1.4 s per test).
-      aot             the script is built ONCE with `oms.exe main.oms --make -o <exe>` and every test runs that exe.
+      aot             the script is built ONCE with `oms.exe --make -o <exe> main.oms` and every test runs that exe.
                       Use -Opt 0..3 for the -O level, -Exe to pick the output path, -NoBuild to reuse an existing exe.
                       AOT also tests what you would actually ship: argv handling and exit codes of a native binary.
 

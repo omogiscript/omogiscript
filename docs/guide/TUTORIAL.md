@@ -1,6 +1,6 @@
 # Your first 30 minutes
 
-Save each program to a file and run it with `oms file.oms`. To build an executable, use `oms file.oms --make -o app.exe`.
+Save each program to a file and run it with `oms file.oms`. To build an executable, use `oms --make -o app.exe file.oms`.
 
 ## 1. Hello
 

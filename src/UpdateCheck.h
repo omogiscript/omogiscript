@@ -1,4 +1,4 @@
-// "oms update", and a once-a-day "update available" notice. Only release packages (which carry
+// "oms update", and a "update available" notice. Only release packages (which carry
 // version.json) do anything here. Set OMS_NO_UPDATE_CHECK=1 to turn the notice off.
 #pragma once
 #include <chrono>
@@ -65,7 +65,20 @@ inline int update(const std::string& args) {
     return updater(dir, args, true);
 }
 
-// Prints what the last background check found, and starts a new one if that is over a day old.
+// Yellow on a terminal, plain when NO_COLOR is set or the console has no ANSI support
+inline void printNotice(const std::string& line) {
+    const char* noColor = std::getenv("NO_COLOR");
+    bool color = !noColor || !*noColor;
+#ifdef _WIN32
+    const HANDLE err = GetStdHandle(STD_ERROR_HANDLE);
+    DWORD mode = 0;
+    color = color && GetConsoleMode(err, &mode) && SetConsoleMode(err, mode | ENABLE_VIRTUAL_TERMINAL_PROCESSING);
+#endif
+    const std::string text = line + "  (run: oms update)";
+    std::cerr << (color ? "\033[1;33m" + text + "\033[0m" : text) << "\n";
+}
+
+// Prints what the last background check found, and starts a new one if that is over 6 hours old.
 // Never waits on the network, and stays quiet when stderr is not a terminal (CI, editors, pipes).
 inline void notify() {
 #ifdef _WIN32
@@ -81,11 +94,11 @@ inline void notify() {
     std::string line;
     std::ifstream notice(dir / ".update-notice");
     if (std::getline(notice, line) && line.find("Update available") != std::string::npos)
-        std::cerr << line << "  (run: oms update)\n";
+        printNotice(line);
 
     const fs::path stamp = dir / ".update-stamp";
     const auto last = fs::last_write_time(stamp, ec);
-    if (!ec && fs::file_time_type::clock::now() - last < std::chrono::hours(24)) return;
+    if (!ec && fs::file_time_type::clock::now() - last < std::chrono::hours(6)) return;
     if (!std::ofstream(stamp, std::ios::trunc)) return;   // read-only install: do not check every run
     updater(dir, "--notice", false);
 }

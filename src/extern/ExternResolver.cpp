@@ -9,6 +9,7 @@
 #include <omogiscript/Frontend/Lexer.h>
 #include <omogiscript/Frontend/Parser.h>
 #include <omogiscript/Driver/BuildCache.h>
+#include <omogiscript/Toolchain/Toolchain.h>
 
 #include <algorithm>
 #include <iterator>
@@ -21,6 +22,16 @@
 #include <set>
 #include <sstream>
 #include <stdexcept>
+
+#ifdef _WIN32
+#  ifndef WIN32_LEAN_AND_MEAN
+#    define WIN32_LEAN_AND_MEAN
+#  endif
+#  ifndef NOMINMAX
+#    define NOMINMAX
+#  endif
+#  include <windows.h>
+#endif
 
 namespace fs = std::filesystem;
 
@@ -177,6 +188,38 @@ ExternResolver::parseOsText(const std::string& osSource,
     }
 }
 
+// The llvm-mingw root to parse with, installing it for a C++ header when no libclang can be found.
+// Empty when another libclang is used. Must run before the first ClangHeaderParser::available().
+static fs::path managedToolchain(const std::string& header) {
+#ifdef _WIN32
+    if (std::getenv("OMOGISCRIPT_LIBCLANG")) return {};
+    char exe[MAX_PATH * 4];
+    const DWORD n = GetModuleFileNameA(nullptr, exe, sizeof(exe));
+    if (!n) return {};
+    const fs::path exeDir = fs::path(std::string(exe, n)).parent_path();
+    const fs::path bundled = Toolchain::defaultBundledDir({}, exeDir);
+    const fs::path root = Toolchain::llvmMingwPath(bundled);
+    const fs::path dll = root / "bin" / "libclang.dll";
+
+    std::error_code ec;
+    if (!fs::is_regular_file(dll, ec)) {
+        const std::string ext = fs::path(header).extension().string();
+        if (ext != ".hpp" && ext != ".hh" && ext != ".hxx") return {};
+        if (fs::is_regular_file(exeDir / "libclang.dll", ec)) return {};
+        if (HMODULE h = LoadLibraryA("libclang.dll")) { FreeLibrary(h); return {}; }
+        static bool asked = false;   // ask once per run
+        if (asked) return {};
+        asked = true;
+        if (Toolchain::setupCpp(bundled, false, std::cout, std::cin) != 0) return {};
+    }
+    _putenv_s("OMOGISCRIPT_LIBCLANG", dll.string().c_str());
+    return root;
+#else
+    (void)header;
+    return {};
+#endif
+}
+
 // =============================================================================
 // libclang backend
 // =============================================================================
@@ -184,6 +227,9 @@ ExternResolver::parseOsText(const std::string& osSource,
 bool ExternResolver::parseWithClang(const std::string& fullPath, CHeaderResult& out) const {
     // Escape hatch for comparing the two parsers: OMOGISCRIPT_NO_CLANG=1 forces CHeaderParser.
     if (const char* nc = std::getenv("OMOGISCRIPT_NO_CLANG")) { if (*nc && *nc != '0') return false; }
+
+    static fs::path managed;
+    if (managed.empty()) managed = managedToolchain(fullPath);
 
     if (!ClangHeaderParser::available()) {
         if (m_cfg.debugPrint) {
@@ -201,6 +247,14 @@ bool ExternResolver::parseWithClang(const std::string& fullPath, CHeaderResult& 
     o.toolchainDir = m_cfg.clangToolchainDir;
     o.forceCpp     = m_cfg.clangForceCpp;
     o.followProjectIncludes = m_cfg.clangFollowIncludes;
+    if (!managed.empty()) {
+        if (o.toolchainDir.empty()) o.toolchainDir = managed.string();
+        const std::string ext = fs::path(fullPath).extension().string();
+        if (m_cfg.clangForceCpp || ext == ".hpp" || ext == ".hh" || ext == ".hxx") {
+            o.extraArgs.push_back("-stdlib++-isystem");
+            o.extraArgs.push_back((managed / "include" / "c++" / "v1").string());
+        }
+    }
 
     // A header under dependencies/<lib>/ owns that whole library tree: its sibling headers are "project" headers.
     {

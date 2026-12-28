@@ -19,6 +19,9 @@
 #ifdef __linux__
 #include <unistd.h>
 #endif
+#ifdef _WIN32
+#include <io.h>
+#endif
 
 namespace Omogiscript::Toolchain {
 
@@ -799,6 +802,78 @@ int setupLinux(const Path& bundledDir, bool assumeYes, bool statusOnly, std::ost
     if (ec && !fs::is_regular_file(zig)) return fail("Could not move Zig into place: " + ec.message());
     fs::remove_all(work, ec);
     out << "Installed " << zig.string() << "\n";
+    return 0;
+#endif
+}
+
+constexpr const char* kMingwTag = "20261215";   // LLVM 23.1.8
+
+Path llvmMingwPath(const Path& bundledDir) {
+    return bundledDir / (std::string("llvm-mingw-") + kMingwTag + "-ucrt-x86_64");
+}
+
+int setupCpp(const Path& bundledDir, bool assumeYes, std::ostream& out, std::istream& in) {
+#if !defined(_WIN32) || !defined(_M_X64) && !defined(__x86_64__)
+    (void)bundledDir; (void)assumeYes; (void)in;
+    out << "Automatic C++ setup is only available on Windows x86_64. Install libclang with your package manager.\n";
+    return 4;
+#else
+    const Path dest = llvmMingwPath(bundledDir);
+    if (isFile(dest / "bin" / "libclang.dll")) return 0;
+
+    if (!assumeYes) {
+        if (!_isatty(_fileno(stdin)) || !_isatty(_fileno(stdout))) {
+            out << "libclang is not installed, and there is no terminal to ask on.\n";
+            return 3;
+        }
+        out << "C++ headers need libclang. Download llvm-mingw " << kMingwTag << " (a large download) to "
+            << plain(bundledDir) << "? [y/N] " << std::flush;
+        std::string answer;
+        if (!std::getline(in, answer) || !(answer == "y" || answer == "Y" || answer == "yes")) {
+            out << "Not installed.\n";
+            return 3;
+        }
+    }
+
+    std::error_code ec;
+    const Path work = bundledDir / ".omogiscript-download-llvm-mingw";
+    fs::remove_all(work, ec);
+    fs::create_directories(work, ec);
+    if (ec) { out << "Cannot write to " << plain(bundledDir) << " (set OMOGISCRIPT_TOOLCHAIN_DIR).\n"; return 4; }
+    auto fail = [&](const std::string& why) {
+        out << why << "\n";
+        std::error_code ignore;
+        fs::remove_all(work, ignore);
+        return 4;
+    };
+
+    // GitHub publishes a SHA-256 digest for each release asset.
+    const std::string name = dest.filename().string();
+    const Path json = work / "release.json";
+    const std::string api = std::string("https://api.github.com/repos/mstorsjo/llvm-mingw/releases/tags/") + kMingwTag;
+    if (!download(api, json, out)) return fail("Could not read the release list: " + api);
+    std::stringstream text;
+    text << std::ifstream(json, std::ios::binary).rdbuf();
+    const std::string body = text.str();
+    const size_t at = body.find("\"" + name + ".zip\"");
+    std::string expected = at == std::string::npos ? std::string() : jsonString(body, at, "digest");
+    if (expected.rfind("sha256:", 0) != 0 || !isHex64(expected.substr(7)))
+        return fail("No SHA-256 digest for " + name + ".zip, not installing.");
+    expected.erase(0, 7);
+
+    const Path archive = work / (name + ".zip");
+    const std::string url = std::string("https://github.com/mstorsjo/llvm-mingw/releases/download/") + kMingwTag +
+                            "/" + name + ".zip";
+    if (!download(url, archive, out)) return fail("Download failed: " + url);
+    std::string error;
+    if (sha256File(archive, error) != expected) return fail("Checksum mismatch, not installing. " + error);
+    if (!extractZip(archive, work / "extracted", out)) return fail("Could not extract " + plain(archive));
+    if (!isFile(work / "extracted" / name / "bin" / "libclang.dll")) return fail("The archive has no bin/libclang.dll.");
+    fs::remove_all(dest, ec);
+    if (!moveDirectory(work / "extracted" / name, dest, out, ec) || ec)
+        return fail("Could not move llvm-mingw into place: " + ec.message());
+    fs::remove_all(work, ec);
+    out << "Installed " << plain(dest) << "\n";
     return 0;
 #endif
 }

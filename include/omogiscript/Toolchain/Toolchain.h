@@ -94,6 +94,13 @@ Path zigPath(const Path& bundledDir);
 // (status only), 3 = declined or cannot ask, 4 = download/verify/extract failed.
 int setupLinux(const Path& bundledDir, bool assumeYes, bool statusOnly, std::ostream& out, std::istream& in);
 
+// llvm-mingw (libclang, clang++ and MinGW headers), used to bind C++ headers on Windows x86_64.
+Path llvmMingwPath(const Path& bundledDir);
+
+// Installs it under bundledDir, asking first unless assumeYes. 0 = ready, 3 = declined or cannot ask,
+// 4 = not available on this host, or download/verify/extract failed.
+int setupCpp(const Path& bundledDir, bool assumeYes, std::ostream& out, std::istream& in);
+
 // Streaming SHA-256 of a file as lowercase hex; empty string and `error` set on failure.
 std::string sha256File(const Path& file, std::string& error);
 

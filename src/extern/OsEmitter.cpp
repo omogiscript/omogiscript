@@ -16,6 +16,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <filesystem>
+#include <map>
 #include <ostream>
 #include <set>
 #include <sstream>
@@ -727,6 +728,16 @@ void OsEmitter::emit(std::ostream& os,
     bool anyBody = false;
     std::set<std::string> cppSignatures;
 
+    // How often each C++ name + parameter list occurs once namespaces are dropped.
+    auto signature = [](const CFunctionDecl& fn) {
+        std::string key = fn.name + "(";
+        for (const auto& p : fn.params) key += p.isVarArg ? "...," : p.type.toString() + ",";
+        return key;
+    };
+    std::map<std::string, int> cppCount;
+    for (const auto& fn : result.functions)
+        if (!fn.symbol.empty()) ++cppCount[signature(fn)];
+
     for (const auto& fn : result.functions) {
         if (shouldSkip(fn.name)) continue;
         if (fn.isConstructor || fn.isDestructor || fn.isOperator) continue;
@@ -739,10 +750,16 @@ void OsEmitter::emit(std::ostream& os,
         }
         if (m_opts.skipInlineFunctions && fn.classOwner.empty() && (fn.isStatic || fn.isInline)) continue;
         if (isOsKeyword(fn.name)) { emitFunction(body, fn); continue; }   // writes only a comment
+        // Colliding namespaced functions are declared with their namespace as a prefix: a::f -> a_f.
+        CFunctionDecl decl = fn;
+        if (!fn.symbol.empty() && !fn.ns.empty() && cppCount[signature(fn)] > 1) {
+            std::string prefix = fn.ns;
+            for (std::size_t at; (at = prefix.find("::")) != std::string::npos;) prefix.replace(at, 2, "_");
+            decl.name = prefix + "_" + fn.name;
+        }
         std::ostringstream line;
-        emitFunction(line, fn);
-        // Namespaces are flattened, so two C++ functions can end up with the same declaration.
-        if (!fn.symbol.empty() && !cppSignatures.insert(line.str()).second) {
+        emitFunction(line, decl);
+        if (!fn.symbol.empty() && !cppSignatures.insert(decl.name + signature(fn).substr(fn.name.size())).second) {
             os << "// skipped '" << fn.qualifiedName() << "': same name and parameters as an earlier function\n";
             continue;
         }

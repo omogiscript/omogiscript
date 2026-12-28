@@ -2,6 +2,7 @@
 //
 // Expands ExternHeaderBlock statements into real OmogiScript declarations.
 
+#include <vector>
 #include <omogiscript/extern/ExternResolver.h>
 #include <omogiscript/Frontend/Lexer.h>
 #include <omogiscript/Frontend/Parser.h>
@@ -40,6 +41,33 @@ ExternResolver::ExternResolver(ResolverConfig cfg, std::string sourceDir)
 // =============================================================================
 // File helpers
 // =============================================================================
+
+// Folders where installed C/C++ headers live, searched after the project's own.
+static std::vector<fs::path> systemIncludeDirs() {
+    std::vector<fs::path> dirs;
+#ifdef _WIN32
+    const char separator = ';';
+#else
+    const char separator = ':';
+#endif
+    for (const char* name : { "CPATH", "C_INCLUDE_PATH", "INCLUDE" }) {
+        const char* value = std::getenv(name);
+        if (!value) continue;
+        std::stringstream list(value);
+        for (std::string dir; std::getline(list, dir, separator);)
+            if (!dir.empty()) dirs.emplace_back(dir);
+    }
+#ifdef _WIN32
+    if (const char* prefix = std::getenv("MSYSTEM_PREFIX")) dirs.emplace_back(fs::path(prefix) / "include");
+    for (const char* dir : { "C:/msys64/ucrt64/include", "C:/msys64/mingw64/include", "C:/msys64/clang64/include" })
+        dirs.emplace_back(dir);
+#else
+    for (const char* dir : { "/usr/local/include", "/opt/homebrew/include", "/usr/include",
+                             "/usr/include/x86_64-linux-gnu", "/usr/include/aarch64-linux-gnu" })
+        dirs.emplace_back(dir);
+#endif
+    return dirs;
+}
 
 std::string ExternResolver::findHeader(const std::string& hp) const {
     std::error_code ec;
@@ -101,6 +129,11 @@ std::string ExternResolver::findHeader(const std::string& hp) const {
             }
             if (!best.empty()) return best;
         }
+    }
+    // 6. installed headers: `extern "zlib.h", "z" { }`
+    for (const auto& dir : systemIncludeDirs()) {
+        fs::path p = dir / hp;
+        if (found(p)) return p.lexically_normal().string();
     }
     return {};
 }

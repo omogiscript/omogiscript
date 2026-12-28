@@ -1,3 +1,8 @@
+#include <fstream>
+#include <vector>
+#include <sstream>
+#include <cstdlib>
+#include <cctype>
 #include <omogiscript/Backends/LLVM/IRGenerator.h>
 #include <omogiscript/Backends/LLVM/LLVMExternalFunctionResolver.h>
 #include <omogiscript/Backends/LLVM/ExternalFunctionResolvers/DynamicLibraryLLVMResolver.h>
@@ -124,6 +129,82 @@ llvm::Function* DynamicLibraryResolver::resolve(IRGenerator& generator, const st
     return func;
 }
 
+// `extern "zlib.h", "z"`: find the installed file for a library given by name only ("z" -> libz.so).
+// Returns "" when nothing matches, so the system loader's own search still applies.
+// On Linux some .so files (libm.so, libc.so) are text linker scripts, which cannot be loaded.
+static bool isLoadableLibrary(const std::filesystem::path& file) {
+    std::error_code ec;
+    if (!std::filesystem::is_regular_file(file, ec)) return false;
+#if defined(__linux__)
+    char magic[4] = {};
+    std::ifstream in(file, std::ios::binary);
+    in.read(magic, 4);
+    return in.gcount() == 4 && magic[0] == 0x7f && magic[1] == 'E' && magic[2] == 'L' && magic[3] == 'F';
+#else
+    return true;
+#endif
+}
+
+static std::string findInstalledLibrary(const std::string& name) {
+    namespace fs = std::filesystem;
+    std::vector<fs::path> dirs;
+#if defined(_WIN32)
+    const char separator = ';';
+    const std::string extension = ".dll";
+    const char* variable = "PATH";
+    if (const char* prefix = std::getenv("MSYSTEM_PREFIX")) dirs.emplace_back(fs::path(prefix) / "bin");
+    for (const char* dir : { "C:/msys64/ucrt64/bin", "C:/msys64/mingw64/bin", "C:/msys64/clang64/bin" })
+        dirs.emplace_back(dir);
+#else
+    const char separator = ':';
+#if defined(__APPLE__)
+    const std::string extension = ".dylib";
+    const char* variable = "DYLD_LIBRARY_PATH";
+#else
+    const std::string extension = ".so";
+    const char* variable = "LD_LIBRARY_PATH";
+#endif
+#endif
+    if (const char* value = std::getenv(variable)) {
+        std::stringstream list(value);
+        for (std::string dir; std::getline(list, dir, separator);)
+            if (!dir.empty()) dirs.emplace_back(dir);
+    }
+#if !defined(_WIN32)
+    for (const char* dir : { "/usr/local/lib", "/opt/homebrew/lib", "/usr/lib/x86_64-linux-gnu",
+                             "/usr/lib/aarch64-linux-gnu", "/usr/lib64", "/usr/lib" })
+        dirs.emplace_back(dir);
+#endif
+    const bool hasPrefix = name.rfind("lib", 0) == 0;
+    const std::string stem = hasPrefix ? name : "lib" + name;
+    std::error_code ec;
+    for (const auto& dir : dirs) {
+        for (const std::string& file : { stem + extension, name + extension }) {
+            if (isLoadableLibrary(dir / file)) return (dir / file).string();
+        }
+        // Only a versioned file is installed: libz.so.1, or libfoo-3.dll.
+        std::string best;
+#if defined(_WIN32)
+        const std::string start = stem + "-", end = extension;
+#elif defined(__APPLE__)
+        const std::string start = stem + ".", end = extension;
+#else
+        const std::string start = stem + extension + ".", end;
+#endif
+        fs::directory_iterator it(dir, ec), last;
+        for (; !ec && it != last; it.increment(ec)) {
+            const std::string file = it->path().filename().string();
+            if (file.size() > start.size() + end.size() && file.compare(0, start.size(), start) == 0 &&
+                file.compare(file.size() - end.size(), end.size(), end) == 0 &&
+                std::isdigit(static_cast<unsigned char>(file[start.size()])) && isLoadableLibrary(it->path()) &&
+                (best.empty() || file.size() < best.size()))
+                best = file;
+        }
+        if (!best.empty()) return (dir / best).string();
+    }
+    return "";
+}
+
 std::string DynamicLibraryResolver::normalizePath(const std::string& path) {
     // Linkage-only externs have no library path; don't append extensions to "".
     if (path.empty() || path == "C" || path == "C++" ||
@@ -180,6 +261,15 @@ std::string DynamicLibraryResolver::normalizePath(const std::string& path) {
                 if (found.empty()) found = findUpwards(fs::current_path(ec), normalized);
                 if (!found.empty()) normalized = found;
             }
+        }
+    }
+
+    // A plain name with no folder or extension, and no such file beside the project.
+    if (path.find_first_of("/\\.") == std::string::npos) {
+        std::error_code ec;
+        if (!std::filesystem::exists(normalized, ec)) {
+            const std::string installed = findInstalledLibrary(path);
+            if (!installed.empty()) return installed;
         }
     }
 

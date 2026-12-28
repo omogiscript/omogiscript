@@ -1,0 +1,82 @@
+function apply(op: Op, a: i64, b: i64) => i64 {
+    if ((op == Op.Div || op == Op.Mod) && b == 0) { throw "division by zero"; }
+    switch (op) {
+        case Op.Add: return a + b;
+        case Op.Sub: return a - b;
+        case Op.Mul: return a * b;
+        case Op.Div: return a / b;
+        case Op.Mod: return a % b;
+        case Op.Eq: return a == b ? 1 : 0;
+        case Op.Ne: return a != b ? 1 : 0;
+        case Op.Lt: return a < b ? 1 : 0;
+        case Op.Le: return a <= b ? 1 : 0;
+        case Op.Gt: return a > b ? 1 : 0;
+        case Op.Ge: return a >= b ? 1 : 0;
+        default: throw "bad operator";
+    }
+}
+struct Frame { func: Func*; ip: int = 0; base: int = 0; }
+
+struct VM {
+    stack: L.List<i64>;
+    frames: L.List<Frame>;
+    out: S.String;
+    steps: i64 = 0;
+    limit: i64 = 10000000;
+
+    push(v: i64) => void { this.stack.push(v); }
+    pop() => i64 {
+        if (this.stack.len == 0) { throw "stack underflow"; }
+        let v = this.stack.data[this.stack.len - 1];
+        this.stack.len -= 1;
+        return v;
+    }
+    enter(f: Func*) => void {
+        if (this.frames.len >= 2000) { throw "call stack too deep"; }
+        let fr: Frame;
+        fr.func = f;
+        fr.base = (this.stack.len as int) - f.params;
+        for (i in f.params..<(f.locals.len as int)) { this.push(0); }
+        this.frames.push(fr);
+    }
+    run(funcs: L.List<Func*>&) => void {
+        this.enter(funcs.data[0]);
+        while (true) {
+            this.steps += 1;
+            if (this.steps > this.limit) { throw "step limit reached"; }
+            let top = (this.frames.len as int) - 1;
+            let fr: Frame* = &this.frames.data[top];
+            let in: Instr = fr.func.code.data[fr.ip];
+            fr.ip += 1;
+            switch (in.op) {
+                case Op.Const: this.push(in.arg);
+                case Op.Load: this.push(this.stack.data[fr.base + (in.arg as int)]);
+                case Op.Store: { let v = this.pop(); this.stack.data[fr.base + (in.arg as int)] = v; }
+                case Op.Neg: this.push(-this.pop());
+                case Op.Not: this.push(this.pop() == 0 ? 1 : 0);
+                case Op.Jmp: fr.ip = in.arg as int;
+                case Op.Jz: if (this.pop() == 0) { fr.ip = in.arg as int; }
+                case Op.Call: this.enter(funcs.data[in.arg as int]);
+                case Op.Ret: {
+                    let result = this.pop();
+                    if (this.frames.len == 1) { return; }
+                    this.stack.len = fr.base as u64;
+                    this.frames.len -= 1;
+                    this.push(result);
+                }
+                case Op.Print: {
+                    let v = this.pop();
+                    this.out.append(`${v}\n`);
+                }
+                case Op.Pop: this.pop();
+                case Op.Halt: return;
+                default: {
+                    let b = this.pop();
+                    let a = this.pop();
+                    this.push(apply(in.op, a, b));
+                }
+            }
+        }
+    }
+    release() => void { this.stack.free(); this.frames.free(); }
+}

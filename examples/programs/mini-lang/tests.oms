@@ -1,0 +1,78 @@
+module Console = import "standard/1/Console.oms";
+include "lang.oms";
+
+let failures: int = 0;
+let total: int = 0;
+
+function run(src: char*, out: S.String*) => void {
+    let c: Compiler;
+    let vm: VM;
+    try {
+        lex(src, &c.toks);
+        c.program();
+        vm.run(c.funcs);
+        out.set(vm.out.cstr());
+    } catch (e: char*) {
+        out.set("error: ");
+        out.append(e);
+    }
+    vm.release();
+    c.release();
+}
+function check(src: char*, want: char*) => void {
+    total += 1;
+    let got: S.String;
+    run(src, &got);
+    if (got != want) {
+        failures += 1;
+        Console.println(`FAIL: ${src}\n  want ${want}\n  got  ${got.cstr()}`);
+    }
+}
+function extra() => void {
+    let c: Compiler;
+    lex("fn f(a) { return a * (2 + 3); } let x = 0; while x < 2 * 3 { x = x + 1; } print f(x);", &c.toks);
+    c.program();
+    let folded = optimize(c.funcs);
+    let text: S.String;
+    disasm(c.funcs, &text);
+    let vm: VM;
+    vm.run(c.funcs);
+    Console.println(`folded=${folded}`);
+    Console.print(vm.out.cstr());
+    Console.print(text.cstr());
+    vm.release();
+    c.release();
+}
+function main() => int {
+    check("print 1 + 2 * 3;", "7\n");
+    check("print (1 + 2) * 3;", "9\n");
+    check("print 10 - 3 - 2;", "5\n");
+    check("print 17 / 5; print 17 % 5;", "3\n2\n");
+    check("print -4 + !0 + !7;", "-3\n");
+    check("let x = 5; x = x * x; print x;", "25\n");
+    check("print 3 < 4; print 4 <= 3; print 2 == 2; print 2 != 2;", "1\n0\n1\n0\n");
+    check("print 1 && 0; print 1 || 0; print 0 || 0;", "0\n1\n0\n");
+    check("print 0 && 1 / 0;", "0\n");
+    check("print 1 || 1 / 0;", "1\n");
+    check("let i = 0; let s = 0; while i < 101 { s = s + i; i = i + 1; } print s;", "5050\n");
+    check("let x = 7; if x > 5 { print 1; } else { print 2; }", "1\n");
+    check("let x = 3; if x > 5 { print 1; } else if x > 2 { print 2; } else { print 3; }", "2\n");
+    check("fn add(a, b) { return a + b; } print add(40, 2);", "42\n");
+    check("fn fib(n) { if n < 2 { return n; } return fib(n-1) + fib(n-2); } print fib(20);", "6765\n");
+    check("fn f() { } print f();", "0\n");
+    check("fn sq(n) { let t = n * n; return t; } print sq(3) + sq(4);", "25\n");
+    check("# comment\nprint 1; # more", "1\n");
+    check("print 3000000000 * 3;", "9000000000\n");
+    check("print 1 / 0;", "error: division by zero");
+    check("print y;", "error: unknown variable");
+    check("y = 1;", "error: assignment to unknown variable");
+    check("print g(1);", "error: unknown function");
+    check("fn f(a) { return a; } print f();", "error: wrong number of arguments");
+    check("print 1", "error: expected ;");
+    check("if 1 { print 1;", "error: expected }");
+    check("fn loop(n) { return loop(n + 1); } print loop(0);", "error: call stack too deep");
+    check("while 1 { }", "error: step limit reached");
+    Console.println(`${total - failures}/${total} passed`);
+    extra();
+    return failures;
+}

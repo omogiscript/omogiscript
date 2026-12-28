@@ -1,0 +1,14 @@
+function opName(op: Op) => char* {
+    let names = ["const","load","store","add","sub","mul","div","mod","neg","not","eq","ne","lt","le","gt","ge","jmp","jz","call","ret","print","pop","halt"];
+    return names[op as int];
+}
+function disasm(funcs: L.List<Func*>&, out: S.String*) => void {
+    for (i in 0..<(funcs.len as int)) {
+        let f = funcs.data[i];
+        out.append(`fn ${f.name.cstr()} (${f.params} params)\n`);
+        for (j in 0..<(f.code.len as int)) {
+            let in: Instr = f.code.data[j];
+            out.append(`  ${j} ${opName(in.op)} ${in.arg}\n`);
+        }
+    }
+}

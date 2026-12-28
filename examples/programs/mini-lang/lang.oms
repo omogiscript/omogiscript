@@ -1,0 +1,8 @@
+module S = import "standard/1/String.oms";
+module L = import "standard/1/List.oms";
+include "lexer.oms";
+include "code.oms";
+include "compiler.oms";
+include "vm.oms";
+include "optimize.oms";
+include "disasm.oms";

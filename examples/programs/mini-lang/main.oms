@@ -1,0 +1,31 @@
+module Console = import "standard/1/Console.oms";
+include "lang.oms";
+
+function execute(src: char*, fold: bool, out: S.String*) => void {
+    let c: Compiler;
+    let vm: VM;
+    try {
+        lex(src, &c.toks);
+        c.program();
+        if (fold) { optimize(c.funcs); }
+        vm.run(c.funcs);
+        out.set(vm.out.cstr());
+    } catch (e: char*) {
+        out.set("error: ");
+        out.append(e);
+    }
+    vm.release();
+    c.release();
+}
+function main() => int {
+    let line: S.String;
+    while (Console.readLine(&line)) {
+        let a: S.String;
+        let b: S.String;
+        execute(line.cstr(), false, &a);
+        execute(line.cstr(), true, &b);
+        if (a != b.cstr()) { Console.println(`OPT DIFF: ${line.cstr()}`); }
+        Console.print(a.cstr());
+    }
+    return 0;
+}

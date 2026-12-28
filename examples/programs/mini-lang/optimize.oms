@@ -1,0 +1,51 @@
+function isBinary(op: Op) => bool {
+    switch (op) {
+        case Op.Add: return true;
+        case Op.Sub: return true;
+        case Op.Mul: return true;
+        case Op.Div: return true;
+        case Op.Mod: return true;
+        case Op.Eq: return true;
+        case Op.Ne: return true;
+        case Op.Lt: return true;
+        case Op.Le: return true;
+        case Op.Gt: return true;
+        case Op.Ge: return true;
+        default: return false;
+    }
+}
+function isTarget(f: Func*, at: int) => bool {
+    for (i in 0..<(f.code.len as int)) {
+        let in: Instr = f.code.data[i];
+        if ((in.op == Op.Jmp || in.op == Op.Jz) && in.arg == at as i64) { return true; }
+    }
+    return false;
+}
+function removeAt(f: Func*, at: int, count: int) => void {
+    for (n in 0..<count) { f.code.removeAt(at as u64); }
+    for (i in 0..<(f.code.len as int)) {
+        let in: Instr* = &f.code.data[i];
+        if ((in.op == Op.Jmp || in.op == Op.Jz) && in.arg > at as i64) { in.arg -= count as i64; }
+    }
+}
+function foldOnce(f: Func*) => bool {
+    for (i in 0..<(f.code.len as int) - 2) {
+        let a: Instr = f.code.data[i];
+        let b: Instr = f.code.data[i + 1];
+        let c: Instr = f.code.data[i + 2];
+        if (a.op != Op.Const || b.op != Op.Const || !isBinary(c.op)) { continue; }
+        if ((c.op == Op.Div || c.op == Op.Mod) && b.arg == 0) { continue; }
+        if (isTarget(f, i + 1) || isTarget(f, i + 2)) { continue; }
+        f.code.data[i].arg = apply(c.op, a.arg, b.arg);
+        removeAt(f, i + 1, 2);
+        return true;
+    }
+    return false;
+}
+function optimize(funcs: L.List<Func*>&) => int {
+    let folded = 0;
+    for (i in 0..<(funcs.len as int)) {
+        while (foldOnce(funcs.data[i])) { folded += 1; }
+    }
+    return folded;
+}

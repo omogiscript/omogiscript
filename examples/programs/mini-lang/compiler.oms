@@ -1,0 +1,252 @@
+function precedence(k: Kind) => int {
+    if (k == Kind.Or) { return 1; }
+    if (k == Kind.And) { return 2; }
+    if (k == Kind.Eq || k == Kind.Ne) { return 3; }
+    if (k == Kind.Lt || k == Kind.Le || k == Kind.Gt || k == Kind.Ge) { return 4; }
+    if (k == Kind.Plus || k == Kind.Minus) { return 5; }
+    if (k == Kind.Star || k == Kind.Slash || k == Kind.Percent) { return 6; }
+    return 0;
+}
+function binaryOp(k: Kind) => Op {
+    switch (k) {
+        case Kind.Plus: return Op.Add;
+        case Kind.Minus: return Op.Sub;
+        case Kind.Star: return Op.Mul;
+        case Kind.Slash: return Op.Div;
+        case Kind.Percent: return Op.Mod;
+        case Kind.Eq: return Op.Eq;
+        case Kind.Ne: return Op.Ne;
+        case Kind.Lt: return Op.Lt;
+        case Kind.Le: return Op.Le;
+        case Kind.Gt: return Op.Gt;
+        case Kind.Ge: return Op.Ge;
+        default: return Op.Halt;
+    }
+}
+struct Compiler {
+    toks: L.List<Token>;
+    pos: int = 0;
+    funcs: L.List<Func*>;
+    current: Func* = nullptr;
+
+    kind() => Kind { return this.toks.data[this.pos].kind; }
+    line() => int { return this.toks.data[this.pos].line; }
+    text() => char* { return this.toks.data[this.pos].text.cstr(); }
+    advance() => void { if (this.kind() != Kind.Eof) { this.pos += 1; } }
+    fail(msg: char*) => void { throw msg; }
+    expect(k: Kind, msg: char*) => void {
+        if (this.kind() != k) { this.fail(msg); }
+        this.advance();
+    }
+    accept(k: Kind) => bool {
+        if (this.kind() != k) { return false; }
+        this.advance();
+        return true;
+    }
+    emit(op: Op, arg: i64) => int {
+        let in: Instr;
+        in.op = op; in.arg = arg; in.line = this.line();
+        this.current.code.push(in);
+        return (this.current.code.len as int) - 1;
+    }
+    here() => i64 { return this.current.code.len as i64; }
+    patch(at: int, target: i64) => void { this.current.code.data[at].arg = target; }
+
+    findLocal(name: char*) => int {
+        for (i in 0..<(this.current.locals.len as int)) {
+            if (this.current.locals.data[i] == name) { return i; }
+        }
+        return -1;
+    }
+    findFunc(name: char*) => int {
+        for (i in 0..<(this.funcs.len as int)) {
+            if (this.funcs.data[i].name == name) { return i; }
+        }
+        return -1;
+    }
+    addLocal(name: char*) => int {
+        let s: S.String;
+        s.set(name);
+        this.current.locals.push(s);
+        return (this.current.locals.len as int) - 1;
+    }
+    newFunc(name: char*) => Func* {
+        let f = new Func();
+        f.name.set(name);
+        this.funcs.push(f);
+        return f;
+    }
+
+    program() => void {
+        this.current = this.newFunc("<main>");
+        let main = this.current;
+        while (this.kind() != Kind.Eof) {
+            if (this.kind() == Kind.Fn) { this.function_(); this.current = main; }
+            else { this.statement(); }
+        }
+        this.emit(Op.Halt, 0);
+    }
+    function_() => void {
+        this.advance();
+        if (this.kind() != Kind.Ident) { this.fail("expected function name"); }
+        if (this.findFunc(this.text()) >= 0) { this.fail("function already defined"); }
+        this.current = this.newFunc(this.text());
+        this.advance();
+        this.expect(Kind.LParen, "expected (");
+        while (this.kind() == Kind.Ident) {
+            this.addLocal(this.text());
+            this.current.params += 1;
+            this.advance();
+            if (!this.accept(Kind.Comma)) { break; }
+        }
+        this.expect(Kind.RParen, "expected )");
+        this.block();
+        this.emit(Op.Const, 0);
+        this.emit(Op.Ret, 0);
+    }
+    block() => void {
+        this.expect(Kind.LBrace, "expected {");
+        while (this.kind() != Kind.RBrace && this.kind() != Kind.Eof) { this.statement(); }
+        this.expect(Kind.RBrace, "expected }");
+    }
+    statement() => void {
+        let k = this.kind();
+        if (k == Kind.Let) {
+            this.advance();
+            if (this.kind() != Kind.Ident) { this.fail("expected variable name"); }
+            let name: S.String;
+            name.set(this.text());
+            this.advance();
+            this.expect(Kind.Assign, "expected =");
+            this.expression();
+            let slot = this.findLocal(name.cstr());
+            if (slot < 0) { slot = this.addLocal(name.cstr()); }
+            this.emit(Op.Store, slot as i64);
+            this.expect(Kind.Semi, "expected ;");
+        } else if (k == Kind.Print) {
+            this.advance();
+            this.expression();
+            this.emit(Op.Print, 0);
+            this.expect(Kind.Semi, "expected ;");
+        } else if (k == Kind.Return) {
+            this.advance();
+            this.expression();
+            this.emit(Op.Ret, 0);
+            this.expect(Kind.Semi, "expected ;");
+        } else if (k == Kind.If) {
+            this.ifStatement();
+        } else if (k == Kind.While) {
+            this.advance();
+            let top = this.here();
+            this.expression();
+            let exit = this.emit(Op.Jz, 0);
+            this.block();
+            this.emit(Op.Jmp, top);
+            this.patch(exit, this.here());
+        } else if (k == Kind.Ident && this.toks.data[this.pos + 1].kind == Kind.Assign) {
+            let slot = this.findLocal(this.text());
+            if (slot < 0) { this.fail("assignment to unknown variable"); }
+            this.advance();
+            this.advance();
+            this.expression();
+            this.emit(Op.Store, slot as i64);
+            this.expect(Kind.Semi, "expected ;");
+        } else {
+            this.expression();
+            this.emit(Op.Pop, 0);
+            this.expect(Kind.Semi, "expected ;");
+        }
+    }
+    ifStatement() => void {
+        this.advance();
+        this.expression();
+        let skip = this.emit(Op.Jz, 0);
+        this.block();
+        if (this.accept(Kind.Else)) {
+            let end = this.emit(Op.Jmp, 0);
+            this.patch(skip, this.here());
+            if (this.kind() == Kind.If) { this.ifStatement(); }
+            else { this.block(); }
+            this.patch(end, this.here());
+        } else {
+            this.patch(skip, this.here());
+        }
+    }
+    expression() => void { this.binary(1); }
+    binary(min: int) => void {
+        this.unary();
+        while (true) {
+            let k = this.kind();
+            let p = precedence(k);
+            if (p < min) { return; }
+            this.advance();
+            if (k == Kind.And || k == Kind.Or) {
+                this.shortCircuit(k, p);
+            } else {
+                this.binary(p + 1);
+                this.emit(binaryOp(k), 0);
+            }
+        }
+    }
+    shortCircuit(k: Kind, p: int) => void {
+        if (k == Kind.And) {
+            let no = this.emit(Op.Jz, 0);
+            this.binary(p + 1);
+            let end = this.emit(Op.Jmp, 0);
+            this.patch(no, this.here());
+            this.emit(Op.Const, 0);
+            this.patch(end, this.here());
+        } else {
+            let other = this.emit(Op.Jz, 0);
+            this.emit(Op.Const, 1);
+            let end = this.emit(Op.Jmp, 0);
+            this.patch(other, this.here());
+            this.binary(p + 1);
+            this.patch(end, this.here());
+        }
+    }
+    unary() => void {
+        if (this.accept(Kind.Minus)) { this.unary(); this.emit(Op.Neg, 0); return; }
+        if (this.accept(Kind.Not)) { this.unary(); this.emit(Op.Not, 0); return; }
+        this.primary();
+    }
+    primary() => void {
+        let k = this.kind();
+        if (k == Kind.Num) {
+            this.emit(Op.Const, this.toks.data[this.pos].value);
+            this.advance();
+        } else if (k == Kind.LParen) {
+            this.advance();
+            this.expression();
+            this.expect(Kind.RParen, "expected )");
+        } else if (k == Kind.Ident) {
+            let name: S.String;
+            name.set(this.text());
+            this.advance();
+            if (this.accept(Kind.LParen)) { this.call(name.cstr()); return; }
+            let slot = this.findLocal(name.cstr());
+            if (slot < 0) { this.fail("unknown variable"); }
+            this.emit(Op.Load, slot as i64);
+        } else {
+            this.fail("expected an expression");
+        }
+    }
+    call(name: char*) => void {
+        let f = this.findFunc(name);
+        if (f < 0) { this.fail("unknown function"); }
+        let count = 0;
+        while (this.kind() != Kind.RParen) {
+            this.expression();
+            count += 1;
+            if (!this.accept(Kind.Comma)) { break; }
+        }
+        this.expect(Kind.RParen, "expected )");
+        if (count != this.funcs.data[f].params) { this.fail("wrong number of arguments"); }
+        this.emit(Op.Call, f as i64);
+    }
+    release() => void {
+        for (i in 0..<(this.funcs.len as int)) { delete this.funcs.data[i]; }
+        this.funcs.free();
+        this.toks.free();
+    }
+}

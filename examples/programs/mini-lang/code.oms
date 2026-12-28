@@ -1,0 +1,8 @@
+enum Op { Const, Load, Store, Add, Sub, Mul, Div, Mod, Neg, Not, Eq, Ne, Lt, Le, Gt, Ge, Jmp, Jz, Call, Ret, Print, Pop, Halt }
+struct Instr { op: Op; arg: i64 = 0; line: int = 0; }
+struct Func {
+    name: S.String;
+    params: int = 0;
+    locals: L.List<S.String>;
+    code: L.List<Instr>;
+}

@@ -6,6 +6,7 @@
 #include <math.h>
 #include <string.h>
 #include <pthread.h>
+#include <setjmp.h>
 
 static long long fib(int n) { return n < 2 ? n : fib(n - 1) + fib(n - 2); }
 
@@ -221,7 +222,7 @@ static unsigned crc32b(long long n) {
 }
 
 
-// ---- library, thread and allocation tests (C has no exceptions: no trynothrow or throw) ----
+// ---- library, thread and allocation tests (throw and trynothrow use setjmp/longjmp) ----
 typedef long long i64;
 #define MODV 1000000007LL
 static i64 mix(i64 a, i64 v) { return (a * 31 + v) % MODV; }
@@ -320,6 +321,21 @@ static i64 closure_test(i64 n) {
     for (i64 i = 0; i < n; i++) a = mix(a, add_k(&c, i));
     return a;
 }
+// C has no exceptions: try/throw is written with setjmp/longjmp
+static jmp_buf jb;
+static int thrown;
+static i64 checked(i64 x) { if (x < 0) { thrown = 1; longjmp(jb, 1); } return x + 1; }
+static i64 trynothrow_test(i64 n) {
+    i64 a = 0;
+    for (i64 i = 0; i < n; i++) { if (!setjmp(jb)) a = mix(a, checked(i)); else a = 0; }
+    return a;
+}
+static i64 thrower(i64 i) { if ((i & 1) == 0) { thrown = (int)(i & 255); longjmp(jb, 1); } return i; }
+static i64 throw_test(i64 n) {
+    i64 a = 0;
+    for (i64 i = 0; i < n; i++) { if (!setjmp(jb)) a = mix(a, thrower(i)); else a = mix(a, thrown); }
+    return a;
+}
 static i64 print_test(i64 n) { for (i64 i = 0; i < n; i++) printf("%lld\n", i); return n; }
 static i64 fileio_test(i64 n) {
     static unsigned char buf[65536];
@@ -374,7 +390,7 @@ static int run_extra(const char* k, int argc, char** argv) {
     static const struct { const char* name; i64 n; i64 (*fn)(i64); } t[] = {
         {"strbuild", 10000, strbuild}, {"strsearch", 1000000, strsearch}, {"list", 2000000, list_test},
         {"map", 1000000, map_test}, {"virtual", 200000000, virtual_test}, {"dtor", 20000000, dtor_test},
-        {"fnptr", 200000000, fnptr_test}, {"closure", 300000000, closure_test}, {"print", 1000000, print_test}, {"fileio", 2000, fileio_test} };
+        {"fnptr", 200000000, fnptr_test}, {"closure", 300000000, closure_test}, {"trynothrow", 200000000, trynothrow_test}, {"throw", 1000000, throw_test}, {"print", 1000000, print_test}, {"fileio", 2000, fileio_test} };
     for (size_t j = 0; j < sizeof t / sizeof *t; j++) if (!strcmp(k, t[j].name)) {
         i64 got = t[j].fn(argc > 2 ? atoll(argv[2]) : t[j].n);
         printf("RESULT %s %lld\n", k, got); return 0;

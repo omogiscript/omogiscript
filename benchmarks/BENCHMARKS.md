@@ -7,11 +7,11 @@ Fourteen benchmarks, one OmogiScript program, one C reference, and the same algo
 One command builds and runs every OmogiScript benchmark against C/C++, checks the results and saves `benchmarks/out/results.csv` with the CPU, compiler and commit.
 
 ```
-benchmarks\bench.cmd        (Windows)
+benchmarks\bench.cmd   (Windows)
 ./benchmarks/bench.sh       (Linux)
 ```
 
-It needs `oms` and clang (or gcc, with `-Cc gcc` / `--cc gcc`). The 14 core tests also run in the other of gcc/clang, Rust, Go, Java, .NET and Node, whichever are installed; skip them with `-NoLanguages` / `--no-languages`. For every language it reports run time, peak memory and build time (Node has no build step). Other options: `-Quick` / `--quick`, `-Reps 5` / `--reps 5`, `-Only fib,map` / `--only fib,map`. Peak memory on Linux needs GNU time. The library, thread and allocation tests only have C++ versions. There are no Zig versions yet.
+It needs `oms` and clang (or gcc, with `-Cc gcc` / `--cc gcc`). Every test runs in C, C++, Rust, Go and Zig (0.17.0). The 14 core tests also run in the other of gcc/clang, Java, .NET and Node, whichever are installed; skip them with `-NoLanguages` / `--no-languages`. For every language it reports run time, peak memory and build time (Node has no build step). Other options: `-Quick` / `--quick`, `-Reps 5` / `--reps 5`, `-Only fib,map` / `--only fib,map`. Peak memory on Linux needs GNU time. For `throw` and `trynothrow`, C uses setjmp/longjmp, Rust returns `Result`, and Go and Zig return errors, so those rows compare error-handling styles. Go threads are goroutines.
 
 ## Run one benchmark
 

@@ -84,7 +84,7 @@ static void sp_mulAtv(int n, const double* v, double* atv) {
     for (int i = 0; i < n; i++) { double s = 0; for (int j = 0; j < n; j++) s += sp_a(j, i) * v[j]; atv[i] = s; }
 }
 static double spectral(int n) {
-    double* u = malloc(n * sizeof(double)); double* v = malloc(n * sizeof(double)); double* t = malloc(n * sizeof(double));
+    double* u = (double*)malloc(n * sizeof(double)); double* v = (double*)malloc(n * sizeof(double)); double* t = (double*)malloc(n * sizeof(double));
     for (int i = 0; i < n; i++) u[i] = 1.0;
     for (int k = 0; k < 10; k++) {
         sp_mulAv(n, u, t); sp_mulAtv(n, t, v);
@@ -128,7 +128,7 @@ static void fannkuch(int n, long long* checksum, long long* maxflips) {
 }
 
 typedef struct Node { struct Node* l; struct Node* r; } Node;
-static Node* mk(int d) { Node* n = malloc(sizeof(Node)); if (d > 0) { n->l = mk(d - 1); n->r = mk(d - 1); } else { n->l = n->r = 0; } return n; }
+static Node* mk(int d) { Node* n = (Node*)malloc(sizeof(Node)); if (d > 0) { n->l = mk(d - 1); n->r = mk(d - 1); } else { n->l = n->r = 0; } return n; }
 static long long chk(Node* n) { return n->l ? 1 + chk(n->l) + chk(n->r) : 1; }
 static void fr(Node* n) { if (n->l) { fr(n->l); fr(n->r); } free(n); }
 static long long trees(int maxd) {
@@ -157,7 +157,7 @@ static long long mandel(int n) {
 }
 static double matmul(int n) {
     size_t N = (size_t)n * n;
-    double *a = malloc(N * 8), *b = malloc(N * 8), *c = calloc(N, 8);
+    double* a = (double*)malloc(N * 8), *b = (double*)malloc(N * 8), *c = (double*)calloc(N, 8);
     for (int i = 0; i < n; i++) for (int j = 0; j < n; j++) { a[(size_t)i * n + j] = ((i * j) % 10) * 0.5; b[(size_t)i * n + j] = ((i + j) % 10) * 0.5; }
     for (int i = 0; i < n; i++) for (int k = 0; k < n; k++) { double aik = a[(size_t)i * n + k]; for (int j = 0; j < n; j++) c[(size_t)i * n + j] += aik * b[(size_t)k * n + j]; }
     double s = 0; for (size_t i = 0; i < N; i++) s += c[i];
@@ -176,7 +176,7 @@ static void qs(int* a, int lo, int hi) {
     }
 }
 static void sortb(int n, long long* chk, int* ok) {
-    int* a = malloc((size_t)n * 4); long long s = 12345;
+    int* a = (int*)malloc((size_t)n * 4); long long s = 12345;
     for (int i = 0; i < n; i++) { s = lcg(s); a[i] = (int)s; }
     qs(a, 0, n - 1);
     long long c = 0; int sorted = 1;
@@ -185,7 +185,7 @@ static void sortb(int n, long long* chk, int* ok) {
 }
 static void hashb(int n, long long* distinct, long long* hits) {
     long long m = (long long)n * 3 / 4 + 1; size_t cap = 1; while (cap < (size_t)n * 2) cap <<= 1;
-    unsigned mask = (unsigned)(cap - 1); int* t = malloc(cap * 4); memset(t, 0xff, cap * 4);
+    unsigned mask = (unsigned)(cap - 1); int* t = (int*)malloc(cap * 4); memset(t, 0xff, cap * 4);
     long long d = 0, h2 = 0;
     for (long long i = 0; i < n; i++) {
         int k = (int)((i * 7919 + 13) % m); unsigned h = (((unsigned)k * 2654435761u) >> 4) & mask;
@@ -206,11 +206,11 @@ static long long queens(int n, int cols, int d1, int d2) {
     return c;
 }
 static int editdist(int n) {
-    unsigned char *a = malloc(n), *b = malloc(n); long long s = 777;
+    unsigned char* a = (unsigned char*)malloc(n), *b = (unsigned char*)malloc(n); long long s = 777;
     for (int i = 0; i < n; i++) { s = lcg(s); a[i] = (unsigned char)('a' + ((s >> 16) & 3)); }
     s = 999;
     for (int i = 0; i < n; i++) { s = lcg(s); b[i] = (unsigned char)('a' + ((s >> 16) & 3)); }
-    int *prev = malloc((n + 1) * 4), *cur = malloc((n + 1) * 4);
+    int* prev = (int*)malloc((n + 1) * 4), *cur = (int*)malloc((n + 1) * 4);
     for (int j = 0; j <= n; j++) prev[j] = j;
     for (int i = 1; i <= n; i++) {
         cur[0] = i;
@@ -389,7 +389,8 @@ static int run(int argc, char** argv) {
     else if (!strcmp(k, "mutex")) four(locker);
     else if (!strcmp(k, "tnew")) four(allocator);
     else { puts("usage: bench_threads <spawn|mutex|tnew>"); return 1; }
-    printf("RESULT %s %lld\n", k, total);
+    printf("RESULT %s %lld\n", k, total); return 0;
+    return 0;
 }
 }
 

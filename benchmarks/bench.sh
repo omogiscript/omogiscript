@@ -6,16 +6,16 @@
 #   --cc gcc         compare with gcc/g++ instead of clang/clang++
 #   --oms PATH       the engine to test
 #   --no-languages   skip the other languages (also --skip-langs)
-#   --langs go,rust  which of rust,go,java,dotnet,node to run
+#   --langs go,rust  which of rust,go,zig,java,dotnet,node to run
 #   --skip-aot --skip-c --skip-os   skip OmogiScript AOT, the C/C++ reference, or all of OmogiScript
 #   --timeout N      limit in seconds for each run (default 300)
-# The 14 core tests also run in gcc or clang, Rust, Go, Java, .NET and Node, whichever are installed.
+# Every test runs in C, C++, Rust, Go and Zig. The 14 core tests also run in the other C compiler, Java, .NET and Node, whichever are installed.
 # Reports run time, peak memory and build time. Peak memory needs GNU time (/usr/bin/time).
 set -euo pipefail
 export LC_ALL=C
 here=$(cd "$(dirname "$0")" && pwd); root=$(dirname "$here"); out=$here/out
 reps=3; only=""; cc=""; oms=""; langs_on=1
-pick=",rust,go,java,dotnet,node,"; skip_aot=0; skip_c=0; skip_os=0; limit=300
+pick=",rust,go,zig,java,dotnet,node,"; skip_aot=0; skip_c=0; skip_os=0; limit=300
 while [ $# -gt 0 ]; do
     case $1 in
         --quick) reps=1 ;;
@@ -67,6 +67,7 @@ build() {
         dotnet) rm -rf ../dotnet/obj ../dotnet/bin
                 dotnet restore ../dotnet/bench.csproj -p:TargetFramework="net$(dotnet --version | cut -d. -f1).0" --nologo &&
                 dotnet build ../dotnet/bench.csproj --no-restore -c Release -o dotnet_out -p:TargetFramework="net$(dotnet --version | cut -d. -f1).0" --nologo ;;
+        zig)    zig build-exe -O ReleaseFast -mcpu=native -lc -femit-bin=bench_zig ../bench.zig ;;
         node|jit) true ;;
     esac
 }
@@ -78,7 +79,7 @@ command_for() {
         oms)    cmd=("./$2_oms") ;;
         cpp)    cmd=("./$2_cpp") ;;
         jit)    cmd=(env OMOGISCRIPT_TIMINGS=1 "$oms" ../bench.oms) ;;
-        gcc|clang|rust|go) cmd=("./bench_$1") ;;
+        gcc|clang|rust|go|zig) cmd=("./bench_$1") ;;
         java)   cmd=(java -cp java_out Bench) ;;
         dotnet) cmd=(dotnet dotnet_out/bench_dotnet.dll) ;;
         node)   cmd=(node ../bench.js) ;;
@@ -127,12 +128,15 @@ suite() {   # name title tests...
     local want=()
     [ $skip_c = 1 ] || want+=("$cc" cpp)
     if [ $skip_os = 0 ]; then [ $skip_aot = 1 ] || want+=(oms); want+=(jit); fi
+    if [ $langs_on = 1 ] && [[ $pick == *",rust,"* ]] && has rustc; then want+=(rust); fi
+    if [ $langs_on = 1 ] && [[ $pick == *",go,"* ]] && has go; then want+=(go); fi
+    if [ $langs_on = 1 ] && [[ $pick == *",zig,"* ]] && has zig; then want+=(zig); fi
     if [ "$name" = bench ] && [ $langs_on = 1 ]; then
         [ "$cc" = clang ] && ! has gcc || [ "$cc" = gcc ] && ! has clang || want+=("$([ "$cc" = clang ] && echo gcc || echo clang)")
         local o
-        for o in rust go java dotnet node; do
+        for o in java dotnet node; do
             [[ $pick == *",$o,"* ]] || continue
-            case $o in rust) has rustc ;; java) has javac && has java ;; *) has $o ;; esac && want+=("$o") || true
+            case $o in java) has javac && has java ;; *) has $o ;; esac && want+=("$o") || true
         done
     fi
 
@@ -141,7 +145,7 @@ suite() {   # name title tests...
         local best=999999999 ok=1 start
         for ((r = 0; r < reps; r++)); do
             # remove the last result, or a compiler may report it "up to date" and do nothing
-            case $l in "$cc") rm -f "${name}_c" ;; oms) rm -f "${name}_oms" ;; cpp) rm -f "${name}_cpp" ;; gcc|clang|rust|go) rm -f "bench_$l" ;; esac
+            case $l in "$cc") rm -f "${name}_c" ;; oms) rm -f "${name}_oms" ;; cpp) rm -f "${name}_cpp" ;; gcc|clang|rust|go|zig) rm -f "bench_$l" ;; esac
             start=$(date +%s%N)
             build "$l" "$name" > build.log 2>&1 || { ok=0; break; }
             ms=$(( ($(date +%s%N) - start) / 1000000 )); [ $ms -ge $best ] || best=$ms
@@ -171,7 +175,6 @@ suite() {   # name title tests...
         for ((r = 0; r < reps; r++)); do      # one language after another, then again, so a slow spell hits all
             for l in "${langs[@]}"; do
                 [ "${last_code[$l]:-}" != 124 ] || continue    # timed out already
-                [[ $l != "$cc" || ( $t != throw && $t != trynothrow ) ]] || continue    # C has no exceptions
                 command_for "$l" "$name"
                 once "out_$l.txt" "${cmd[@]}" $t
                 if [ $l = jit ]; then   # time = the engine's own run_ms; total = whole process

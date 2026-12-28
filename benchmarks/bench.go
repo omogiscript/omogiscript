@@ -4,6 +4,11 @@
 package main
 
 import (
+	"bufio"
+	"bytes"
+	"io"
+	"strings"
+	"sync"
 	"fmt"
 	"math"
 	"os"
@@ -452,6 +457,305 @@ func crc32b(n int64) uint32 {
 	return crc ^ 0xFFFFFFFF
 }
 
+// ---- library, thread and allocation tests (same names, sizes and results as bench.cpp) ----
+const modV = 1000000007
+
+func mix(a, v int64) int64 { return (a*31 + v) % modV }
+
+func strbuildT(n int64) int64 {
+	var a int64
+	for r := int64(0); r < n; r++ {
+		var s strings.Builder
+		var num [20]byte
+		for i := int64(0); i < 1000; i++ {
+			s.WriteString("item ")
+			s.Write(strconv.AppendInt(num[:0], i+r, 10))
+			s.WriteByte(';')
+		}
+		a = mix(a, int64(s.Len()))
+	}
+	return a
+}
+func strsearchT(n int64) int64 {
+	s := []byte(strings.Repeat("abcdefgh ", 1000) + "needle")
+	needle := []byte("needle")
+	var a int64
+	for r := int64(0); r < n; r++ {
+		s[r%8000] = byte('a' + r%7)
+		a = mix(a, int64(bytes.Index(s, needle)))
+	}
+	return a
+}
+func listT(n int64) int64 {
+	var a int64
+	for r := int64(0); r < 10; r++ {
+		var v []int64
+		for i := int64(0); i < n; i++ {
+			v = append(v, i^r)
+		}
+		for i := int64(0); i < n; i++ {
+			a = mix(a, v[i])
+		}
+	}
+	return a
+}
+func mapT(n int64) int64 {
+	m := map[int64]int64{}
+	for i := int64(0); i < n; i++ {
+		m[i*7] = i
+	}
+	var a int64
+	for i := int64(0); i < n*4; i++ {
+		if v, ok := m[i]; ok {
+			a = mix(a, v)
+		}
+	}
+	return a
+}
+
+type shape interface{ area(x int64) int64 }
+type sqShape struct{ _ int }
+type triShape struct{ _ int }
+
+func (*sqShape) area(x int64) int64  { return x + 1 }
+func (*triShape) area(x int64) int64 { return x ^ 5 }
+
+func virtualT(n int64) int64 {
+	s := [2]shape{&sqShape{}, &triShape{}}
+	var a int64
+	for i := int64(0); i < n; i++ {
+		a = mix(a, s[a&1].area(i))
+	}
+	return a
+}
+
+var dead int64
+
+type obj struct{ v int64 }
+
+// Go has no destructors: cleanup is called by hand
+func (o *obj) close() {
+	if o != nil {
+		dead += o.v & 3
+	}
+}
+
+var sink *obj
+
+func dtorT(n int64) int64 {
+	var ring [64]*obj
+	for i := int64(0); i < n; i++ {
+		ring[i&63].close()
+		sink = &obj{i} // keeps the object on the heap
+		ring[i&63] = sink
+	}
+	for _, p := range ring {
+		p.close()
+	}
+	return dead
+}
+func add1(x int64) int64 { return x + 1 }
+func xor5(x int64) int64 { return x ^ 5 }
+func fnptrT(n int64) int64 {
+	f := [2]func(int64) int64{add1, xor5}
+	var a int64
+	for i := int64(0); i < n; i++ {
+		a = mix(a, f[a&1](i))
+	}
+	return a
+}
+func closureT(n int64) int64 {
+	k := n & 1023
+	f := func(x int64) int64 { return x + k }
+	var a int64
+	for i := int64(0); i < n; i++ {
+		a = mix(a, f(i))
+	}
+	return a
+}
+
+// errors are returned, as is usual in Go
+type code int
+
+func (c code) Error() string { return "code" }
+
+func checked(x int64) (int64, error) {
+	if x < 0 {
+		return 0, code(1)
+	}
+	return x + 1, nil
+}
+func trynothrowT(n int64) int64 {
+	var a int64
+	for i := int64(0); i < n; i++ {
+		if v, err := checked(i); err == nil {
+			a = mix(a, v)
+		} else {
+			a = 0
+		}
+	}
+	return a
+}
+func thrower(i int64) (int64, error) {
+	if i&1 == 0 {
+		return 0, code(i & 255)
+	}
+	return i, nil
+}
+func throwT(n int64) int64 {
+	var a int64
+	for i := int64(0); i < n; i++ {
+		if v, err := thrower(i); err == nil {
+			a = mix(a, v)
+		} else {
+			a = mix(a, int64(err.(code)))
+		}
+	}
+	return a
+}
+func printT(n int64) int64 {
+	w := bufio.NewWriter(os.Stdout)
+	defer w.Flush()
+	for i := int64(0); i < n; i++ {
+		fmt.Fprintln(w, i)
+	}
+	return n
+}
+func fileioT(n int64) int64 {
+	buf := make([]byte, 65536)
+	for i := range buf {
+		buf[i] = byte(i * 7)
+	}
+	var a int64
+	for r := int64(0); r < n; r++ {
+		buf[0] = byte(r)
+		if os.WriteFile("bench_more.tmp", buf, 0o644) != nil {
+			return -1
+		}
+		f, err := os.Open("bench_more.tmp")
+		if err != nil {
+			return -1
+		}
+		got, _ := io.ReadFull(f, buf)
+		f.Close()
+		a = mix(a, int64(got)+int64(buf[0]))
+	}
+	os.Remove("bench_more.tmp")
+	return a
+}
+
+// threads are goroutines
+var mu sync.Mutex
+var total int64
+
+func bump(k int64) {
+	mu.Lock()
+	total += k
+	mu.Unlock()
+}
+func locker() {
+	for i := 0; i < 2000000; i++ {
+		bump(1)
+	}
+}
+func allocator() {
+	var ring [64]*obj
+	var sum int64
+	for i := int64(0); i < 3000000; i++ {
+		ring[i&63] = &obj{i}
+		sum += ring[i&63].v & 1
+	}
+	bump(sum)
+}
+func parallel(n int, f func(int)) {
+	var wg sync.WaitGroup
+	for i := 0; i < n; i++ {
+		wg.Add(1)
+		go func(id int) {
+			defer wg.Done()
+			f(id)
+		}(i)
+	}
+	wg.Wait()
+}
+func allocT() int64 {
+	var live [4096][]byte
+	s, a := int64(1), int64(0)
+	for i := int64(0); i < 5000000; i++ {
+		s = (s*1103515245 + 12345) & 0x7fffffff
+		slot, size := (s>>8)&4095, 16+((s>>3)&4080)
+		if live[slot] != nil {
+			a += int64(live[slot][0])
+		}
+		live[slot] = make([]byte, size)
+		live[slot][0] = byte(i)
+		live[slot][size-1] = 1
+	}
+	return a
+}
+
+// true if the name was one of these tests
+func runExtra(k string, n int64) bool {
+	tests := map[string]struct {
+		n  int64
+		fn func(int64) int64
+	}{
+		"strbuild": {10000, strbuildT}, "strsearch": {1000000, strsearchT}, "list": {2000000, listT},
+		"map": {1000000, mapT}, "virtual": {200000000, virtualT}, "dtor": {20000000, dtorT},
+		"fnptr": {200000000, fnptrT}, "closure": {300000000, closureT}, "trynothrow": {200000000, trynothrowT},
+		"throw": {1000000, throwT}, "print": {1000000, printT}, "fileio": {2000, fileioT},
+	}
+	if t, ok := tests[k]; ok {
+		if n < 0 {
+			n = t.n
+		}
+		got := t.fn(n)
+		fmt.Printf("RESULT %s %d\n", k, got)
+		return true
+	}
+	switch k {
+	case "empty":
+		return true
+	case "spawn":
+		for i := 0; i < 5000; i++ {
+			parallel(1, func(int) { bump(1) })
+		}
+	case "mutex":
+		parallel(4, func(int) { locker() })
+	case "tnew":
+		parallel(4, func(int) { allocator() })
+	case "alloc":
+		fmt.Printf("RESULT %d\n", allocT())
+		return true
+	case "par":
+		if n < 0 {
+			n = 1
+		}
+		if n < 1 || n > 64 {
+			os.Exit(1)
+		}
+		var part [64]int64
+		parallel(int(n), func(id int) {
+			var a int64
+			end := 400000000 * int64(id+1) / n
+			for i := 400000000 * int64(id) / n; i < end; i++ {
+				a += (i*31 + (i >> 3)) % 1000003
+			}
+			part[id] = a
+		})
+		var sum int64
+		for _, v := range part {
+			sum += v
+		}
+		fmt.Printf("RESULT %d\n", sum)
+		return true
+	default:
+		return false
+	}
+	fmt.Printf("RESULT %s %d\n", k, total)
+	return true
+}
+
 func main() {
 	b := ""
 	if len(os.Args) > 1 {
@@ -466,6 +770,9 @@ func main() {
 			return def
 		}
 		return n
+	}
+	if runExtra(b, int64(n)) {
+		return
 	}
 	switch b {
 	case "fib":

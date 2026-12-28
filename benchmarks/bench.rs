@@ -2,7 +2,13 @@
 // Rust reference for the OmogiScript benchmark suite. Same algorithms, sizes and checks as bench.c.
 // Idiomatic safe Rust (bounds checks on). Build: rustc -C opt-level=3 -C target-cpu=native -o bench_rs.exe bench.rs
 // Run: bench_rs fib|sieve|nbody|spectral|fannkuch|trees|mandelbrot|matmul|collatz|sort|hash|queens|editdist|crc32 [n]
+use std::alloc::{alloc, dealloc, Layout};
+use std::collections::HashMap;
 use std::env;
+use std::fmt::Write as _;
+use std::fs::File;
+use std::io::{Read, Write as _};
+use std::sync::Mutex;
 
 fn fib(n: i32) -> i64 { if n < 2 { n as i64 } else { fib(n - 1) + fib(n - 2) } }
 
@@ -243,11 +249,218 @@ fn crc32b(n: i64) -> u32 {
     crc ^ 0xFFFFFFFF
 }
 
+// ---- library, thread and allocation tests (same names, sizes and results as bench.cpp) ----
+const M: i64 = 1_000_000_007;
+fn mix(a: i64, v: i64) -> i64 { (a * 31 + v) % M }
+
+fn strbuild(n: i64) -> i64 {
+    let mut a = 0;
+    for r in 0..n {
+        let mut s = String::new();
+        for i in 0..1000 { s.push_str("item "); write!(s, "{}", i + r).unwrap(); s.push(';'); }
+        a = mix(a, s.len() as i64);
+    }
+    a
+}
+fn strsearch(n: i64) -> i64 {
+    let mut s = "abcdefgh ".repeat(1000);
+    s.push_str("needle");
+    let mut a = 0;
+    for r in 0..n {
+        // the string is ASCII and stays ASCII
+        unsafe { s.as_bytes_mut()[(r % 8000) as usize] = b'a' + (r % 7) as u8; }
+        a = mix(a, s.find("needle").map_or(-1, |p| p as i64));
+    }
+    a
+}
+fn list(n: i64) -> i64 {
+    let mut a = 0;
+    for r in 0..10 {
+        let mut v: Vec<i64> = Vec::new();
+        for i in 0..n { v.push(i ^ r); }
+        for i in 0..n as usize { a = mix(a, v[i]); }
+    }
+    a
+}
+fn map(n: i64) -> i64 {
+    let mut m: HashMap<i64, i64> = HashMap::new();
+    for i in 0..n { m.insert(i * 7, i); }
+    let mut a = 0;
+    for i in 0..n * 4 { if let Some(&v) = m.get(&i) { a = mix(a, v); } }
+    a
+}
+trait Shape { fn area(&self, x: i64) -> i64; }
+struct Sq;
+struct Tri;
+impl Shape for Sq { fn area(&self, x: i64) -> i64 { x + 1 } }
+impl Shape for Tri { fn area(&self, x: i64) -> i64 { x ^ 5 } }
+fn virt(n: i64) -> i64 {
+    let s: [Box<dyn Shape>; 2] = [Box::new(Sq), Box::new(Tri)];
+    let mut a = 0;
+    for i in 0..n { a = mix(a, s[(a & 1) as usize].area(i)); }
+    a
+}
+static mut DEAD: i64 = 0;
+struct Obj { v: i64 }
+// single-threaded use only
+impl Drop for Obj { fn drop(&mut self) { unsafe { DEAD += self.v & 3; } } }
+fn dtor(n: i64) -> i64 {
+    let mut ring: [Option<Box<Obj>>; 64] = std::array::from_fn(|_| None);
+    for i in 0..n {
+        let k = (i & 63) as usize;
+        ring[k] = None;
+        ring[k] = Some(Box::new(Obj { v: i }));
+    }
+    drop(ring);
+    unsafe { DEAD }
+}
+fn add1(x: i64) -> i64 { x + 1 }
+fn xor5(x: i64) -> i64 { x ^ 5 }
+fn fnptr(n: i64) -> i64 {
+    let f: [fn(i64) -> i64; 2] = [add1, xor5];
+    let mut a = 0;
+    for i in 0..n { a = mix(a, f[(a & 1) as usize](i)); }
+    a
+}
+fn closure(n: i64) -> i64 {
+    let k = n & 1023;
+    let f = |x: i64| x + k;
+    let mut a = 0;
+    for i in 0..n { a = mix(a, f(i)); }
+    a
+}
+// Rust has no exceptions: errors are returned as Result
+fn checked(x: i64) -> Result<i64, i32> { if x < 0 { Err(1) } else { Ok(x + 1) } }
+fn trynothrow(n: i64) -> i64 {
+    let mut a = 0;
+    for i in 0..n { a = match checked(i) { Ok(v) => mix(a, v), Err(_) => 0 }; }
+    a
+}
+fn thrower(i: i64) -> Result<i64, i32> { if i & 1 == 0 { Err((i & 255) as i32) } else { Ok(i) } }
+fn throws(n: i64) -> i64 {
+    let mut a = 0;
+    for i in 0..n { a = match thrower(i) { Ok(v) => mix(a, v), Err(e) => mix(a, e as i64) }; }
+    a
+}
+fn print(n: i64) -> i64 {
+    // buffered, as C's printf is when redirected
+    let mut out = std::io::BufWriter::new(std::io::stdout().lock());
+    for i in 0..n { writeln!(out, "{}", i).unwrap(); }
+    n
+}
+fn file_round(buf: &mut [u8]) -> std::io::Result<usize> {
+    File::create("bench_more.tmp")?.write_all(buf)?;
+    let mut f = File::open("bench_more.tmp")?;
+    let mut got = 0;
+    while got < buf.len() {
+        let k = f.read(&mut buf[got..])?;
+        if k == 0 { break; }
+        got += k;
+    }
+    Ok(got)
+}
+fn fileio(n: i64) -> i64 {
+    let mut buf = vec![0u8; 65536];
+    for i in 0..65536 { buf[i] = (i * 7) as u8; }
+    let mut a = 0;
+    for r in 0..n {
+        buf[0] = r as u8;
+        match file_round(&mut buf) { Ok(got) => a = mix(a, got as i64 + buf[0] as i64), Err(_) => return -1 }
+    }
+    let _ = std::fs::remove_file("bench_more.tmp");
+    a
+}
+
+static TOTAL_SUM: Mutex<i64> = Mutex::new(0);
+fn bump(k: i64) { *TOTAL_SUM.lock().unwrap() += k; }
+fn locker() { for _ in 0..2_000_000 { bump(1); } }
+fn allocator() {
+    let mut ring: [Option<Box<i64>>; 64] = std::array::from_fn(|_| None);
+    let mut sum = 0;
+    for i in 0..3_000_000i64 {
+        let k = (i & 63) as usize;
+        ring[k] = None;
+        // black_box stops the allocation being optimised away
+        let b = std::hint::black_box(Box::new(i));
+        sum += *b & 1;
+        ring[k] = Some(b);
+    }
+    drop(ring);
+    bump(sum);
+}
+fn four(f: fn()) {
+    let t: Vec<_> = (0..4).map(|_| std::thread::spawn(f)).collect();
+    for h in t { h.join().unwrap(); }
+}
+const TOTAL: i64 = 400_000_000;
+fn work(id: i64, n: i64) -> i64 {
+    let mut a = 0;
+    for i in TOTAL * id / n..TOTAL * (id + 1) / n { a += (i * 31 + (i >> 3)) % 1_000_003; }
+    a
+}
+// Uninitialised blocks, as malloc gives them.
+fn alloc_test() -> i64 {
+    let mut live: Vec<(*mut u8, usize)> = vec![(std::ptr::null_mut(), 0); 4096];
+    let (mut s, mut a) = (1i64, 0i64);
+    for i in 0..5_000_000i64 {
+        s = (s * 1103515245 + 12345) & 0x7fffffff;
+        let slot = ((s >> 8) & 4095) as usize;
+        let size = (16 + ((s >> 3) & 4080)) as usize;
+        unsafe {
+            let (p, old) = live[slot];
+            if !p.is_null() { a += *p as i64; dealloc(p, Layout::from_size_align_unchecked(old, 16)); }
+            let q = alloc(Layout::from_size_align_unchecked(size, 16));
+            assert!(!q.is_null());
+            q.write(i as u8);
+            q.add(size - 1).write(1);
+            live[slot] = (q, size);
+        }
+    }
+    for (p, size) in live {
+        if !p.is_null() { unsafe { dealloc(p, Layout::from_size_align_unchecked(size, 16)); } }
+    }
+    a
+}
+
+// true if the name was one of these tests
+fn run_extra(k: &str, size: Option<i64>) -> bool {
+    let tests: [(&str, i64, fn(i64) -> i64); 12] = [
+        ("strbuild", 10000, strbuild), ("strsearch", 1000000, strsearch), ("list", 2000000, list),
+        ("map", 1000000, map), ("virtual", 200000000, virt), ("dtor", 20000000, dtor),
+        ("fnptr", 200000000, fnptr), ("closure", 300000000, closure), ("trynothrow", 200000000, trynothrow),
+        ("throw", 1000000, throws), ("print", 1000000, print), ("fileio", 2000, fileio),
+    ];
+    if let Some(&(_, n, f)) = tests.iter().find(|t| t.0 == k) {
+        let got = f(size.unwrap_or(n));
+        println!("RESULT {} {}", k, got);
+        return true;
+    }
+    match k {
+        "empty" => return true,
+        "spawn" => for _ in 0..5000 { std::thread::spawn(|| bump(1)).join().unwrap(); },
+        "mutex" => four(locker),
+        "tnew" => four(allocator),
+        "alloc" => { println!("RESULT {}", alloc_test()); return true; }
+        "par" => {
+            let n = size.unwrap_or(1);
+            if n < 1 || n > 64 { std::process::exit(1); }
+            let t: Vec<_> = (0..n).map(|id| std::thread::spawn(move || work(id, n))).collect();
+            let sum: i64 = t.into_iter().map(|h| h.join().unwrap()).sum();
+            println!("RESULT {}", sum);
+            return true;
+        }
+        _ => return false,
+    }
+    println!("RESULT {} {}", k, *TOTAL_SUM.lock().unwrap());
+    true
+}
+
 fn main() {
     let args: Vec<String> = env::args().collect();
     let b = args.get(1).map(|s| s.as_str()).unwrap_or("");
     let n: i64 = args.get(2).map(|s| s.parse().unwrap_or(-1)).unwrap_or(-1);
     let pick = |d: i64| if n < 0 { d } else { n };
+    if run_extra(b, args.get(2).and_then(|s| s.parse().ok())) { return; }
     match b {
         "fib" => println!("{}", fib(pick(40) as i32)),
         "sieve" => println!("{}", sieve(pick(100_000_000) as usize)),

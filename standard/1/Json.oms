@@ -79,10 +79,57 @@ function newStr(s: char*) => JsonValue* { let v = alloc(J_STR); v.s.set(s); retu
 function newArray() => JsonValue* { return alloc(J_ARR); }
 function newObject() => JsonValue* { return alloc(J_OBJ); }
 
-struct Parser { src: char* = nullptr; pos: u64 = 0; err: bool = false; }
+// Arrays and objects nested deeper than this are rejected: parsing recurses, and the text may be hostile.
+const MAX_DEPTH: u64 = 512;
+
+struct Parser { src: char* = nullptr; pos: u64 = 0; err: bool = false; depth: u64 = 0; }
 
 function ws(p: Parser*) => void {
     while (Text.isSpace(p.src[p.pos] as int)) p.pos = p.pos + 1;
+}
+
+// The four hex digits of a \u escape, or -1.
+function hex4(p: Parser*) => int {
+    let value: int = 0;
+    let k: u64 = 0;
+    while (k < 4) {
+        let d: int = Text.hexNibble(p.src[p.pos] as int);
+        if (d < 0) return -1;
+        value = value * 16 + d;
+        p.pos = p.pos + 1;
+        k = k + 1;
+    }
+    return value;
+}
+
+function isDigitAt(p: Parser*, i: u64) => bool { let c: int = p.src[i] as int; return c >= 48 && c <= 57; }
+
+function skipDigits(p: Parser*, i: u64) => u64 {
+    while (isDigitAt(p, i)) i = i + 1;
+    return i;
+}
+
+// Length of the JSON number at p.pos, 0 if there is none. strtod alone also takes 01, .5, 1., hex, inf and nan.
+function numberLength(p: Parser*) => u64 {
+    let i: u64 = p.pos;
+    if ((p.src[i] as int) == 45) i = i + 1;                     // -
+    if (!isDigitAt(p, i)) return 0;
+    if ((p.src[i] as int) == 48) i = i + 1;                     // a leading 0 stands alone
+    else i = skipDigits(p, i);
+    if (isDigitAt(p, i)) return 0;
+    if ((p.src[i] as int) == 46) {                              // .
+        if (!isDigitAt(p, i + 1)) return 0;
+        i = skipDigits(p, i + 1);
+    }
+    let e: int = p.src[i] as int;
+    if (e == 101 || e == 69) {
+        i = i + 1;
+        let sign: int = p.src[i] as int;
+        if (sign == 43 || sign == 45) i = i + 1;
+        if (!isDigitAt(p, i)) return 0;
+        i = skipDigits(p, i);
+    }
+    return i - p.pos;
 }
 
 function parseString(p: Parser*, out: Str.String*) => bool {
@@ -107,13 +154,20 @@ function parseString(p: Parser*, out: Str.String*) => bool {
                 else if (e == 98) out.appendChar(8 as char);
                 else if (e == 102) out.appendChar(12 as char);
                 else if (e == 117) {
-                    let hex: [5]char;
-                    let k: u64 = 0;
-                    while (k < 4) { hex[k] = p.src[p.pos + k]; k = k + 1; }
-                    hex[4] = 0 as char;
-                    let cp: u64 = CStr.strtoull(&hex as char*, nullptr, 16);
-                    p.pos = p.pos + 4;
-                    Text.appendUtf8(cp as u32, out);
+                    let cp: int = hex4(p);
+                    if (cp >= 0xD800 && cp <= 0xDBFF && (p.src[p.pos] as int) == 92 && (p.src[p.pos + 1] as int) == 117) {
+                        let mark: u64 = p.pos;
+                        p.pos = p.pos + 2;
+                        let low: int = hex4(p);
+                        if (low >= 0xDC00 && low <= 0xDFFF) cp = 0x10000 + ((cp - 0xD800) << 10) + (low - 0xDC00);
+                        else p.pos = mark;                   // not a pair: the next escape is read on its own
+                    }
+                    // Strings are NUL-terminated, so \u0000 is rejected rather than silently cutting the string short.
+                    if (cp <= 0) going = false;
+                    else {
+                        if (cp >= 0xD800 && cp <= 0xDFFF) cp = 0xFFFD;   // a lone surrogate has no UTF-8 form
+                        Text.appendUtf8(cp as u32, out);
+                    }
                 } else out.appendChar(e as char);
             } else out.appendChar(c as char);
         }
@@ -124,10 +178,12 @@ function parseString(p: Parser*, out: Str.String*) => bool {
 function parseValue(p: Parser*) => JsonValue* {
     ws(p);
     let c: int = p.src[p.pos] as int;
+    if ((c == 123 || c == 91) && p.depth >= MAX_DEPTH) { p.err = true; return newNull(); }
     if (c == 123) { // {
         let o = newObject();
         p.pos = p.pos + 1; ws(p);
         if ((p.src[p.pos] as int) == 125) { p.pos = p.pos + 1; return o; }
+        p.depth = p.depth + 1;
         let going: bool = true;
         while (going) {
             ws(p);
@@ -158,12 +214,14 @@ function parseValue(p: Parser*) => JsonValue* {
                 }
             }
         }
+        p.depth = p.depth - 1;
         return o;
     }
     if (c == 91) { // [
         let a = newArray();
         p.pos = p.pos + 1; ws(p);
         if ((p.src[p.pos] as int) == 93) { p.pos = p.pos + 1; return a; }
+        p.depth = p.depth + 1;
         let going2: bool = true;
         while (going2) {
             let v2 = parseValue(p);
@@ -178,6 +236,7 @@ function parseValue(p: Parser*) => JsonValue* {
                 else if (d2 != 44) { p.err = true; going2 = false; }
             }
         }
+        p.depth = p.depth - 1;
         return a;
     }
     if (c == 34) {
@@ -188,19 +247,26 @@ function parseValue(p: Parser*) => JsonValue* {
     if (CStr.strncmp((p.src as u64 + p.pos) as char*, "true", 4) == 0) { p.pos = p.pos + 4; return newBool(true); }
     if (CStr.strncmp((p.src as u64 + p.pos) as char*, "false", 5) == 0) { p.pos = p.pos + 5; return newBool(false); }
     if (CStr.strncmp((p.src as u64 + p.pos) as char*, "null", 4) == 0) { p.pos = p.pos + 4; return newNull(); }
-    let end: char* = nullptr;
-    let n: double = CStr.strtod((p.src as u64 + p.pos) as char*, &end);
-    if (end == ((p.src as u64 + p.pos) as char*)) { p.err = true; return newNull(); }
-    p.pos = (end as u64) - (p.src as u64);
+    let length: u64 = numberLength(p);
+    if (length == 0) { p.err = true; return newNull(); }
+    let n: double = CStr.strtod((p.src as u64 + p.pos) as char*, nullptr);
+    if (n - n != 0.0) { p.err = true; return newNull(); }       // too large for a double (1e400)
+    p.pos = p.pos + length;
     return newNum(n);
 }
 
-// Returns nullptr on syntax error. Caller: root.free(); CMem.free(root).
+// Returns nullptr on a syntax error, including anything but whitespace after the value.
+// Caller: root.free(); CMem.free(root).
 function parse(text: char*) => JsonValue* {
     let p: Parser;
     p.src = text;
     let v = parseValue(&p);
-    if (p.err) { v.free(); CMem.free(v as void*); return nullptr; }
+    ws(&p);
+    if (p.err || (p.src[p.pos] as int) != 0) {
+        v.free();
+        CMem.free(v as void*);
+        return nullptr;
+    }
     return v;
 }
 
@@ -208,6 +274,7 @@ function write(v: JsonValue*, out: Str.String*, pretty: bool, depth: u64) => voi
     if (v.kind == J_NULL) { out.append("null"); return; }
     if (v.kind == J_BOOL) { if (v.b) out.append("true"); else out.append("false"); return; }
     if (v.kind == J_NUM) {
+        if (v.n - v.n != 0.0) { out.append("null"); return; }   // JSON has no inf or nan
         let buf: [64]char;
         CIO.snprintf(&buf as char*, 64, "%.17g", v.n);
         out.append(&buf as char*);
@@ -333,16 +400,7 @@ function dup(v: JsonValue*) => JsonValue* {
     return r;
 }
 
-// Like parse(), but also rejects trailing non-whitespace ("{} junk" is an error).
+// The same as parse(), which is strict.
 function parseStrict(text: char*) => JsonValue* {
-    let p: Parser;
-    p.src = text;
-    let v = parseValue(&p);
-    ws(&p);
-    if (p.err || (p.src[p.pos] as int) != 0) {
-        v.free();
-        CMem.free(v as void*);
-        return nullptr;
-    }
-    return v;
+    return parse(text);
 }

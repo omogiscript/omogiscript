@@ -36,4 +36,10 @@ function netSetTimeouts(s: u64, ms: u32) => void {
     setsockopt(s, 1, 21, &tv as void*, 16);             // SOL_SOCKET, SO_SNDTIMEO
 }
 function netAiAddr(ai: void*) => void* { let p: u64* = ((ai as u64) + 32) as u64*; return (*p) as void*; }
+// A restarted server can listen again while old connections are still in TIME_WAIT.
+function netReuseAddr(s: u64) => void {
+    let on: int = 1;
+    setsockopt(s, 1, 2, &on as void*, 4);               // SOL_SOCKET, SO_REUSEADDR
+}
+
 function netStricmp(a: char*, b: char*) => int { return strcasecmp(a, b); }

@@ -9,6 +9,7 @@
 //   let g_counter: int;
 
 #include <omogiscript/extern/OsEmitter.h>
+#include <omogiscript/Semantic/FunctionAttributes.h>
 
 #include <algorithm>
 #include <cctype>
@@ -402,18 +403,53 @@ static bool onlyFloating(const CStructDecl& s) {
 // emitStruct  — emits a real OS struct declaration (OUTSIDE the extern block)
 // =============================================================================
 
+// True when every bitfield can be written as an OmogiScript bitfield (`name: u32 : 4;`). With a size from the
+// compiler, the layout OmogiScript will use (MSVC rules on Windows, GCC rules elsewhere) must also give that size.
+bool OsEmitter::bitfieldsReproducible(const CStructDecl& s, const CHeaderResult& result) {
+    long long bits = 0, maxAlign = 1, unitSize = 0, unitUsed = 0;
+    for (const auto& f : s.fields) {
+        if (f.isStatic) continue;
+        long long size = 0, align = 1;
+        if ((f.name.empty() && !(f.isBitField && f.bitWidth > 0)) || !typeLayout(f.type, result, size, align) || size <= 0) return false;
+        if (align > maxAlign && !f.name.empty()) maxAlign = align;
+        if (!f.isBitField) {
+            bits = (bits + align * 8 - 1) / (align * 8) * (align * 8) + size * 8;
+            unitSize = 0;
+            continue;
+        }
+        static const std::set<std::string> kInteger = {
+            "int","uint","i8","i16","i32","i64","u8","u16","u32","u64","char","bool" };
+        const long long unit = size * 8;
+        if (f.type.pointers > 0 || f.type.isArray || !kInteger.count(toOsType(f.type)) ||
+            f.bitWidth <= 0 || f.bitWidth > unit) return false;
+#ifdef _WIN32
+        if (unitSize == unit && unitUsed + f.bitWidth <= unit) { unitUsed += f.bitWidth; continue; }
+        bits = (bits + unit - 1) / unit * unit + unit;
+        unitSize = unit;
+        unitUsed = f.bitWidth;
+#else
+        if (bits / unit != (bits + f.bitWidth - 1) / unit) bits = (bits + unit - 1) / unit * unit;
+        bits += f.bitWidth;
+#endif
+    }
+    const long long bytes = ((bits + 7) / 8 + maxAlign - 1) / maxAlign * maxAlign;
+    return s.size <= 0 || bytes == s.size;
+}
+
 void OsEmitter::emitStruct(std::ostream& os, const CStructDecl& s, const CHeaderResult& result) const {
     if (shouldSkip(s.name)) return;
 
     // Layout safety net: when the field-by-field struct would not have the size the compiler reported
     // (unions, bitfields, anonymous members, packing, C++ vtables, ...) a wrong layout would silently
     // corrupt memory, so emit a same-sized byte blob instead. Usable behind pointers; not field-accessible.
+    bool anyBitfield = false;
+    for (const auto& f : s.fields) if (f.isBitField) anyBitfield = true;
+    const bool realBitfields = anyBitfield && s.kind != "union" && bitfieldsReproducible(s, result);
+
     if (s.isDefinition && s.size > 0 && !m_opts.structsAsOpaque) {
         const char* why = nullptr;
-        bool anyBitfield = false;
-        for (const auto& f : s.fields) if (f.isBitField) anyBitfield = true;
         if (s.kind == "union")                    why = "union";
-        else if (anyBitfield)                     why = "bitfields";
+        else if (anyBitfield)                     why = realBitfields ? nullptr : "bitfields not reproducible";
         else if (!layoutMatches(s, result))       why = "layout not reproducible (anonymous members, packing, alignment or vtable)";
         if (why && s.kind == "union" && onlyFloating(s) && (s.align == 4 || s.align == 8)) {
             os << "// [union " << s.name << "] emitted as " << s.size << " bytes of floating-point storage\n";
@@ -464,6 +500,8 @@ void OsEmitter::emitStruct(std::ostream& os, const CStructDecl& s, const CHeader
         return;
     }
 
+    cStructRegistry().insert(s.name);
+
     // Real struct declaration in OS syntax
     // class / union are both represented as 'struct' for now
     os << "struct " << s.name;
@@ -475,16 +513,20 @@ void OsEmitter::emitStruct(std::ostream& os, const CStructDecl& s, const CHeader
     }
     os << " {\n";
 
+    int padding = 0;
     for (const auto& f : s.fields) {
-        if (f.name.empty()) continue;
+        if (f.name.empty() && !(realBitfields && f.isBitField)) continue;
         // '_'-prefixed fields (padding, reserved) are kept: dropping them would change the layout.
         if (f.isStatic) continue; // static fields aren't layout members
         if (f.isBitField) {
-            // OmogiScript has no bitfields. Emitting the field would also put the ';' inside the
-            // trailing comment (syntax error), so keep it as a comment only. Note: the struct's
-            // size/layout then differs from the C original.
-            os << m_opts.indent << "// bitfield '" << f.name << " : " << f.bitWidth
-               << "' skipped (no bitfield support; struct layout differs from C)\n";
+            if (realBitfields) {
+                os << m_opts.indent << (f.name.empty() ? "_pad" + std::to_string(padding++) : safeName(f.name))
+                   << ": " << toOsType(f.type) << " : " << f.bitWidth << ";\n";
+            } else {
+                // A guessed layout would differ from C's, so the member is left out and said so.
+                os << m_opts.indent << "// bitfield '" << f.name << " : " << f.bitWidth
+                   << "' skipped (struct layout differs from C)\n";
+            }
             continue;
         }
 

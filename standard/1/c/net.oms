@@ -34,4 +34,7 @@ function netSetTimeouts(s: u64, ms: u32) => void {
 }
 // addrinfo.ai_addr: the field order differs between C libraries
 function netAiAddr(ai: void*) => void* { let p: u64* = ((ai as u64) + 32) as u64*; return (*p) as void*; }
+// Nothing to do on Windows: restarting works as it is, and SO_REUSEADDR there would let another process take the port.
+function netReuseAddr(s: u64) => void {}
+
 function netStricmp(a: char*, b: char*) => int { return _stricmp(a, b); }

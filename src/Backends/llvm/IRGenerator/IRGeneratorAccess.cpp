@@ -1,10 +1,20 @@
 // src/Backends/llvm/IRGenerator/IRGeneratorAccess.cpp
+#include <omogiscript/Backends/LLVM/CCall.h>
+#include <omogiscript/Semantic/FunctionAttributes.h>
 #include <omogiscript/Safety/SafeRegions.h>
 #include <omogiscript/Backends/LLVM/IRGenerator.h>
 #include <omogiscript/Backends/LLVM/UnionLayout.h>
 #include <omogiscript/Types/DerivedTypes.h>
 
-namespace Omogiscript { std::string instanceAliasTarget(const std::string& name); std::string canonicalTypeName(const std::string& name); }
+namespace Omogiscript {
+
+// A function stored in a C header's struct is called by C, which needs its thunk when structs are involved.
+static llvm::Value* asCFieldValue(llvm::IRBuilder<>& b, llvm::StructType* owner, llvm::Value* value) {
+    if (!value->getType()->isPointerTy() || !owner->hasName() || !isCStructName(owner->getName().str())) return value;
+    std::vector<llvm::Value*> one{value};
+    useCallbackThunks(b, one);
+    return one[0];
+} std::string instanceAliasTarget(const std::string& name); std::string canonicalTypeName(const std::string& name); }
 
 namespace Omogiscript {
 
@@ -289,6 +299,7 @@ llvm::Value* IRGenerator::handleMemberAccess(
         }
         if (const MemberLayout* bits = bitMember(structType, fieldIndex))
             return storeBits(*Builder, *bits, currentPtr, valueToStore, throughVolatilePointer(expr->expr));
+        valueToStore = asCFieldValue(*Builder, structType, valueToStore);
         Builder->CreateStore(valueToStore, currentPtr, throughVolatilePointer(expr->expr));
         return valueToStore;
     }
@@ -408,6 +419,7 @@ llvm::Value* IRGenerator::handleArrowAccess(
         }
         if (const MemberLayout* bits = bitMember(structType, fieldIndex))
             return storeBits(*Builder, *bits, fieldPtr, valueToStore, throughVolatilePointer(expr->expr));
+        valueToStore = asCFieldValue(*Builder, structType, valueToStore);
         Builder->CreateStore(valueToStore, fieldPtr, throughVolatilePointer(expr->expr));
         return valueToStore;
     }

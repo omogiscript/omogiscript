@@ -6,9 +6,20 @@
     $repo = 'omogiscript/omogiscript'
     $dest = Join-Path $env:LOCALAPPDATA 'Programs\OmogiScript'
 
-    $feed = (Invoke-WebRequest "https://github.com/$repo/releases.atom" -UseBasicParsing).Content
-    if ($feed -notmatch '/releases/tag/([^"]+)"') { throw 'Could not find a release.' }
-    $tag = $Matches[1]
+    # The newest release by publish time: several nightlies can share a date, so neither names nor list order do.
+    $tag = $null
+    try {
+        $releases = Invoke-RestMethod "https://api.github.com/repos/$repo/releases?per_page=30" -UseBasicParsing
+        $tag = ($releases | Where-Object { -not $_.draft } | Sort-Object published_at -Descending |
+            Select-Object -First 1).tag_name
+    } catch { }
+    if (-not $tag) {
+        # The API limits anonymous requests; the feed does not.
+        [xml]$feed = (Invoke-WebRequest "https://github.com/$repo/releases.atom" -UseBasicParsing).Content
+        $entry = $feed.feed.entry | Sort-Object updated -Descending | Select-Object -First 1
+        if ($entry.link.href -notmatch '/releases/tag/(.+)$') { throw 'Could not find a release.' }
+        $tag = $Matches[1]
+    }
     $name = "omogiscript-$tag-windows-x64.zip"
     $url = "https://github.com/$repo/releases/download/$tag"
     $tmp = Join-Path $env:TEMP ([guid]::NewGuid())

@@ -93,6 +93,7 @@ private:
     // True when the struct as emitted field by field has the same size and alignment as the compiler
     // reported (CStructDecl::size/align). Structs without a reported size always match.
     static bool layoutMatches(const CStructDecl& s, const CHeaderResult& result);
+    static bool bitfieldsReproducible(const CStructDecl& s, const CHeaderResult& result);
 
     // Map a C/C++ primitive name to an OS primitive.
     // Returns "" if no direct mapping exists.

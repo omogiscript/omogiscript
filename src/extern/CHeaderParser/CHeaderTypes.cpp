@@ -156,11 +156,28 @@ CParam CHeaderParser::parseParam() {
         return p;
     }
     p.type = parseType();
-    // Function-pointer parameter: type (*name)(params)
-    if (p.type.base.empty() || peek() == '(') {
-        // try as function pointer: already consumed nothing useful
+    // Function-pointer parameter: type (*name)(params). OmogiScript takes it as void*.
+    skipWhitespace();
+    if (peek() == '(') {
+        const std::size_t save = m_pos;
+        consume(); skipWhitespace();
+        if (peek() == '*') {
+            while (peek() == '*') { consume(); skipWhitespace(); matchKw("const"); skipWhitespace(); }
+            if (!eof() && isIdentStart(peek())) p.name = readIdentifier();
+            skipWhitespace();
+            if (peek() == ')') consume();
+            skipWhitespace();
+            if (peek() == '(') skipBalanced('(', ')');
+            p.type = CType{};
+            p.type.base = "void";
+            p.type.pointers = 1;
+        } else {
+            m_pos = save;
+            parseDeclarator(p.type, p.name);
+        }
+    } else {
+        parseDeclarator(p.type, p.name);
     }
-    parseDeclarator(p.type, p.name);
 
     skipWhitespace();
     // Default argument

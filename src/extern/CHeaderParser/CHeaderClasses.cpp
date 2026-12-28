@@ -315,7 +315,7 @@ void CHeaderParser::parseClassBody(CHeaderResult& result,
                     consume(); skipWhitespace();
                     field.defaultValue = captureExpr(";,}");
                 }
-                if (!field.name.empty()) decl.fields.push_back(std::move(field));
+                if (!field.name.empty() || field.isBitField) decl.fields.push_back(std::move(field));
                 skipWhitespace();
                 if (peek() == ',') {
                     consume(); skipWhitespace();

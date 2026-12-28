@@ -75,6 +75,7 @@ function listenTcp(port: u16, backlog: int, out: Socket*) => bool {
     CMem.memset(&sa as void*, 0, 16);
     sa[0] = 2; sa[1] = 0;                       // AF_INET
     sa[2] = (port >> 8) as u8; sa[3] = (port & 0xFF) as u8;
+    CN.netReuseAddr(s);
     if (CN.bind(s, &sa as void*, 16) != 0 || CN.listen(s, backlog) != 0) { CN.netClose(s); return false; }
     out.s = s;
     return true;

@@ -1788,7 +1788,7 @@ llvm::Value* IRGenerator::codegenImpl(std::shared_ptr<Expression> value, SymbolT
             if (SafeRegions::runtimeChecks(call->getSpan()))
                 emitRuntimeCheck(Builder->CreateIsNotNull(calleeVal), "call through a null function pointer", call->getSpan());
             if (cFunction) return emitCCall(*Builder, fnTy, calleeVal, args);
-            return Builder->CreateCall(fnTy, calleeVal, args);
+            return Builder->CreateCall(fnTy, fromCPointer(*Builder, fnTy, calleeVal), args);
         }
         
         std::vector<llvm::Value*> args;

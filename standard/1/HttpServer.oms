@@ -23,6 +23,8 @@
 // Content-Length (chunked uploads get 501); headers are capped at srv.maxHeader (64 KiB), bodies at srv.maxBody (8 MiB),
 // at most srv.maxConnections (512) live connections, a socket read/write timeout of srv.timeoutMs (15 s), and
 // srv.requestTimeoutMs (30 s) to receive a whole request (checked between reads).
+// serveStatic follows symbolic links: a link inside the folder that points outside it is served. Only serve folders
+// whose contents you control.
 // Plain HTTP only: put it behind a TLS terminator, or build on Tls.TlsServer yourself, for https.
 // No `return` inside loop bodies (compiler quirk noted in Canvas.oms).
 module Net = import "standard/1/Net.oms";
@@ -80,7 +82,7 @@ struct Request {
         return found;
     }
 
-    // Path parameter captured by a ":name" segment, nullptr if absent. Value is raw (not percent-decoded).
+    // Path parameter captured by a ":name" segment, nullptr if absent. The value is percent-decoded, except %2F and %00, which stay as sent.
     param(name: char*) => char* {
         let found: char* = nullptr;
         let i: u64 = 0;
@@ -287,6 +289,22 @@ function clearMatch(req: Request*) => void {
     req.rest.clear();
 }
 
+// Percent-decodes one path segment. %2F stays encoded so a parameter never gains a '/', as does %00 and anything
+// malformed. '+' is an ordinary character in a path.
+function decodeSegment(s: char*, n: u64, out: Str.String*) => void {
+    let i: u64 = 0;
+    while (i < n) {
+        let value: int = -1;
+        if ((s[i] as int) == 37 && i + 2 < n) {
+            let a: int = Text.hexNibble(s[i + 1] as int);
+            let b: int = Text.hexNibble(s[i + 2] as int);
+            if (a >= 0 && b >= 0) value = a * 16 + b;
+        }
+        if (value > 0 && value != 47) { out.appendChar(value as char); i = i + 3; }
+        else { out.appendChar(s[i]); i = i + 1; }
+    }
+}
+
 // Matches pattern ("/users/:id/*") against path segment by segment. Fills req.params / req.rest.
 function matchPath(pat: char*, path: char*, req: Request*) => bool {
     let pi: u64 = 0;
@@ -320,7 +338,7 @@ function matchPath(pat: char*, path: char*, req: Request*) => bool {
                 } else {
                     let p: Param;
                     p.name.appendN(&pat[ps + 1], pl - 1);
-                    p.value.appendN(&path[ts], tl);
+                    decodeSegment(&path[ts], tl, &p.value);
                     req.params.push(p);
                 }
             } else {
@@ -487,6 +505,16 @@ function parseRequest(srvp: void*, sock: Net.Socket*, req: Request*, status: int
     if (ok && req.header("transfer-encoding") != nullptr) {
         ok = false;
         status[0] = 501;
+    }
+    // Two lengths that disagree let a proxy and this server split the stream differently (request smuggling).
+    if (ok) {
+        let first: char* = req.header("content-length");
+        let h: u64 = 0;
+        while (first != nullptr && h < req.headers.len) {
+            if (CN.netStricmp(req.headers.data[h].name.cstr(), "content-length") == 0 &&
+                CStr.strcmp(req.headers.data[h].value.cstr(), first) != 0) ok = false;
+            h = h + 1;
+        }
     }
     if (ok) {
         let cl: char* = req.header("content-length");

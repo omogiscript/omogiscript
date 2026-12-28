@@ -55,6 +55,19 @@ inline bool isUnionName(const std::string& name) {
     return dot != std::string::npos && registry.count(name.substr(dot + 1)) > 0;
 }
 
+// Structs declared by an imported C header: a function pointer stored in one is called by C.
+inline std::unordered_set<std::string>& cStructRegistry() {
+    static std::unordered_set<std::string> registry;
+    return registry;
+}
+
+inline bool isCStructName(const std::string& name) {
+    auto& registry = cStructRegistry();
+    if (registry.count(name)) return true;
+    const auto dot = name.rfind('.');
+    return dot != std::string::npos && registry.count(name.substr(dot + 1)) > 0;
+}
+
 // `name: u32 : 4;` inside a struct: struct name -> field name -> width in bits.
 inline std::unordered_map<std::string, std::unordered_map<std::string, unsigned>>& bitfieldRegistry() {
     static std::unordered_map<std::string, std::unordered_map<std::string, unsigned>> registry;

@@ -313,7 +313,8 @@ llvm::Value* IRGenerator::createBinaryExpression(llvm::Value* left, TokenTypes o
             console.reportError(Console::TYPE_ERROR, "Shift count " + std::to_string(count->getSExtValue()) +
                 " is out of range for a " + std::to_string(left->getType()->getIntegerBitWidth()) +
                 "-bit integer. For a wider result, cast the left side first: `(1 as i64) << 40`.", divisionCheckSpan_);
-            return nullptr;
+            // A stand-in value: returning nothing would leave the variable undeclared and report that as well.
+            return llvm::ConstantInt::get(left->getType(), 0);
         }
     }
 

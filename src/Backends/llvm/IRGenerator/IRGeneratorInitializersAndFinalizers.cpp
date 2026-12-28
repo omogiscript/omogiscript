@@ -1,3 +1,4 @@
+#include <omogiscript/Backends/LLVM/CCall.h>
 #include <llvm/TargetParser/Triple.h>
 #include <omogiscript/Backends/LLVM/IRGenerator.h>
 #include <omogiscript/Backends/LLVM/LLVMExternalFunctionResolver.h>
@@ -34,6 +35,7 @@ bool targetRunsOnHost(TargetOS target) {
 void fillVTables(llvm::Module* mod, llvm::LLVMContext& ctx);
 
 void IRGenerator::finalize() {
+    defineCallbackLookup(*Module);
     // JIT, script without a main: the backend runs __top_level__ directly and then looks up the global destructor
     // function, so it must exist with external linkage. (With a main, its wrapper has already declared and calls it.)
     if (configs.mode == CompileMode::JIT && !Module->getFunction("__main") && !Module->getFunction("main")) {

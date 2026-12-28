@@ -30,8 +30,15 @@ main() {
     [ "$(uname -s)-$(uname -m)" = "Linux-x86_64" ] || die "only Linux x86_64 has a prebuilt release"
     for c in curl tar sha256sum; do command -v $c >/dev/null || die "please install $c first"; done
 
-    tag=$(curl -fsSL "https://github.com/$repo/releases.atom" |
-        sed -n 's|.*/releases/tag/\([^"]*\)".*|\1|p' | head -n 1)
+    # The newest release by publish time: several nightlies can share a date, so neither names nor list order do.
+    tag=$(curl -fsSL "https://api.github.com/repos/$repo/releases?per_page=30" 2>/dev/null | tr ',' '\n' |
+        awk -F'"' '$2 == "tag_name" { tag = $4 } $2 == "published_at" && tag != "" { print $4, tag; tag = "" }' |
+        sort -r | awk 'NR == 1 { print $2 }') || tag=""
+    # The API limits anonymous requests; the feed does not.
+    [ -n "$tag" ] || tag=$(curl -fsSL "https://github.com/$repo/releases.atom" |
+        awk -F'[<>]' '/<updated>/ { at = $3 }
+            match($0, /\/releases\/tag\/[^"]*/) { print at, substr($0, RSTART + 14, RLENGTH - 14) }' |
+        sort -r | awk 'NR == 1 { print $2 }')
     [ -n "$tag" ] || die "could not find a release"
     name="omogiscript-$tag-linux-x86_64"
     url="https://github.com/$repo/releases/download/$tag"

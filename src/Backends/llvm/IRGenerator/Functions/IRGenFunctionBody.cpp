@@ -1,8 +1,47 @@
+#include <llvm/IR/CFG.h>
+#include <unordered_set>
 #include <omogiscript/Backends/LLVM/CCall.h>
 #include <llvm/Analysis/CFG.h>
 #include "IRGenFunctionsInternal.h"
 
 namespace Omogiscript {
+
+namespace {
+
+// Like llvm::isPotentiallyReachable, but a branch on a constant only leads one way. `switch` and `try`/`finally`
+// are lowered with such branches, and following both sides reported a missing return that cannot happen.
+bool reachableFromEntry(llvm::Function& function, llvm::BasicBlock* target) {
+    std::vector<llvm::BasicBlock*> work{&function.getEntryBlock()};
+    std::unordered_set<llvm::BasicBlock*> seen;
+    while (!work.empty()) {
+        llvm::BasicBlock* block = work.back();
+        work.pop_back();
+        if (block == target) return true;
+        if (!seen.insert(block).second || !block->getTerminator()) continue;
+        if (auto* branch = llvm::dyn_cast<llvm::BranchInst>(block->getTerminator()); branch && branch->isConditional())
+            if (auto* condition = llvm::dyn_cast<llvm::ConstantInt>(branch->getCondition())) {
+                work.push_back(branch->getSuccessor(condition->isZero() ? 1 : 0));
+                continue;
+            }
+        for (llvm::BasicBlock* next : llvm::successors(block)) work.push_back(next);
+    }
+    return false;
+}
+
+// `return &x;` where x is a local (or a by-value parameter): the pointer is dead as soon as the function returns.
+void checkDanglingReturns(llvm::Function* function) {
+    if (!function->getReturnType()->isPointerTy()) return;
+    for (llvm::BasicBlock& block : *function)
+        if (auto* ret = llvm::dyn_cast_or_null<llvm::ReturnInst>(block.getTerminator())) {
+            llvm::Value* value = ret->getReturnValue();
+            if (value && llvm::isa<llvm::AllocaInst>(value->stripInBoundsOffsets())) {
+                console.reportWarning("Returning the address of a local variable: " + function->getName().str(), FileSpan{});
+                return;
+            }
+        }
+}
+
+} // namespace
 
 void IRGenerator::generateFunctionBody( 
     const std::string& name,
@@ -432,7 +471,7 @@ void IRGenerator::generateFunctionBody(
         } else {
             // Error: Non-void function missing return
             // Silent when no path leads here (every `switch` arm returned, say).
-            if (llvm::isPotentiallyReachable(&function->getEntryBlock(), Builder->GetInsertBlock()))
+            if (reachableFromEntry(*function, Builder->GetInsertBlock()))
                 console.reportWarning("Non-void function missing return: " + function->getName().str(), FileSpan{});
             // Keep the block well-formed so the verifier / later terminator checks don't trip
             Builder->CreateUnreachable();
@@ -442,6 +481,7 @@ void IRGenerator::generateFunctionBody(
     popScope();  // Parameters + function body scope
     DEBUG_LOG("Popped function scope");
 
+    checkDanglingReturns(function);
     checkClosureEscapes(function);
     {
         FileSpan safeSpan;

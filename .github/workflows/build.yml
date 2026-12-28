@@ -90,6 +90,7 @@ jobs:
           New-Item -ItemType Directory -Force dependencies\llvm\include, dependencies\vk | Out-Null
           Copy-Item "$ucrt\include\clang-c" dependencies\llvm\include\ -Recurse -Force
           Copy-Item "$ucrt\bin\libshaderc_shared.dll" dependencies\vk\shaderc_shared.dll
+          .\tools\windows\fetch-binaries.ps1
           premake5 gmake
           if ($LASTEXITCODE) { throw "premake failed" }
           $cfg = [regex]::Match((Get-Content Makefile -Raw), '(?im)^\s*(?:else\s+)?ifeq \(\$\(config\),(release[^)]*)\)').Groups[1].Value
@@ -164,6 +165,9 @@ jobs:
             done || true
           done
           cp THIRD_PARTY.md LICENSE "$root/licenses/"
+          # the FFmpeg shim behind standard/1/Video (built after the license scan: it is not a pacman file)
+          gcc -O2 -shared -static-libgcc dependencies/ffmpeg/src/omvideo.c -o "$ff/omvideo.dll" \
+            -lavformat -lavcodec -lavutil -lswscale
           echo '{ "tag": "${{ inputs.tag }}" }' > "$root/version.json"
           g++ -std=c++17 -O2 -static -o "$root/oms-update.exe" tools/update/oms_update.cpp
           # what the updater and uninstaller are allowed to touch (keep this last)
@@ -209,9 +213,17 @@ jobs:
           # Each bundled library must load with that PATH
           foreach ($dll in "openssl\bin\libcrypto-4-x64.dll", "openssl\bin\libssl-4-x64.dll", "llvm\bin\zlib1.dll",
                            "stb\bin\stb.dll", "webp\bin\webp.dll", "lunasvg\bin\lunasvg.dll",
-                           "ffmpeg\bin\avcodec-63.dll", "ffmpeg\bin\avformat-63.dll", "ffmpeg\bin\swscale-10.dll") {
+                           "ffmpeg\bin\avcodec-63.dll", "ffmpeg\bin\avformat-63.dll", "ffmpeg\bin\swscale-10.dll", "ffmpeg\bin\omvideo.dll", "harfbuzz\bin\harfbuzz.dll",
+                           "glfw\glfw-3.4\bin\lib-mingw-w64\glfw3.dll",
+                           "openal-soft-1.24.3-bin\bin\Win64\soft_oal.dll") {
               [System.Runtime.InteropServices.NativeLibrary]::Load("$PWD\dependencies\$dll") | Out-Null
           }
+          # Every DLL path the standard library names must be in the package
+          $absent = Get-ChildItem standard -Recurse -Filter *.oms |
+              Select-String -Pattern '"(dependencies/[^"]+\.dll)"' -AllMatches |
+              ForEach-Object { $_.Matches } | ForEach-Object { $_.Groups[1].Value } |
+              Sort-Object -Unique | Where-Object { -not (Test-Path $_) }
+          if ($absent) { throw "The package lacks: $($absent -join ', ')" }
           # Every function the OpenSSL modules declare must exist in the DLL that ships
           foreach ($pair in @(@("ssl.oms", "libcrypto-4-x64.dll"), @("tls.oms", "libssl-4-x64.dll"))) {
               $lib = [System.Runtime.InteropServices.NativeLibrary]::Load("$PWD\dependencies\openssl\bin\$($pair[1])")

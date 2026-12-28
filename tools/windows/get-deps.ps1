@@ -37,4 +37,5 @@ foreach ($line in Get-Content $sumFile) {
     tar.exe -xf $zip -C $deps
     if ($LASTEXITCODE -ne 0) { throw "Extract failed: $file" }
 }
+& (Join-Path $PSScriptRoot "fetch-binaries.ps1")
 Write-Host "Dependencies ready."

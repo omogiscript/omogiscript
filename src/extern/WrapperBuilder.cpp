@@ -5,6 +5,7 @@
 #include <filesystem>
 #include <fstream>
 #include <functional>
+#include <set>
 #include <sstream>
 
 namespace fs = std::filesystem;
@@ -33,6 +34,24 @@ std::string findCompiler(const std::string& preferred) {
     for (const char* name : { "clang++", "g++", "c++" })
         if (run(name + std::string(quiet))) return name;
     return {};
+}
+
+bool isStringRef(const std::string& type) {
+    return type == "const std::basic_string<char> &" || type == "const std::__cxx11::basic_string<char> &";
+}
+
+void toCString(CType& t) {
+    t = CType{};
+    t.base = "char";
+    t.pointers = 1;
+    t.qualifiers = { "const" };
+}
+
+std::string readFile(const fs::path& p) {
+    std::ifstream in(p, std::ios::binary);
+    std::ostringstream s;
+    s << in.rdbuf();
+    return s.str();
 }
 
 // A reference crosses the boundary as a pointer.
@@ -80,57 +99,72 @@ void osw_fail(const char* where, const char* what) {
 }
 )";
 
-    std::vector<CFunctionDecl> rest;
-    int count = 0;
-    for (const auto& fn : parsed.functions) {
-        if (!fn.wrappable || fn.name.empty() || fn.name[0] == '_') { rest.push_back(fn); continue; }
+    struct Wrapper {
+        std::string   code;
+        CFunctionDecl decl;    // what the script sees
+        std::size_t   index;   // position in parsed.functions
+    };
+    std::vector<Wrapper> wrappers;
+    const std::string prelude = src.str();
 
-        const std::string symbol = "osw_" + tag + "_" + std::to_string(count++);
+    for (std::size_t index = 0; index < parsed.functions.size(); ++index) {
+        const auto& fn = parsed.functions[index];
+        if (!fn.wrappable || fn.name.empty() || fn.name[0] == '_') continue;
+
+        const std::string symbol = "osw_" + tag + "_" + std::to_string(wrappers.size());
         const std::string qualified = (fn.ns.empty() ? "" : "::" + fn.ns) + "::" + fn.name;
         const bool isVoid = fn.cxxReturn == "void";
-        const std::string abiReturn = "typename osw_abi<osw_id<" + fn.cxxReturn + ">>::type";
+        const bool stringReturn = isStringRef(fn.cxxReturn);
+        const std::string abiReturn = stringReturn ? std::string("const char*")
+                                    : "typename osw_abi<osw_id<" + fn.cxxReturn + ">>::type";
 
         std::string params, types, args;
         for (std::size_t i = 0; i < fn.params.size(); ++i) {
             const std::string name = "a" + std::to_string(i);
             const std::string type = "osw_id<" + fn.cxxParams[i] + ">";
             const std::string comma = i ? ", " : "";
-            params += comma + "typename osw_abi<" + type + ">::type " + name;
-            types  += comma + type;
-            args   += comma + (fn.params[i].type.isRef ? "*" + name : name);
+            types += comma + type;
+            if (isStringRef(fn.cxxParams[i])) {
+                params += comma + "const char* " + name;
+                args   += comma + "std::string(" + name + " ? " + name + " : \"\")";
+            } else {
+                params += comma + "typename osw_abi<" + type + ">::type " + name;
+                args   += comma + (fn.params[i].type.isRef ? "*" + name : name);
+            }
         }
 
         // The cast picks the exact overload, and taking the address makes inline functions exist.
         const std::string call = "static_cast<osw_id<" + fn.cxxReturn + "> (*)(" + types + ")>(&" +
                                  qualified + ")(" + args + ")";
-        src << "OSW_API " << (isVoid ? "void" : abiReturn) << ' ' << symbol << '(' << params << ") {\n"
-            << "    osw_failed = false;\n    try { "
-            << (isVoid ? "" : "return ") << (fn.returnType.isRef ? "&" : "") << call << "; }\n"
-            << "    catch (const std::exception& e) { osw_fail(\"" << fn.qualifiedName() << "\", e.what()); }\n"
-            << "    catch (...) { osw_fail(\"" << fn.qualifiedName() << "\", \"unknown exception\"); }\n"
-            << (isVoid ? "" : "    return {};\n") << "}\n";
+        std::ostringstream code;
+        code << "OSW_API " << (isVoid ? "void" : abiReturn) << ' ' << symbol << '(' << params << ") {\n"
+             << "    osw_failed = false;\n    try { " << (isVoid ? "" : "return ");
+        if (stringReturn) code << call << ".c_str()";
+        else              code << (fn.returnType.isRef ? "&" : "") << call;
+        code << "; }\n"
+             << "    catch (const std::exception& e) { osw_fail(\"" << fn.qualifiedName() << "\", e.what()); }\n"
+             << "    catch (...) { osw_fail(\"" << fn.qualifiedName() << "\", \"unknown exception\"); }\n"
+             << (isVoid ? "" : "    return {};\n") << "}\n";
 
         CFunctionDecl wrapped = fn;
         wrapped.symbol = symbol;
         wrapped.isInline = wrapped.isStatic = false;
-        toPointer(wrapped.returnType);
-        for (auto& p : wrapped.params) toPointer(p.type);
-        result.functions.functions.push_back(std::move(wrapped));
+        if (stringReturn) toCString(wrapped.returnType);
+        else              toPointer(wrapped.returnType);
+        for (std::size_t i = 0; i < wrapped.params.size(); ++i) {
+            if (isStringRef(fn.cxxParams[i])) toCString(wrapped.params[i].type);
+            else                              toPointer(wrapped.params[i].type);
+        }
+        wrappers.push_back({ code.str(), std::move(wrapped), index });
     }
-    if (!count) return result;
+    if (wrappers.empty()) return result;
 
     // Null when the last wrapped call from this header succeeded.
-    src << "OSW_API const char* " << errorFunction << "() { return osw_failed ? osw_error.c_str() : nullptr; }\n";
-    CFunctionDecl error;
-    error.name = errorFunction;
-    error.symbol = errorFunction;
-    error.returnType.base = "char";
-    error.returnType.pointers = 1;
-    result.functions.functions.push_back(std::move(error));
+    const std::string errorCode = "OSW_API const char* " + errorFunction +
+                                  "() { return osw_failed ? osw_error.c_str() : nullptr; }\n";
 
     auto fail = [&](const std::string& why) {
         result.error = why;
-        result.functions.functions.clear();
         return result;
     };
 
@@ -148,32 +182,146 @@ void osw_fail(const char* where, const char* what) {
 #else
     const char* extension = ".so";
 #endif
-    const fs::path source = out / (stem + "_" + tag + ".cpp");
-    const fs::path library = out / (stem + "_" + tag + extension);
-    std::ofstream(source, std::ios::binary) << src.str();
+    const std::string base = stem + "_" + tag;
+    const fs::path source = out / (base + ".cpp");
+    const fs::path log = out / (base + ".log");
 
-    std::string command = quoted(compiler) + " -std=c++20 -shared -O2";
+    std::string flags = quoted(compiler) + " -std=c++20 -O2";
 #ifndef _WIN32
-    command += " -fPIC";
+    flags += " -fPIC";
 #endif
-    for (const auto& dir : request.includeDirs) command += " -I" + quoted(dir);
-    for (const auto& [name, value] : request.defines) command += " -D" + quoted(name + "=" + value);
-    command += " " + quoted(source.string()) + " -o " + quoted(library.string());
+    for (const auto& dir : request.includeDirs) flags += " -I" + quoted(dir);
+    for (const auto& [name, value] : request.defines) flags += " -D" + quoted(name + "=" + value);
 
-    bool linksSomething = false;
+    std::string stamp;   // changes when a linked library file changes
+    auto stampFile = [&](const fs::path& p) {
+        std::error_code e;
+        stamp += p.string() + std::to_string(fs::file_size(p, e));
+        stamp += std::to_string(fs::last_write_time(p, e).time_since_epoch().count());
+    };
+    std::string named;
     for (const auto& lib : request.libraries) {
-        if (fs::is_regular_file(lib, ec)) command += " " + quoted(fs::absolute(lib, ec).string());
-        else if (lib.find_first_of("/\\.") == std::string::npos) command += " -l" + quoted(lib);
-        else continue;
-        linksSomething = true;
+        if (fs::is_regular_file(lib, ec)) { named += " " + quoted(fs::absolute(lib, ec).string()); stampFile(lib); }
+        else if (lib.find_first_of("/\\.") == std::string::npos) named += " -l" + quoted(lib);
     }
-#if defined(_WIN32)
-    if (!linksSomething) command += " -static";   // no runtime DLLs to find at load time
-#elif !defined(__APPLE__)
-    command += " -Wl,-z,defs";                    // fail here, not at load time, on a missing symbol
-#endif
 
-    if (!run(command)) return fail("the C++ wrappers did not compile (source: " + source.string() + ")");
+    // Tried in order: the named libraries, then the project's installed ones, then one called like the header.
+    std::vector<std::string> linkSets{ named };
+    if (!request.searchLibraries.empty()) {
+        std::string found;
+        for (const auto& lib : request.searchLibraries) {
+            found += " " + quoted(lib);
+            stampFile(lib);
+#ifndef _WIN32
+            found += " -Wl,-rpath," + quoted(fs::path(lib).parent_path().string());
+#endif
+        }
+#if !defined(_WIN32) && !defined(__APPLE__)
+        found = " -Wl,--start-group" + found + " -Wl,--end-group";
+#endif
+        linkSets.push_back(named + found);
+    }
+    linkSets.push_back(linkSets.back() + " -l" + quoted(fs::path(request.header).stem().string()));
+
+    auto writeSource = [&](const std::vector<std::size_t>& chosen) {
+        std::ofstream file(source, std::ios::binary);
+        file << prelude;
+        for (std::size_t i : chosen) file << wrappers[i].code;
+        file << errorCode;
+    };
+    std::vector<std::size_t> all(wrappers.size());
+    for (std::size_t i = 0; i < all.size(); ++i) all[i] = i;
+
+    // The cache key covers the preprocessed source, so an edit to any included header rebuilds.
+    writeSource(all);
+    const fs::path expanded = out / (base + ".ii");
+    if (!run(flags + " -E " + quoted(source.string()) + " -o " + quoted(expanded.string()) +
+             " 2>" + quoted(log.string()))) {
+        result.log = log.string();
+        return fail("the header could not be preprocessed (log: " + log.string() + ")");
+    }
+    std::string linkKey;
+    for (const auto& set : linkSets) linkKey += set + '\n';
+    const std::string key = std::to_string(std::hash<std::string>{}(readFile(expanded) + flags + linkKey + stamp));
+    fs::remove(expanded, ec);
+
+    const fs::path library = out / (base + "_" + key + extension);
+    const fs::path skipList = out / (base + "_" + key + ".skip");
+
+    std::vector<std::size_t> good;
+    if (fs::is_regular_file(library, ec) && fs::is_regular_file(skipList, ec)) {
+        std::set<std::size_t> skip;
+        std::ifstream in(skipList);
+        for (std::size_t i; in >> i;) skip.insert(i);
+        for (std::size_t i : all)
+            if (!skip.count(i)) good.push_back(i);
+    } else {
+        std::string link;
+        auto build = [&](const std::vector<std::size_t>& chosen) {
+            writeSource(chosen);
+            std::string command = flags + " -shared " + quoted(source.string()) + " -o " + quoted(library.string()) + link;
+#if defined(_WIN32)
+            if (link.empty()) command += " -static";   // no runtime DLLs to find at load time
+#elif defined(__APPLE__)
+            command += " -Wl,-install_name,@rpath/" + library.filename().string();
+#else
+            // fail here, not at load time, on a missing symbol; the soname lets a moved AOT build find it
+            command += " -Wl,-z,defs -Wl,-soname," + library.filename().string();
+#endif
+            return run(command + " 2>" + quoted(log.string()));
+        };
+
+        bool complete = false;
+        for (const auto& set : linkSets) {
+            link = set;
+            if (build(all)) { complete = true; good = all; break; }
+        }
+        if (!complete) {
+            // Keep the richest set of libraries that links at all, then halve until the bad wrappers are alone.
+            for (auto it = linkSets.rbegin(); it != linkSets.rend(); ++it) {
+                link = *it;
+                if (build({})) break;
+            }
+            if (!build({})) return fail("the C++ wrappers did not compile (log: " + log.string() + ")");
+            std::string firstError;
+            std::function<void(const std::vector<std::size_t>&)> sift = [&](const std::vector<std::size_t>& part) {
+                if (build(part)) { good.insert(good.end(), part.begin(), part.end()); return; }
+                if (part.size() == 1) { if (firstError.empty()) firstError = readFile(log); return; }
+                const auto middle = part.begin() + part.size() / 2;
+                sift({ part.begin(), middle });
+                sift({ middle, part.end() });
+            };
+            sift(all);
+            const bool built = !good.empty() && build(good);
+            std::ofstream(log, std::ios::binary) << firstError;
+            if (!built) return fail("no C++ wrapper compiled and linked (log: " + log.string() + ")");
+        }
+        std::set<std::size_t> kept(good.begin(), good.end());
+        std::ofstream skipOut(skipList);
+        for (std::size_t i : all)
+            if (!kept.count(i)) skipOut << i << '\n';
+    }
+
+    std::set<std::size_t> wrappedIndices;
+    for (std::size_t i : good) {
+        result.functions.functions.push_back(wrappers[i].decl);
+        wrappedIndices.insert(wrappers[i].index);
+    }
+    std::set<std::size_t> kept(good.begin(), good.end());
+    for (std::size_t i : all)
+        if (!kept.count(i)) result.skipped.push_back(parsed.functions[wrappers[i].index].qualifiedName());
+    if (!result.skipped.empty()) result.log = log.string();
+
+    CFunctionDecl error;
+    error.name = errorFunction;
+    error.symbol = errorFunction;
+    error.returnType.base = "char";
+    error.returnType.pointers = 1;
+    result.functions.functions.push_back(std::move(error));
+
+    std::vector<CFunctionDecl> rest;   // what was not wrapped keeps the direct binding
+    for (std::size_t i = 0; i < parsed.functions.size(); ++i)
+        if (!wrappedIndices.count(i)) rest.push_back(parsed.functions[i]);
 
     result.library = library.generic_string();
     parsed.functions = std::move(rest);

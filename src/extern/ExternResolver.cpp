@@ -609,6 +609,15 @@ ExternResolver::expandOne(const ExternHeaderBlock& block) {
             request.defines = m_cfg.defines;
             request.libraries = block.libraryPaths;
             request.outDir = (cwd / ".omogiscript" / "wrappers").string();
+            // Libraries from `oms lib add` need not be named in the extern line.
+            for (fs::directory_iterator triplet(cwd / "vcpkg_installed", ec), end; !ec && triplet != end; triplet.increment(ec)) {
+                std::error_code e;
+                for (fs::directory_iterator lib(triplet->path() / "lib", e), last; !e && lib != last; lib.increment(e)) {
+                    const std::string ext = lib->path().extension().string();
+                    if (ext == ".a" || ext == ".so" || ext == ".dylib" || ext == ".lib")
+                        request.searchLibraries.push_back(lib->path().string());
+                }
+            }
 #ifdef _WIN32
             if (const char* clang = std::getenv("OMOGISCRIPT_LIBCLANG")) {
                 const fs::path cxx = fs::path(clang).parent_path() / "clang++.exe";
@@ -621,6 +630,12 @@ ExternResolver::expandOne(const ExternHeaderBlock& block) {
             }
 #endif
             wrappers = buildWrappers(cResult, request);
+            if (!wrappers.skipped.empty()) {
+                std::string names;
+                for (const auto& name : wrappers.skipped) names += (names.empty() ? "" : ", ") + name;
+                console.reportWarning("[ExternResolver] " + hp + ": no wrapper for " + names +
+                                      " (if defined in a library, name it in the extern line; log: " + wrappers.log + ")", FileSpan{});
+            }
             if (!wrappers.error.empty())
                 console.reportWarning("[ExternResolver] " + hp + ": " + wrappers.error +
                                       "; references, inline functions and exception catching are unavailable", FileSpan{});

@@ -467,6 +467,9 @@ bool isWrappableType(CXType t) {
     if (c.kind != CXType_LValueReference) return isPlainType(t);
     const CXType to = A.clang_getPointeeType(c);
     if (isPlainType(to)) return true;
+    // const std::string& crosses as const char*.
+    const std::string whole = str(A.clang_getTypeSpelling(c));
+    if (whole == "const std::basic_string<char> &" || whole == "const std::__cxx11::basic_string<char> &") return true;
     if (to.kind != CXType_Record || str(A.clang_getTypeSpelling(to)).find('<') != std::string::npos) return false;
     return !A.clang_Location_isInSystemHeader(A.clang_getCursorLocation(A.clang_getTypeDeclaration(to)));
 }

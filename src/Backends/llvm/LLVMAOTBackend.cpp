@@ -1263,7 +1263,7 @@ void LLVMAOTBackend::linkExecutable(const std::string& objFile, const std::strin
         // $ORIGIN: the program finds the .so files copied beside it, wherever the folder is moved.
         {"-lm", "-ldl", "-lpthread", "-Wl,-rpath,'$ORIGIN'"};
 #else
-        {"-lm", "-ldl", "-lpthread"};
+        {"-lm", "-ldl", "-lpthread", "-Wl,-rpath,@executable_path"};
 #endif
 
     std::vector<std::pair<std::string, std::vector<std::string>>> linkerOptions = {
@@ -1386,6 +1386,15 @@ void LLVMAOTBackend::linkExecutable(const std::string& objFile, const std::strin
     fs::permissions(exeFile, 
         fs::perms::owner_exec | fs::perms::group_exec | fs::perms::others_exec,
         fs::perm_options::add);
+#endif
+#ifndef _WIN32
+    // C++ wrapper libraries travel with the program.
+    for (const auto& arg : additionalLibs) {
+        const fs::path lib(stripQuotes(arg.starts_with("-l") ? arg.substr(2) : arg));
+        std::error_code e;
+        if (lib.parent_path().filename() != "wrappers" || !fs::is_regular_file(lib, e)) continue;
+        fs::copy_file(lib, fs::absolute(exeFile, e).parent_path() / lib.filename(), fs::copy_options::update_existing, e);
+    }
 #endif
 #ifdef _WIN32
     {

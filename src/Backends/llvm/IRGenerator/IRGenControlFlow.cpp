@@ -496,7 +496,7 @@ bool IRGenerator::ownsResources(llvm::StructType* st) {
     return false;
 }
 
-llvm::Value* IRGenerator::copyOwnedStruct(llvm::Value* value, llvm::Type* type) {
+llvm::Value* IRGenerator::copyOwnedStruct(llvm::Value* value, llvm::Type* type, const FileSpan& at) {
     auto* st = llvm::dyn_cast_or_null<llvm::StructType>(type);
     if (!value || !st || !st->hasName()) return value;
     // A value loaded from storage names an existing object. A call result does not: it is already a temporary.
@@ -508,10 +508,13 @@ llvm::Value* IRGenerator::copyOwnedStruct(llvm::Value* value, llvm::Type* type) 
     llvm::Function* copyCtor = findCopyConstructor(st->getName().str());
     if (!copyCtor) {
         const std::string type_ = st->getName().str();
+        // Name the function too: some callers (returns, field and element stores) have no span to give.
+        const std::string where = Builder->GetInsertBlock()->getParent()->getName().str();
         console.reportError(
             Console::SEMANTIC_ERROR,
-            "'" + type_ + "' has a destructor: copying it bit by bit would destroy it twice. "
-            "Define a copy constructor (`constructor(o: " + type_ + "&)`) or use a pointer.");
+            "'" + type_ + "' has a destructor: copying it bit by bit would destroy it twice (in '" + where + "'). "
+            "Define a copy constructor (`constructor(o: " + type_ + "&)`) or use a pointer.",
+            at.hasPosition() ? at : getSpan());
         return nullptr;
     }
 

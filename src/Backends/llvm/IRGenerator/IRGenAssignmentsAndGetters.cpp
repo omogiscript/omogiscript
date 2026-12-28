@@ -395,7 +395,7 @@ llvm::Value* IRGenerator::assignVariable(
                     const bool temporary = freshTemp || (source && (source->getName().starts_with("__anonymous_") ||
                                                                     source->getName().starts_with("__ctor_tmp_")));
                     if (!temporary) {
-                        newValue = copyOwnedStruct(newValue, type);
+                        newValue = copyOwnedStruct(newValue, type, statement->getSpan());
                         if (!newValue) return nullptr;
                     }
                     if (owns) {
@@ -911,7 +911,11 @@ llvm::Value* IRGenerator::assignVariable(
                 }
             }
             
-            if (!freshTemp) initValue = copyOwnedStruct(initValue, alloca->getAllocatedType());
+            // `let v: V;` whose fields have defaults builds its own instance, named after `v`: nothing else
+            // owns it, so it is moved into `v`, not copied.
+            const auto built = std::dynamic_pointer_cast<InstanceExpression>(statement->getValue());
+            const bool ownInstance = built && built->instanceName == name;
+            if (!freshTemp && !ownInstance) initValue = copyOwnedStruct(initValue, alloca->getAllocatedType(), statement->getSpan());
             if (!initValue) return nullptr;
             if (isVolatile || !storeBigAggregate(*Builder, initValue, alloca)) {
                 llvm::StoreInst* store = Builder->CreateStore(initValue, alloca, isVolatile);

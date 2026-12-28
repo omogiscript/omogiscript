@@ -1,0 +1,18 @@
+// Expected: V { x: 1 } / [3] / null / got V { x: 1 } 5 / made 1
+module C = import "standard/1/Console.oms";
+module L = import "standard/1/List.oms";
+struct V { x: int = 1; }
+let made: int = 0;
+function make() => V { made++; return V(); }
+function list() => L.List<int> { let l = L.List<int>(); l.push(3); return l; }
+function none() => int? { return null; }
+function five() => int { return 5; }
+function main() => int {
+    C.println(V());
+    C.println(list());
+    C.println(none());
+    made = 0;
+    C.println("got", make(), five());
+    C.println("made", made);
+    return 0;
+}

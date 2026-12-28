@@ -366,6 +366,67 @@ std::shared_ptr<Expression> ASTUntypedLambda::express(SymbolTableType scope) {
     return result;
 }
 
+// A type that needs no other declaration: a scalar, or a pointer to one.
+static bool needsNoDeclaration(const std::shared_ptr<Type>& t) {
+    if (!t) return true;
+    if (t->isUnresolved() || t->isGeneric()) return false;
+    if (std::dynamic_pointer_cast<UserDefinedType>(t) || std::dynamic_pointer_cast<FunctionType>(t)) return false;
+    if (t->isPointer()) return needsNoDeclaration(t->getPointeeType());
+    // containers (arrays, optionals) may wrap a user type
+    return t->getPointeeType() == nullptr;
+}
+
+// Fields only, all of types that need no other declaration, and not generic.
+static bool isPlainStruct(const std::shared_ptr<ConstructStructPrototype>& s) {
+    if (!s || !s->getTypeParams().empty()) return false;
+    for (const auto& member : s->getBody()) {
+        auto field = std::dynamic_pointer_cast<ParameterStatement>(member);
+        if (!field || !needsNoDeclaration(field->getType())) return false;
+    }
+    return true;
+}
+
+// A free function whose signature can be registered before anything else in the file exists.
+static bool canRegisterEarly(const std::shared_ptr<FunctionDeclaration>& f) {
+    if (!f || f->isGenericTemplate || !f->typeParams.empty() || f->isExtern || f->isIntrinsic) return false;
+    const std::string name = f->getName();
+    if (name == "main" || name.find('.') != std::string::npos) return false;
+    if (!needsNoDeclaration(f->getType())) return false;
+    for (const auto& parameter : f->parameters) {
+        auto p = std::dynamic_pointer_cast<ParameterStatement>(parameter);
+        if (!p || p->isVariadic || p->defaultValue || !needsNoDeclaration(p->getType())) return false;
+    }
+    return true;
+}
+
+HoistedDeclarations hoistDeclarations(const std::vector<std::shared_ptr<Statement>>& statements, SymbolTableType scope) {
+    HoistedDeclarations result;
+    auto add = [&](const std::shared_ptr<Expression>& e) {
+        result.expressions.push_back(e);
+        result.generated.insert(e.get());
+    };
+    for (const auto& stmt : statements) {
+        auto s = std::dynamic_pointer_cast<ConstructStructPrototype>(stmt);
+        if (!isPlainStruct(s)) continue;
+        if (auto e = s->express(scope)) add(e);
+        result.expressed.insert(s.get());
+    }
+    for (const auto& stmt : statements) {
+        auto f = std::dynamic_pointer_cast<FunctionDeclaration>(stmt);
+        if (!canRegisterEarly(f)) continue;
+        f->registerInScope(scope);   // signature only; express() compiles the body in its usual place
+        for (const auto& overload : scope->getOverloads(f->getName())) {
+            auto fe = std::dynamic_pointer_cast<FunctionExpression>(overload);
+            if (fe && fe->mangledName == f->mangledName) {
+                fe->setSpan(f->getSpan());
+                add(fe);
+                break;
+            }
+        }
+    }
+    return result;
+}
+
 std::shared_ptr<Expression> FunctionDeclaration::express(SymbolTableType scope) {
     setSpanFromPosition(span.start.line, span.start.col, span.start.filePath);
 

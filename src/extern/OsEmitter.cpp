@@ -83,7 +83,8 @@ bool isOsKeyword(const std::string& n) {
         "if","else","while","for","continue","break","return","fn","function","let","var","const",
         "new","delete","class","struct","namespace","using","public","private","protected",
         "override","virtual","static","final","true","false","nullptr","null","enum","extends",
-        "variant","any","import","include","from","module","extern","intrinsic","volatile","as","type"
+        "variant","any","import","include","from","module","extern","intrinsic","volatile","as","type",
+        "implements","async","await","yield","typeof","instanceof","this","super"
     };
     return k.count(n) != 0;
 }

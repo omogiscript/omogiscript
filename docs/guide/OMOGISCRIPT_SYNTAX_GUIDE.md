@@ -445,7 +445,7 @@ Console.isLogging()                      // [code]
 Console.setCapture(true)                 // [code] keep the last 256 lines (160 bytes each) in memory for an in-app log screen; off by default, no cost when off
 Console.logCount() / logLine(i) / logSerial() / logClear()   // [code] kept lines, i = 0 is the oldest; logSerial() rises by one per finished line
 ```
-Also prints: a function (`[Function: name]`), a pointer (the struct it points to, `null`, or `<pointer>`), `char*`/`u8*`/`i8*` as text, a class object's `public` fields, a `List` (`[3, 4]`, first 32 items) and a `T?` (the value or `null`). These work from a variable, field or element, not straight from a call. Nesting stops after a few levels. Enums print as numbers. `info`/`warn`/`error` still take one `char*`.
+Also prints: a function (`[Function: name]`), a pointer (the struct it points to, `null`, or `<pointer>`), `char*`/`u8*`/`i8*` as text, a class object's `public` fields, a `List` (`[3, 4]`, first 32 items) and a `T?` (the value or `null`). These also work straight from a call (`C.println(V())`). Nesting stops after a few levels. Enums print as numbers. `info`/`warn`/`error` still take one `char*`.
 No printf-style formatting: use `println(v, n)`, a backtick template or `Str.String`.
 
 ## 11. FFI: using C libraries

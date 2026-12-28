@@ -190,11 +190,13 @@ std::string IncludeStatement::getSourceText() const {
 std::shared_ptr<Expression> IncludeStatement::express(SymbolTableType scope) {
     setSpanFromPosition(span.start.line, span.start.col, span.start.filePath);
 
-    std::vector<std::shared_ptr<Expression>> expressions;
-    for (const auto& stmt : getStatements()) {
-        if (!stmt) continue;
+    const auto included = getStatements();
+    HoistedDeclarations hoisted = hoistDeclarations(included, scope);
+    std::vector<std::shared_ptr<Expression>> expressions = hoisted.expressions;
+    for (const auto& stmt : included) {
+        if (!stmt || hoisted.expressed.count(stmt.get())) continue;
         if (auto expr = stmt->express(scope)) {
-            expressions.push_back(expr);
+            if (!hoisted.generated.count(expr.get())) expressions.push_back(expr);
         }
     }
 

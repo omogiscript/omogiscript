@@ -154,6 +154,7 @@ private:
     Console& operator=(const Console&) = delete;
 
     std::string getErrorTypeName(ErrorType type) const;
+    std::string resetColor() const;
     std::string getColorCode(LogLevel level) const;
     std::string formatSpan(const FileSpan& span) const;
     std::string loadSourceLine(const std::string& filePath, int lineNumber) const;

@@ -15,6 +15,12 @@
 #include <ctime>
 #include <algorithm>
 #include <regex>
+#ifdef _WIN32
+#include <io.h>
+#include <cstdio>
+#else
+#include <unistd.h>
+#endif
 
 namespace Omogiscript {
 
@@ -153,6 +159,10 @@ void Console::resetCounts() {
     warningCount = 0; 
 }
 
+std::string Console::resetColor() const {
+    return colorEnabled ? "\033[0m" : "";
+}
+
 std::string Console::getColorCode(LogLevel level) const {
     if (!colorEnabled) return "";
     
@@ -217,7 +227,7 @@ void Console::log(const std::string& message, bool addNewline, LogLevel level) {
     }
 
     std::string colorCode = getColorCode(level);
-    std::string resetCode = colorEnabled ? "\033[0m" : "";
+    std::string resetCode = resetColor();
     
     std::ostream& out = diagJson ? std::cerr : std::cout;
     out << colorCode << message << resetCode;
@@ -281,11 +291,11 @@ void Console::showSourceLine(const std::string& filePath, int lineNumber, const 
     
     // Show line number and source
     std::cout << getColorCode(INFO) << std::setw(4) << lineNumber << " | " 
-              << "\033[0m" << line << std::endl;
+              << resetColor() << line << std::endl;
     
     // Show marker if provided
     if (!marker.empty()) {
-        std::cout << "     | " << getColorCode(ERR) << marker << "\033[0m" << std::endl;
+        std::cout << "     | " << getColorCode(ERR) << marker << resetColor() << std::endl;
     }
 }
 
@@ -303,7 +313,7 @@ void Console::showSourceContext(const FileSpan& rawSpan, int contextLines) {
         // Highlight the error line(s)
         if (i >= span.start.line && i <= span.end.line) {
             std::cout << getColorCode(ERR) << std::setw(4) << i << " | " 
-                      << "\033[0m" << line << std::endl;
+                      << resetColor() << line << std::endl;
             
             // Show caret indicators
             if (i == span.start.line) {
@@ -324,13 +334,13 @@ void Console::showSourceContext(const FileSpan& rawSpan, int contextLines) {
                 for (int j = startCol; j < endCol && j < static_cast<int>(line.length()); j++) {
                     caret += '^';
                 }
-                caret += "\033[0m";
+                caret += resetColor();
                 
                 std::cout << caret << std::endl;
             }
         } else {
             std::cout << getColorCode(INFO) << std::setw(4) << i << " | " 
-                      << "\033[0m" << line << std::endl;
+                      << resetColor() << line << std::endl;
         }
     }
 }
@@ -352,7 +362,7 @@ bool Console::isDiagJson() const { return diagJson; }
 void Console::printSuppressedSummary() {
     if (suppressedErrors > 0) {
         std::cout << getColorCode(WARN) << "... and " << suppressedErrors
-                  << " more error(s) not shown" << "\033[0m" << std::endl;
+                  << " more error(s) not shown" << resetColor() << std::endl;
     }
     suppressedErrors = 0;
 }
@@ -429,10 +439,10 @@ void Console::reportError(ErrorType errorType, const std::string& rawMessage, co
                   << "}" << std::endl;
       } else {
         std::cout << getColorCode(ERR) << getErrorTypeName(errorType) << ": "
-                  << "\033[0m" << message << std::endl;
+                  << resetColor() << message << std::endl;
 
         if (isUsable(span)) {
-            std::cout << getColorCode(INFO) << "  --> " << location << "\033[0m" << std::endl;
+            std::cout << getColorCode(INFO) << "  --> " << location << resetColor() << std::endl;
             showSourceContext(span, 1);
         }
       }
@@ -458,7 +468,7 @@ void Console::reportError(ErrorType errorType, const std::string& message,
     reportError(errorType, message, span);
 
     if (!suggestion.empty() && lastDiagnosticShown) {
-        std::cout << getColorCode(HELP) << "help: " << "\033[0m" << suggestion << std::endl;
+        std::cout << getColorCode(HELP) << "help: " << resetColor() << suggestion << std::endl;
     }
 }
 
@@ -509,13 +519,13 @@ void Console::reportWarning(const std::string& message, const FileSpan& rawSpan)
         safetyFindings.emplace_back(kind, location + ": " + message + (help.empty() ? "" : "\n    help: " + help));
         return;
     }
-    std::cout << getColorCode(WARN) << "warning: " << "\033[0m" << message << std::endl;
+    std::cout << getColorCode(WARN) << "warning: " << resetColor() << message << std::endl;
 
     if (isUsable(span)) {
-        std::cout << getColorCode(INFO) << "  --> " << location << "\033[0m" << std::endl;
+        std::cout << getColorCode(INFO) << "  --> " << location << resetColor() << std::endl;
         showSourceContext(span, 1);
     }
-    if (!help.empty()) std::cout << getColorCode(HELP) << "help: " << "\033[0m" << help << std::endl;
+    if (!help.empty()) std::cout << getColorCode(HELP) << "help: " << resetColor() << help << std::endl;
 }
 
 static int countHeldErrors(const std::vector<Console::CapturedDiagnostic>& items) {
@@ -594,7 +604,7 @@ void Console::reportNote(const std::string& message, const FileSpan& span) {
                   << ",\"help\":null,\"location\":" << spanJson(span) << ",\"related\":[]}" << std::endl;
         return;
     }
-    std::cout << getColorCode(NOTE) << "note: " << "\033[0m" << message;
+    std::cout << getColorCode(NOTE) << "note: " << resetColor() << message;
     
     if (isUsable(span)) {
         std::cout << " at " << location;
@@ -626,11 +636,11 @@ void Console::reportErrorWithContext(ErrorType errorType, const std::string& mes
     }
 
     std::cout << getColorCode(ERR) << getErrorTypeName(errorType) << ": "
-              << "\033[0m" << message << std::endl;
+              << resetColor() << message << std::endl;
 
     for (const auto& context : contexts) {
         std::string location = formatSpan(context.first);
-        std::cout << getColorCode(INFO) << "  --> " << location << "\033[0m";
+        std::cout << getColorCode(INFO) << "  --> " << location << resetColor();
 
         if (!context.second.empty()) {
             std::cout << ": " << context.second;
@@ -700,10 +710,18 @@ void Console::timeEnd(const std::string& label) {
 }
 
 void Console::clear() {
-    std::cout << "\033[2J\033[1;1H";
+    if (colorEnabled) std::cout << "\033[2J\033[1;1H";
     info("Console cleared");
 }
 
-Console::Console(bool debugEnabled) : debugEnabled(debugEnabled) {}
+Console::Console(bool debugEnabled) : debugEnabled(debugEnabled) {
+    // No colour codes in captured output: stdout must be a terminal, and NO_COLOR must be unset.
+#ifdef _WIN32
+    const bool terminal = _isatty(_fileno(stdout)) != 0;
+#else
+    const bool terminal = isatty(STDOUT_FILENO) != 0;
+#endif
+    colorEnabled = terminal && std::getenv("NO_COLOR") == nullptr;
+}
 
 } // namespace Omogiscript

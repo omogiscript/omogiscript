@@ -1,5 +1,6 @@
 // LLVMAOTBackend.cpp
 // src/Backends/llvm/LLVMAOTBackend.cpp
+#include <omogiscript/Statements/FunctionStatement.h>
 #include <cctype>
 #include <omogiscript/Semantic/Genericinstantiator.h>
 #include <algorithm>
@@ -279,7 +280,13 @@ void LLVMAOTBackend::execute(const std::vector<std::shared_ptr<Statement>>& stat
 
     PhaseTimer irTimer("ir_ms");   // type checking and IR generation
     size_t errorCount = 0;
+    HoistedDeclarations hoisted;
+    hoisted = hoistDeclarations(statements, scope);
+    for (const auto& e : hoisted.expressions) {
+        irGen->codegenTopLevel(e, scope);
+    }
     for (const auto& statement : statements) {
+        if (hoisted.expressed.count(statement.get())) continue;
         
         checkTimeLimit(config); 
         
@@ -312,6 +319,7 @@ void LLVMAOTBackend::execute(const std::vector<std::shared_ptr<Statement>>& stat
             continue;
         }
 
+        if (hoisted.generated.count(expr.get())) continue;
         DEBUG_LOG("Generating LLVM IR for: " + expr->toString());
         irGen->codegenTopLevel(expr, scope);
         trackMemoryUsage(config);

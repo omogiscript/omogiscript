@@ -1,10 +1,20 @@
 #pragma once
+#include <set>
 #include <omogiscript/Statements/Statement.h>
 #include <omogiscript/Target/Target_config.h>
 #include <omogiscript/Statements/CallableStatement.h>
 #include <omogiscript/Target/LibraryPaths.h>
 
 namespace Omogiscript {
+
+// Declarations made visible before the statements of a file run, so earlier code can use them.
+struct HoistedDeclarations {
+    std::set<const Statement*> expressed;                  // plain structs: already expressed, do not express again
+    std::vector<std::shared_ptr<Expression>> expressions;  // their structs, then function signatures: generate first
+    std::set<const Expression*> generated;                 // the members of `expressions`: do not generate again
+};
+
+HoistedDeclarations hoistDeclarations(const std::vector<std::shared_ptr<Statement>>& statements, SymbolTableType scope);
 
 class FunctionDeclaration : 
 public ASTCallable, 

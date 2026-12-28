@@ -23,8 +23,7 @@
 // Content-Length (chunked uploads get 501); headers are capped at srv.maxHeader (64 KiB), bodies at srv.maxBody (8 MiB),
 // at most srv.maxConnections (512) live connections, a socket read/write timeout of srv.timeoutMs (15 s), and
 // srv.requestTimeoutMs (30 s) to receive a whole request (checked between reads).
-// serveStatic follows symbolic links: a link inside the folder that points outside it is served. Only serve folders
-// whose contents you control.
+// serveStatic does not follow a symbolic link or junction out of the served folder: such a request gets 404.
 // Plain HTTP only: put it behind a TLS terminator, or build on Tls.TlsServer yourself, for https.
 // No `return` inside loop bodies (compiler quirk noted in Canvas.oms).
 module Net = import "standard/1/Net.oms";
@@ -37,6 +36,7 @@ module Text = import "standard/1/Text.oms";
 module CMem = import "standard/1/c/mem.oms";
 module CStr = import "standard/1/c/string.oms";
 module CFile = import "standard/1/c/file.oms";
+module CFs = import "standard/1/c/fs.oms";
 
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -352,6 +352,24 @@ function matchPath(pat: char*, path: char*, req: Request*) => bool {
     return ok;
 }
 
+// true when `file`, with links followed, is still inside `dir`.
+function insideDir(dir: char*, file: char*) => bool {
+    let root: [4096]char;
+    let real: [4096]char;
+    let ok: bool = CFs.resolvePath(dir, &root as char*, 4096) && CFs.resolvePath(file, &real as char*, 4096);
+    if (ok) {
+        let n: u64 = CStr.strlen(&root as char*);
+        ok = CMem.memcmp(&root as void*, &real as void*, n) == 0;
+        if (ok && n > 0) {
+            // the match must end at a separator, so "public-old" is not inside "public"
+            let last: int = root[n - 1] as int;
+            let next: int = real[n] as int;
+            ok = last == 47 || last == 92 || next == 47 || next == 92;
+        }
+    }
+    return ok;
+}
+
 function staticHandler(req: Request*, res: Response*) => void {
     let dir: Str.String* = req.user as Str.String*;
     let dec: Str.String;
@@ -368,7 +386,7 @@ function staticHandler(req: Request*, res: Response*) => void {
         if (full.len > 0 && !dir.endsWith("/")) full.appendChar(47 as char);
         full.append(dec.cstr());
         if (dec.len == 0 || dec.endsWith("/")) full.append("index.html");
-        if (!res.sendFile(full.cstr())) {
+        if (!insideDir(dir.cstr(), full.cstr()) || !res.sendFile(full.cstr())) {
             res.status = 404;
             res.text("404 Not Found");
         }

@@ -180,3 +180,17 @@ function GetTempFileNameA(dir: char*, prefix: char*, unique: uint, out: char*) =
     close(fd);
     return 1;
 }
+
+// Full path of an existing file or folder with every symlink followed. false if it cannot be resolved.
+extern "C" fn realpath(path: char*, out: char*) => char*;
+
+function resolvePath(path: char*, out: char*, size: uint) => bool {
+    let buf: [4096]char;                       // PATH_MAX
+    let ok: bool = realpath(path, &buf as char*) != nullptr;
+    if (ok) {
+        let n: u64 = CStr.strlen(&buf as char*);
+        ok = n < size as u64;
+        if (ok) CMem.memcpy(out as void*, &buf as void*, n + 1);
+    }
+    return ok;
+}

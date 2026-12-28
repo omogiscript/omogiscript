@@ -329,13 +329,30 @@ std::shared_ptr<Expression> MemberAccess::express(SymbolTableType scope) {
             !scope->getOverloads(alias + ".printString").empty()) {       // the Console module
             std::vector<std::shared_ptr<Type>> types;
             bool special = false;
-            // Only arguments that are safe to look at twice are inspected: variables, fields and elements.
-            for (const auto& argument : arguments) {
+            // Variables, fields and elements are safe to look at twice. A call is not, so when its result needs
+            // the rewrite it is stored in a hidden local first and that is printed.
+            auto printed = arguments;
+            std::vector<std::shared_ptr<Statement>> temporaries;
+            for (size_t i = 0; i < arguments.size(); ++i) {
+                const auto& argument = arguments[i];
                 std::shared_ptr<Type> argumentType;
                 if (std::dynamic_pointer_cast<GetVariable>(argument) || std::dynamic_pointer_cast<IndexAccess>(argument) ||
                     (std::dynamic_pointer_cast<MemberAccess>(argument) &&
                      !std::dynamic_pointer_cast<MemberAccess>(argument)->isMethodCall())) {
                     if (auto expressed = argument->express(scope)) argumentType = expressed->type;
+                } else if (std::dynamic_pointer_cast<Call>(argument) || std::dynamic_pointer_cast<MemberAccess>(argument)) {
+                    auto expressed = argument->express(scope);
+                    if (expressed && needsPieces(expressed->type, scope)) {
+                        static int counter = 0;
+                        const std::string name = "__print" + std::to_string(counter++);
+                        auto local = std::make_shared<AssignVariable>(name, expressed->type, argument);
+                        local->setSpan(getSpan());
+                        temporaries.push_back(local);
+                        auto read = std::make_shared<GetVariable>(name);
+                        read->setSpan(getSpan());
+                        printed[i] = read;
+                        argumentType = expressed->type;
+                    }
                 }
                 types.push_back(argumentType);
                 if (needsPieces(argumentType, scope)) special = true;
@@ -347,14 +364,15 @@ std::shared_ptr<Expression> MemberAccess::express(SymbolTableType scope) {
                                    (!types[0] && !std::dynamic_pointer_cast<StringLiteral>(arguments[0]) &&
                                     !std::dynamic_pointer_cast<IntegerLiteral>(arguments[0])));
             if (special || (arguments.size() > 1 && !decimals)) {
-                std::vector<std::shared_ptr<Statement>> pieces;
+                std::vector<std::shared_ptr<Statement>> pieces = temporaries;
                 for (size_t i = 0; i < arguments.size(); ++i) {
                     if (i) addPrintPieces(alias, std::make_shared<StringLiteral>(U" "), nullptr, scope, getSpan(), pieces, 0);
-                    addPrintPieces(alias, arguments[i], types[i], scope, getSpan(), pieces, 0);
+                    addPrintPieces(alias, printed[i], types[i], scope, getSpan(), pieces, 0);
                 }
                 if (memberName != "print")
                     addPrintPieces(alias, std::make_shared<StringLiteral>(U"\n"), nullptr, scope, getSpan(), pieces, 0);
                 auto block = std::make_shared<BlockStatement>(pieces);
+                block->isGlobal = false;   // the hidden locals belong to this function, not to the file
                 block->setSpan(getSpan());
                 return block->express(scope);
             }

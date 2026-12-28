@@ -1,4 +1,5 @@
 // LLVMJITBackend.cpp
+#include <omogiscript/Statements/FunctionStatement.h>
 #include <cstdlib>
 #include <omogiscript/Semantic/Genericinstantiator.h>
 #include <system_error>
@@ -364,7 +365,13 @@ void LLVMJITBackend::execute(const std::vector<std::shared_ptr<Statement>>& stat
     };
 
     size_t errorCount = 0;
+    HoistedDeclarations hoisted;
+    guard("hoisting declarations", [&] { hoisted = hoistDeclarations(statements, scope); });
+    for (const auto& e : hoisted.expressions) {
+        guard("IR generation for hoisted declarations", [&] { irGen->codegenTopLevel(e, scope); });
+    }
     for (const auto& statement : statements) {
+        if (hoisted.expressed.count(statement.get())) continue;
         
         checkTimeLimit(config);
         
@@ -400,6 +407,7 @@ void LLVMJITBackend::execute(const std::vector<std::shared_ptr<Statement>>& stat
             continue;
         }
 
+        if (hoisted.generated.count(expr.get())) continue;
         DEBUG_LOG("Generating LLVM IR for: " + expr->toString());
         phaseStart = Clock::now();
         guard("IR generation for: " + expr->toString(), [&] { irGen->codegenTopLevel(expr, scope); });

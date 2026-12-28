@@ -21,3 +21,21 @@ extern "C" fn GetTempFileNameA(dir: char*, prefix: char*, unique: uint, out: cha
 const INVALID_FILE_ATTRIBUTES: uint = 0xFFFFFFFF;
 const FILE_ATTRIBUTE_DIRECTORY: uint = 0x10;
 const FILE_ATTRIBUTE_REPARSE_POINT: uint = 0x400;
+
+// Full path of an existing file or folder with every symlink and junction followed. false if it cannot be resolved.
+extern "C" fn CreateFileA(path: char*, access: uint, share: uint, security: void*, creation: uint, flags: uint, templ: void*) => void*;
+extern "C" fn GetFinalPathNameByHandleA(h: void*, out: char*, size: uint, flags: uint) => uint;
+extern "C" fn CloseHandle(h: void*) => int;
+
+function resolvePath(path: char*, out: char*, size: uint) => bool {
+    // 7 = share read/write/delete, 3 = OPEN_EXISTING, 0x02000000 = FILE_FLAG_BACKUP_SEMANTICS (needed for folders)
+    let h: void* = CreateFileA(path, 0, 7, nullptr, 3, 0x02000000, nullptr);
+    let bad: u64 = 0xFFFFFFFFFFFFFFFF;
+    let ok: bool = false;
+    if (h != bad as void*) {
+        let n: uint = GetFinalPathNameByHandleA(h, out, size, 0);
+        ok = n > 0 && n < size;
+        CloseHandle(h);
+    }
+    return ok;
+}

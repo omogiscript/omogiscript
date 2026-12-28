@@ -60,6 +60,26 @@ static std::string firstMatch(const std::string& text, const std::string& patter
     return std::regex_search(text, m, std::regex(pattern)) ? m[1].str() : std::string();
 }
 
+// GitHub does not list releases newest first, so compare publish times
+static std::string newestTag(const std::string& json, const std::string& pattern) {
+    const std::regex tag("^\"tag_name\"\\s*:\\s*\"" + pattern + "\"");
+    const std::regex published("^\"published_at\"\\s*:\\s*\"([0-9TZ:-]+)\"");
+    std::string best, bestTime;
+    for (std::size_t at = json.find("\"tag_name\""); at != std::string::npos; at = json.find("\"tag_name\"", at + 1)) {
+        std::smatch t, p;
+        const std::string head = json.substr(at, 200);
+        if (!std::regex_search(head, t, tag)) continue;
+        const std::size_t when = json.find("\"published_at\"", at);
+        if (when == std::string::npos) continue;
+        const std::string tail = json.substr(when, 100);
+        if (std::regex_search(tail, p, published) && p[1].str() > bestTime) {   // ISO times sort as text
+            bestTime = p[1].str();
+            best = t[1].str();
+        }
+    }
+    return best;
+}
+
 static void verify(const fs::path& work, const std::string& file, const std::string& expected) {
 #ifdef _WIN32
     run(work, "certutil", "-hashfile " + file + " SHA256 > hash.txt");
@@ -290,8 +310,7 @@ static void update(const fs::path& dir, const fs::path& work, bool check, bool n
     const std::string api = "https://api.github.com/repos/" + kRepo + "/releases";
     run(work, "curl", "-fsSL -o releases.json \"" + api + (stable ? "/latest" : "?per_page=30") + "\"");
     const std::string pattern = stable ? "(v[0-9]+\\.[0-9]+\\.[0-9]+)" : "(nightly-[0-9a-f-]+)";
-    const std::string latest = firstMatch(readFile(work / "releases.json"),
-                                          "\"tag_name\"\\s*:\\s*\"" + pattern + "\"");
+    const std::string latest = newestTag(readFile(work / "releases.json"), pattern);
     if (latest.empty()) throw std::runtime_error("no " + channel + " release found");
 
     const std::string message = latest == current ? "" : "Update available: " + current + " -> " + latest;

@@ -107,7 +107,7 @@ llvm::Value* IRGenerator::createCall(
     const bool cFunction = stripCMarker(funcType);
     if (auto* calleeFn = llvm::dyn_cast<llvm::Function>(funcValue);
         cFunction || (calleeFn && (calleeFn->hasFnAttribute("os.cextern") || calleeFn->getName().starts_with("__cabi."))))
-        useCallbackThunks(args);
+        useCallbackThunks(*Builder, args);
 
     // 3. Validate arguments
     bool isVarArg = funcType->isVarArg();

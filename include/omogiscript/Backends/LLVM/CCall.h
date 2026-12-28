@@ -15,7 +15,8 @@ llvm::CallInst* emitCCall(llvm::IRBuilder<>& b, llvm::FunctionType* type, llvm::
                           std::vector<llvm::Value*> args);
 // What C code may call for the OmogiScript function `fn`: `fn` itself unless structs are involved.
 llvm::Function* cCallbackThunk(llvm::Function* fn);
-// OmogiScript functions among the arguments of a C call are replaced by their thunks.
-void useCallbackThunks(std::vector<llvm::Value*>& args);
+// OmogiScript functions among the arguments of a C call are replaced by their thunks, whether named directly
+// or only known at run time (held in a variable, field or parameter).
+void useCallbackThunks(llvm::IRBuilder<>& b, std::vector<llvm::Value*>& args);
 
 } // namespace Omogiscript

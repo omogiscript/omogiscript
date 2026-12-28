@@ -129,6 +129,20 @@ clang and OmogiScript both use LLVM, so this comparison leaves out the differenc
 | crc32 | 186 | 185 | 0.99 |
 | **geomean** | | | **1.06x** |
 
+## Threads, allocation and memory
+
+`run_extra.ps1`, same machine, December 2026: best of 5, the two programs run alternately, whole-process wall time, peak working set. `par N` and `alloc` compare with C++ built by `clang++ -O3 -march=native`. This was a separate session, so compare ratios, not milliseconds.
+
+| Test | clang (ms) | OmogiScript AOT (ms) | Ratio | clang peak MB | OmogiScript peak MB |
+|---|---|---|---|---|---|
+| par 1 | 284 | 275 | 0.97 | 5.3 | 4.2 |
+| par 2 | 169 | 170 | 1.01 | 5.3 | 4.2 |
+| par 4 | 127 | 106 | 0.83 | 5.3 | 4.2 |
+| par 8 | 96 | 90 | 0.94 | 5.3 | 4.2 |
+| alloc | 378 | 399 | 1.06 | 18.1 | 16.7 |
+
+From 1 to 8 threads OmogiScript got 3.1x faster and C++ 3.0x. In the same run, peak memory on the 14 benchmarks above was the same as C's to 0.1 MB. Their time ratios against clang were highest on `nbody` (1.35x), `mandelbrot` (1.32x), `editdist` (1.19x) and `spectral` (1.16x), above the earlier clang run on some, so these rows vary between sessions or need a closer look.
+
 ## Rules for publishing a number
 
 1. Run on a quiet machine, power plugged in, no other heavy programs.

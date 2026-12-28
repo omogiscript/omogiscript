@@ -236,7 +236,7 @@ llvm::CallInst* emitCCall(llvm::IRBuilder<>& b, llvm::FunctionType* type, llvm::
                           std::vector<llvm::Value*> args) {
     llvm::Module& module = *b.GetInsertBlock()->getModule();
     const llvm::Triple& triple = module.getTargetTriple();
-    useCallbackThunks(args);
+    useCallbackThunks(b, args);
     pointer = toCPointer(b, pointer);
     if (triple.getArch() != llvm::Triple::x86_64 || !cabiHasStruct(type)) return b.CreateCall(type, pointer, args);
     llvm::Function* raw = llvm::Function::Create(type, llvm::Function::ExternalLinkage, "__cabi.target", &module);
@@ -327,9 +327,12 @@ static llvm::Value* toCPointer(llvm::IRBuilder<>& b, llvm::Value* pointer) {
     return pointer;
 }
 
-void useCallbackThunks(std::vector<llvm::Value*>& args) {
-    for (llvm::Value*& arg : args)
+void useCallbackThunks(llvm::IRBuilder<>& b, std::vector<llvm::Value*>& args) {
+    for (llvm::Value*& arg : args) {
         if (auto* fn = llvm::dyn_cast<llvm::Function>(arg)) arg = cCallbackThunk(fn);
+        else if (arg->getType()->isPointerTy() && !llvm::isa<llvm::Constant>(arg) && !llvm::isa<llvm::AllocaInst>(arg))
+            arg = toCPointer(b, arg);
+    }
 }
 // END C ABI
 

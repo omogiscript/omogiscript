@@ -14,6 +14,8 @@
 #include <filesystem>
 #include <fstream>
 #include <iostream>
+#include <map>
+#include <set>
 #include <sstream>
 #include <stdexcept>
 
@@ -210,6 +212,162 @@ bool ExternResolver::parseWithClang(const std::string& fullPath, CHeaderResult& 
 }
 
 // =============================================================================
+// Help for the built-in parser, used when libclang is not available
+// =============================================================================
+namespace {
+
+// Replaces each `#include "file"` found next to the including header with that file's text (once per file), so the
+// parser sees its macros and declarations. <...> includes are left alone.
+std::string spliceIncludes(const std::string& source, const fs::path& dir, std::set<std::string>& seen, int depth = 0) {
+    std::istringstream in(source);
+    std::string out, line;
+    while (std::getline(in, line)) {
+        std::size_t i = line.find_first_not_of(" \t");
+        if (depth < 32 && i != std::string::npos && line[i] == '#') {
+            i = line.find_first_not_of(" \t", i + 1);
+            if (i != std::string::npos && line.compare(i, 7, "include") == 0) {
+                const std::size_t open = line.find_first_not_of(" \t", i + 7);
+                const std::size_t close = open == std::string::npos ? open : line.find('"', open + 1);
+                if (close != std::string::npos && line[open] == '"') {
+                    const fs::path file = dir / line.substr(open + 1, close - open - 1);
+                    std::ifstream f(file, std::ios::binary);
+                    if (f) {
+                        std::error_code ec;
+                        if (seen.insert(fs::weakly_canonical(file, ec).string()).second) {
+                            std::ostringstream text;
+                            text << f.rdbuf();
+                            BuildCache::global().record(file.string());
+                            out += spliceIncludes(text.str(), file.parent_path(), seen, depth + 1);
+                        }
+                        continue;
+                    }
+                }
+            }
+        }
+        out += line;
+        out += '\n';
+    }
+    return out;
+}
+
+// Integer constant expressions, for array sizes: numbers, names of constants, sizeof(basic type),
+// parentheses, unary - and the binary operators * / % + - << >>.
+struct ConstExpr {
+    const std::string& s;
+    const std::map<std::string, long long>& names;
+    std::size_t pos = 0;
+    bool ok = true;
+
+    bool eat(const char* token) {
+        while (pos < s.size() && std::isspace(static_cast<unsigned char>(s[pos]))) ++pos;
+        const std::string t = token;
+        if (s.compare(pos, t.size(), t) != 0) return false;
+        pos += t.size();
+        return true;
+    }
+    std::string word() {
+        eat("");
+        const std::size_t start = pos;
+        while (pos < s.size() && (std::isalnum(static_cast<unsigned char>(s[pos])) || s[pos] == '_')) ++pos;
+        return s.substr(start, pos - start);
+    }
+    long long primary() {
+        if (eat("-")) return -primary();
+        if (eat("(")) { const long long v = shift(); ok = eat(")") && ok; return v; }
+        const std::string w = word();
+        if (w == "sizeof") {
+            if (!eat("(")) { ok = false; return 0; }
+            std::string type, part;
+            while (!(part = word()).empty())
+                if (part != "unsigned" && part != "signed") type += (type.empty() ? "" : " ") + part;
+            const bool pointer = eat("*");
+            ok = eat(")") && ok;
+            if (pointer) return sizeof(void*);
+            if (type == "char") return 1;
+            if (type == "short" || type == "short int") return sizeof(short);
+            if (type.empty() || type == "int") return sizeof(int);
+            if (type == "long" || type == "long int") return sizeof(long);   // the host's, not a cross target's
+            if (type == "long long" || type == "long long int") return 8;
+            if (type == "float") return 4;
+            if (type == "double") return 8;
+            ok = false;
+            return 0;
+        }
+        if (!w.empty() && std::isdigit(static_cast<unsigned char>(w[0]))) {
+            char* end = nullptr;
+            const long long v = std::strtoll(w.c_str(), &end, 0);
+            while (*end == 'u' || *end == 'U' || *end == 'l' || *end == 'L') ++end;
+            ok = ok && *end == '\0';
+            return v;
+        }
+        const auto it = names.find(w);
+        if (it == names.end()) { ok = false; return 0; }
+        return it->second;
+    }
+    long long product() {
+        long long v = primary();
+        while (ok) {
+            if (eat("*")) v *= primary();
+            else if (eat("/")) { const long long d = primary(); if (d == 0) ok = false; else v /= d; }
+            else if (eat("%")) { const long long d = primary(); if (d == 0) ok = false; else v %= d; }
+            else break;
+        }
+        return v;
+    }
+    long long sum() {
+        long long v = product();
+        while (ok) {
+            if (eat("+")) v += product();
+            else if (eat("-")) v -= product();
+            else break;
+        }
+        return v;
+    }
+    long long shift() {
+        long long v = sum();
+        while (ok) {
+            const bool left = eat("<<");
+            if (!left && !eat(">>")) break;
+            const long long n = sum();
+            if (n < 0 || n > 62) ok = false;
+            else v = left ? v << n : v >> n;
+        }
+        return v;
+    }
+    bool evaluate(long long& out) {
+        out = shift();
+        eat("");
+        return ok && pos == s.size();
+    }
+};
+
+void foldArraySizes(CHeaderResult& r) {
+    std::map<std::string, long long> names;
+    long long value = 0;
+    for (const auto& c : r.constants)
+        if (ConstExpr{c.defaultValue, names}.evaluate(value)) names[c.name] = value;
+    for (const auto& e : r.enums) {
+        long long next = 0;
+        for (const auto& [name, text] : e.enumerators) {
+            if (!text.empty() && !ConstExpr{text, names}.evaluate(next)) break;
+            names[name] = next++;
+        }
+    }
+    auto fold = [&](CType& t) {
+        long long size = 0;
+        if (t.isArray && !t.arraySize.empty() && ConstExpr{t.arraySize, names}.evaluate(size) && size >= 0)
+            t.arraySize = std::to_string(size);
+    };
+    for (auto& s : r.structs)
+        for (auto& f : s.fields) fold(f.type);
+    for (auto& v : r.variables) fold(v.type);
+    for (auto& fn : r.functions)
+        for (auto& p : fn.params) fold(p.type);
+}
+
+} // namespace
+
+// =============================================================================
 // expandOne
 // =============================================================================
 
@@ -245,9 +403,13 @@ ExternResolver::expandOne(const ExternHeaderBlock& block) {
                 continue;
             }
 
-            CHeaderParser cParser(headerSrc, fullPath);
+            std::set<std::string> seen;
+            std::error_code ec;
+            seen.insert(fs::weakly_canonical(fullPath, ec).string());
+            CHeaderParser cParser(spliceIncludes(headerSrc, fs::path(fullPath).parent_path(), seen), fullPath);
             for (const auto& d : m_cfg.defines) cParser.addDefine(d.first, d.second);
             cResult = cParser.parse();
+            foldArraySizes(cResult);
         }
 
         if (m_cfg.debugPrint) {
@@ -258,6 +420,8 @@ ExternResolver::expandOne(const ExternHeaderBlock& block) {
 
         for (const auto& err : cResult.errors)
             { std::ostringstream ws; ws << "[ExternResolver] header warning (" << hp << "): " << err; console.reportWarning(ws.str(), FileSpan{}); }
+
+        std::erase_if(cResult.typedefs, [&](const CTypedef& td) { return !m_aliases.insert(td.alias).second; });
 
         std::ostringstream oss;
         m_emitter.emit(oss, cResult, block.libraryPaths);
@@ -282,6 +446,7 @@ ExternResolver::expandOne(const ExternHeaderBlock& block) {
 // =============================================================================
 
 void ExternResolver::expand(std::vector<std::shared_ptr<Statement>>& statements) {
+    m_aliases.clear();
     std::vector<std::shared_ptr<Statement>> result;
     result.reserve(statements.size() * 2);
 

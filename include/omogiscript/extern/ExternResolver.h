@@ -22,6 +22,7 @@
 
 #include <iosfwd>
 #include <memory>
+#include <set>
 #include <string>
 #include <utility>
 #include <vector>
@@ -84,6 +85,9 @@ private:
 
     // Returns true if libclang produced a usable result (stored in out).
     bool parseWithClang(const std::string& fullPath, CHeaderResult& out) const;
+
+    // Type aliases already declared by this expand(): C allows repeating a typedef, OmogiScript does not.
+    std::set<std::string> m_aliases;
 
     std::vector<std::shared_ptr<Statement>> expandOne(const ExternHeaderBlock& block);
 

@@ -276,6 +276,10 @@ llvm::Value* IRGenerator::createForLoop(
     if (block) {
         for (auto& expr : block->values) {
             if (expr) {
+                // As in any other block: a `let` in the body is a local, not a global.
+                if (auto varAssign = std::dynamic_pointer_cast<VariableAssignment>(expr)) {
+                    if (!varAssign->isStatic) varAssign->isGlobal = block->isGlobal;
+                }
                 codegen(expr, localScope);
             }
         }

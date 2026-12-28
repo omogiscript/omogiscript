@@ -629,6 +629,15 @@ void OsEmitter::emitTypedef(std::ostream& os, const CTypedef& td) const {
 
     const std::string rhs = toOsType(td.underlyingType);
 
+    // A name for a scalar type becomes a real alias, so OmogiScript code can write it too. Anything else
+    // stays a comment: signatures already use the resolved type.
+    static const std::set<std::string> scalars = {"int", "uint", "i8", "i16", "i32", "i64", "u8", "u16", "u32", "u64",
+                                                  "f32", "f64", "float", "double", "bool", "char"};
+    if (scalars.count(rhs) && !scalars.count(td.alias) && td.ns.empty()) {
+        os << m_opts.indent << "type " << td.alias << " = " << rhs << ";\n";
+        return;
+    }
+
     os << m_opts.indent << "// "
        << (td.isUsing ? "using" : "typedef")
        << ' ' << td.alias << " = " << rhs << '\n';
@@ -640,7 +649,7 @@ void OsEmitter::emitTypedef(std::ostream& os, const CTypedef& td) const {
 // =============================================================================
 
 void OsEmitter::emitBody(std::ostream& os, const CHeaderResult& result) const {
-    if (!result.typedefs.empty() && m_opts.sourceComments) {
+    if (!result.typedefs.empty()) {
         os << m_opts.indent << "// -- type aliases --\n";
         for (const auto& td : result.typedefs) emitTypedef(os, td);
         os << '\n';
@@ -706,7 +715,7 @@ void OsEmitter::emit(std::ostream& os,
     }
 
     // 3. typedef aliases as comments (already resolved in signatures)
-    if (m_opts.sourceComments && !result.typedefs.empty()) {
+    if (!result.typedefs.empty()) {
         for (const auto& td : result.typedefs) top.emitTypedef(os, td);
         os << '\n';
     }

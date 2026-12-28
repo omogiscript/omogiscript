@@ -9,7 +9,7 @@ Z    := $(patsubst $(R)/dependencies/zlib/%.c,$(O)/z/%.o,$(wildcard $(R)/depende
 FLAGS := -std=c++23 -O1 -DNDEBUG -I$(R)/include -I$(L)/include -I$(R)/dependencies/zlib -I$(R)/dependencies/libcurl/include
 
 $(OUT)/oms: $(OBJ) $(Z) $(R)/tools/linux/engine.mk
-	g++ -o $@ $(OBJ) $(Z) -L$(L)/lib -lLLVM-23 -lcurl -ldl -lpthread -lxml2 -lquadmath -Wl,-rpath,'$$ORIGIN/lib' -Wl,-rpath,$(L)/lib -Wl,-rpath-link,$(L)/lib
+	g++ -o $@ $(OBJ) $(Z) -L$(L)/lib -lLLVM-23 -lcurl -ldl -lpthread -lquadmath -Wl,-rpath,'$$ORIGIN/lib' -Wl,-rpath,$(L)/lib -Wl,-rpath-link,$(L)/lib
 $(O)/%.o: $(R)/src/%.cpp
 	@mkdir -p $(dir $@)
 	g++ $(FLAGS) -MMD -c $< -o $@

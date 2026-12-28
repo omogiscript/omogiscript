@@ -8,11 +8,14 @@
 
 One language and one toolchain, from a script to bare metal.
 
-![A web browser written in OmogiScript rendering godotengine.org, with its inspector open](docs/media/browser.png)
+![A web browser written in OmogiScript rendering godotengine.org, with its inspector open](docs/media/omsbrowser.gif)
 
-![cerqts, a circuit simulator written in OmogiScript, running a game console CPU](docs/media/cerqts.png)
+![cerqts, a circuit simulator written in OmogiScript, running a game console CPU](docs/media/cerqts_console.gif)
 
-<!-- GIF: a console level running in cerqts, zooming into its CPU chip -> docs/media/console.gif -->
+More cerqts demos: [remote car](docs/media/cerqts_remote_car.gif) · [train](docs/media/cerqts_train.gif) · [plane](docs/media/cerqts_plane.gif) · [Arduino blink](docs/media/cerqts_blink.gif)
+
+![The emulator suite running Tobu Tobu Girl](docs/media/emu_tobu.gif)
+
 <!-- GIF: the emulator suite on an Android phone -> docs/media/android.gif -->
 
 ## Built with OmogiScript

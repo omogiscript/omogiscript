@@ -148,9 +148,7 @@ The syntax is close to C++ and JavaScript, with C-like semantics: explicit types
 
 ## Why not the language you already use?
 
-If it already does the job well, keep using it. Established languages have bigger ecosystems, more documentation and more help available. Use Rust if you need compile-time memory safety, and Zig if you want a more widely used low-level language.
-
-OmogiScript is for work that spans several jobs: scripts, native programs, UIs, servers and bare metal. It lets you keep one syntax and toolchain across those. You control memory yourself, with help from `defer`, destructors, arenas and smart pointers (`Unique`, `Shared` and `Weak`). The ecosystem is still young, so expect rough edges.
+Maybe just use it idek 🤷‍♀️ I like to code a lot of different stuff, so I made a language where I can draft things and eventually have the same code build into a fully releasable app, without having to think about how I'll get it to Android, web and desktop later. Also, low level stuff. I like low level stuff.
 
 ## Performance
 

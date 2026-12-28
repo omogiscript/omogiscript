@@ -211,6 +211,7 @@ bool isUnsignedKind(CXTypeKind k) {
 struct Num { std::uint64_t v = 0; int bits = 32; bool uns = false; };
 
 struct Ctx {
+    std::vector<CXCursor>                            byValue;     // records some declaration uses by value
     CHeaderResult*                                   result = nullptr;
     CXTranslationUnit                                tu{};
     std::unordered_map<std::string, std::string>     preferred;   // record/enum USR -> typedef name
@@ -338,6 +339,12 @@ void fill(Ctx& cx, CXType t, CType& ct, std::string& typedefName, int depth) {
         const std::string n = recordOrEnumName(cx, decl, typedefName);
         if (n.empty()) { warnOnce(cx, "unnamed struct/union type used by value; treated as void"); ct.base = "void"; return; }
         ct.base = n;
+        // A by-value struct needs its declaration even when it comes from a system or dependency header.
+        const std::string full = str(A.clang_getTypeSpelling(t));
+        if (ct.pointers == 0 && full.find("::") == std::string::npos && full.find('<') == std::string::npos) {
+            cx.preferred.emplace(usr(decl), n);   // keeps the typedef name of an unnamed struct
+            cx.byValue.push_back(decl);
+        }
         return;
     }
     case CXType_Enum: {
@@ -1113,6 +1120,13 @@ bool ClangHeaderParser::parse(CHeaderResult& out) {
         CXCursor root = A.clang_getTranslationUnitCursor(tu);
         cx.pass1 = true;  A.clang_visitChildren(root, visitScope, &top);
         cx.pass1 = false; A.clang_visitChildren(root, visitScope, &top);
+        // Indexed loop: declaring one struct can queue the structs inside it. seenStruct drops repeats.
+        for (std::size_t i = 0; i < cx.byValue.size(); ++i) {
+            const CXCursor def = A.clang_getCursorDefinition(cx.byValue[i]);
+            if (A.clang_Cursor_isNull(def)) continue;
+            const CXCursorKind kind = A.clang_getCursorKind(def);
+            if (kind == CXCursor_StructDecl || kind == CXCursor_UnionDecl) addRecord(top, def, kind);
+        }
 
         A.clang_getInclusions(tu, [](CXFile f, CXSourceLocation*, unsigned, CXClientData d) {
             static_cast<std::vector<std::string>*>(d)->push_back(str(A.clang_getFileName(f)));

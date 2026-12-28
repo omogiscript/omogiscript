@@ -78,6 +78,15 @@ std::string readFile(const fs::path& p) {
     return s.str();
 }
 
+// "const int &" and friends: a reference to a built-in value, which scripts can bind directly.
+bool isBuiltinRef(const std::string& type) {
+    static const std::set<std::string> builtins = {
+        "bool", "char", "signed char", "unsigned char", "short", "unsigned short", "int", "unsigned int",
+        "long", "unsigned long", "long long", "unsigned long long", "float", "double" };
+    if (type.size() < 3 || type.compare(type.size() - 2, 2, " &") != 0) return false;
+    return builtins.count(withoutConst(type.substr(0, type.size() - 2))) != 0;
+}
+
 // A reference crosses the boundary as a pointer.
 void toPointer(CType& t) {
     if (!t.isRef) return;
@@ -210,7 +219,7 @@ void osw_fail(const char* where, const char* what) {
         for (std::size_t i = 0; i < wrapped.params.size(); ++i) {
             if (isStringRef(fn.cxxParams[i]) || isStringValue(fn.cxxParams[i])) toCString(wrapped.params[i].type);
             else if (fn.classParams[i]) ++wrapped.params[i].type.pointers;
-            else                        toPointer(wrapped.params[i].type);
+            else if (!isBuiltinRef(fn.cxxParams[i])) toPointer(wrapped.params[i].type);   // same ABI either way
         }
         if (!fn.selfClass.empty()) {
             // Scripts see a plain function: Class_new(...), Class_method(self, ...).

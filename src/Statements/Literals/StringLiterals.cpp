@@ -69,7 +69,9 @@ std::shared_ptr<Expression> StringLiteral::express(SymbolTableType scope) {
     else {
         std::shared_ptr<Type> pointeeType = type->getPointeeType();
 
-        if (!Type::isSameOrCastableTo(rootType, type)) {
+        // `"text" as void*`: the address of the bytes, handled like the byte pointers below.
+        const bool toVoid = pointeeType->getKind() == Kind::Void;
+        if (!toVoid && !Type::isSameOrCastableTo(rootType, type)) {
             std::string suggestion = Console::formatString(
                 "To resolve this:\n"
                 "1. Ensure type '%s' is compatible with string literals\n"
@@ -91,7 +93,7 @@ std::shared_ptr<Expression> StringLiteral::express(SymbolTableType scope) {
 
         // `u8*` / `i8*` targets: the UTF-8 literal is a `* String`, so express it untyped and cast the
         // result to the requested byte pointer.
-        if (pointeeType->getKind() == Kind::UInt8 || pointeeType->getKind() == Kind::Int8) {
+        if (toVoid || pointeeType->getKind() == Kind::UInt8 || pointeeType->getKind() == Kind::Int8) {
             auto clone = this->clone();
             auto typed = std::dynamic_pointer_cast<TypedStatement>(clone);
             typed->setType(nullptr);

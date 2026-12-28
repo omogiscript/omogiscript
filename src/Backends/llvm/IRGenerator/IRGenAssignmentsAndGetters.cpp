@@ -1,4 +1,5 @@
 // IRGenAssignmentsAndGetters.cpp
+#include <omogiscript/extern/MissingExterns.h>
 #include <omogiscript/Backends/LLVM/IRGenerator.h>
 #include <omogiscript/Backends/LLVM/BigAggregateStore.h>
 #include <omogiscript/Semantic/VariableAttributes.h>
@@ -19,6 +20,19 @@
 #include <unordered_set>
 
 namespace Omogiscript {
+
+namespace {
+// The OS this compiler runs on. Loading a library to probe it only means something for that target.
+constexpr TargetOS hostTargetOS() {
+#if defined(_WIN32)
+    return TargetOS::Windows;
+#elif defined(__APPLE__)
+    return TargetOS::MacOS;
+#else
+    return TargetOS::Linux;
+#endif
+}
+} // namespace
 
 // Storage (alloca / global) of variables declared `volatile`. Every later load and store of such a
 // variable is emitted volatile too, so the optimizer cannot remove, merge or reorder them.
@@ -185,7 +199,24 @@ llvm::Value* IRGenerator::assignVariable(
             }
         }
 
-        if (!genericDynamic.empty() && !staticExists) {
+        // A variable from a C header that its library does not export is only an error if used.
+        const bool fromHeader = statement->getSpan().start.filePath.rfind("<ffi:", 0) == 0;
+        if (fromHeader && !staticExists && !genericDynamic.empty() && targetOS == hostTargetOS()) {
+            std::string loadError;
+            auto lib = llvm::sys::DynamicLibrary::getPermanentLibrary(genericDynamic.c_str(), &loadError);
+            if (lib.isValid()) {
+                if (!lib.getAddressOfSymbol(externName.c_str())) {
+                    const std::string reason = "'" + externName + "' is declared in a C header but '" +
+                                               genericDynamic + "' does not export it";
+                    missingHeaderExterns[externName] = reason;
+                    missingHeaderExterns[name] = reason;
+                    return nullptr;
+                }
+                dynamicExists = true;   // also covers bare names, which are not files
+            }
+        }
+
+        if (!genericDynamic.empty() && !staticExists && !dynamicExists) {
             if (fileExists(genericDynamic)) {
                 dynamicExists = symbolExistsInDLL(genericDynamic, externName);
                 if (!dynamicExists) {
@@ -940,9 +971,10 @@ llvm::Value* IRGenerator::assignVariable(
 llvm::Value* IRGenerator::getVariable(const std::string& name, bool extractValue) {
     llvm::Value* val = activeScope->get(name);
     if (!val) {
+        const std::string missing = missingHeaderExternReason(name);
         console.reportError(
             Console::RUNTIME_ERROR,
-            Console::formatString("Variable '%s' not found in scope", name.c_str()),
+            !missing.empty() ? missing : Console::formatString("Variable '%s' not found in scope", name.c_str()),
             "Verify the variable is declared and in scope",
             FileSpan()
         );

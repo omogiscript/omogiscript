@@ -36,7 +36,8 @@ struct XmlNode {
     }
 }
 
-struct P { s: char* = nullptr; i: u64 = 0; err: bool = false; }
+struct P { s: char* = nullptr; i: u64 = 0; err: bool = false; depth: u64 = 0; }
+const MAX_DEPTH: u64 = 512;
 
 function skipWs(p: P*) => void { while (Text.isSpace(p.s[p.i] as int)) p.i = p.i + 1; }
 function startsWith(p: P*, lit: char*) => bool { return CStr.strncmp((p.s as u64 + p.i) as char*, lit, CStr.strlen(lit)) == 0; }
@@ -106,7 +107,10 @@ function parseElement(p: P*) => XmlNode* {
                 while (!startsWith(p, "]]>") && (p.s[p.i] as int) != 0) { n.text.appendChar(p.s[p.i]); p.i = p.i + 1; }
                 p.i = p.i + 3; continue;
             }
+            if (p.depth >= MAX_DEPTH) { p.err = true; return n; }
+            p.depth = p.depth + 1;
             let ch = parseElement(p);
+            p.depth = p.depth - 1;
             n.children.push(ch);
             if (p.err) return n;
         } else {

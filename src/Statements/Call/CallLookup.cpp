@@ -1,3 +1,4 @@
+#include <omogiscript/extern/MissingExterns.h>
 #include <omogiscript/Semantic/Genericinstantiator.h>
 #include "CallInternal.h"
 
@@ -231,10 +232,11 @@ std::shared_ptr<Expression> Call::findCallable(const std::string& contextualName
             "3. Ensure proper import or module inclusion",
             callee.c_str()
         );
+        const std::string missing = missingHeaderExternReason(callee);
         console.reportError(
             Console::SEMANTIC_ERROR,
-            Console::formatString("Callable '%s' not found", callee.c_str()),
-            suggestion,
+            !missing.empty() ? missing : Console::formatString("Callable '%s' not found", callee.c_str()),
+            !missing.empty() ? std::string("Link the library that provides it, or remove the call") : suggestion,
             this->getSpan()
         );
     }

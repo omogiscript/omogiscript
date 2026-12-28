@@ -1,4 +1,5 @@
 // src/Backends/llvm/IRGenerator/IRGeneratorCodegen.cpp
+#include <omogiscript/extern/MissingExterns.h>
 #include <omogiscript/Backends/LLVM/CCall.h>
 #include <cctype>
 #include <cstdio>
@@ -1634,10 +1635,11 @@ llvm::Value* IRGenerator::codegenImpl(std::shared_ptr<Expression> value, SymbolT
 
         if (!activeScope->get(accessName)) {
             // getVariable() has no source position; this node does.
+            const std::string missing = missingHeaderExternReason(var->variableName);
             console.reportError(
                 Console::SEMANTIC_ERROR,
-                "Variable '" + var->variableName + "' not found in scope",
-                "Verify the variable is declared and in scope",
+                !missing.empty() ? missing : "Variable '" + var->variableName + "' not found in scope",
+                !missing.empty() ? "Link the library that provides it, or remove the use" : "Verify the variable is declared and in scope",
                 var->getSpan());
             return nullptr;
         }

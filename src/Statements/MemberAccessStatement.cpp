@@ -2,6 +2,10 @@
 #include <unordered_set>
 #include <omogiscript/Statements/Statement.h>
 #include <omogiscript/Statements/AccessStatements.h>
+#include <omogiscript/Statements/LiteralStatements.h>
+#include <omogiscript/Types/DerivedTypes.h>
+#include <omogiscript/Statements/ControlFlowStatements.h>
+#include <omogiscript/Statements/ExpressionStatements.h>
 #include <omogiscript/Statements/CallableStatement.h>
 #include <omogiscript/Statements/AssignmentAndGetterStatements.h>
 #include <omogiscript/Statements/ClassConstructorStatement.h>
@@ -134,6 +138,183 @@ std::shared_ptr<Statement> MemberAccess::evaluate(SymbolTableType scope) {
     return nullptr; // Evaluation logic to be filled
 }
 
+// JS-style printing. `C.println(a, b)` prints the values separated by spaces; a struct or fixed array is printed
+// field by field. It is rewritten here into one `print` call per piece, so Console.oms needs no variadics.
+// Str.String is a struct, but it prints as its text (Console has overloads for it).
+static bool isTextStruct(const std::string& typeName) {
+    return typeName == "String" || (typeName.size() > 7 && typeName.compare(typeName.size() - 7, 7, ".String") == 0);
+}
+
+std::unordered_map<std::string, std::vector<std::pair<std::string, std::shared_ptr<Type>>>>& classPrintFields();
+
+// char*, u8* and i8* are text.
+static bool isTextByte(const std::shared_ptr<Type>& type) { return type && (type->isChar() || type->isInteger(8)); }
+
+static bool isListType(const std::string& typeName) {
+    const size_t dot = typeName.rfind('.');
+    return typeName.compare(dot == std::string::npos ? 0 : dot + 1, 5, "List_") == 0;
+}
+
+// Does printing this type need the rewrite? (Anything Console has no overload for.)
+static bool needsPieces(const std::shared_ptr<Type>& type, SymbolTableType scope) {
+    if (!type || isTextStruct(type->toString())) return false;
+    if (type->isFunction() || type->isNullable()) return true;
+    if (type->isPointer()) return type->getPointeeType() && !isTextByte(type->getPointeeType());
+    if (type->isFixedArray()) return type->getElementType() && !type->getElementType()->isChar();
+    return classPrintFields().count(type->toString()) ||
+           std::dynamic_pointer_cast<StructExpression>(scope->get(type->toString()));
+}
+
+static void addPrintPieces(const std::string& alias, const std::shared_ptr<Statement>& value,
+                           const std::shared_ptr<Type>& type, SymbolTableType scope, const FileSpan& span,
+                           std::vector<std::shared_ptr<Statement>>& out, int depth) {
+    auto emit = [&](std::shared_ptr<Statement> arg) {
+        std::vector<std::shared_ptr<Statement>> args{arg};
+        const std::string callee = alias + ".print";
+        auto self = std::make_shared<GetVariable>(callee);
+        self->setSpan(span);
+        auto call = std::make_shared<Call>(self, callee, args);
+        call->setSpan(span);
+        out.push_back(call);
+    };
+    auto text = [&](const std::string& s) {
+        auto literal = std::make_shared<StringLiteral>(std::u32string(s.begin(), s.end()));
+        literal->setSpan(span);
+        emit(literal);
+    };
+    // `if (condition) { whenTrue } else { otherwise }`
+    auto branch = [&](std::shared_ptr<Statement> condition, std::vector<std::shared_ptr<Statement>> whenTrue,
+                      std::vector<std::shared_ptr<Statement>> otherwise) {
+        auto yes = std::make_shared<BlockStatement>(whenTrue);
+        yes->setSpan(span);
+        std::shared_ptr<BlockStatement> no;
+        if (!otherwise.empty()) { no = std::make_shared<BlockStatement>(otherwise); no->setSpan(span); }
+        auto statement = std::make_shared<IfStatement>(std::vector<std::shared_ptr<Statement>>{condition},
+                                                       std::vector<std::shared_ptr<BlockStatement>>{yes}, no);
+        statement->setSpan(span);
+        out.push_back(statement);
+    };
+    auto compare = [&](std::shared_ptr<Statement> left, TokenTypes op, std::shared_ptr<Statement> right) {
+        auto binary = std::make_shared<ASTBinaryExpression>(left, Token(op, op == TokenTypes::Equals ? "==" : "<"), right);
+        binary->setSpan(span);
+        return binary;
+    };
+    auto field = [&](const std::string& name) {
+        auto access = std::make_shared<MemberAccess>(value, name);
+        access->setSpan(span);
+        return access;
+    };
+    auto words = [&](const std::string& s, std::vector<std::shared_ptr<Statement>>& into) {
+        const size_t before = out.size();
+        text(s);
+        into.insert(into.end(), out.begin() + before, out.end());
+        out.resize(before);
+    };
+
+    if (type && type->isFunction()) {
+        auto named = std::dynamic_pointer_cast<GetVariable>(value);
+        text(named ? "[Function: " + named->getName() + "]" : "[Function]");
+        return;
+    }
+    if (type && type->isNullable()) {
+        std::vector<std::shared_ptr<Statement>> empty, present;
+        words("null", empty);
+        auto inner = std::dynamic_pointer_cast<NullableType>(type);
+        addPrintPieces(alias, field("value"), inner ? inner->getElementType() : nullptr, scope, span, present, depth + 1);
+        auto null = std::make_shared<Null>();
+        null->setSpan(span);
+        branch(compare(value, TokenTypes::Equals, null), empty, present);
+        return;
+    }
+    if (type && type->isPointer() && type->getPointeeType()) {
+        const auto pointee = type->getPointeeType();
+        std::vector<std::shared_ptr<Statement>> empty, present;
+        words("null", empty);
+        const std::string target = pointee->toString();
+        if (isTextByte(pointee)) {
+            const size_t before = out.size();
+            emit(value);
+            present.assign(out.begin() + before, out.end());
+            out.resize(before);
+        } else if (depth < 4 && (classPrintFields().count(target) ||
+                                 std::dynamic_pointer_cast<StructExpression>(scope->get(target)))) {
+            addPrintPieces(alias, value, pointee, scope, span, present, depth + 1);
+        } else {
+            words("<pointer>", present);
+        }
+        auto zero = std::make_shared<Nullptr>();
+        zero->setSpan(span);
+        branch(compare(value, TokenTypes::Equals, zero), empty, present);
+        return;
+    }
+    if (type && isListType(type->toString())) {
+        auto list = std::dynamic_pointer_cast<StructExpression>(scope->get(type->toString()));
+        if (!list || depth >= 2 || list->parameters.empty() || !list->parameters[0]->type->getPointeeType()) {
+            text("[...]");
+            return;
+        }
+        const auto element = list->parameters[0]->type->getPointeeType();
+        auto number = [&](int n) {
+            auto literal = std::make_shared<IntegerLiteral>(n);
+            literal->setSpan(span);
+            return literal;
+        };
+        text("[");
+        for (int i = 0; i < 32; ++i) {
+            std::vector<std::shared_ptr<Statement>> one;
+            if (i) words(", ", one);
+            auto item = std::make_shared<IndexAccess>(field("data"), number(i));
+            item->setSpan(span);
+            addPrintPieces(alias, item, element, scope, span, one, depth + 1);
+            branch(compare(number(i), TokenTypes::LessThan, field("len")), one, {});
+        }
+        std::vector<std::shared_ptr<Statement>> more;
+        words(", ...", more);
+        branch(compare(number(32), TokenTypes::LessThan, field("len")), more, {});
+        text("]");
+        return;
+    }
+    if (type && classPrintFields().count(type->toString())) {
+        if (depth >= 4) { text(type->toString() + " { ... }"); return; }
+        text(type->toString() + " {");
+        const auto fields = classPrintFields()[type->toString()];
+        for (size_t i = 0; i < fields.size(); ++i) {
+            text((i ? ", " : " ") + fields[i].first + ": ");
+            addPrintPieces(alias, field(fields[i].first), fields[i].second, scope, span, out, depth + 1);
+        }
+        text(" }");
+        return;
+    }
+
+    if (type && type->isFixedArray() && type->getElementType() && !type->getElementType()->isChar()) {
+        const size_t size = std::static_pointer_cast<FixedArrayType>(type)->size;
+        const size_t shown = std::min<size_t>(size, 32);     // long arrays are cut off, as in JS
+        text("[");
+        for (size_t i = 0; i < shown; ++i) {
+            if (i) text(", ");
+            auto index = std::make_shared<IntegerLiteral>(static_cast<int64_t>(i));
+            auto element = std::make_shared<IndexAccess>(value, index);
+            element->setSpan(span);
+            addPrintPieces(alias, element, type->getElementType(), scope, span, out, depth + 1);
+        }
+        text(size > shown ? ", ...]" : "]");
+        return;
+    }
+    auto layout = type && !isTextStruct(type->toString()) ? std::dynamic_pointer_cast<StructExpression>(scope->get(type->toString())) : nullptr;
+    if (layout && depth >= 4) { text(layout->structName + " { ... }"); return; }
+    if (layout) {
+        text(layout->structName + " { ");
+        for (size_t i = 0; i < layout->elementNames.size() && i < layout->parameters.size(); ++i) {
+            if (i) text(", ");
+            text(layout->elementNames[i] + ": ");
+            addPrintPieces(alias, field(layout->elementNames[i]), layout->parameters[i]->type, scope, span, out, depth + 1);
+        }
+        text(" }");
+        return;
+    }
+    emit(value);
+}
+
 std::shared_ptr<Expression> MemberAccess::express(SymbolTableType scope) {
     setSpanFromPosition(span.start.line, span.start.col, span.start.filePath);
     
@@ -142,6 +323,42 @@ std::shared_ptr<Expression> MemberAccess::express(SymbolTableType scope) {
         std::string alias = objectName;
         if (auto getter = std::dynamic_pointer_cast<GetVariable>(object)) alias = getter->getName();
         else if (object) alias.clear();
+        const bool printing = memberName == "println" || memberName == "print" || memberName == "log";
+        if (printing && !arguments.empty() && !alias.empty() &&
+            std::dynamic_pointer_cast<ModuleExpression>(scope->get(alias)) &&
+            !scope->getOverloads(alias + ".printString").empty()) {       // the Console module
+            std::vector<std::shared_ptr<Type>> types;
+            bool special = false;
+            // Only arguments that are safe to look at twice are inspected: variables, fields and elements.
+            for (const auto& argument : arguments) {
+                std::shared_ptr<Type> argumentType;
+                if (std::dynamic_pointer_cast<GetVariable>(argument) || std::dynamic_pointer_cast<IndexAccess>(argument) ||
+                    (std::dynamic_pointer_cast<MemberAccess>(argument) &&
+                     !std::dynamic_pointer_cast<MemberAccess>(argument)->isMethodCall())) {
+                    if (auto expressed = argument->express(scope)) argumentType = expressed->type;
+                }
+                types.push_back(argumentType);
+                if (needsPieces(argumentType, scope)) special = true;
+            }
+            // `println(x, 2)` still means "x with 2 decimals" when x is a float.
+            const bool decimals = arguments.size() == 2 && std::dynamic_pointer_cast<IntegerLiteral>(arguments[1]) &&
+                                  (std::dynamic_pointer_cast<FloatLiteral>(arguments[0]) ||
+                                   (types[0] && types[0]->isFloat()) ||
+                                   (!types[0] && !std::dynamic_pointer_cast<StringLiteral>(arguments[0]) &&
+                                    !std::dynamic_pointer_cast<IntegerLiteral>(arguments[0])));
+            if (special || (arguments.size() > 1 && !decimals)) {
+                std::vector<std::shared_ptr<Statement>> pieces;
+                for (size_t i = 0; i < arguments.size(); ++i) {
+                    if (i) addPrintPieces(alias, std::make_shared<StringLiteral>(U" "), nullptr, scope, getSpan(), pieces, 0);
+                    addPrintPieces(alias, arguments[i], types[i], scope, getSpan(), pieces, 0);
+                }
+                if (memberName != "print")
+                    addPrintPieces(alias, std::make_shared<StringLiteral>(U"\n"), nullptr, scope, getSpan(), pieces, 0);
+                auto block = std::make_shared<BlockStatement>(pieces);
+                block->setSpan(getSpan());
+                return block->express(scope);
+            }
+        }
         if (!alias.empty() && std::dynamic_pointer_cast<ModuleExpression>(scope->get(alias)) &&
             scope->getOverloads(alias + "." + memberName).empty() &&
             GenericInstantiator::namesFunctionTemplate(memberName)) {
@@ -162,6 +379,10 @@ std::shared_ptr<Expression> MemberAccess::express(SymbolTableType scope) {
             enumBaseName = objectName;
         } else if (auto getter = std::dynamic_pointer_cast<GetVariable>(object)) {
             enumBaseName = getter->getName();
+        } else if (auto inner = std::dynamic_pointer_cast<MemberAccess>(object)) {
+            // `M.K.B`: an enum reached through the module that declares it.
+            if (auto module = std::dynamic_pointer_cast<GetVariable>(inner->object))
+                enumBaseName = module->getName() + "." + inner->memberName;
         }
         if (!enumBaseName.empty() && !isMethodCall() && arguments.empty()) {
             if (auto enumExpr = std::dynamic_pointer_cast<EnumExpression>(scope->get(enumBaseName))) {

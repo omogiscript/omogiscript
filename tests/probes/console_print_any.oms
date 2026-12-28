@@ -1,0 +1,10 @@
+// Expected: 1 a true / V { x: 1, y: 2.5 } / [3, 1]
+module C = import "standard/1/Console.oms";
+struct V { x: int = 1; y: f64 = 2.5; }
+function main() => int {
+    let v: V; let a: [2]i32; a[0] = 3; a[1] = 1;
+    C.println(1, "a", true);
+    C.println(v);
+    C.println(a);
+    return 0;
+}

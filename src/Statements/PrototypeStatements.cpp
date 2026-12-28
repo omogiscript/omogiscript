@@ -334,6 +334,24 @@ std::shared_ptr<Expression> ConstructStructPrototype::express(SymbolTableType sc
                     DEBUG_LOG("Parameter '" + fieldName + "' has type " + paramDecl->getType()->toString());
                 }
 
+                // `pos: V;` where V declares field defaults: default to `V()`, so a nested struct starts
+                // the same way a standalone `let v: V;` does (it used to be zero-filled).
+                if (!paramDecl->defaultValue) {
+                    auto nested = std::dynamic_pointer_cast<UserDefinedType>(paramDecl->getType());
+                    if (nested && !nested->isPointer()) {
+                        std::unordered_map<std::string, std::vector<std::shared_ptr<Expression>>>& typeFieldDefaultExprs();
+                        const auto known = typeFieldDefaultExprs().find(nested->name);
+                        if (known != typeFieldDefaultExprs().end() &&
+                            scope->getOverloads(nested->name + ".constructor").empty() &&
+                            std::any_of(known->second.begin(), known->second.end(), [](const auto& e) { return e != nullptr; })) {
+                            std::vector<std::shared_ptr<Statement>> noArgs;
+                            auto make = std::make_shared<Call>(nested->name, noArgs);
+                            make->setSpan(paramDecl->getSpan());
+                            paramDecl->defaultValue = make;
+                        }
+                    }
+                }
+
                 std::shared_ptr<Expression> fieldExpr = paramDecl->express(localScope);
                 if (!fieldExpr) {
                     std::string suggestion = Console::formatString(
@@ -745,7 +763,22 @@ int virtualDispatchSlotByName(const std::string& className, const std::string& m
     return -1;
 }
 
+std::unordered_map<std::string, std::vector<std::pair<std::string, std::shared_ptr<Type>>>>& classPrintFields() {
+    static std::unordered_map<std::string, std::vector<std::pair<std::string, std::shared_ptr<Type>>>> fields;
+    return fields;
+}
+
 std::shared_ptr<Expression> ConstructClassPrototype::express(SymbolTableType scope) {
+    {
+        auto& fields = classPrintFields()[getName()];
+        fields.clear();
+        for (const auto& member : body) {
+            if (!member || !member->getType() || member->getType()->isFunction()) continue;
+            if (std::dynamic_pointer_cast<FunctionDeclaration>(member->getValue())) continue;
+            if (!member->getModifiers().accessExplicit || member->getModifiers().access != MemberModifiers::AccessModifier::Public || member->getModifiers().isStatic) continue;
+            fields.emplace_back(member->getName(), member->getType());
+        }
+    }
     setSpanFromPosition(span.start.line, span.start.col, span.start.filePath);
     DEBUG_LOG();
     DEBUG_LOG("[ConstructClassPrototype] Constructing a class '" + getName() + "'.");

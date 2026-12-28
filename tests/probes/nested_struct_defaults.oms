@@ -1,0 +1,16 @@
+// Expected: 1 2.5 / 1 2.5 / 1 2.5 / 7
+module C = import "standard/1/Console.oms";
+struct V { x: int = 1; y: f64 = 2.5; }
+struct P { pos: V; }
+struct Q { p: P; }
+function main() => int {
+    let a: P;
+    C.println(a.pos.x, a.pos.y);
+    let b = P();
+    C.println(b.pos.x, b.pos.y);
+    let q: Q;
+    C.println(q.p.pos.x, q.p.pos.y);
+    a.pos.x = 7;
+    C.println(a.pos.x);
+    return 0;
+}

@@ -1,6 +1,8 @@
 // src/Statements/ModuleAndImportStatements.cpp
 // ModuleAndImportStatements.cpp
 // src/Statements/ModuleAndImportStatements.cpp
+#include <omogiscript/Expressions/EntityExpressions.h>
+#include <omogiscript/Statements/EntityStatements.h>
 #include <algorithm>
 #include <filesystem>
 #include <functional>
@@ -357,6 +359,7 @@ std::shared_ptr<Expression> CreateModule::express(SymbolTableType scope) {
             std::string old;
             if (auto sp = std::dynamic_pointer_cast<ConstructStructPrototype>(v)) old = sp->getName();
             else if (auto cp = std::dynamic_pointer_cast<ConstructClassPrototype>(v)) old = cp->getName();
+            else if (auto en = std::dynamic_pointer_cast<EnumConstructor>(v)) old = en->getName();
             if (old.empty() || old.find('.') != std::string::npos) continue;
             const std::string neu = (old == getName()) ? outerCtx + old : outerCtx + getName() + "." + old;
             if (neu != old) typeRenames.emplace_back(old, neu);
@@ -400,10 +403,30 @@ std::shared_ptr<Expression> CreateModule::express(SymbolTableType scope) {
         }
     }
 
+    // Enums come first: function signatures below may name them, and they depend on no other member.
+    // Each is registered as "M.K" like a struct, and as "K" for the module's own code.
+    for (const auto& stmt : flattenedStatements) {
+        auto member = std::dynamic_pointer_cast<ModuleMember>(stmt);
+        if (!member) continue;
+        auto enumDecl = std::dynamic_pointer_cast<EnumConstructor>(member->getValue());
+        if (!enumDecl) continue;
+        const std::string bareName = enumDecl->getName();
+        extendContextOf(member->getValue());
+        auto value = reinterprateStatement(enumDecl)->express(moduleScope);
+        auto enumExpr = std::dynamic_pointer_cast<EnumExpression>(value);
+        if (!enumExpr) return nullptr;
+        bareNames.saved.emplace_back(bareName, moduleScope->getLocalSymbol(bareName));
+        moduleScope->addType(bareName, enumExpr->underlyingType);
+        moduleScope->set(bareName, enumExpr);
+        expressions.push_back(value);
+        members.push_back(std::make_shared<ModuleMemberExpression>(member->getName(), value, member->getModifiers()));
+    }
+
     for (const auto& stmt : flattenedStatements) {
         auto member = std::dynamic_pointer_cast<ModuleMember>(stmt);
         if (!member) continue;
 
+        if (std::dynamic_pointer_cast<EnumConstructor>(member->getValue())) continue;   // done above
         extendContextOf(member->getValue());
 
         if (auto func = std::dynamic_pointer_cast<FunctionDeclaration>(member->getValue())) {
@@ -471,6 +494,7 @@ std::shared_ptr<Expression> CreateModule::express(SymbolTableType scope) {
         if (!member) continue;
 
         auto val = member->getValue();
+        if (std::dynamic_pointer_cast<EnumConstructor>(val)) continue;   // done before pass 1
 
         DEBUG_LOG("Handling module member '" + member->toString() + "'.");
 
@@ -716,6 +740,12 @@ std::shared_ptr<Statement> CreateModule::reinterprateStatement(std::shared_ptr<S
             renameTypeInPlace(method->returnType, oldName, newName, skip);
         }
         return classDeclr;
+    }
+
+    // An enum is module-qualified the same way (`M.K`).
+    if (auto enumDecl = std::dynamic_pointer_cast<EnumConstructor>(statement)) {
+        enumDecl->setName(makeName(enumDecl->getName()));
+        return enumDecl;
     }
 
     // `type Real = f32;` in a module: the alias gets the module-qualified name, like a struct or class (`Math.Real`).

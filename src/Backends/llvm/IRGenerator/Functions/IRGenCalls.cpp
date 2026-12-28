@@ -1,3 +1,4 @@
+#include <omogiscript/extern/MissingExterns.h>
 #include <omogiscript/Backends/LLVM/CCall.h>
 #include "IRGenFunctionsInternal.h"
 
@@ -40,7 +41,8 @@ llvm::Value* IRGenerator::createCall(
     } else if (auto* value = activeScope->get(callee)) {
         funcValue = value;
     } else {
-        console.reportError(Console::SEMANTIC_ERROR, "Callable '" + callee + "' not found", getSpan());
+        const std::string missing = missingHeaderExternReason(callee);
+        console.reportError(Console::SEMANTIC_ERROR, !missing.empty() ? missing : "Callable '" + callee + "' not found", getSpan());
         return nullptr;
     }
 

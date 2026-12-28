@@ -1,3 +1,4 @@
+#include <omogiscript/extern/MissingExterns.h>
 #include <omogiscript/Backends/LLVM/CCall.h>
 #include <sys/stat.h>
 #include "IRGenFunctionsInternal.h"
@@ -696,6 +697,34 @@ llvm::Function* IRGenerator::createExternFunction(
         }
     };
     
+    // A header often declares more than its library exports (optional features, platform-only
+    // functions). Those declarations are skipped here; a call to one is reported where it happens.
+    const bool fromHeader = func->getSpan().start.filePath.rfind("<ffi:", 0) == 0;
+    auto skipMissing = [&](const std::string& where) -> llvm::Function* {
+        const std::string reason = "'" + externName + "' is declared in a C header but " + where;
+        missingHeaderExterns[externName] = reason;
+        missingHeaderExterns[name] = reason;
+        return nullptr;
+    };
+    // Checked before the resolvers run, because they report a missing symbol as an error.
+    if (fromHeader && targetRunsOnHost(targetOS)) {
+        const bool useStatic = configs.mode != CompileMode::JIT && !genericStatic.empty() && fileExists(genericStatic);
+        if (useStatic) {
+            if (!ExternalFunctionResolver::isSystemLibrary(genericStatic) &&
+                !symbolExistsInStaticLib(genericStatic, externName))
+                return skipMissing("'" + genericStatic + "' does not contain it");
+        } else if (!genericDynamic.empty()) {
+            const std::string libPath = DynamicLibraryResolver::normalizePath(genericDynamic);
+            if (!libPath.empty()) {
+                // A library that fails to load is left to the resolver, which explains why.
+                std::string loadError;
+                auto lib = llvm::sys::DynamicLibrary::getPermanentLibrary(libPath.c_str(), &loadError);
+                if (lib.isValid() && !lib.getAddressOfSymbol(externName.c_str()))
+                    return skipMissing("'" + genericDynamic + "' does not export it");
+            }
+        }
+    }
+
     if (configs.mode == CompileMode::JIT) {
         if (genericDynamic.empty() && genericStatic.empty()) {
             // Linkage-only extern (`extern "C" fn snprintf(...)` without a library).
@@ -875,6 +904,10 @@ llvm::Function* IRGenerator::createExternFunction(
         if (resolvedWithStatic && dynamicWasCopied) {
             deleteUnusedDll(originalDynamicPath);
         }
+    }
+
+    if (!function && fromHeader && genericStatic.empty() && genericDynamic.empty()) {
+        return skipMissing("no linked library exports it");
     }
 
     if (!function) {

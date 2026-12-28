@@ -52,6 +52,7 @@ struct Line {
 struct Anchor { nameStart: u64 = 0; nameLen: u64 = 0; v: Json.JsonValue* = nullptr; }
 
 struct Y {
+    depth: u64 = 0;   // nesting of collections being parsed
     src: char* = nullptr;
     n: u64 = 0;
     lines: L.List<Line>;
@@ -68,6 +69,9 @@ struct Y {
 // ---------------------------------------------------------------------------------------------
 // basics
 // ---------------------------------------------------------------------------------------------
+// Same limit as Json: each level is a few stack frames.
+const MAX_DEPTH: u64 = 512;
+
 function fail(p: Y*, msg: char*, pos: u64) => void {
     if (!p.err) { p.err = true; p.msg = msg; p.errPos = pos; }
 }
@@ -516,6 +520,13 @@ function skipFlowWs(p: Y*) => void {
 }
 
 function parseFlowSeq(p: Y*) => Json.JsonValue* {
+    if (p.depth >= MAX_DEPTH) { fail(p, "nested too deeply", p.pos); return nullptr; }
+    p.depth = p.depth + 1;
+    let v = parseFlowSeqInner(p);
+    p.depth = p.depth - 1;
+    return v;
+}
+function parseFlowSeqInner(p: Y*) => Json.JsonValue* {
     let a = Json.newArray();
     p.pos = p.pos + 1;
     let ok: bool = true;
@@ -543,6 +554,13 @@ function parseFlowSeq(p: Y*) => Json.JsonValue* {
 }
 
 function parseFlowMap(p: Y*) => Json.JsonValue* {
+    if (p.depth >= MAX_DEPTH) { fail(p, "nested too deeply", p.pos); return nullptr; }
+    p.depth = p.depth + 1;
+    let v = parseFlowMapInner(p);
+    p.depth = p.depth - 1;
+    return v;
+}
+function parseFlowMapInner(p: Y*) => Json.JsonValue* {
     let o = Json.newObject();
     p.pos = p.pos + 1;
     let ok: bool = true;
@@ -724,6 +742,13 @@ function parseNested(p: Y*, parentIndent: int, allowSeq: bool) => Json.JsonValue
 }
 
 function parseBlock(p: Y*, parentIndent: int) => Json.JsonValue* {
+    if (p.depth >= MAX_DEPTH) { fail(p, "nested too deeply", p.pos); return nullptr; }
+    p.depth = p.depth + 1;
+    let v = parseBlockInner(p, parentIndent);
+    p.depth = p.depth - 1;
+    return v;
+}
+function parseBlockInner(p: Y*, parentIndent: int) => Json.JsonValue* {
     skipBlankLines(p);
     if (p.idx >= p.lines.len) return Json.newNull();
     let ln: Line* = p.lines.ptr(p.idx);

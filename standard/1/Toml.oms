@@ -36,7 +36,8 @@ let K_OBJ: int = 5;
 
 struct ParseError { line: int = 0; col: int = 0; msg: char* = nullptr; }
 
-struct P { src: char* = nullptr; pos: u64 = 0; err: bool = false; msg: char* = nullptr; errPos: u64 = 0; }
+struct P { src: char* = nullptr; pos: u64 = 0; err: bool = false; msg: char* = nullptr; errPos: u64 = 0; depth: u64 = 0; }
+const MAX_DEPTH: u64 = 512;
 
 // ---------------------------------------------------------------------------------------------
 // lexing helpers
@@ -344,6 +345,13 @@ function parseScalarToken(p: P*) => Json.JsonValue* {
 }
 
 function parseValue(p: P*) => Json.JsonValue* {
+    if (p.depth >= MAX_DEPTH) { fail(p, "nested too deeply"); return nullptr; }
+    p.depth = p.depth + 1;
+    let v = parseValueInner(p);
+    p.depth = p.depth - 1;
+    return v;
+}
+function parseValueInner(p: P*) => Json.JsonValue* {
     let c: int = ch(p);
 
     if (c == 34 || c == 39) {

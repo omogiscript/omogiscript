@@ -42,6 +42,17 @@ function main() => int {
 }
 ```
 
+`Console.println`, `print` and `log` take several values, structs and fixed-size arrays, much like `console.log`:
+
+```
+struct Point { x: int = 1; y: int = 2; }
+
+let p: Point;
+let a: [3]int;
+Console.println("point", p, true);   // point Point { x: 1, y: 2 } true
+Console.println(a);                  // [0, 0, 0]
+```
+
 ```
 oms hello.oms
 ```
@@ -149,7 +160,7 @@ The benchmark suite is in [`benchmarks/`](benchmarks/): 14 benchmarks (fib, siev
 
 Results depend on the machine, OS and compiler versions, so run the suite on your own machine to compare. In the run above, OmogiScript AOT was slowest relative to C on `fannkuch` (1.4x), `queens` (1.2x) and `trees` (1.15x), and faster than C on `editdist`, `mandelbrot`, `sort`, `matmul`, `sieve` and `crc32`.
 
-To run everything yourself against clang, use `benchmarks\bench.cmd` on Windows or `./benchmarks/bench.sh` on Linux; it saves the results with your CPU, compiler and commit. The library and language tests compare with C++. In its latest run OmogiScript was level or faster on most tests, including building and searching strings and a contended mutex, and slower on calls through function pointers (1.8x) and map lookups (1.6x).
+To run everything yourself against clang, use `benchmarks\bench.cmd` on Windows or `./benchmarks/bench.sh` on Linux; it saves the results with your CPU, compiler and commit. The 14 core tests also run in Rust, Go, Java, .NET and Node if installed, with memory and build times; the library and language tests compare with C++. In its latest run OmogiScript was level or faster on most tests, including building and searching strings and a contended mutex, and slower on calls through function pointers (1.8x) and map lookups (1.6x).
 
 ## Editor support
 

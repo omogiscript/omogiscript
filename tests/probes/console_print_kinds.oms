@@ -1,0 +1,35 @@
+// Expected, one per line: [Function: f] / V { x: 1 } / null / null / 7-pointer / K { x: 5 } / [3, 4] / 3 / null / N { p: null, q: <pointer> }
+module C = import "standard/1/Console.oms";
+module L = import "standard/1/List.oms";
+struct V { x: int = 1; }
+struct N { p: V*; q: int*; }
+class K { public x: int = 5; hidden: int = 2; }
+function f(a: int) => int { return a; }
+function give(n: int) => int? { if (n > 0) return n; return null; }
+function main() => int {
+    C.println(f);
+    let v: V;
+    let pv: V* = &v;
+    C.println(pv);
+    let none: V* = nullptr;
+    C.println(none);
+    let ni: int* = nullptr;
+    C.println(ni);
+    let n = 7;
+    let pn: int* = &n;
+    C.println(pn);
+    let k = K();
+    C.println(k);
+    let l = L.List<int>();
+    l.push(3); l.push(4);
+    C.println(l);
+    let some = give(3);
+    C.println(some);
+    let empty = give(0);
+    C.println(empty);
+    let node: N;
+    node.p = nullptr;
+    node.q = &n;
+    C.println(node);
+    return 0;
+}

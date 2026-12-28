@@ -1,4 +1,10 @@
 #include "EngineInternal.h"
+#include <filesystem>
+#include <fstream>
+#include <regex>
+#ifdef _WIN32
+extern "C" __declspec(dllimport) unsigned long __stdcall GetModuleFileNameA(struct HINSTANCE__*, char*, unsigned long);
+#endif
 
 namespace Omogiscript {
 
@@ -281,7 +287,22 @@ void Engine::listTargets() noexcept {
 }
 
 void Engine::printVersion() noexcept {
-    console.log(std::string("Omogiscript version ") + std::string(VERSION));
+    std::string text = std::string("Omogiscript version ") + std::string(VERSION);
+    // Release downloads carry version.json next to the executable; its tag says which build this is.
+    std::error_code ec;
+    std::filesystem::path exe;
+#ifdef _WIN32
+    char buffer[4096];
+    const unsigned long length = GetModuleFileNameA(nullptr, buffer, sizeof(buffer));
+    exe = std::string(buffer, length);
+#else
+    exe = std::filesystem::read_symlink("/proc/self/exe", ec);
+#endif
+    std::ifstream file(exe.parent_path() / "version.json");
+    const std::string json((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
+    std::smatch match;
+    if (std::regex_search(json, match, std::regex("\"tag\"\\s*:\\s*\"([^\"]+)\""))) text += " (" + match[1].str() + ")";
+    console.log(text);
 }
 
 void Engine::resolveTargetConfiguration(Config& config) noexcept {

@@ -431,6 +431,9 @@ More [author]: `toInt([fallback]) toLong toDouble parseInt(&v) parseDouble(&v) i
 ```
 Console.println(x) / print(x) / log(x)   // char*, ints, f32/f64, bool, char, Str.String* (&s) or Str.String by value; println() = empty line
 Console.println(v, 2)                    // f64 with exactly 2 decimals (0-30); otherwise up to 10 digits
+Console.println(1, "a", true)            // several values, separated by spaces: 1 a true (also print, log)
+Console.println(point)                   // a struct: Point { x: 1, y: 2 }
+Console.println(numbers)                 // a fixed-size array: [3, 1, 2] (first 32 items)
 Console.info/warn/error(char*)  Console.setColor(on: bool)     // warn+error go to STDERR
 Console.printString / printlnString / infoString / warnString / errorString (s: Str.String*)
 Console.flush()  Console.clear()  Console.pause()  Console.out() / err() => void*
@@ -442,6 +445,7 @@ Console.isLogging()                      // [code]
 Console.setCapture(true)                 // [code] keep the last 256 lines (160 bytes each) in memory for an in-app log screen; off by default, no cost when off
 Console.logCount() / logLine(i) / logSerial() / logClear()   // [code] kept lines, i = 0 is the oldest; logSerial() rises by one per finished line
 ```
+Also prints: a function (`[Function: name]`), a pointer (the struct it points to, `null`, or `<pointer>`), `char*`/`u8*`/`i8*` as text, a class object's `public` fields, a `List` (`[3, 4]`, first 32 items) and a `T?` (the value or `null`). These work from a variable, field or element, not straight from a call. Nesting stops after a few levels. Enums print as numbers. `info`/`warn`/`error` still take one `char*`.
 No printf-style formatting: use `println(v, n)`, a backtick template or `Str.String`.
 
 ## 11. FFI: using C libraries

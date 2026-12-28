@@ -12,7 +12,9 @@ One language and one toolchain, from a script to bare metal.
 
 ![cerqts, a circuit simulator written in OmogiScript, running a game console CPU](docs/media/cerqts_console.gif)
 
-More cerqts demos: [remote car](docs/media/cerqts_remote_car.gif) · [train](docs/media/cerqts_train.gif) · [plane](docs/media/cerqts_plane.gif) · [Arduino blink](docs/media/cerqts_blink.gif)
+![A remote-controlled car built in cerqts driving around a walled arena](docs/media/cerqts_remote_car.gif)
+
+More cerqts demos: [train](docs/media/cerqts_train.gif) · [plane](docs/media/cerqts_plane.gif) · [Arduino blink](docs/media/cerqts_blink.gif)
 
 ![The emulator suite running Tobu Tobu Girl](docs/media/emu_tobu.gif)
 

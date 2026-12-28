@@ -57,6 +57,7 @@ struct CFunctionDecl {
     std::string           ns;           // enclosing namespace, e.g. "std::chrono"
     std::string           classOwner;   // non-empty if it's a method / ctor / dtor
     std::string           name;
+    std::string           symbol;       // mangled name of a C++ free function that can be bound directly
     CType                 returnType;
     std::vector<CParam>   params;
     bool                  isVariadic    = false;

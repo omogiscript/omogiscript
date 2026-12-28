@@ -94,6 +94,7 @@ struct Api {
 #undef X
     // Optional (libclang >= 7): lets us ignore sizes of records that failed to parse (missing includes).
     unsigned  (*invalidDecl)(CXCursor) = nullptr;
+    CXString  (*mangling)(CXCursor) = nullptr;
     bool        ok = false;
     std::string error;
 };
@@ -161,6 +162,7 @@ Api& api() {
 #undef X
         if (!missing.empty()) { a.error = "libclang is too old; missing:" + missing; return; }
         a.invalidDecl = reinterpret_cast<unsigned (*)(CXCursor)>(symbol(h, "clang_isInvalidDeclaration"));
+        a.mangling = reinterpret_cast<CXString (*)(CXCursor)>(symbol(h, "clang_Cursor_getMangling"));
         a.ok = true;
     });
     return a;
@@ -453,6 +455,12 @@ std::string typeKey(const std::vector<CParam>& ps) {
     return k;
 }
 
+// True when a value of this type is passed the same way by C and C++. Classes by value and references are not.
+bool isPlainType(CXType t) {
+    const CXTypeKind k = A.clang_getCanonicalType(t).kind;
+    return (k >= CXType_Void && k <= CXType_LongDouble) || k == CXType_Enum || k == CXType_Pointer;
+}
+
 void addFunction(Frame& f, CXCursor c, CXCursorKind kind) {
     Ctx& cx = *f.cx;
     CFunctionDecl fn;
@@ -488,6 +496,17 @@ void addFunction(Frame& f, CXCursor c, CXCursorKind kind) {
         fn.isVirtual     = A.clang_CXXMethod_isVirtual(c) != 0;
         fn.isPureVirtual = A.clang_CXXMethod_isPureVirtual(c) != 0;
         fn.isConst       = A.clang_CXXMethod_isConst(c) != 0;
+    }
+    // C++ free functions are exported under a mangled name. Inline and static ones have no symbol to bind.
+    if (kind == CXCursor_FunctionDecl && fn.linkage == Linkage::Cpp && fn.classOwner.empty() && !fn.isStatic &&
+        !fn.isInline && A.mangling) {
+        bool plain = isPlainType(A.clang_getCursorResultType(c));
+        for (int i = 0; i < n; ++i)
+            plain = plain && isPlainType(A.clang_getCursorType(A.clang_Cursor_getArgument(c, static_cast<unsigned>(i))));
+        if (plain) fn.symbol = str(A.mangling(c));
+#ifdef __APPLE__
+        if (fn.symbol.rfind("__Z", 0) == 0) fn.symbol.erase(0, 1);   // dlsym adds the underscore itself
+#endif
     }
     const std::string key = fn.qualifiedName() + "(" + typeKey(fn.params) + ")";
     if (cx.seenFn.insert(key).second) cx.result->functions.push_back(std::move(fn));
@@ -952,6 +971,10 @@ bool ClangHeaderParser::parse(CHeaderResult& out) {
         for (const auto& d : m_opts.includeDirs) args.push_back("-I" + d);
         for (const auto& d : m_opts.defines)     args.push_back("-D" + d.first + (d.second.empty() ? "" : "=" + d.second));
         addSystemArgs(args, m_opts);
+#ifdef _WIN32
+        // Mangle names the way MinGW's g++ does. OMOGISCRIPT_CLANG_ARGS can override the target.
+        if (cpp) args.push_back("--target=x86_64-w64-windows-gnu");
+#endif
         for (const auto& a : m_opts.extraArgs)   args.push_back(a);
         if (const char* env = std::getenv("OMOGISCRIPT_CLANG_ARGS")) {     // e.g. "-isystem C:/sdk/include -DFOO=1"
             std::istringstream ss(env); std::string a;

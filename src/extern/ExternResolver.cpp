@@ -4,6 +4,8 @@
 
 #include <vector>
 #include <omogiscript/extern/ExternResolver.h>
+#include <omogiscript/Statements/FunctionStatement.h>
+#include <omogiscript/Statements/Statement.h>
 #include <omogiscript/Frontend/Lexer.h>
 #include <omogiscript/Frontend/Parser.h>
 #include <omogiscript/Driver/BuildCache.h>
@@ -398,6 +400,19 @@ void foldArraySizes(CHeaderResult& r) {
         for (auto& p : fn.params) fold(p.type);
 }
 
+// Points each generated C++ function at its mangled symbol. `symbols` follows declaration order.
+void bindSymbols(const std::vector<std::shared_ptr<Statement>>& nodes, const std::vector<std::string>& symbols,
+                 std::size_t& next) {
+    for (const auto& node : nodes) {
+        if (auto block = std::dynamic_pointer_cast<BlockStatement>(node)) {
+            bindSymbols(block->statements, symbols, next);
+        } else if (auto fn = std::dynamic_pointer_cast<FunctionDeclaration>(node)) {
+            if (next < symbols.size() && !symbols[next].empty()) fn->externName = symbols[next];
+            ++next;
+        }
+    }
+}
+
 } // namespace
 
 // =============================================================================
@@ -457,7 +472,8 @@ ExternResolver::expandOne(const ExternHeaderBlock& block) {
         std::erase_if(cResult.typedefs, [&](const CTypedef& td) { return !m_aliases.insert(td.alias).second; });
 
         std::ostringstream oss;
-        m_emitter.emit(oss, cResult, block.libraryPaths);
+        std::vector<std::string> symbols;
+        m_emitter.emit(oss, cResult, block.libraryPaths, &symbols);
         const std::string osText = oss.str();
 
         if (m_cfg.debugPrint) {
@@ -469,6 +485,8 @@ ExternResolver::expandOne(const ExternHeaderBlock& block) {
         }
 
         auto nodes = parseOsText(osText, "<ffi:" + hp + ">", block.getSpan());
+        std::size_t next = 0;
+        bindSymbols(nodes, symbols, next);
         for (auto& n : nodes) out.push_back(std::move(n));
     }
     return out;

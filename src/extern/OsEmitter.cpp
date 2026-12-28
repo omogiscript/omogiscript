@@ -680,7 +680,8 @@ void OsEmitter::emitBody(std::ostream& os, const CHeaderResult& result) const {
 
 void OsEmitter::emit(std::ostream& os,
                      const CHeaderResult& result,
-                     const std::vector<std::string>& libraryPaths) const {
+                     const std::vector<std::string>& libraryPaths,
+                     std::vector<std::string>* symbols) const {
     for (const auto& e : result.errors)
         os << "// WARNING: " << e << '\n';
 
@@ -724,19 +725,29 @@ void OsEmitter::emit(std::ostream& os,
     // 4. collect what goes into the extern block
     std::ostringstream body;
     bool anyBody = false;
+    std::set<std::string> cppSignatures;
 
     for (const auto& fn : result.functions) {
         if (shouldSkip(fn.name)) continue;
         if (fn.isConstructor || fn.isDestructor || fn.isOperator) continue;
         if (fn.isTemplate) continue;
         if (!fn.classOwner.empty()) continue;   // methods need a C++ ABI / 'this': not plain FFI
-        if (result.strictLinkage && fn.linkage == Linkage::Cpp && !shouldSkip(fn.name)) {
+        if (result.strictLinkage && fn.linkage == Linkage::Cpp && fn.symbol.empty()) {
             // C++ symbols are mangled: binding them by their plain name would never resolve.
             os << "// skipped '" << fn.qualifiedName() << "': C++ linkage (mangled symbol; wrap it in extern \"C\")\n";
             continue;
         }
         if (m_opts.skipInlineFunctions && fn.classOwner.empty() && (fn.isStatic || fn.isInline)) continue;
-        emitFunction(body, fn);
+        if (isOsKeyword(fn.name)) { emitFunction(body, fn); continue; }   // writes only a comment
+        std::ostringstream line;
+        emitFunction(line, fn);
+        // Namespaces are flattened, so two C++ functions can end up with the same declaration.
+        if (!fn.symbol.empty() && !cppSignatures.insert(line.str()).second) {
+            os << "// skipped '" << fn.qualifiedName() << "': same name and parameters as an earlier function\n";
+            continue;
+        }
+        body << line.str();
+        if (symbols) symbols->push_back(fn.symbol);
         anyBody = true;
     }
 

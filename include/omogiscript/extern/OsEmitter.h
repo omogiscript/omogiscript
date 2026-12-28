@@ -61,7 +61,8 @@ public:
     // (stdio.h, math.h, ...) use  extern "C" { }  instead.
     void emit(std::ostream& os,
               const CHeaderResult& result,
-              const std::vector<std::string>& libraryPaths) const;
+              const std::vector<std::string>& libraryPaths,
+              std::vector<std::string>* symbols = nullptr) const;   // one per emitted fn; "" for C
 
     // Emit only the body lines (no extern wrapper).
     // Useful for merging several headers into one extern block.

@@ -107,3 +107,5 @@ examples/**/*.dbdependencies/harfbuzz/
 bench_keep.exe
 bench_oms.exe
 tests\probes\resultsbenchmarks/out/
+
+benchmarks/out/

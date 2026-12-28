@@ -85,7 +85,7 @@ namespace {
     X(clang_Cursor_isMacroFunctionLike) X(clang_Cursor_isMacroBuiltin) X(clang_getCursorExtent) X(clang_tokenize) \
     X(clang_disposeTokens) X(clang_getTokenSpelling) X(clang_getTokenKind) X(clang_getCXXAccessSpecifier) \
     X(clang_CXXMethod_isStatic) X(clang_CXXMethod_isVirtual) X(clang_CXXMethod_isPureVirtual) \
-    X(clang_CXXMethod_isConst) X(clang_equalCursors) X(clang_getTypeSpelling) \
+    X(clang_CXXMethod_isConst) X(clang_CXXRecord_isAbstract) X(clang_getCursorSemanticParent) X(clang_equalCursors) X(clang_getTypeSpelling) \
     X(clang_getCursorAvailability) X(clang_Type_getAlignOf) X(clang_Location_isInSystemHeader) X(clang_getSpellingLocation)
 
 struct Api {
@@ -552,8 +552,19 @@ void addFunction(Frame& f, CXCursor c, CXCursorKind kind) {
         if (fn.symbol.rfind("__Z", 0) == 0) fn.symbol.erase(0, 1);   // dlsym adds the underscore itself
 #endif
     }
-    if (kind == CXCursor_FunctionDecl && fn.linkage == Linkage::Cpp && fn.classOwner.empty() && !fn.isOperator &&
-        !fn.isVariadic && A.clang_getCursorAvailability(c) != CXAvailability_NotAvailable) {
+    const bool free = kind == CXCursor_FunctionDecl && fn.classOwner.empty();
+    bool member = false;   // a method or constructor of a project class
+    if (!fn.classOwner.empty() && (kind == CXCursor_CXXMethod || kind == CXCursor_Constructor)) {
+        const CXCursor parent = A.clang_getCursorSemanticParent(c);
+        const CXType self = A.clang_getCursorType(parent);
+        member = isProjectRecord(self) &&
+                 !(fn.isConstructor && A.clang_CXXRecord_isAbstract(parent));
+        if (member) {
+            fn.selfClass = str(A.clang_getTypeSpelling(A.clang_getCanonicalType(self)));
+            convertType(cx, self, fn.selfType);
+        }
+    }
+    if ((free || member) && fn.linkage == Linkage::Cpp && !fn.isOperator && !fn.isVariadic && A.clang_getCursorAvailability(c) != CXAvailability_NotAvailable) {
         auto exact = [](CXType t) { return str(A.clang_getTypeSpelling(A.clang_getCanonicalType(t))); };
         const CXType returns = A.clang_getCursorResultType(c);
         fn.wrappable = isWrappableType(returns);

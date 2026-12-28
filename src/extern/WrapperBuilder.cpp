@@ -142,12 +142,15 @@ void osw_fail(const char* where, const char* what) {
 
         const std::string symbol = "osw_" + tag + "_" + std::to_string(wrappers.size());
         const std::string qualified = (fn.ns.empty() ? "" : "::" + fn.ns) + "::" + fn.name;
-        const bool isVoid = fn.cxxReturn == "void";
+        const bool isCtor = fn.isConstructor;
+        const bool isMethod = !fn.selfClass.empty() && !isCtor && !fn.isStatic;
+        const bool isVoid = !isCtor && fn.cxxReturn == "void";
         const bool stringValue = isStringValue(fn.cxxReturn);
         const bool stringReturn = stringValue || isStringRef(fn.cxxReturn);
-        const std::string owned = fn.classReturn ? withoutConst(fn.cxxReturn) : std::string();
+        const std::string owned = isCtor ? fn.selfClass
+                                : fn.classReturn ? withoutConst(fn.cxxReturn) : std::string();
         const std::string abiReturn = stringReturn ? std::string("const char*")
-                                    : fn.classReturn ? "osw_id<" + owned + ">*"
+                                    : !owned.empty() ? "osw_id<" + owned + ">*"
                                     : "typename osw_abi<osw_id<" + fn.cxxReturn + ">>::type";
 
         std::string params, types, args;
@@ -169,14 +172,27 @@ void osw_fail(const char* where, const char* what) {
         }
 
         // The cast picks the exact overload, and taking the address makes inline functions exist.
-        const std::string call = "static_cast<osw_id<" + fn.cxxReturn + "> (*)(" + types + ")>(&" +
-                                 qualified + ")(" + args + ")";
+        // A method goes through a member pointer, which keeps virtual dispatch.
+        const std::string cls = "osw_id<" + fn.selfClass + ">";
+        const std::string result_ = "osw_id<" + fn.cxxReturn + ">";
+        const std::string target = fn.selfClass.empty() ? qualified : cls + "::" + fn.name;
+        std::string call;
+        if (isCtor) {
+            call = "new " + cls + "(" + args + ")";
+        } else if (isMethod) {
+            call = "(osw_deref(self).*static_cast<" + result_ + " (" + cls + "::*)(" + types + ")" +
+                   (fn.isConst ? " const" : "") + ">(&" + target + "))(" + args + ")";
+            params = cls + "* self" + (params.empty() ? "" : ", ") + params;
+        } else {
+            call = "static_cast<" + result_ + " (*)(" + types + ")>(&" + target + ")(" + args + ")";
+        }
         std::ostringstream code;
         code << "OSW_API " << (isVoid ? "void" : abiReturn) << ' ' << symbol << '(' << params << ") {\n"
              << "    osw_failed = false;\n    try { " << (isVoid || stringValue ? "" : "return ");
         if (stringValue)        code << "static thread_local std::string r; r = " << call
                                      << "; return r.c_str()";
         else if (stringReturn)  code << call << ".c_str()";
+        else if (isCtor)         code << call;
         else if (fn.classReturn) code << "new osw_id<" << owned << ">(" << call << ")";
         else              code << (fn.returnType.isRef ? "&" : "") << call;
         code << "; }\n"
@@ -187,13 +203,27 @@ void osw_fail(const char* where, const char* what) {
         CFunctionDecl wrapped = fn;
         wrapped.symbol = symbol;
         wrapped.isInline = wrapped.isStatic = false;
-        if (stringReturn) toCString(wrapped.returnType);
+        if (isCtor) { wrapped.returnType = fn.selfType; ++wrapped.returnType.pointers; }
+        else if (stringReturn) toCString(wrapped.returnType);
         else if (fn.classReturn) ++wrapped.returnType.pointers;
         else              toPointer(wrapped.returnType);
         for (std::size_t i = 0; i < wrapped.params.size(); ++i) {
             if (isStringRef(fn.cxxParams[i]) || isStringValue(fn.cxxParams[i])) toCString(wrapped.params[i].type);
             else if (fn.classParams[i]) ++wrapped.params[i].type.pointers;
             else                        toPointer(wrapped.params[i].type);
+        }
+        if (!fn.selfClass.empty()) {
+            // Scripts see a plain function: Class_new(...), Class_method(self, ...).
+            wrapped.name = identifier(fn.classOwner) + "_" + (isCtor ? std::string("new") : fn.name);
+            wrapped.classOwner.clear();
+            wrapped.isConstructor = false;
+            if (isMethod) {
+                CParam self;
+                self.name = "self";
+                self.type = fn.selfType;
+                ++self.type.pointers;
+                wrapped.params.insert(wrapped.params.begin(), std::move(self));
+            }
         }
         wrappers.push_back({ code.str(), std::move(wrapped), index, owned });
     }
@@ -217,7 +247,7 @@ void osw_fail(const char* where, const char* what) {
                 if (!plain.empty() && plain.back() == '&') plain.pop_back();
                 suffix += "_" + identifier(plain);
             }
-        if (!suffix.empty()) renamed[i] = original.name + suffix;
+        if (!suffix.empty()) renamed[i] = wrappers[i].decl.name + suffix;
     }
     for (std::size_t i = 0; i < wrappers.size(); ++i)
         if (!renamed[i].empty()) wrappers[i].decl.name = renamed[i];

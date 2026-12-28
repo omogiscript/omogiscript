@@ -63,6 +63,8 @@ struct CFunctionDecl {
     std::vector<std::string> cxxParams;
     bool                  classReturn = false; // returns a class by value
     std::vector<bool>     classParams;         // per parameter: takes a class by value
+    std::string           selfClass;           // wrappable member: exact C++ spelling of its class
+    CType                 selfType;            // wrappable member: the class as the script sees it
     CType                 returnType;
     std::vector<CParam>   params;
     bool                  isVariadic    = false;

@@ -142,7 +142,7 @@ A new kind of project should not mean starting over with a new language. The syn
 | Ship a native program | `--make`, `defer`, `arena` |
 | Go to bare metal | `--target uefi`, `asm`, `volatile` |
 
-Each area still has its own concepts to learn, and platform support varies (see [Known issues](#known-issues)). One language does not mean one giant program: you can write small tools that each do one job, like `omsgrep`.
+Each area still has its own concepts to learn, and platform support varies (see [Status and known issues](#status-and-known-issues)). One language does not mean one giant program: you can write small tools that each do one job, like `omsgrep`.
 
 The syntax is close to C++ and JavaScript, with C-like semantics: explicit types, pointers, manual memory with `defer`, `arena` and destructors, plus classes, interfaces, closures, generics, ranges and `match`.
 
@@ -152,13 +152,11 @@ Maybe just use it idek 🤷‍♀️ I like to code a lot of different stuff, so
 
 ## Performance
 
-**Fast:** on 14 small benchmarks on one Windows laptop (i7-1165G7, December 2026), ahead-of-time builds ran about level with C: a geomean of 1.06x the time of clang and 0.98x the time of gcc. In the gcc run, Rust was 1.24x, Go 1.38x, .NET 1.43x, Java 1.48x and Node 2.42x. Without `editdist` and `mandelbrot`, where the gcc build is unusually slow, OmogiScript is about 1.07x gcc. These are mostly loops and arrays, so they do not show how a large application performs. Setup and caveats are in [`benchmarks/BENCHMARKS.md`](benchmarks/BENCHMARKS.md).
+**Fast:** on 14 small benchmarks on one Windows laptop (i7-1165G7, December 2026, commit `40bf99353`, best of 5), ahead-of-time builds ran about level with C: a geomean of 1.05x the time of clang and 0.99x the time of gcc (lower is faster). In the same run, against clang's C, Zig was 1.06x, Rust 1.12x and Go 1.45x. The gcc comparison depends heavily on `editdist`, where the gcc build is unusually slow; without it OmogiScript is about 1.06x gcc. These are mostly loops and arrays, so they do not show how a large application performs.
 
-The benchmark suite is in [`benchmarks/`](benchmarks/): 14 benchmarks (fib, sieve, nbody, spectral, fannkuch, trees, mandelbrot, matmul, collatz, sort, hash, queens, editdist, crc32) in one OmogiScript program, `bench.oms`, taking the benchmark and size as arguments. Every run checks its own answer and prints PASS, FAIL or N/A. `benchmarks/bench.ps1` runs OmogiScript (JIT and AOT) against a C/C++ reference built with gcc or clang at `-O3 -march=native`, and against whichever of Python, JavaScript, Go, Rust, C# and Java are installed; each language's output must match C.
+Against clang, the slowest AOT cases were `mandelbrot` (1.31x), `nbody` (1.19x), `editdist` (1.18x) and `spectral` (1.14x). On the library and language tests, compared with C++, the largest gaps were building strings (4.3x), map operations (1.9x), printing (1.5x), calls through function pointers (1.4x) and a contended mutex (1.4x). Most of the others were level or faster.
 
-Results depend on the machine, OS and compiler versions, so run the suite on your own machine to compare. In the run above, OmogiScript AOT was slowest relative to C on `fannkuch` (1.4x), `queens` (1.2x) and `trees` (1.15x), and faster than C on `editdist`, `mandelbrot`, `sort`, `matmul`, `sieve` and `crc32`.
-
-To run everything yourself against clang, use `benchmarks\bench.cmd` on Windows or `./benchmarks/bench.sh` on Linux; it saves the results with your CPU, compiler and commit. The 14 core tests also run in Rust, Go, Java, .NET and Node if installed, with memory and build times; the library and language tests compare with C++. In its latest run OmogiScript was level or faster on most tests, including building and searching strings and a contended mutex, and slower on calls through function pointers (1.8x) and map lookups (1.6x).
+Setup, full tables and caveats are in [`benchmarks/BENCHMARKS.md`](benchmarks/BENCHMARKS.md). To run everything on your own machine, use `benchmarks\bench.cmd` on Windows or `./benchmarks/bench.sh` on Linux. It checks the answers and saves `benchmarks/out/results.csv` with your CPU, compiler and commit.
 
 ## Editor support
 
@@ -176,7 +174,7 @@ New here? Try [Your first 30 minutes](docs/guide/TUTORIAL.md).
 |---|---|
 | Learn and look up the language | [`OMOGISCRIPT_SYNTAX_GUIDE.md`](docs/guide/OMOGISCRIPT_SYNTAX_GUIDE.md) |
 | Use or publish packages | [`PACKAGES.md`](docs/guide/PACKAGES.md) |
-| Draw, build GUIs or terminal UIs | [`OMOGISCRIPT_UI_CANVAS_GUIDE.md`](docs/guide/OMOGISCRIPT_UI_CANVAS_GUIDE.md) |
+| Draw, build GUIs or terminal UIs | [`OmogiScript Canvas guide.md`](docs/guide/OmogiScript%20Canvas%20guide.md) |
 | Use interfaces and `can as` | [`OMOGISCRIPT_INTERFACES_AND_CAN_AS_GUIDE.md`](docs/guide/OMOGISCRIPT_INTERFACES_AND_CAN_AS_GUIDE.md) |
 | Build the engine from source | [`buildinstructions.md`](docs/compiler/buildinstructions.md) |
 | See what is left to fix | [`KNOWN_ISSUES.md`](docs/KNOWN_ISSUES.md) |
@@ -195,7 +193,7 @@ omsgrep -rn "Vec2" standard/1    # Windows
 
 Give your assistant `OMOGISCRIPT_SYNTAX_GUIDE.md` and tell it to write complete, runnable `.oms` files. It should ask you for `--doc-show` output instead of guessing a module's API. To give it the full picture, also point it at this README (for the project list and what is native versus OmogiScript) and at the `src/mod.oms` of any package you use.
 
-For any screen, also give it the [UI guide](docs/guide/OmogiScript%20UI%20guide.md) and tell it to start from [`examples/programs/ui_app/app.oms`](examples/programs/ui_app/app.oms).
+For any screen, also give it the [UI guide](docs/guide/OmogiScript%20UI%20guide.md) and tell it to start from [`docs/guide/ui_guide/app.oms`](docs/guide/ui_guide/app.oms).
 
 ## Examples
 

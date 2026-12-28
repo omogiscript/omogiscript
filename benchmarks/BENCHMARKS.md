@@ -15,7 +15,7 @@ It needs `oms` and clang (or gcc, with `-Cc gcc` / `--cc gcc`). Every test runs 
 
 ## Run one benchmark
 
-The benchmark and its size are command-line arguments, the same as in `bench.cpp`:
+The benchmark and its size are command-line arguments, the same as in `bench.c`:
 
 ```
 oms benchmarks/bench.oms fib 40                     # JIT
@@ -52,107 +52,98 @@ Options go before the file; everything after it is passed to the program (syntax
   - `fib` is checked against an iterative computation for any size.
   - `sieve`, `nbody`, `spectral` and `fannkuch` are checked against Computer Language Benchmarks Game values.
   - `trees` is checked against a closed form, and `queens` against the known solution counts.
-  - `mandelbrot`, `matmul`, `collatz`, `sort`, `hash`, `editdist` and `crc32` are checked against values produced by `bench.cpp` (standard size plus one small size each). `sort` also checks that its output is sorted.
+  - `mandelbrot`, `matmul`, `collatz`, `sort`, `hash`, `editdist` and `crc32` are checked against values produced by `bench.c` (standard size plus one small size each). `sort` also checks that its output is sorted.
   - Sizes with no known value print `N/A`; compare the output with `bench_c` instead.
-- **Same algorithm, same sizes, same checks** in every language (`bench.cpp`, `bench.rs`, `bench.go`, `bench.cs`, `Bench.java`, `bench.js`, `bench.py`).
+- **Same algorithm, same sizes, same checks** in every language (`bench.c`, `bench.cpp`, `bench.rs`, `bench.go`, `bench.zig`, `bench.cs`, `Bench.java`, `bench.js`).
 - **C is the baseline**, built with `gcc` or `clang -O3 -march=native`.
-- **Whole-process wall time, best of N.** Startup of the JVM, .NET and Node is included, as is the OmogiScript JIT compile.
+- **Whole-process wall time, best of N**, except the JIT. Startup of the JVM, .NET and Node is included. The `jit` time is the engine's own run time without compiling; `jit_total_ms` in the CSV is the whole process.
 - **Other languages must match C.** The runner compares each language's output with the C output and marks a difference `WRONG`.
-- **Weak spots are reported.** In the run below, `fannkuch` (1.4x C AOT, but level on JIT) is the slowest AOT case. `fib` is 1.1x AOT but 3.1x JIT.
-- **Wins are not all clean.** gcc is unusually slow on `editdist` (Go also beats it there), so the OmogiScript 0.49x says as much about the baseline as about OmogiScript. Check against clang before quoting it.
+- **Weak spots are reported.** In the run below, `mandelbrot` (1.31x clang) is the slowest AOT case. `fib` on the JIT is 2.8x.
+- **Wins are not all clean.** gcc (2.8x clang) and Rust (3.4x) are unusually slow on `editdist`, so OmogiScript's lead over them there says as much about them as about OmogiScript. In the other direction, gcc runs `fib` much faster than clang or OmogiScript (0.55x clang).
 - **Some rows swing.** On one day, the gcc build of `trees` took 7.9 s in one run and 30 s in the suite. Confirm a surprising gap by running the two programs alternately.
 
 ## Results
 
-Run of the old `run_bench.ps1 -Reps 5` script (since removed) in December 2026.
-
 | Setup | |
 |---|---|
-| Machine / CPU | 0M0G1, 11th Gen Intel Core i7-1165G7 @ 2.80GHz |
-| OS | Windows (version not recorded) |
-| OmogiScript commit | not recorded |
-| C compiler | gcc `-O3 -march=native` (version not recorded) |
+| Machine / CPU | 0M0G1, 11th Gen Intel Core i7-1165G7 @ 2.80GHz, 8 threads |
+| OS | Windows NT 10.0.26300.0 |
+| OmogiScript commit | `40bf99353` |
+| Date | 28 December 2026 |
+| Baseline compiler | clang 23.1.5 (MSYS2), `-O3 -march=native` |
+| gcc, Rust, Go, Zig versions | not recorded |
 | Repetitions (best of) | 5 |
 
-OmogiScript JIT time is the engine's own run time, without compile. Other columns are whole-process wall time.
+Java, .NET, Node and Python were not part of this run. All timed rows passed their checks.
 
-| Benchmark | C (ms) | OmogiScript AOT (ms) | OmogiScript JIT (ms) | Rust (ms) | AOT / C | JIT / C |
-|---|---|---|---|---|---|---|
-| fib | 320 | 351 | 998 | 395 | 1.10 | 3.12 |
-| sieve | 1119 | 1089 | 1092 | 1083 | 0.97 | 0.98 |
-| nbody | 3732 | 3943 | 4159 | 5018 | 1.06 | 1.11 |
-| spectral | 1615 | 1723 | 1668 | 1605 | 1.07 | 1.03 |
-| fannkuch | 2025 | 2875 | 2087 | 6392 | 1.42 | 1.03 |
-| trees | 30202 | 34849 | 32887 | 36296 | 1.15 | 1.09 |
-| mandelbrot | 2857 | 1894 | 1953 | 4297 | 0.66 | 0.68 |
-| matmul | 803 | 776 | 754 | 913 | 0.97 | 0.94 |
-| collatz | 568 | 605 | 586 | 658 | 1.07 | 1.03 |
-| sort | 1801 | 1597 | 1509 | 1382 | 0.89 | 0.84 |
-| hash | 159 | 162 | 163 | 207 | 1.02 | 1.03 |
-| queens | 257 | 313 | 304 | 329 | 1.22 | 1.18 |
-| editdist | 1547 | 754 | 663 | 1885 | 0.49 | 0.43 |
-| crc32 | 839 | 817 | 794 | 884 | 0.97 | 0.95 |
-| **geomean** | | | | | **0.98x** | **1.01x** |
+### Core benchmarks, milliseconds
 
-Slowdown vs C for every language (1.00 = same speed as C, lower is better):
-
-| Benchmark | OS AOT | OS JIT | Rust | Go | Java | .NET | Node |
-|---|---|---|---|---|---|---|---|
-| fib | 1.10 | 3.12 | 1.23 | 2.13 | 2.05 | 1.90 | 4.14 |
-| sieve | 0.97 | 0.98 | 0.97 | 1.01 | 1.09 | 1.05 | 1.26 |
-| nbody | 1.06 | 1.11 | 1.34 | 1.28 | 1.05 | 1.20 | 1.90 |
-| spectral | 1.07 | 1.03 | 0.99 | 1.41 | 2.71 | 1.38 | 2.20 |
-| fannkuch | 1.42 | 1.03 | 3.16 | 3.29 | 3.91 | 3.78 | 4.78 |
-| trees | 1.15 | 1.09 | 1.20 | 0.39 | 0.12 | 0.22 | 0.39 |
-| mandelbrot | 0.66 | 0.68 | 1.50 | 1.54 | 1.93 | 1.63 | 1.65 |
-| matmul | 0.97 | 0.94 | 1.14 | 3.54 | 1.81 | 1.84 | 8.04 |
-| collatz | 1.07 | 1.03 | 1.16 | 1.98 | 2.32 | 2.30 | 12.30 |
-| sort | 0.89 | 0.84 | 0.77 | 0.83 | 0.99 | 0.91 | 1.31 |
-| hash | 1.02 | 1.03 | 1.30 | 1.41 | 2.30 | 1.90 | 3.56 |
-| queens | 1.22 | 1.18 | 1.28 | 1.42 | 1.77 | 1.91 | 2.22 |
-| editdist | 0.49 | 0.43 | 1.22 | 0.87 | 1.90 | 1.77 | 2.55 |
-| crc32 | 0.97 | 0.95 | 1.05 | 1.23 | 1.31 | 1.32 | 1.31 |
-| **geomean** | **0.98x** | **1.01x** | **1.24x** | **1.38x** | **1.48x** | **1.43x** | **2.42x** |
-
-Python was not part of this run.
-
-Raw numbers are committed as `bench_results_<machine>.csv`, `bench_langs_<machine>.csv` and `bench_build_<machine>.csv`, so several machines can be compared.
-
-## Against clang
-
-clang and OmogiScript both use LLVM, so this comparison leaves out the differences between gcc and LLVM. Same machine, December 2026: `clang -O3 -march=native` and `oms --make -O 3`, the two programs run alternately, best of 5, whole-process wall time. This was a separate session from the table above, so compare ratios, not milliseconds.
-
-| Benchmark | C, clang (ms) | OmogiScript AOT (ms) | AOT / C |
-|---|---|---|---|
-| fib | 312 | 266 | 0.85 |
-| sieve | 886 | 910 | 1.03 |
-| nbody | 2431 | 2798 | 1.15 |
-| spectral | 1487 | 1655 | 1.11 |
-| fannkuch | 1899 | 1975 | 1.04 |
-| trees | 7638 | 8935 | 1.17 |
-| mandelbrot | 1145 | 1377 | 1.20 |
-| matmul | 229 | 255 | 1.11 |
-| collatz | 475 | 460 | 0.97 |
-| sort | 772 | 830 | 1.08 |
-| hash | 96 | 96 | 1.00 |
-| queens | 185 | 182 | 0.98 |
-| editdist | 334 | 395 | 1.18 |
-| crc32 | 186 | 185 | 0.99 |
-| **geomean** | | | **1.06x** |
-
-## Threads, allocation and memory
-
-The scaling and allocation tests, same machine, December 2026: best of 5, the two programs run alternately, whole-process wall time, peak working set. `par N` and `alloc` compare with C++ built by `clang++ -O3 -march=native`. This was a separate session, so compare ratios, not milliseconds.
-
-| Test | clang (ms) | OmogiScript AOT (ms) | Ratio | clang peak MB | OmogiScript peak MB |
+| Benchmark | C (clang) | OmogiScript AOT | OmogiScript JIT (run) | JIT (whole process) | AOT / clang |
 |---|---|---|---|---|---|
-| par 1 | 284 | 275 | 0.97 | 5.3 | 4.2 |
-| par 2 | 169 | 170 | 1.01 | 5.3 | 4.2 |
-| par 4 | 127 | 106 | 0.83 | 5.3 | 4.2 |
-| par 8 | 96 | 90 | 0.94 | 5.3 | 4.2 |
-| alloc | 378 | 399 | 1.06 | 18.1 | 16.7 |
+| fib | 347 | 334 | 959 | 1037 | 0.96 |
+| sieve | 1113 | 1085 | 1019 | 1108 | 0.97 |
+| nbody | 2587 | 3080 | 2957 | 3027 | 1.19 |
+| spectral | 1516 | 1724 | 1679 | 1765 | 1.14 |
+| fannkuch | 1532 | 1505 | 1487 | 1551 | 0.98 |
+| trees | 9555 | 10059 | 10214 | 10305 | 1.05 |
+| mandelbrot | 792 | 1037 | 1142 | 1223 | 1.31 |
+| matmul | 270 | 266 | 228 | 343 | 0.98 |
+| collatz | 469 | 489 | 527 | 628 | 1.04 |
+| sort | 1094 | 1180 | 1141 | 1234 | 1.08 |
+| hash | 140 | 122 | 115 | 203 | 0.87 |
+| queens | 253 | 264 | 242 | 319 | 1.04 |
+| editdist | 332 | 392 | 400 | 459 | 1.18 |
+| crc32 | 186 | 184 | 183 | 244 | 0.98 |
+| **geomean vs clang** | 1.00x | **1.05x** | 1.11x | 1.31x | |
 
-From 1 to 8 threads OmogiScript got 3.1x faster and C++ 3.0x. In the same run, peak memory on the 14 benchmarks above was the same as C's to 0.1 MB. Their time ratios against clang were highest on `nbody` (1.35x), `mandelbrot` (1.32x), `editdist` (1.19x) and `spectral` (1.16x), above the earlier clang run on some, so these rows vary between sessions or need a closer look.
+### Every language, time relative to clang C (lower is faster)
+
+| Test | OS AOT | OS JIT | gcc C | C++ | Zig | Rust | Go |
+|---|---|---|---|---|---|---|---|
+| fib | 0.96 | 2.77 | 0.55 | 1.03 | 0.95 | 1.00 | 2.07 |
+| sieve | 0.97 | 0.92 | 0.97 | 0.94 | 0.97 | 0.97 | 1.04 |
+| nbody | 1.19 | 1.14 | 1.00 | 1.02 | 0.57 | 1.29 | 1.30 |
+| spectral | 1.14 | 1.11 | 1.04 | 1.04 | 1.04 | 0.96 | 1.60 |
+| fannkuch | 0.98 | 0.97 | 1.10 | 1.09 | 1.37 | 0.88 | 1.14 |
+| trees | 1.05 | 1.07 | 1.00 | 1.06 | 0.93 | 1.11 | 0.53 |
+| mandelbrot | 1.31 | 1.44 | 1.22 | 1.02 | 1.29 | 1.28 | 1.49 |
+| matmul | 0.98 | 0.84 | 1.03 | 0.89 | 2.41 | 0.85 | 3.87 |
+| collatz | 1.04 | 1.12 | 0.97 | 1.05 | 1.04 | 1.02 | 2.00 |
+| sort | 1.08 | 1.04 | 1.35 | 1.01 | 0.95 | 1.00 | 1.26 |
+| hash | 0.87 | 0.82 | 1.00 | 1.05 | 1.07 | 1.00 | 1.41 |
+| queens | 1.04 | 0.96 | 0.84 | 0.97 | 1.06 | 1.07 | 1.25 |
+| editdist | 1.18 | 1.21 | 2.82 | 1.03 | 0.95 | 3.36 | 2.24 |
+| crc32 | 0.98 | 0.98 | 1.00 | 1.00 | 0.99 | 1.00 | 1.17 |
+| **geomean** | **1.05x** | **1.11x** | **1.06x** | **1.01x** | **1.06x** | **1.12x** | **1.45x** |
+
+Against gcc, OmogiScript AOT has a geomean of 0.99x, or 1.06x without `editdist`.
+
+### Library, threads and allocation, time relative to C++ (lower is faster)
+
+These compare each language's own library and runtime, so they differ more than the core tests. For `throw`, the languages handle errors in different ways, so do not read that row as a speed ranking. Go threads are goroutines.
+
+| Test | OS AOT | OS JIT | C | Zig | Rust | Go |
+|---|---|---|---|---|---|---|
+| strbuild | 4.29 | 5.12 | 3.08 | 0.69 | 1.29 | 1.41 |
+| strsearch | 1.07 | 1.08 | 1.87 | 26.03 | 9.76 | 0.89 |
+| list | 1.11 | 1.03 | 0.97 | 1.33 | 1.14 | 1.23 |
+| map | 1.88 | 1.89 | 0.88 | 1.35 | 1.55 | 3.19 |
+| virtual | 0.93 | 0.93 | 0.86 | 0.92 | 0.97 | 1.15 |
+| dtor | 1.02 | 0.93 | 0.98 | 0.97 | 1.01 | 0.30 |
+| fnptr | 1.41 | 1.70 | 0.97 | 1.56 | 1.66 | 2.32 |
+| closure | 0.95 | 0.99 | 1.00 | 1.00 | 0.98 | 1.09 |
+| trynothrow | 0.99 | 0.95 | 1.17 | 0.97 | 0.97 | 1.17 |
+| throw | 0.01 | 0.00 | 0.53 | 0.01 | 0.02 | 0.01 |
+| print | 1.47 | 1.67 | 0.91 | 0.89 | 0.24 | 0.56 |
+| fileio | 1.04 | 1.00 | 0.94 | 0.90 | 0.93 | 0.86 |
+| spawn | 0.74 | 0.88 | 0.98 | 1.77 | 0.80 | 0.03 |
+| mutex | 1.36 | 1.73 | 0.98 | 0.47 | 3.69 | 1.08 |
+| tnew | 0.90 | 0.82 | 0.89 | 0.88 | 1.04 | 0.27 |
+| par 1 | 0.94 | 0.86 | 0.94 | 1.57 | 1.50 | 2.97 |
+| par 2 | 0.88 | 0.82 | 0.97 | 1.21 | 1.15 | 1.93 |
+| par 4 | 0.78 | 0.81 | 0.91 | 1.49 | 1.45 | 1.87 |
+| par 8 | 0.98 | 0.91 | 1.00 | 1.44 | 1.40 | 1.93 |
+| alloc | 1.06 | 1.06 | 1.03 | 1.02 | 1.03 | 5.05 |
 
 ## Rules for publishing a number
 

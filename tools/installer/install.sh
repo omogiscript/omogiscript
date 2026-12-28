@@ -4,7 +4,12 @@ set -eu
 
 # Libraries oms needs, plus gcc/g++ for native builds (--make).
 install_deps() {
-    pkgs="libcurl4t64 libxml2 libglfw3 libgl1 libvulkan1 libshaderc1 libwebp7 gcc g++ libc6-dev"
+    sudo=""
+    [ "$(id -u)" = 0 ] || sudo="sudo"
+    # Ubuntu 25.10+ renamed libxml2 to libxml2-16.
+    xml=libxml2
+    if command -v apt-cache >/dev/null && apt-cache show libxml2-16 >/dev/null 2>&1; then xml=libxml2-16; fi
+    pkgs="libcurl4t64 $xml libglfw3 libgl1 libvulkan1 libshaderc1 libwebp7 gcc g++ libc6-dev"
     if ! command -v apt-get >/dev/null; then
         echo "Not an apt system. Please install the equivalents of: $pkgs"
         return
@@ -14,8 +19,6 @@ install_deps() {
         dpkg-query -W -f='${Status}' "$p" 2>/dev/null | grep -q "ok installed" || missing="$missing $p"
     done
     [ -n "$missing" ] || return 0
-    sudo=""
-    [ "$(id -u)" = 0 ] || sudo="sudo"
     echo "Installing required packages:$missing"
     { $sudo apt-get update -qq </dev/null && $sudo apt-get install -y -qq $missing </dev/null; } ||
         echo "Could not install packages. Run: sudo apt-get install$missing"

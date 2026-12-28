@@ -21,11 +21,11 @@ OmogiScript is proven by what is written in it.
 
 | Project | What it is | Where |
 |---|---|---|
-| **Web browser** | Own HTML parser, CSS engine, network loader and JavaScript engine, drawn through the standard UI library. Renders real pages such as the godotengine.org homepage. | `examples/graphics/osbrowser/` |
+| **Web browser** | Own HTML parser, CSS engine, network loader and JavaScript engine, drawn through the standard UI library. Renders real pages such as the godotengine.org homepage. | [omsbrowser](https://github.com/omogiscript/omsbrowser) |
 | **Operating system** | A UEFI OS with a window manager and apps (terminal, text editor, file explorer, system monitor, settings, about). Boots in QEMU. | `examples/systems/mini_os/` |
 | **omsgrep** | A grep clone. Ships next to the engine on Windows and is used to search the standard library and source. | `examples/programs/omsgrep/` |
 | **Web server and site** | A pharmacy stock and sales site with user roles, served by the standard `HttpServer` module and stored in SQLite. | `examples/programs/pharmacy/` |
-| **Emulators** | Game Boy, Game Boy Color, Game Boy Advance, PS1 and N64 cores behind one front end. The whole suite runs on Android. | `examples/programs/gb/` |
+| **Emulators** | Game Boy, Game Boy Color, Game Boy Advance, PS1 and N64 cores behind one front end. The whole suite runs on Android. | [omsemu](https://github.com/omogiscript/omsemu) |
 | **[cerqts](https://github.com/omogiscript/cerqts)** | A circuit simulator for building your own Arduinos, CPUs and computers: draw a circuit, write a sketch and run both together. Includes an ATmega328P (AVR) core, analog parts, logic parts, a sketch editor and serial monitor, and chips you design yourself that nest at any depth. Also runs on Android. Examples include an 8-bit computer built from logic parts and a small game console. | separate repository |
 | **[textkit-oms](https://github.com/omogiscript/textkit-oms)** | Text editing for OmogiScript apps: a drop-in editor widget plus headless `Editor`, `Doc`, `Term` and `Highlighter` pieces. Installed as a package (`oms pkg add textkit_oms github:omogiscript/textkit-oms`); used by cerqts and omscode. | separate repository |
 | **[omscode](https://github.com/omogiscript/omscode)** | A code editor built on textkit-oms: custom title bar, selection, clipboard, undo/redo, find and a built-in terminal. | separate repository |
@@ -197,7 +197,7 @@ For any screen, also give it the [UI guide](docs/guide/OmogiScript%20UI%20guide.
 
 ## Examples
 
-Runnable examples are in [`examples/`](examples/): programs (browser, omsgrep, emulators), systems (the UEFI OS), and a 14-benchmark suite in `benchmarks/`.
+Runnable examples are in [`examples/`](examples/): programs (such as omsgrep), systems (the UEFI OS), and a 14-benchmark suite in `benchmarks/`. The browser and the emulators have their own repositories: [omsbrowser](https://github.com/omogiscript/omsbrowser) and [omsemu](https://github.com/omogiscript/omsemu).
 
 ## What is written in OmogiScript, and what is not
 

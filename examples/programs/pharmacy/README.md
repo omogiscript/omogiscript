@@ -33,7 +33,7 @@ Users, Account (change password).
 
 ## OmogiBrowser compatibility
 
-The site is written for the OmogiScript browser (`examples/graphics/osbrowser/browser/main.oms`) as well as normal browsers:
+The site is written for the OmogiScript browser ([omsbrowser](https://github.com/omogiscript/omsbrowser)) as well as normal browsers:
 
 - Plain server-rendered HTML and forms; no JavaScript is needed. POST forms, redirects (303) and the session cookie are
   all handled by the browser's loader.

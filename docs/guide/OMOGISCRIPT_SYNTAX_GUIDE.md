@@ -85,7 +85,7 @@ oms pkg <command> | oms i github:user/repo[@tag]   // package manager, see §19 
   - The APK is a `NativeActivity` with `hasCode="false"` (no Java) and `debuggable="true"`, so `adb shell run-as <package>` works. The manifest requests `MANAGE_EXTERNAL_STORAGE` (plus the legacy read/write storage permissions up to API 32 / 29). That permission is not granted at install time: turn on "All files access" for the app in Android Settings, or for testing run `adb shell appops set <package> MANAGE_EXTERNAL_STORAGE allow`.
   - **API level** [code: `Toolchain.h`]: the library is compiled against, and the manifest requires, API 29 (Android 10) or newer: AAudio needs 26 and the engine's thread-local storage needs 29. `$ANDROID_API` overrides the compile level; below 26, a program that uses audio fails to link with `unable to find library -laaudio`. NDK libraries (`log android aaudio EGL GLESv2 vulkan mediandk camera2ndk OpenSLES` and others) are linked from the names of the functions you declare.
   - **Screen** [code: `EngineInternal.h`, `platform/android/Host.oms`]: the activity follows the sensor in all orientations (`fullSensor`), and `Win` sizes change on rotation, so lay out from the current size each frame. The window is drawn at half the screen resolution and stretched (`RENDER_SCALE = 2`), so widgets appear twice as large and touch positions are in the same half-size units.
-  - There is no stdout. `Console` output goes to logcat under the tag `omogiscript` (`adb logcat -s omogiscript`); `Console.setLogging(false)` silences it (§10). The window, input and thread code are the Android overlays in `standard/1/platform/android/` (§3). `Dialogs.oms` has no Android picker: it returns `""`, so a program needs its own file browser (the Game Boy emulator in `examples/programs/gb/` has one).
+  - There is no stdout. `Console` output goes to logcat under the tag `omogiscript` (`adb logcat -s omogiscript`); `Console.setLogging(false)` silences it (§10). The window, input and thread code are the Android overlays in `standard/1/platform/android/` (§3). `Dialogs.oms` has no Android picker: it returns `""`, so a program needs its own file browser (the [omsemu](https://github.com/omogiscript/omsemu) emulator has one).
   - A linkage-only `extern "C"` declaration is **not** checked against the host when the target is linux, android or macos [code: `IRGenExternFunctions.cpp`]. The symbol is declared as written and the target's linker either binds it or fails with `undefined symbol: <name>`. Library-qualified externs for NDK libraries still work, e.g. `extern "liblog.so" fn __android_log_write(...)`.
 - The compiler keeps a global file-hash cache that skips recompiling unchanged files by default [author]. `--no-cache` always recompiles, `--clear-cache` deletes cached builds (with or without a source file), `--cache-dir <dir>` sets the folder [code, from `--help`].
 - Other options in `--help` [code, not run]: `--max-errors <n>`, `--error-log <file>`, `-g` / `--debug-info` (§17), `--native` (AOT: tune for this CPU), `--setup <android|linux>`, `--incremental`, `--parallel-jobs <n>`, `--emit-object`, `--emit-bitcode`, `--emit-wasm`. The lint and quick-fix options (`--safety-check`, `--safety-warnings`, `--no-bounds-warnings`, `--fix`, `--diag-json`) are in §18.
@@ -630,10 +630,10 @@ let w: u64 = asm { code: "mov $0, cr3"; out r: u64; };
 - In PowerShell test runners, `RemoteException` is just PowerShell wrapping stderr, not a crash.
 - Probes that print need `module Console = import "standard/1/Console.oms";`.
 
-**Proven working: Game Boy core** (`examples/programs/gb/gb.oms`, `test_gb.oms` passes: loadRom, LD/LDH/ADD/CALL/RET, serial capture, frame loop reaching VBlank). It relies on: global fixed storage `let ROM: u8[2097152];` and `let HEXD: char* = "...";`; one struct with ~70 scalar fields and ~70 methods calling each other as `this.m(..)`; `let gb: Mod.GameBoy;` default-constructing from another file; `switch (int)` with hex cases; ternaries in bit expressions; `x as u8`; `!(a && b)`; `~`; `i64` fields; `char*` `==`. `import "gb.oms"` resolves from the launch folder first, then from the importing file's folder (§3).
+**Proven working: Game Boy core** (`src/cores/gb/gb.oms` in [omsemu](https://github.com/omogiscript/omsemu); `test_gb.oms` passes: loadRom, LD/LDH/ADD/CALL/RET, serial capture, frame loop reaching VBlank). It relies on: global fixed storage `let ROM: u8[2097152];` and `let HEXD: char* = "...";`; one struct with ~70 scalar fields and ~70 methods calling each other as `this.m(..)`; `let gb: Mod.GameBoy;` default-constructing from another file; `switch (int)` with hex cases; ternaries in bit expressions; `x as u8`; `!(a && b)`; `~`; `i64` fields; `char*` `==`. `import "gb.oms"` resolves from the launch folder first, then from the importing file's folder (§3).
 
 **Showcase** [author]: all of these run. Full list with locations in §20.
-- In the engine repository: a browser (renders the godotengine.org homepage, runs some JS and extensive CSS through the CSS-based UI library), a grep clone (`omsgrep`), a UEFI "OS" (mouse, GUI, terminal, text editor, file explorer, window management), and emulators for the Game Boy, Game Boy Color, Game Boy Advance, PS1 and N64 behind one front end (library, profiles, on-screen pad, save states, themes). The Game Boy core (`examples/programs/gb/`) is the one documented here in detail.
+- In the engine repository: a grep clone (`omsgrep`) and a UEFI "OS" (mouse, GUI, terminal, text editor, file explorer, window management). In [omsbrowser](https://github.com/omogiscript/omsbrowser): a browser (renders the godotengine.org homepage, runs some JS and extensive CSS through the CSS-based UI library). In [omsemu](https://github.com/omogiscript/omsemu): emulators for the Game Boy, Game Boy Color, Game Boy Advance, PS1 and N64 behind one front end (library, profiles, on-screen pad, save states, themes). The Game Boy core (`src/cores/gb/`) is the one documented here in detail.
 - In separate repositories: cerqts (circuit simulator, also runs on Android), textkit-oms (text editing), omscode (editor), yaphe-engine (physics).
 
 ## 16. Known bugs and gaps
@@ -679,7 +679,7 @@ oms --format-all <root.oms>
 - Token-based: comments are kept verbatim, line breaks are never moved by themselves. With the parser (default) it joins line breaks inside ONE statement; any parse error means nothing is joined (layout-only). `--semicolons add` appends a missing `;` to simple statements only; there is no `remove`.
 - In VS Code: Format Document (whole file, no range formatting). Settings `omogiscript.formatGenerics`, `formatUseParser` (default true), `formatSemicolons` (default keep).
 
-**Debugger** [author: verified in VS Code on `examples/programs/gb/emu.oms`]
+**Debugger** [author: verified in VS Code on the Game Boy emulator front end, now in omsemu]
 - F5, the Debug code lens, or commands `omogiscript.debugAot` / `debugJit` / `lensDebug`. Debug type `omogiscript`. It builds `oms ... -g --make -o %TEMP%\omogiscript-debug\<n>.<ts>.exe`, then runs it under `lldb-dap` (shipped in `dependencies\toolchain\llvm-mingw\bin`; override with `omogiscript.debuggerPath`). The temp exe is deleted when the session ends.
 - Works: breakpoints (also in `include`d files), step in/out/over, call stack, locals, `this`, globals, typed pointers, expandable structs, `Str.String` shown as text, Watch expressions, editing integer values.
 - "Debug (JIT)" is the same native `-g` build as AOT; there is no in-process JIT debugging.
@@ -785,22 +785,22 @@ oms pkg publish 0.1.0                         // tags v0.1.0 and pushes to GitHu
 
 ## 20. Ecosystem: projects and libraries built with OmogiScript [author; repository contents checked 2026-12-19]
 
-Everything below is OmogiScript source (`.oms`). The compiler is C++ on LLVM; the standard library is `.oms` (§12); native libraries are used through header imports (§11), not hand-written C bindings. The four separate repositories below contain no `extern` declarations; they are pure `.oms` on top of the standard library.
+Everything below is OmogiScript source (`.oms`). The compiler is C++ on LLVM; the standard library is `.oms` (§12); native libraries are used through header imports (§11), not hand-written C bindings. The `textkit-oms`, `omscode`, `cerqts` and `yaphe-engine` repositories below contain no `extern` declarations; they are pure `.oms` on top of the standard library.
 
 **In the engine repository (`omogiscript/omogiscript`)**
 
 | What | Where | Notes |
 |---|---|---|
-| Web browser | `examples/graphics/osbrowser/` | Own HTML parser, CSS engine, loader and JS engine on the standard `Ui` library. |
 | UEFI operating system | `examples/systems/mini_os/` | Window manager and apps: terminal, text editor, file explorer, system monitor, settings, about. Boots in QEMU (§14). |
 | omsgrep | `examples/programs/omsgrep/` | Grep clone, ships next to the engine (§13). |
-| Emulators | `examples/programs/gb/` | Game Boy, Game Boy Color (`gb.oms`), Game Boy Advance (`gba.oms`), PS1 (`ps1.oms`), N64 (`n64.oms`); front end `emu.oms`. The whole emulator suite runs on Android [author, 2026-12-22]. |
 | Benchmarks | `benchmarks/` | 14 benchmarks: fib, sieve, nbody, spectral, fannkuch, trees, mandelbrot, matmul, collatz, sort, hash, queens, editdist, crc32 (§0, §12). |
 
 **Packages and apps in their own repositories**
 
 | Repo | What it is | Use |
 |---|---|---|
+| `omogiscript/omsbrowser` | Web browser: own HTML parser, CSS engine, loader and JS engine on the standard `Ui` library. | Run `src/main.oms`. |
+| `omogiscript/omsemu` | Game Boy, Game Boy Color (`src/cores/gb/gb.oms`), Game Boy Advance (`src/cores/gba/gba.oms`), PS1 (`src/cores/ps1/ps1.oms`) and N64 (`src/cores/n64/n64.oms`) emulators behind one front end. The whole suite runs on Android [author, 2026-12-22]. | Run `src/main.oms`. |
 | `omogiscript/textkit-oms` | Text editing: a drop-in `EditorView` widget plus headless `Editor`, `Doc`, `Term` and `Highlighter`. ASCII only for now; imports `Canvas`, so it needs a platform Canvas supports. | `oms pkg add textkit_oms github:omogiscript/textkit-oms`, then `module TK = import "textkit_oms";` |
 | `omogiscript/omscode` | Code editor on textkit-oms: custom title bar, selection, clipboard, undo/redo, find, built-in terminal. | Run `src/main.oms [file.oms]`. |
 | `omogiscript/cerqts` | Circuit simulator for building your own Arduinos, CPUs and computers: ATmega328P (AVR) core, analog and logic parts, sketch build and serial monitor, user-made chips nested at any depth. Uses textkit-oms for its code editor. Also runs on Android (sketch building is not available there). | Run `src/main.oms` from the repository root. Sketch builds need `arduino-cli`. |

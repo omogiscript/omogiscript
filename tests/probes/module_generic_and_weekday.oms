@@ -1,0 +1,17 @@
+// Expected: 7 8, then 2, then 3 3 4
+module Q = import "module_generic_lib.oms";
+module A = import "standard/1/Algo.oms";
+module C = import "standard/1/Console.oms";
+include "standard/1/DateTime.oms";
+function main() => int {
+    C.println(`${Q.plain<i32>(7)} ${Q.plain(8)}`);
+    let a: [3]i32; a[0] = 3; a[1] = 1; a[2] = 2;
+    A.reverse<i32>(&a as i32*, 3);
+    C.println(`${a[0]}`);
+    let d: DateTime;
+    d.fromUnix(-1); let x = d.weekday();
+    d.fromUnix(-86400); let y = d.weekday();
+    d.fromUnix(0);
+    C.println(`${x} ${y} ${d.weekday()}`);
+    return 0;
+}

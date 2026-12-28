@@ -410,6 +410,12 @@ std::shared_ptr<Expression> CreateModule::express(SymbolTableType scope) {
             DEBUG_LOG(func->toString());
 
             std::string bareName = func->getName();
+            // A generic function emits nothing until called: register its template under the bare name, so
+            // `Q.f<i32>()` (rewritten to a bare call in Call::express) can instantiate it in the module's scope.
+            if (func->isGenericTemplate) {
+                func->express(moduleScope);
+                continue;
+            }
             auto funcExpr = reinterprateStatement(func);
             if (!funcExpr) {
                 console.reportError(

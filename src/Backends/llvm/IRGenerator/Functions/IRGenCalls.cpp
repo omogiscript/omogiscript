@@ -229,7 +229,7 @@ llvm::Value* IRGenerator::createCall(
         if (checkCall_ && loadedFuncPtr->getType()->isPointerTy())
             emitRuntimeCheck(Builder->CreateIsNotNull(loadedFuncPtr), "call through a null function pointer", callCheckSpan_);
         call = cFunction ? emitCCall(*Builder, funcType, loadedFuncPtr, args)
-                         : Builder->CreateCall(funcType, loadedFuncPtr, args);
+                         : Builder->CreateCall(funcType, fromCPointer(*Builder, funcType, loadedFuncPtr), args);
     }
 
     emitErrorCheckAfterCall(call);   // a callee may have thrown (see IRGenTry.cpp)

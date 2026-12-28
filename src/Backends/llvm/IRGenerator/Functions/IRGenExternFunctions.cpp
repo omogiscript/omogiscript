@@ -334,6 +334,27 @@ void useCallbackThunks(llvm::IRBuilder<>& b, std::vector<llvm::Value*>& args) {
             arg = toCPointer(b, arg);
     }
 }
+llvm::Value* fromCPointer(llvm::IRBuilder<>& b, llvm::FunctionType* type, llvm::Value* pointer) {
+    llvm::Module& module = *b.GetInsertBlock()->getModule();
+    if (module.getTargetTriple().getArch() != llvm::Triple::x86_64 || !cabiHasStruct(type) ||
+        llvm::isa<llvm::Function>(pointer)) return pointer;
+    auto* ptr = llvm::PointerType::getUnqual(module.getContext());
+    return b.CreateCall(module.getOrInsertFunction("__c.unthunk", llvm::FunctionType::get(ptr, {ptr}, false)), {pointer});
+}
+
+void defineCallbackLookup(llvm::Module& module) {
+    llvm::Function* lookup = module.getFunction("__c.unthunk");
+    if (!lookup || !lookup->isDeclaration()) return;
+    lookup->setLinkage(llvm::Function::InternalLinkage);
+    llvm::IRBuilder<> b(llvm::BasicBlock::Create(module.getContext(), "entry", lookup));
+    llvm::Value* pointer = lookup->getArg(0);
+    for (llvm::Function& thunk : module) {
+        if (!thunk.getName().starts_with("__ccallback.")) continue;
+        if (llvm::Function* original = module.getFunction(thunk.getName().drop_front(12)))
+            pointer = b.CreateSelect(b.CreateICmpEQ(lookup->getArg(0), &thunk), original, pointer);
+    }
+    b.CreateRet(pointer);
+}
 // END C ABI
 
 llvm::Function* IRGenerator::createExternFunction(

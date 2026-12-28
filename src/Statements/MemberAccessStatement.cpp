@@ -137,6 +137,21 @@ std::shared_ptr<Statement> MemberAccess::evaluate(SymbolTableType scope) {
 std::shared_ptr<Expression> MemberAccess::express(SymbolTableType scope) {
     setSpanFromPosition(span.start.line, span.start.col, span.start.filePath);
     
+    // `Q.f(x)` on a generic function of module Q: run it as the bare call, which infers the type arguments.
+    if (isMethodCall()) {
+        std::string alias = objectName;
+        if (auto getter = std::dynamic_pointer_cast<GetVariable>(object)) alias = getter->getName();
+        else if (object) alias.clear();
+        if (!alias.empty() && std::dynamic_pointer_cast<ModuleExpression>(scope->get(alias)) &&
+            scope->getOverloads(alias + "." + memberName).empty() &&
+            GenericInstantiator::namesFunctionTemplate(memberName)) {
+            auto args = arguments;
+            auto call = std::make_shared<Call>(memberName, args);
+            call->setSpan(getSpan());
+            return call->express(scope);
+        }
+    }
+
     // Validate access context chain
     validateAccessChain(scope);
 

@@ -113,6 +113,7 @@ public:
                                          const std::shared_ptr<FunctionDeclaration>& decl,
                                          SymbolTableType scope);
     static bool hasFunctionTemplates();
+    static bool namesFunctionTemplate(const std::string& callee);   // `sort` or `sort_i32`
 
     // `callee` is a call-site spelling such as "sort_i32", "L.sort_i32_ptr" or "zip_i64__f32"
     // (template name + "_" + per-parameter spellings joined by "__", "*"->"ptr", "&"->"ref").

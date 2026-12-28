@@ -1288,6 +1288,13 @@ void GenericInstantiator::registerFunctionTemplate(const std::string& name,
 
 bool GenericInstantiator::hasFunctionTemplates() { return !functionTemplates().empty(); }
 
+bool GenericInstantiator::namesFunctionTemplate(const std::string& callee) {
+    const std::string bare = bareName(callee);
+    for (const auto& [key, tmpl] : functionTemplates())
+        if (bare == key || bare.rfind(key + "_", 0) == 0) return true;
+    return false;
+}
+
 // `f<i64, Box<i32>>` is spelled "i64_Box_i32": split it into one piece per argument, using each
 // generic type's arity to keep its own arguments with it.
 static std::vector<std::string> splitArgs(const std::string& tail) {

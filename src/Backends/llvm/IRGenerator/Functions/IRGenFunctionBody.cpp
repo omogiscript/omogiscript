@@ -1,4 +1,5 @@
 #include <llvm/IR/CFG.h>
+#include <llvm/IR/PatternMatch.h>
 #include <unordered_set>
 #include <omogiscript/Backends/LLVM/CCall.h>
 #include <llvm/Analysis/CFG.h>
@@ -18,11 +19,15 @@ bool reachableFromEntry(llvm::Function& function, llvm::BasicBlock* target) {
         work.pop_back();
         if (block == target) return true;
         if (!seen.insert(block).second || !block->getTerminator()) continue;
-        if (auto* branch = llvm::dyn_cast<llvm::BranchInst>(block->getTerminator()); branch && branch->isConditional())
-            if (auto* condition = llvm::dyn_cast<llvm::ConstantInt>(branch->getCondition())) {
-                work.push_back(branch->getSuccessor(condition->isZero() ? 1 : 0));
-                continue;
-            }
+        // Matched by pattern: newer LLVM deprecates BranchInst, older LLVM has nothing else.
+        llvm::ConstantInt* condition = nullptr;
+        llvm::BasicBlock* yes = nullptr;
+        llvm::BasicBlock* no = nullptr;
+        if (llvm::PatternMatch::match(block->getTerminator(),
+                llvm::PatternMatch::m_Br(llvm::PatternMatch::m_ConstantInt(condition), yes, no))) {
+            work.push_back(condition->isZero() ? no : yes);
+            continue;
+        }
         for (llvm::BasicBlock* next : llvm::successors(block)) work.push_back(next);
     }
     return false;

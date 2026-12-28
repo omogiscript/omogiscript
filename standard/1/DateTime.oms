@@ -51,7 +51,9 @@ struct DateTime {
 
     // 0 = Sunday
     weekday() => int {
-        let days: i64 = this.toUnix() / 86400;
+        let secs: i64 = this.toUnix();
+        let days: i64 = secs / 86400;
+        if (secs % 86400 < 0) days = days - 1;   // round down, not toward zero, before 1970
         let w: i64 = (days + 4) % 7;
         if (w < 0) w = w + 7;
         return w as int;

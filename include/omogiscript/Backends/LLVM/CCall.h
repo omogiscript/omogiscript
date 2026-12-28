@@ -19,4 +19,10 @@ llvm::Function* cCallbackThunk(llvm::Function* fn);
 // or only known at run time (held in a variable, field or parameter).
 void useCallbackThunks(llvm::IRBuilder<>& b, std::vector<llvm::Value*>& args);
 
+// C may hold an OmogiScript function's thunk (see above) and hand it back, e.g. as `void*` user data. A call
+// through a plain `fn` with structs in its signature maps it back to the function itself.
+llvm::Value* fromCPointer(llvm::IRBuilder<>& b, llvm::FunctionType* type, llvm::Value* pointer);
+// Fills in the lookup used by fromCPointer. Call once, after all code is generated.
+void defineCallbackLookup(llvm::Module& module);
+
 } // namespace Omogiscript

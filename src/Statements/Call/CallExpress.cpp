@@ -45,7 +45,30 @@ std::shared_ptr<Expression> Call::express(SymbolTableType scope) {
             self->setSpan(this->getSpan());
             expr = self;
         } else {
-            return handleMemberAccessCall(memberAccess, scope);
+            // `Q.plain<i32>(0)` / `Algo.sort(a, n)`: a generic function is only a template, so the module has no
+            // such member. Treat it as the bare call; the code below infers and instantiates it.
+            auto alias = std::dynamic_pointer_cast<GetVariable>(memberAccess->getObject());
+            const bool isModule = alias && std::dynamic_pointer_cast<ModuleExpression>(scope->get(alias->getName()));
+            if (isModule && !scope->getOverloads(alias->getName() + "." + callee).empty()) {
+                // `A.reverse<i32>` where reverse is `<T extends ...>`: the specialization exists as A.reverse_i32,
+                // but the access chain still names `reverse`, so call the specialization directly.
+                callee = alias->getName() + "." + callee;
+                auto self = std::make_shared<GetVariable>(callee);
+                self->setSpan(this->getSpan());
+                expr = self;
+                instanceName.clear();
+                accessContext.clear();
+            } else if (isModule &&
+                scope->getOverloads(alias->getName() + "." + callee).empty() &&
+                GenericInstantiator::namesFunctionTemplate(callee)) {
+                auto self = std::make_shared<GetVariable>(callee);
+                self->setSpan(this->getSpan());
+                expr = self;
+                instanceName.clear();
+                typeLambdaArguments(callee, args, scope);
+            } else {
+                return handleMemberAccessCall(memberAccess, scope);
+            }
         }
     }
 

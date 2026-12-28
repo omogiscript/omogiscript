@@ -2,6 +2,17 @@
 
 Fourteen benchmarks, one OmogiScript program, one C reference, and the same algorithm in each other language. Anyone can rerun them and compare.
 
+## Run them
+
+One command builds and runs every OmogiScript benchmark against C/C++, checks the results and saves `benchmarks/out/results.csv` with the CPU, compiler and commit.
+
+```
+benchmarks\bench.cmd        (Windows)
+./benchmarks/bench.sh       (Linux)
+```
+
+It needs `oms` and clang (or gcc, with `-Cc gcc` / `--cc gcc`). Other options: `-Quick` / `--quick`, `-Reps 5` / `--reps 5`, `-Only fib,map` / `--only fib,map`. Peak memory is shown on Windows, and on Linux if GNU time is installed. To compare with Rust, Go, Java, .NET and Node too, add `-AllLanguages` on Windows (runs `run_bench.ps1`).
+
 ## Run one benchmark
 
 The benchmark and its size are command-line arguments, the same as in `bench.c`:
@@ -131,7 +142,7 @@ clang and OmogiScript both use LLVM, so this comparison leaves out the differenc
 
 ## Threads, allocation and memory
 
-`run_extra.ps1`, same machine, December 2026: best of 5, the two programs run alternately, whole-process wall time, peak working set. `par N` and `alloc` compare with C++ built by `clang++ -O3 -march=native`. This was a separate session, so compare ratios, not milliseconds.
+The scaling and allocation tests, same machine, December 2026: best of 5, the two programs run alternately, whole-process wall time, peak working set. `par N` and `alloc` compare with C++ built by `clang++ -O3 -march=native`. This was a separate session, so compare ratios, not milliseconds.
 
 | Test | clang (ms) | OmogiScript AOT (ms) | Ratio | clang peak MB | OmogiScript peak MB |
 |---|---|---|---|---|---|

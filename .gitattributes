@@ -5,3 +5,5 @@ libLLVM-20.dll filter=lfs diff=lfs merge=lfs -text
 # bin/Debug-windows-x86_64/oms.exe filter=lfs diff=lfs merge=lfs -text
 *.sh text eol=lf
 *.mk text eol=lf
+benchmarks/bench.sh text eol=lf
+benchmarks/bench.cmd text eol=crlf

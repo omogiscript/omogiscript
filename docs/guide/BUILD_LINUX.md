@@ -19,7 +19,7 @@ cd omogiscript
 tools/linux/build.sh
 ```
 
-The script downloads LLVM 23 into `~/.cache/omogiscript` (set `OMOGISCRIPT_CACHE` to change it), builds the
+The script downloads LLVM 23 and libclang (used to read C headers in `extern` blocks) into `~/.cache/omogiscript` (set `OMOGISCRIPT_CACHE` to change it), builds the
 helper libraries (`libstb.so`, `liblunasvg.so`, `libomwebp.so`) and then the engine at `bin/linux/oms`.
 Each compile job needs about 1.5 GB of RAM; the default is 2 jobs (`JOBS=4 tools/linux/build.sh`).
 

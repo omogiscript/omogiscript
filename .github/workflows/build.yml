@@ -46,6 +46,11 @@ jobs:
           ./oms hello.oms | grep "Hello, OmogiScript"
           ./oms --make -o hello hello.oms
           ./hello | grep "Hello, OmogiScript"
+          # C headers must be read by the bundled libclang, not the built-in fallback parser.
+          printf '#include <stdint.h>\nint32_t abs(int32_t x);\n' > t.h
+          printf 'extern "t.h", "t.dll", "libc.so.6" {}\nfunction main() => int { return abs(-7) - 7; }\n' > t.oms
+          ./oms --no-cache --debug --debug-console t.oms > t.log 2>&1
+          grep "t.h parsed with libclang" t.log
 
       - uses: actions/upload-artifact@v4
         with:

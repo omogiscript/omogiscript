@@ -25,6 +25,13 @@ ldd "$ENGINE" | awk '$2 == "=>" && $3 !~ /^\/(usr\/)?lib/ { print $1, $3 }' | wh
 done
 compgen -G "$OUT/lib/libLLVM*" >/dev/null || { echo "libLLVM was not collected"; exit 1; }
 
+# libclang is loaded at run time, so ldd does not list it: copy it, its C++ library and clang's own headers.
+LLVM_ROOT=${LLVM_ROOT:-${OMOGISCRIPT_CACHE:-$HOME/.cache/omogiscript}/llvm-23.1.7}
+cp -L "$LLVM_ROOT/lib/libclang.so" "$OUT/lib/libclang.so"
+cp -L "$LLVM_ROOT/lib/libclang-cpp.so.23.1" "$OUT/lib/"
+mkdir -p "$OUT/toolchain/lib/clang/23"
+cp -r "$LLVM_ROOT/lib/clang/23/include" "$OUT/toolchain/lib/clang/23/"
+
 printf '{ "tag": "%s" }\n' "$VERSION" > "$OUT/version.json"
 g++ -std=c++17 -O2 -static-libstdc++ -static-libgcc -o "$OUT/oms-update" "$ROOT/tools/update/oms_update.cpp"
 (cd "$OUT" && find . ! -type d | sed 's|^\./||' > files.txt)

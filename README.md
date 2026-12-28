@@ -149,7 +149,7 @@ The benchmark suite is in [`benchmarks/`](benchmarks/): 14 benchmarks (fib, siev
 
 Results depend on the machine, OS and compiler versions, so run the suite on your own machine to compare. In the run above, OmogiScript AOT was slowest relative to C on `fannkuch` (1.4x), `queens` (1.2x) and `trees` (1.15x), and faster than C on `editdist`, `mandelbrot`, `sort`, `matmul`, `sieve` and `crc32`.
 
-A second set, `benchmarks/run_more.ps1`, compares with C++ built with clang. In its latest run OmogiScript was level or faster on most tests, including building and searching strings and a contended mutex, and slower on calls through function pointers (1.8x) and map lookups (1.6x).
+To run everything yourself against clang, use `benchmarks\bench.cmd` on Windows or `./benchmarks/bench.sh` on Linux; it saves the results with your CPU, compiler and commit. The library and language tests compare with C++. In its latest run OmogiScript was level or faster on most tests, including building and searching strings and a contended mutex, and slower on calls through function pointers (1.8x) and map lookups (1.6x).
 
 ## Editor support
 

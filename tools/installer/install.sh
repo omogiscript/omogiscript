@@ -4,7 +4,7 @@ set -eu
 
 # Libraries oms needs, plus gcc/g++ for native builds (--make).
 install_deps() {
-    pkgs="libcurl4t64 libxml2 libglfw3 libgl1 libvulkan1 libshaderc1 libwebp7 gcc g++"
+    pkgs="libcurl4t64 libxml2 libglfw3 libgl1 libvulkan1 libshaderc1 libwebp7 gcc g++ libc6-dev"
     if ! command -v apt-get >/dev/null; then
         echo "Not an apt system. Please install the equivalents of: $pkgs"
         return

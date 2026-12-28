@@ -512,6 +512,18 @@ bool isClassValue(CXType t) {
     return c.kind == CXType_Record && !isStdString(str(A.clang_getTypeSpelling(c)));
 }
 
+// A parameter with a default value has an expression under it.
+bool hasDefault(CXCursor param) {
+    bool found = false;
+    A.clang_visitChildren(param, [](CXCursor c, CXCursor, CXClientData d) {
+        const CXCursorKind k = A.clang_getCursorKind(c);
+        if (k < CXCursor_FirstExpr || k > CXCursor_LastExpr) return CXChildVisit_Continue;
+        *static_cast<bool*>(d) = true;
+        return CXChildVisit_Break;
+    }, &found);
+    return found;
+}
+
 void addFunction(Frame& f, CXCursor c, CXCursorKind kind) {
     Ctx& cx = *f.cx;
     CFunctionDecl fn;
@@ -592,7 +604,19 @@ void addFunction(Frame& f, CXCursor c, CXCursorKind kind) {
     }
     std::string key = fn.qualifiedName() + "(" + typeKey(fn.params) + ")";
     for (const auto& type : fn.cxxParams) key += type + ';';
-    if (cx.seenFn.insert(key).second) cx.result->functions.push_back(std::move(fn));
+    if (!cx.seenFn.insert(key).second) return;
+    cx.result->functions.push_back(fn);
+    // One extra wrapper for each trailing default, so the call can leave it out.
+    for (int i = n - 1; fn.wrappable && i >= 0; --i) {
+        const CXCursor param = A.clang_Cursor_getArgument(c, static_cast<unsigned>(i));
+        if (A.clang_getArraySize(A.clang_getCursorType(param)) >= 0 || !hasDefault(param)) break;
+        CFunctionDecl shorter = cx.result->functions.back();
+        shorter.params.pop_back();
+        shorter.cxxParams.pop_back();
+        shorter.classParams.pop_back();
+        ++shorter.dropped;
+        cx.result->functions.push_back(std::move(shorter));
+    }
 }
 
 void addVariable(Frame& f, CXCursor c) {

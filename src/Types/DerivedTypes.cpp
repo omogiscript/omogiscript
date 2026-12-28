@@ -369,6 +369,9 @@ bool Type::isSameOrCastableTo(const std::shared_ptr<Type>& from, const std::shar
         auto fromPointee = from->getPointeeType();
         auto toPointee = to->getPointeeType();
         if (!fromPointee || !toPointee) return false;
+        // Out-parameters such as `void**` take the address of any typed pointer (`&db`).
+        if (fromPointee->isPointer() && toPointee->isPointer() && toPointee->getPointeeType() &&
+            toPointee->getPointeeType()->isVoidLike()) return true;
         return isSameOrCastableTo(fromPointee, toPointee);
     }
     if (from->isFunction() && to->isFunction()) {

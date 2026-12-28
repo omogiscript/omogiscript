@@ -61,6 +61,7 @@ struct CFunctionDecl {
     bool                  wrappable = false; // C++ free function a generated wrapper can call
     std::string           cxxReturn;         // exact C++ type spellings, for wrappable functions
     std::vector<std::string> cxxParams;
+    std::size_t              dropped = 0;    // defaulted arguments this shorter form leaves to C++
     bool                  classReturn = false; // returns a class by value
     std::vector<bool>     classParams;         // per parameter: takes a class by value
     std::string           selfClass;           // wrappable member: exact C++ spelling of its class

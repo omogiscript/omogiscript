@@ -80,6 +80,23 @@ std::shared_ptr<Expression> Call::handleMemberAccessCall(
         }
     }
 
+    // Imported C++ methods are plain functions named Type_method(self, ...): let `obj.method(...)` reach them.
+    bool freeForm = false;
+    if (!method) {
+        const std::string freeName = baseTypeName + "_" + callee;
+        auto overloads = scope->getOverloads(freeName);
+        auto userType = std::dynamic_pointer_cast<UserDefinedType>(scope->getType(baseTypeName));
+        bool isField = false;   // a function-pointer field of the same name wins
+        if (userType)
+            for (const auto& field : userType->paramTypes) isField = isField || field->getParameterName() == callee;
+        if (!overloads.empty() && !isField) {
+            method = resolveMethodOverload(overloads, memberExpr, scope);
+            if (!method) return nullptr;   // already reported
+            methodName = freeName;
+            freeForm = true;
+        }
+    }
+
     // Step 5: access check against the declaring class (`this.__base.constructor(x)` is a public ctor: allowed).
     if (method && !checkClassMemberAccess(scope, methodOwnerName, callee, memberAccess->getSpan())) {
         return nullptr;
@@ -222,7 +239,7 @@ std::shared_ptr<Expression> Call::handleMemberAccessCall(
     // parent call `this.__base.constructor(x)` must call the resolved overload, not the bare `A.constructor`.
     std::string emittedName = methodName;
     // A bare method call (receiver `this`, not a member access): codegen needs the mangled name, as `this.m()` uses.
-    if (!std::dynamic_pointer_cast<MemberAccess>(memberAccess)) {
+    if (freeForm || !std::dynamic_pointer_cast<MemberAccess>(memberAccess)) {
         const std::string mangled = getEvaluatedCalleeName(method, methodName);
         if (!mangled.empty()) emittedName = mangled;
     }

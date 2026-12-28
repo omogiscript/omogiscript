@@ -7,6 +7,7 @@
 //   3. env OMOGISCRIPT_HOME / OMOGISCRIPT_ROOT / OMOGISCRIPT_TOOLCHAIN   (the engine repo / toolchain folder)
 //   4. bin/Release-*/oms(.exe) in the workspace folder or up to 5 folders above it
 //   5. every folder on PATH
+//   6. the folders the installers use
 'use strict';
 const fs = require('fs');
 const path = require('path');
@@ -61,9 +62,29 @@ function fromPathEnv(env) {
 
 // .../<root>/bin/<Release-...>/oms.exe  ->  <root>   (where standard/ lives)
 function rootOf(exe, fallback) {
+  if (isDir(path.join(path.dirname(exe), 'standard'))) return path.dirname(exe);   // an installed release
   const parts = path.dirname(exe).split(path.sep);
   return parts.length >= 2 && parts[parts.length - 2].toLowerCase() === 'bin'
     ? path.resolve(path.dirname(exe), '..', '..') : fallback;
+}
+
+// Where the installers put oms. Checked directly because an editor that was already open, or one started
+// from the desktop, may not have the PATH the installer set up.
+function installDirs(env) {
+  const home = env.HOME || env.USERPROFILE || '';
+  const dirs = IS_WIN
+    ? [env.LOCALAPPDATA && path.join(env.LOCALAPPDATA, 'Programs', 'OmogiScript'),
+       env.ProgramFiles && path.join(env.ProgramFiles, 'OmogiScript')]
+    : [env.OMS_HOME, home && path.join(home, '.local', 'share', 'omogiscript')];
+  return dirs.filter(Boolean);
+}
+
+function fromInstall(env) {
+  for (const dir of installDirs(env)) {
+    const exe = exeIn(dir);
+    if (exe) return exe;
+  }
+  return null;
 }
 
 // -> { exe, root, found, source, notes }. `source`: 'setting' | 'env:NAME' | 'workspace' | 'PATH' | 'none'.
@@ -108,7 +129,11 @@ function resolveEngine(opts = {}) {
     dir = up;
   }
   const onPath = fromPathEnv(env);
-  if (onPath) return hit(onPath, 'PATH');
+  const installed = fromInstall(env);
+  // On Linux and macOS the oms on PATH can be the installer's launcher script; use the real one.
+  const launcher = !IS_WIN && env.HOME && onPath === path.join(env.HOME, '.local', 'bin', 'oms');
+  if (onPath && !(launcher && installed)) return hit(onPath, 'PATH');
+  if (installed) return hit(installed, 'install');
   return { exe: 'oms', root: workspaceRoot, found: false, source: 'none', notes };
 }
 
@@ -169,7 +194,7 @@ function statusText(res, info) {
 function searchedMessage(res) {
   const notes = res && res.notes && res.notes.length ? ' ' + res.notes.join('. ') + '.' : '';
   return 'Looked at: omogiscript.enginePath, $OMS_PATH / $OMS, $OMOGISCRIPT_HOME / $OMOGISCRIPT_ROOT / $OMOGISCRIPT_TOOLCHAIN, ' +
-    `bin/Release-*/ above the workspace, then PATH.${notes} Set "omogiscript.enginePath" to the full path of oms.exe.`;
+    `bin/Release-*/ above the workspace, then PATH and the installer folders.${notes} Set "omogiscript.enginePath" to the full path of oms.exe.`;
 }
 
 module.exports = { resolveEngine, findDebugEngine, engineVersion, statusText, searchedMessage, isDebugBuild, findInBin, EXE_NAMES, ENV_EXE, ENV_DIR };

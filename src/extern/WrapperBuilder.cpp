@@ -186,7 +186,15 @@ void osw_fail(const char* where, const char* what) {
         const std::string result_ = "osw_id<" + fn.cxxReturn + ">";
         const std::string target = fn.selfClass.empty() ? qualified : cls + "::" + fn.name;
         std::string call;
-        if (isCtor) {
+        // A shorter form calls by name, so C++ fills in the defaults (a pointer cast needs every parameter).
+        if (!isCtor && fn.dropped) {
+            if (isMethod) {
+                call = "osw_deref(self)." + fn.name + "(" + args + ")";
+                params = cls + "* self" + (params.empty() ? "" : ", ") + params;
+            } else {
+                call = target + "(" + args + ")";
+            }
+        } else if (isCtor) {
             call = "new " + cls + "(" + args + ")";
         } else if (isMethod) {
             call = "(osw_deref(self).*static_cast<" + result_ + " (" + cls + "::*)(" + types + ")" +
@@ -455,7 +463,7 @@ void osw_fail(const char* where, const char* what) {
 
     std::vector<CFunctionDecl> rest;   // what was not wrapped keeps the direct binding
     for (std::size_t i = 0; i < parsed.functions.size(); ++i)
-        if (!wrappedIndices.count(i)) rest.push_back(parsed.functions[i]);
+        if (!wrappedIndices.count(i) && !parsed.functions[i].dropped) rest.push_back(parsed.functions[i]);
 
     result.library = library.generic_string();
     parsed.functions = std::move(rest);

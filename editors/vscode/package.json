@@ -2,9 +2,12 @@
   "name": "omogiscript-langserver",
   "displayName": "OmogiScript Language Server",
   "description": "OmogiScript language support: highlighting, diagnostics, completion, hover, signature help, references, rename, workspace symbols, semantic tokens, run lenses, outline and path links",
-  "version": "0.0.1",
+  "version": "0.0.2",
   "publisher": "omogiscript",
-  "repository": { "type": "git", "url": "https://github.com/omogiscript/omogiscript" },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/omogiscript/omogiscript"
+  },
   "icon": "icons/omogiscript-icon.png",
   "engines": {
     "vscode": "^1.82.0"
@@ -816,57 +819,95 @@
             "id": "engine",
             "title": "Point the extension at the engine",
             "description": "OmogiScript runs through the oms compiler. If it is not found automatically, choose it here.\n[Select engine](command:omogiscript.selectEngine)",
-            "media": { "markdown": "media/walkthrough/1-engine.md" },
-            "completionEvents": [ "onCommand:omogiscript.selectEngine", "onSettingChanged:omogiscript.enginePath" ]
+            "media": {
+              "markdown": "media/walkthrough/1-engine.md"
+            },
+            "completionEvents": [
+              "onCommand:omogiscript.selectEngine",
+              "onSettingChanged:omogiscript.enginePath"
+            ]
           },
           {
             "id": "project",
             "title": "Create a project or a library",
             "description": "A project has an omogi.json and src/main.oms. A library can be published for others.\n[Create project](command:omogiscript.newProject)\n[Create library](command:omogiscript.newLibrary)",
-            "media": { "markdown": "media/walkthrough/2-project.md" },
-            "completionEvents": [ "onCommand:omogiscript.newProject", "onCommand:omogiscript.newLibrary" ]
+            "media": {
+              "markdown": "media/walkthrough/2-project.md"
+            },
+            "completionEvents": [
+              "onCommand:omogiscript.newProject",
+              "onCommand:omogiscript.newLibrary"
+            ]
           },
           {
             "id": "run",
             "title": "Run, build and build-and-run",
             "description": "Use the actions above function main, or run the open file now.\n[Run the open file](command:omogiscript.run)",
-            "media": { "markdown": "media/walkthrough/3-run.md" },
-            "completionEvents": [ "onCommand:omogiscript.run", "onCommand:omogiscript.buildRun" ]
+            "media": {
+              "markdown": "media/walkthrough/3-run.md"
+            },
+            "completionEvents": [
+              "onCommand:omogiscript.run",
+              "onCommand:omogiscript.buildRun"
+            ]
           },
           {
             "id": "safety",
             "title": "Safety checks and hints",
             "description": "See problems while you type, and run the full safety check.\n[Safety check](command:omogiscript.safety)\n[Turn hints on or off](command:omogiscript.toggleSafetyHints)",
-            "media": { "markdown": "media/walkthrough/4-safety.md" },
-            "completionEvents": [ "onCommand:omogiscript.safety", "onCommand:omogiscript.toggleSafetyHints" ]
+            "media": {
+              "markdown": "media/walkthrough/4-safety.md"
+            },
+            "completionEvents": [
+              "onCommand:omogiscript.safety",
+              "onCommand:omogiscript.toggleSafetyHints"
+            ]
           },
           {
             "id": "packages",
             "title": "Add a package",
             "description": "The Packages view reads omogi.json and runs oms pkg for you.\n[Add a dependency](command:omogiscript.pkg.add)",
-            "media": { "markdown": "media/walkthrough/5-packages.md" },
-            "completionEvents": [ "onCommand:omogiscript.pkg.add" ]
+            "media": {
+              "markdown": "media/walkthrough/5-packages.md"
+            },
+            "completionEvents": [
+              "onCommand:omogiscript.pkg.add"
+            ]
           },
           {
             "id": "gui",
             "title": "Make a window",
             "description": "Start from a Canvas or Ui template.\n[New GUI app](command:omogiscript.newGuiApp)",
-            "media": { "markdown": "media/walkthrough/6-gui.md" },
-            "completionEvents": [ "onCommand:omogiscript.newGuiApp" ]
+            "media": {
+              "markdown": "media/walkthrough/6-gui.md"
+            },
+            "completionEvents": [
+              "onCommand:omogiscript.newGuiApp"
+            ]
           },
           {
             "id": "android",
             "title": "Run on your phone",
             "description": "Build an APK, install it over USB and start it.\n[Set up Android tools](command:omogiscript.setup)\n[Run on Android](command:omogiscript.androidRun)",
-            "media": { "markdown": "media/walkthrough/7-android.md" },
-            "completionEvents": [ "onCommand:omogiscript.androidRun" ]
+            "media": {
+              "markdown": "media/walkthrough/7-android.md"
+            },
+            "completionEvents": [
+              "onCommand:omogiscript.androidRun"
+            ]
           },
           {
             "id": "help",
             "title": "Report a bug or ask for a feature",
             "description": "A pre-filled GitHub issue, with no source code sent.\n[Report a bug](command:omogiscript.feedback.bug)\n[Open the documentation](command:omogiscript.feedback.docs)",
-            "media": { "markdown": "media/walkthrough/8-help.md" },
-            "completionEvents": [ "onCommand:omogiscript.feedback.bug", "onCommand:omogiscript.feedback.suggestion", "onCommand:omogiscript.feedback.feedback" ]
+            "media": {
+              "markdown": "media/walkthrough/8-help.md"
+            },
+            "completionEvents": [
+              "onCommand:omogiscript.feedback.bug",
+              "onCommand:omogiscript.feedback.suggestion",
+              "onCommand:omogiscript.feedback.feedback"
+            ]
           }
         ]
       }

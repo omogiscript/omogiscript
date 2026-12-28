@@ -4,6 +4,7 @@
 
 #include <vector>
 #include <omogiscript/extern/ExternResolver.h>
+#include <omogiscript/extern/WrapperBuilder.h>
 #include <omogiscript/Statements/FunctionStatement.h>
 #include <omogiscript/Statements/Statement.h>
 #include <omogiscript/Frontend/Lexer.h>
@@ -594,9 +595,44 @@ ExternResolver::expandOne(const ExternHeaderBlock& block) {
 
         std::erase_if(cResult.typedefs, [&](const CTypedef& td) { return !m_aliases.insert(td.alias).second; });
 
+        // C++ functions go through compiled wrappers; whatever cannot keeps the direct binding.
+        WrapperResult wrappers;
+        if (usedClang) {
+            WrapperRequest request;
+            request.header = fs::absolute(fullPath).string();
+            request.includeDirs = m_cfg.includeDirs;
+            if (!m_sourceDir.empty()) request.includeDirs.push_back(m_sourceDir);
+            std::error_code ec;
+            const fs::path cwd = fs::current_path(ec);
+            request.includeDirs.push_back(cwd.string());
+            if (fs::is_directory(cwd / "dependencies", ec)) request.includeDirs.push_back((cwd / "dependencies").string());
+            request.defines = m_cfg.defines;
+            request.libraries = block.libraryPaths;
+            request.outDir = (cwd / ".omogiscript" / "wrappers").string();
+#ifdef _WIN32
+            if (const char* clang = std::getenv("OMOGISCRIPT_LIBCLANG")) {
+                const fs::path cxx = fs::path(clang).parent_path() / "clang++.exe";
+                if (fs::exists(cxx, ec)) {
+                    request.compiler = cxx.string();
+                    // Wrappers linked to other libraries load llvm-mingw's runtime DLLs from here.
+                    const char* path = std::getenv("PATH");
+                    _putenv_s("PATH", (cxx.parent_path().string() + ";" + (path ? path : "")).c_str());
+                }
+            }
+#endif
+            wrappers = buildWrappers(cResult, request);
+            if (!wrappers.error.empty())
+                console.reportWarning("[ExternResolver] " + hp + ": " + wrappers.error +
+                                      "; references, inline functions and exception catching are unavailable", FileSpan{});
+        }
+
         std::ostringstream oss;
         std::vector<std::string> symbols;
         m_emitter.emit(oss, cResult, block.libraryPaths, &symbols);
+        if (!wrappers.library.empty()) {
+            m_emitter.emit(oss, wrappers.functions, { wrappers.library }, &symbols);
+            BuildCache::global().record(wrappers.library);
+        }
         const std::string osText = oss.str();
 
         if (m_cfg.debugPrint) {

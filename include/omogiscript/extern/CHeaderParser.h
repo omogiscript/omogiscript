@@ -58,6 +58,9 @@ struct CFunctionDecl {
     std::string           classOwner;   // non-empty if it's a method / ctor / dtor
     std::string           name;
     std::string           symbol;       // mangled name of a C++ free function that can be bound directly
+    bool                  wrappable = false; // C++ free function a generated wrapper can call
+    std::string           cxxReturn;         // exact C++ type spellings, for wrappable functions
+    std::vector<std::string> cxxParams;
     CType                 returnType;
     std::vector<CParam>   params;
     bool                  isVariadic    = false;

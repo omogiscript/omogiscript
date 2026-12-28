@@ -86,7 +86,7 @@ namespace {
     X(clang_disposeTokens) X(clang_getTokenSpelling) X(clang_getTokenKind) X(clang_getCXXAccessSpecifier) \
     X(clang_CXXMethod_isStatic) X(clang_CXXMethod_isVirtual) X(clang_CXXMethod_isPureVirtual) \
     X(clang_CXXMethod_isConst) X(clang_equalCursors) X(clang_getTypeSpelling) \
-    X(clang_Type_getAlignOf) X(clang_Location_isInSystemHeader) X(clang_getSpellingLocation)
+    X(clang_getCursorAvailability) X(clang_Type_getAlignOf) X(clang_Location_isInSystemHeader) X(clang_getSpellingLocation)
 
 struct Api {
 #define X(n) decltype(&::n) n = nullptr;
@@ -461,6 +461,16 @@ bool isPlainType(CXType t) {
     return (k >= CXType_Void && k <= CXType_LongDouble) || k == CXType_Enum || k == CXType_Pointer;
 }
 
+// A type a wrapper can pass: a scalar, enum or pointer, or an lvalue reference to one or to a project's own class.
+bool isWrappableType(CXType t) {
+    const CXType c = A.clang_getCanonicalType(t);
+    if (c.kind != CXType_LValueReference) return isPlainType(t);
+    const CXType to = A.clang_getPointeeType(c);
+    if (isPlainType(to)) return true;
+    if (to.kind != CXType_Record || str(A.clang_getTypeSpelling(to)).find('<') != std::string::npos) return false;
+    return !A.clang_Location_isInSystemHeader(A.clang_getCursorLocation(A.clang_getTypeDeclaration(to)));
+}
+
 void addFunction(Frame& f, CXCursor c, CXCursorKind kind) {
     Ctx& cx = *f.cx;
     CFunctionDecl fn;
@@ -507,6 +517,18 @@ void addFunction(Frame& f, CXCursor c, CXCursorKind kind) {
 #ifdef __APPLE__
         if (fn.symbol.rfind("__Z", 0) == 0) fn.symbol.erase(0, 1);   // dlsym adds the underscore itself
 #endif
+    }
+    if (kind == CXCursor_FunctionDecl && fn.linkage == Linkage::Cpp && fn.classOwner.empty() && !fn.isOperator &&
+        !fn.isVariadic && A.clang_getCursorAvailability(c) != CXAvailability_NotAvailable) {
+        auto exact = [](CXType t) { return str(A.clang_getTypeSpelling(A.clang_getCanonicalType(t))); };
+        const CXType returns = A.clang_getCursorResultType(c);
+        fn.wrappable = isWrappableType(returns);
+        fn.cxxReturn = exact(returns);
+        for (int i = 0; i < n; ++i) {
+            const CXType t = A.clang_getCursorType(A.clang_Cursor_getArgument(c, static_cast<unsigned>(i)));
+            fn.wrappable = fn.wrappable && isWrappableType(t);
+            fn.cxxParams.push_back(exact(t));
+        }
     }
     const std::string key = fn.qualifiedName() + "(" + typeKey(fn.params) + ")";
     if (cx.seenFn.insert(key).second) cx.result->functions.push_back(std::move(fn));

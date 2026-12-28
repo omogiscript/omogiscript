@@ -5,6 +5,7 @@
 #include <filesystem>
 #include <fstream>
 #include <functional>
+#include <map>
 #include <set>
 #include <sstream>
 
@@ -38,6 +39,29 @@ std::string findCompiler(const std::string& preferred) {
 
 bool isStringRef(const std::string& type) {
     return type == "const std::basic_string<char> &" || type == "const std::__cxx11::basic_string<char> &";
+}
+
+bool isStringValue(const std::string& type) {
+    const std::string t = type.rfind("const ", 0) == 0 ? type.substr(6) : type;
+    return t == "std::basic_string<char>" || t == "std::__cxx11::basic_string<char>";
+}
+
+std::string withoutConst(const std::string& type) {
+    return type.rfind("const ", 0) == 0 ? type.substr(6) : type;
+}
+
+// "geo::Box<int *>" -> "geo_Box_int_p"
+std::string identifier(const std::string& type) {
+    std::string out;
+    auto separate = [&] { if (!out.empty() && out.back() != '_') out += '_'; };
+    for (char c : type) {
+        if (std::isalnum(static_cast<unsigned char>(c)) || c == '_') out += c;
+        else if (c == '*') { separate(); out += 'p'; }
+        else if (c == '&') { separate(); out += 'r'; }
+        else separate();
+    }
+    while (!out.empty() && out.back() == '_') out.pop_back();
+    return out;
 }
 
 void toCString(CType& t) {
@@ -78,7 +102,7 @@ WrapperResult buildWrappers(CHeaderResult& parsed, const WrapperRequest& request
     const std::string errorFunction = stem + "_cpp_error";
 
     std::ostringstream src;
-    src << "#include <cstdio>\n#include <exception>\n#include <string>\n"
+    src << "#include <cstdio>\n#include <exception>\n#include <stdexcept>\n#include <string>\n#include <type_traits>\n"
         << "#include \"" << fs::path(request.header).generic_string() << "\"\n"
         << R"(#ifdef _WIN32
 #define OSW_API extern "C" __declspec(dllexport)
@@ -89,6 +113,10 @@ namespace {
 template <class T> using osw_id = T;
 template <class T> struct osw_abi { using type = T; };
 template <class T> struct osw_abi<T&> { using type = T*; };
+template <class T> T& osw_deref(T* p) {
+    if (!p) throw std::invalid_argument("null object");
+    return *p;
+}
 thread_local std::string osw_error;
 thread_local bool osw_failed = false;
 void osw_fail(const char* where, const char* what) {
@@ -103,6 +131,7 @@ void osw_fail(const char* where, const char* what) {
         std::string   code;
         CFunctionDecl decl;    // what the script sees
         std::size_t   index;   // position in parsed.functions
+        std::string   owned;   // class type the script must delete; empty if none
     };
     std::vector<Wrapper> wrappers;
     const std::string prelude = src.str();
@@ -114,8 +143,11 @@ void osw_fail(const char* where, const char* what) {
         const std::string symbol = "osw_" + tag + "_" + std::to_string(wrappers.size());
         const std::string qualified = (fn.ns.empty() ? "" : "::" + fn.ns) + "::" + fn.name;
         const bool isVoid = fn.cxxReturn == "void";
-        const bool stringReturn = isStringRef(fn.cxxReturn);
+        const bool stringValue = isStringValue(fn.cxxReturn);
+        const bool stringReturn = stringValue || isStringRef(fn.cxxReturn);
+        const std::string owned = fn.classReturn ? withoutConst(fn.cxxReturn) : std::string();
         const std::string abiReturn = stringReturn ? std::string("const char*")
+                                    : fn.classReturn ? "osw_id<" + owned + ">*"
                                     : "typename osw_abi<osw_id<" + fn.cxxReturn + ">>::type";
 
         std::string params, types, args;
@@ -124,9 +156,12 @@ void osw_fail(const char* where, const char* what) {
             const std::string type = "osw_id<" + fn.cxxParams[i] + ">";
             const std::string comma = i ? ", " : "";
             types += comma + type;
-            if (isStringRef(fn.cxxParams[i])) {
+            if (isStringRef(fn.cxxParams[i]) || isStringValue(fn.cxxParams[i])) {
                 params += comma + "const char* " + name;
                 args   += comma + "std::string(" + name + " ? " + name + " : \"\")";
+            } else if (fn.classParams[i]) {
+                params += comma + type + "* " + name;
+                args   += comma + "osw_deref(" + name + ")";   // the function gets its own copy
             } else {
                 params += comma + "typename osw_abi<" + type + ">::type " + name;
                 args   += comma + (fn.params[i].type.isRef ? "*" + name : name);
@@ -138,8 +173,11 @@ void osw_fail(const char* where, const char* what) {
                                  qualified + ")(" + args + ")";
         std::ostringstream code;
         code << "OSW_API " << (isVoid ? "void" : abiReturn) << ' ' << symbol << '(' << params << ") {\n"
-             << "    osw_failed = false;\n    try { " << (isVoid ? "" : "return ");
-        if (stringReturn) code << call << ".c_str()";
+             << "    osw_failed = false;\n    try { " << (isVoid || stringValue ? "" : "return ");
+        if (stringValue)        code << "static thread_local std::string r; r = " << call
+                                     << "; return r.c_str()";
+        else if (stringReturn)  code << call << ".c_str()";
+        else if (fn.classReturn) code << "new osw_id<" << owned << ">(" << call << ")";
         else              code << (fn.returnType.isRef ? "&" : "") << call;
         code << "; }\n"
              << "    catch (const std::exception& e) { osw_fail(\"" << fn.qualifiedName() << "\", e.what()); }\n"
@@ -150,14 +188,39 @@ void osw_fail(const char* where, const char* what) {
         wrapped.symbol = symbol;
         wrapped.isInline = wrapped.isStatic = false;
         if (stringReturn) toCString(wrapped.returnType);
+        else if (fn.classReturn) ++wrapped.returnType.pointers;
         else              toPointer(wrapped.returnType);
         for (std::size_t i = 0; i < wrapped.params.size(); ++i) {
-            if (isStringRef(fn.cxxParams[i])) toCString(wrapped.params[i].type);
-            else                              toPointer(wrapped.params[i].type);
+            if (isStringRef(fn.cxxParams[i]) || isStringValue(fn.cxxParams[i])) toCString(wrapped.params[i].type);
+            else if (fn.classParams[i]) ++wrapped.params[i].type.pointers;
+            else                        toPointer(wrapped.params[i].type);
         }
-        wrappers.push_back({ code.str(), std::move(wrapped), index });
+        wrappers.push_back({ code.str(), std::move(wrapped), index, owned });
     }
     if (wrappers.empty()) return result;
+
+    auto scriptKey = [](const CFunctionDecl& fn) {
+        std::string key = fn.ns + "::" + fn.name + "(";
+        for (const auto& p : fn.params) key += p.type.toString() + ",";
+        return key;
+    };
+    std::map<std::string, int> uses;
+    for (const auto& wrapper : wrappers) ++uses[scriptKey(wrapper.decl)];
+    std::vector<std::string> renamed(wrappers.size());
+    for (std::size_t i = 0; i < wrappers.size(); ++i) {
+        const auto& original = parsed.functions[wrappers[i].index];
+        if (uses[scriptKey(wrappers[i].decl)] < 2) continue;
+        std::string suffix;
+        for (const auto& type : original.cxxParams)
+            if (type.find('<') != std::string::npos) {
+                std::string plain = withoutConst(type);
+                if (!plain.empty() && plain.back() == '&') plain.pop_back();
+                suffix += "_" + identifier(plain);
+            }
+        if (!suffix.empty()) renamed[i] = original.name + suffix;
+    }
+    for (std::size_t i = 0; i < wrappers.size(); ++i)
+        if (!renamed[i].empty()) wrappers[i].decl.name = renamed[i];
 
     // Null when the last wrapped call from this header succeeded.
     const std::string errorCode = "OSW_API const char* " + errorFunction +
@@ -223,10 +286,29 @@ void osw_fail(const char* where, const char* what) {
     }
     linkSets.push_back(linkSets.back() + " -l" + quoted(fs::path(request.header).stem().string()));
 
+    std::map<std::string, std::string> deleters;   // class type -> script name
+    std::set<std::string> deleterNames;
+    for (const auto& wrapper : wrappers) {
+        if (wrapper.owned.empty() || deleters.count(wrapper.owned)) continue;
+        const std::string plain = stem + "_delete_" + identifier(wrapper.owned);
+        std::string name = plain;
+        for (int n = 2; !deleterNames.insert(name).second; ++n) name = plain + "_" + std::to_string(n);
+        deleters[wrapper.owned] = name;
+    }
+    auto deleterSymbol = [&](const std::string& name) { return "osw_" + tag + "_" + name; };
+    auto ownedBy = [&](const std::vector<std::size_t>& chosen) {
+        std::set<std::string> types;
+        for (std::size_t i : chosen)
+            if (!wrappers[i].owned.empty()) types.insert(wrappers[i].owned);
+        return types;
+    };
+
     auto writeSource = [&](const std::vector<std::size_t>& chosen) {
         std::ofstream file(source, std::ios::binary);
         file << prelude;
         for (std::size_t i : chosen) file << wrappers[i].code;
+        for (const auto& type : ownedBy(chosen))
+            file << "OSW_API void " << deleterSymbol(deleters[type]) << "(osw_id<" << type << ">* p) { delete p; }\n";
         file << errorCode;
     };
     std::vector<std::size_t> all(wrappers.size());
@@ -311,6 +393,19 @@ void osw_fail(const char* where, const char* what) {
     for (std::size_t i : all)
         if (!kept.count(i)) result.skipped.push_back(parsed.functions[wrappers[i].index].qualifiedName());
     if (!result.skipped.empty()) result.log = log.string();
+
+    for (const auto& type : ownedBy(good)) {
+        CFunctionDecl destroy;
+        destroy.name = deleters[type];
+        destroy.symbol = deleterSymbol(destroy.name);
+        destroy.returnType.base = "void";
+        CParam object;
+        object.name = "object";
+        object.type.base = "void";
+        object.type.pointers = 1;
+        destroy.params.push_back(std::move(object));
+        result.functions.functions.push_back(std::move(destroy));
+    }
 
     CFunctionDecl error;
     error.name = errorFunction;

@@ -461,17 +461,48 @@ bool isPlainType(CXType t) {
     return (k >= CXType_Void && k <= CXType_LongDouble) || k == CXType_Enum || k == CXType_Pointer;
 }
 
-// A type a wrapper can pass: a scalar, enum or pointer, or an lvalue reference to one or to a project's own class.
+bool isStdString(const std::string& s) {
+    const std::string t = s.rfind("const ", 0) == 0 ? s.substr(6) : s;
+    return t == "std::basic_string<char>" || t == "std::__cxx11::basic_string<char>";
+}
+
+// The class a value or lvalue reference refers to (CXType_Invalid kind otherwise).
+CXType recordOf(CXType t) {
+    CXType c = A.clang_getCanonicalType(t);
+    if (c.kind == CXType_LValueReference) c = A.clang_getCanonicalType(A.clang_getPointeeType(c));
+    if (c.kind != CXType_Record) c.kind = CXType_Invalid;
+    return c;
+}
+
+bool isProjectRecord(CXType record) {
+    return !A.clang_Location_isInSystemHeader(A.clang_getCursorLocation(A.clang_getTypeDeclaration(record)));
+}
+
+// A type a wrapper can pass: a scalar, enum or pointer; a project's own class or class template
+// specialization, by value or lvalue reference; std::string, by value or const reference.
 bool isWrappableType(CXType t) {
     const CXType c = A.clang_getCanonicalType(t);
-    if (c.kind != CXType_LValueReference) return isPlainType(t);
-    const CXType to = A.clang_getPointeeType(c);
-    if (isPlainType(to)) return true;
-    // const std::string& crosses as const char*.
-    const std::string whole = str(A.clang_getTypeSpelling(c));
-    if (whole == "const std::basic_string<char> &" || whole == "const std::__cxx11::basic_string<char> &") return true;
-    if (to.kind != CXType_Record || str(A.clang_getTypeSpelling(to)).find('<') != std::string::npos) return false;
-    return !A.clang_Location_isInSystemHeader(A.clang_getCursorLocation(A.clang_getTypeDeclaration(to)));
+    const bool ref = c.kind == CXType_LValueReference;
+    if (ref && isPlainType(A.clang_getPointeeType(c))) return true;
+    if (!ref && isPlainType(t)) return true;
+    const CXType record = recordOf(t);
+    if (record.kind == CXType_Invalid) return false;
+    const std::string name = str(A.clang_getTypeSpelling(record));
+    if (isStdString(name)) return !ref || A.clang_isConstQualifiedType(A.clang_getPointeeType(c));
+    return isProjectRecord(record);
+}
+
+// A specialization like Box<int> has no OmogiScript struct, so scripts hold it as void*.
+void hideTemplate(CXType t, CType& out) {
+    const CXType record = recordOf(t);
+    if (record.kind == CXType_Invalid) return;
+    const std::string name = str(A.clang_getTypeSpelling(record));
+    if (name.find('<') != std::string::npos && !isStdString(name)) out.base = "void";
+}
+
+bool isClassValue(CXType t) {
+    const CXType c = A.clang_getCanonicalType(t);
+    return c.kind == CXType_Record && !isStdString(str(A.clang_getTypeSpelling(c)));
 }
 
 void addFunction(Frame& f, CXCursor c, CXCursorKind kind) {
@@ -531,9 +562,18 @@ void addFunction(Frame& f, CXCursor c, CXCursorKind kind) {
             const CXType t = A.clang_getCursorType(A.clang_Cursor_getArgument(c, static_cast<unsigned>(i)));
             fn.wrappable = fn.wrappable && isWrappableType(t);
             fn.cxxParams.push_back(exact(t));
+            fn.classParams.push_back(isClassValue(t));
+        }
+        fn.classReturn = isClassValue(returns);
+        if (fn.wrappable) {
+            hideTemplate(returns, fn.returnType);
+            for (int i = 0; i < n; ++i)
+                hideTemplate(A.clang_getCursorType(A.clang_Cursor_getArgument(c, static_cast<unsigned>(i))),
+                             fn.params[static_cast<std::size_t>(i)].type);
         }
     }
-    const std::string key = fn.qualifiedName() + "(" + typeKey(fn.params) + ")";
+    std::string key = fn.qualifiedName() + "(" + typeKey(fn.params) + ")";
+    for (const auto& type : fn.cxxParams) key += type + ';';
     if (cx.seenFn.insert(key).second) cx.result->functions.push_back(std::move(fn));
 }
 

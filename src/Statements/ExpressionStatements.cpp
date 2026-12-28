@@ -74,7 +74,10 @@ const char* operatorSuffix(TokenTypes t) {
 } // namespace
 
 // True when `t` is a user struct/class VALUE type that defines operator<suffix>.
-bool hasOperatorMethod(SymbolTableType scope, const std::shared_ptr<Type>& t, const std::string& suffix) {
+bool hasOperatorMethod(SymbolTableType scope, const std::shared_ptr<Type>& operandType, const std::string& suffix) {
+    // `s: String&` is a String for operator lookup.
+    std::shared_ptr<Type> t = operandType;
+    while (t && t->isReference()) t = t->getReferencedType();
     if (!t || t->isNull() || t->isInvalid()) return false;
     // Value operands only: `p == nullptr` on a `T*` is a pointer comparison, never a call to T.operator==.
     if (t->isPointer()) return false;

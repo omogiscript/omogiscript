@@ -5,13 +5,17 @@
 #   --only fib,map   just these
 #   --cc gcc         compare with gcc/g++ instead of clang/clang++
 #   --oms PATH       the engine to test
-#   --no-languages   skip the other languages
+#   --no-languages   skip the other languages (also --skip-langs)
+#   --langs go,rust  which of rust,go,java,dotnet,node to run
+#   --skip-aot --skip-c --skip-os   skip OmogiScript AOT, the C/C++ reference, or all of OmogiScript
+#   --timeout N      limit in seconds for each run (default 300)
 # The 14 core tests also run in gcc or clang, Rust, Go, Java, .NET and Node, whichever are installed.
 # Reports run time, peak memory and build time. Peak memory needs GNU time (/usr/bin/time).
 set -euo pipefail
 export LC_ALL=C
 here=$(cd "$(dirname "$0")" && pwd); root=$(dirname "$here"); out=$here/out
 reps=3; only=""; cc=""; oms=""; langs_on=1
+pick=",rust,go,java,dotnet,node,"; skip_aot=0; skip_c=0; skip_os=0; limit=300
 while [ $# -gt 0 ]; do
     case $1 in
         --quick) reps=1 ;;
@@ -19,13 +23,18 @@ while [ $# -gt 0 ]; do
         --only) only=",$2,"; shift ;;
         --cc) cc=$2; shift ;;
         --oms) oms=$(realpath "$2"); shift ;;
-        --no-languages) langs_on=0 ;;
-        *) sed -n '2,12p' "$0"; exit 1 ;;
+        --no-languages|--skip-langs) langs_on=0 ;;
+        --langs) pick=",$2,"; shift ;;
+        --skip-aot) skip_aot=1 ;;
+        --skip-c) skip_c=1 ;;
+        --skip-os) skip_os=1 ;;
+        --timeout) limit=$2; shift ;;
+        *) sed -n '2,16p' "$0"; exit 1 ;;
     esac
     shift
 done
 [ -n "$oms" ] || { [ -x "$root/bin/linux/oms" ] && oms=$root/bin/linux/oms; } || oms=$(command -v oms || true)
-[ -x "$oms" ] || { echo "oms not found. Build it, or pass --oms PATH."; exit 1; }
+[ $skip_os = 1 ] || [ -x "$oms" ] || { echo "oms not found. Build it, or pass --oms PATH."; exit 1; }
 [ -n "$cc" ] || { command -v clang >/dev/null && cc=clang || cc=gcc; }
 case $cc in clang*) cxx=${cc/clang/clang++} ;; gcc*) cxx=${cc/gcc/g++} ;; *) echo "--cc must be clang or gcc"; exit 1 ;; esac
 command -v "$cc" >/dev/null && command -v "$cxx" >/dev/null || { echo "need $cc and $cxx on PATH"; exit 1; }
@@ -36,10 +45,11 @@ commit=$(git -C "$root" rev-parse --short HEAD 2>/dev/null || echo unknown)
 compiler=$($cc --version | head -1)
 printf 'date      %s\nos        %s\ncpu       %s\ncores     %s\ncompiler  %s\ncommit    %s\nreps      %s\n' \
     "$(date '+%F %R')" "$(uname -sr)" "$cpu" "$(nproc)" "$compiler" "$commit" "$reps"
-echo "suite,test,lang,ms,vs_c,mb,ok,cpu,compiler,commit,reps" > results.csv
+echo "suite,test,lang,ms,vs_c,mb,ok,cpu,compiler,commit,reps,jit_total_ms,jit_compile_ms,jit_codegen_ms" > results.csv
+machine=$(uname -n)
 failed=0; ran=0
 
-row() { echo "$1,$2,$3,$4,$5,$6,$7,\"$cpu\",\"$compiler\",$commit,$reps" >> results.csv; }
+row() { echo "$1,$2,$3,$4,$5,$6,$7,\"$cpu\",\"$compiler\",$commit,$reps,${8:-},${9:-},${10:-}" >> results.csv; }
 has() { command -v "$1" >/dev/null 2>&1; }
 
 # build LANG SUITE -> builds one program; returns non-zero on failure
@@ -54,8 +64,9 @@ build() {
                 { cat ../bench.go; echo "// $(date +%s%N)"; } > bench_go_src.go && go build -o bench_go bench_go_src.go ;;
         java)   javac -d java_out ../Bench.java ;;
         dotnet) rm -rf ../dotnet/obj ../dotnet/bin
-                dotnet build ../dotnet/bench.csproj -c Release -o dotnet_out -p:TargetFramework="net$(dotnet --version | cut -d. -f1).0" --nologo ;;
-        node)   true ;;
+                dotnet restore ../dotnet/bench.csproj -p:TargetFramework="net$(dotnet --version | cut -d. -f1).0" --nologo &&
+                dotnet build ../dotnet/bench.csproj --no-restore -c Release -o dotnet_out -p:TargetFramework="net$(dotnet --version | cut -d. -f1).0" --nologo ;;
+        node|jit) true ;;
     esac
 }
 
@@ -64,6 +75,7 @@ command_for() {
     case $1 in
         "$cc")  cmd=("./$2_c") ;;
         oms)    cmd=("./$2_oms") ;;
+        jit)    cmd=(env OMOGISCRIPT_TIMINGS=1 "$oms" "../$2.oms") ;;
         gcc|clang|rust|go) cmd=("./bench_$1") ;;
         java)   cmd=(java -cp java_out Bench) ;;
         dotnet) cmd=(dotnet dotnet_out/bench_dotnet.dll) ;;
@@ -75,12 +87,16 @@ command_for() {
 once() {
     local file=$1 start end; shift
     start=$(date +%s%N)
-    if [ -x /usr/bin/time ]; then /usr/bin/time -o mem.txt -f %M "$@" > "$file" && code=0 || code=$?
-    else "$@" > "$file" && code=0 || code=$?; fi
+    if [ -x /usr/bin/time ]; then /usr/bin/time -o mem.txt -f %M timeout "$limit" "$@" > "$file" 2> err.txt && code=0 || code=$?
+    else timeout "$limit" "$@" > "$file" 2> err.txt && code=0 || code=$?; fi
     end=$(date +%s%N)
     ms=$(( (end - start) / 1000000 )); [ $ms -gt 0 ] || ms=1
     mb=-; [ ! -x /usr/bin/time ] || mb=$(tail -1 mem.txt | awk '{printf "%.1f", $1/1024}')
 }
+
+# last "<key> ... <number>" in the engine's OMOGISCRIPT_TIMINGS output, or nothing
+timing() { cat err.txt out_jit.txt | grep -oE "$1[^0-9]{0,5}[0-9]+(\.[0-9]+)?" | tail -1 | grep -oE '[0-9]+(\.[0-9]+)?$' || true; }
+less() { [ -z "$2" ] || awk -v a="$1" -v b="$2" 'BEGIN{exit !(a<b)}'; }
 
 # Same answer as the C program? Numbers may differ in the last printed digit.
 same() {
@@ -106,11 +122,16 @@ suite() {   # name title tests...
     [ ${#tests[@]} -gt 0 ] || return 0
     printf '\n=== %s ===\n' "$title"
 
-    local want=("$cc" oms)
+    local want=()
+    [ $skip_c = 1 ] || want+=("$cc")
+    if [ $skip_os = 0 ]; then [ $skip_aot = 1 ] || want+=(oms); want+=(jit); fi
     if [ "$name" = bench ] && [ $langs_on = 1 ]; then
         [ "$cc" = clang ] && ! has gcc || [ "$cc" = gcc ] && ! has clang || want+=("$([ "$cc" = clang ] && echo gcc || echo clang)")
-        ! has rustc || want+=(rust); ! has go || want+=(go); ! { has javac && has java; } || want+=(java)
-        ! has dotnet || want+=(dotnet); ! has node || want+=(node)
+        local o
+        for o in rust go java dotnet node; do
+            [[ $pick == *",$o,"* ]] || continue
+            case $o in rust) has rustc ;; java) has javac && has java ;; *) has $o ;; esac && want+=("$o") || true
+        done
     fi
 
     langs=(); local -A built=()
@@ -129,33 +150,53 @@ suite() {   # name title tests...
             echo "$l: build failed, skipped"; failed=$((failed+1)); continue
         fi
         langs+=("$l")
-        [ "$l" = node ] || { built[$l]=$best; row "$name" "(build)" "$l" "$best" "" "" true; }
+        [ "$l" = node ] || [ "$l" = jit ] || { built[$l]=$best; row "$name" "(build)" "$l" "$best" "" "" true; }
     done
 
     local -A time_ms=() mem=() logsum=() count=()
+    local jit_lines=()
+    if [ $skip_os = 0 ]; then   # compile only
+        local s0=$(date +%s%N)
+        if "$oms" --dry "../$name.oms" > dry.log 2>&1; then
+            local dry=$(( ($(date +%s%N) - s0) / 1000000 ))
+            echo "oms --dry (compile only): $dry ms"; row "$name" "(dry)" oms "$dry" "" "" true
+        fi
+    fi
     local wrong=()
     for t in "${tests[@]}"; do
         local -A best_ms=() last_mb=() last_code=()
+        local total="" comp="" gen="" v
         for ((r = 0; r < reps; r++)); do      # one language after another, then again, so a slow spell hits all
             for l in "${langs[@]}"; do
+                [ "${last_code[$l]:-}" != 124 ] || continue    # timed out already
                 command_for "$l" "$name"
                 once "out_$l.txt" "${cmd[@]}" $t
-                [ -n "${best_ms[$l]:-}" ] && [ ${best_ms[$l]} -le $ms ] || best_ms[$l]=$ms
+                if [ $l = jit ]; then   # time = the engine's own run_ms; total = whole process
+                    ! less "$ms" "$total" || total=$ms
+                    v=$(timing compile_total_ms); [ -z "$v" ] || ! less "$v" "$comp" || comp=$v
+                    v=$(timing codegen_ms); [ -z "$v" ] || ! less "$v" "$gen" || gen=$v
+                    v=$(timing run_ms); [ -z "$v" ] || ms=$v
+                fi
+                ! less "$ms" "${best_ms[$l]:-}" || best_ms[$l]=$ms
                 last_mb[$l]=$mb; last_code[$l]=$code
             done
         done
         for l in "${langs[@]}"; do
             local ok=true ratio
             [ ${last_code[$l]} = 0 ] || ok=false
-            if [ "$name" != bench ]; then [ "$(tail -n 1 "out_$l.txt")" = "$(tail -n 1 "out_$cc.txt")" ] || ok=false
-            elif [ $l = oms ]; then grep -q '^PASS' out_oms.txt || ok=false      # it checks its own answer
-            elif [ $l != "$cc" ]; then same "out_$l.txt" "out_$cc.txt" || ok=false; fi
-            ratio=$(awk -v o="${best_ms[$l]}" -v c="${best_ms[$cc]}" 'BEGIN{printf "%.3f", o/c}')
+            if [ "$name" != bench ]; then [ $skip_c = 1 ] || [ "$(tail -n 1 "out_$l.txt")" = "$(tail -n 1 "out_$cc.txt")" ] || ok=false
+            elif [ $l = oms ] || [ $l = jit ]; then grep -q '^PASS' "out_$l.txt" || ok=false      # it checks its own answer
+            elif [ $l != "$cc" ] && [ $skip_c = 0 ]; then same "out_$l.txt" "out_$cc.txt" || ok=false; fi
+            ratio=""
+            if [ $skip_c = 0 ] && [ "${last_code[$cc]}" = 0 ]; then ratio=$(awk -v o="${best_ms[$l]}" -v c="${best_ms[$cc]}" 'BEGIN{printf "%.3f", o/c}'); fi
             if [ $ok = true ]; then
-                logsum[$l]=$(awk -v s="${logsum[$l]:-0}" -v r="$ratio" 'BEGIN{print s+log(r)}'); count[$l]=$(( ${count[$l]:-0} + 1 ))
+                [ -z "$ratio" ] || { logsum[$l]=$(awk -v s="${logsum[$l]:-0}" -v r="$ratio" 'BEGIN{print s+log(r)}'); count[$l]=$(( ${count[$l]:-0} + 1 )); }
             else failed=$((failed+1)); wrong+=("WRONG  $t in $l [exit ${last_code[$l]}]: $(tail -n 1 "out_$l.txt")"); fi
             time_ms["$t|$l"]=${best_ms[$l]}; mem["$t|$l"]=${last_mb[$l]}
-            row "$name" "$t" "$l" "${best_ms[$l]}" "$ratio" "${last_mb[$l]}" $ok
+            if [ $l = jit ]; then
+                row "$name" "$t" "$l" "${best_ms[$l]}" "$ratio" "${last_mb[$l]}" $ok "$total" "$comp" "$gen"
+                jit_lines+=("$(printf '%-11s%9s%9s%9s' "$t" "${total:--}" "${comp:--}" "${gen:--}")")
+            else row "$name" "$t" "$l" "${best_ms[$l]}" "$ratio" "${last_mb[$l]}" $ok; fi
             ran=1
         done
         echo "  $t done"
@@ -167,6 +208,9 @@ suite() {   # name title tests...
         if [ -n "${count[$l]:-}" ]; then awk -v s="${logsum[$l]}" -v n="${count[$l]}" 'BEGIN{printf "%9.2f", exp(s/n)}'; else printf '%9s' -; fi
     done
     echo "   (geomean, lower is faster)"
+    if [ ${#jit_lines[@]} -gt 0 ]; then
+        printf '\nJIT detail (ms)\n%-11s%9s%9s%9s\n' name total compile codegen; printf '%s\n' "${jit_lines[@]}"
+    fi
     table "Peak memory (MB)" mem
     printf '\nBuild time (ms)\n%-11s' name; for l in "${langs[@]}"; do printf '%9s' "$l"; done
     printf '\n%-11s' "$name"; for l in "${langs[@]}"; do printf '%9s' "${built[$l]:--}"; done; echo
@@ -179,5 +223,10 @@ suite bench_threads "Threads (vs C++)" spawn mutex tnew
 suite bench_extra "Scaling and allocation (vs C++)" "par 1" "par 2" "par 4" "par 8" alloc
 
 [ $ran = 1 ] || { echo "Nothing matched --only."; exit 1; }
+# per-machine copies, so several devices can be compared
+split() { awk -F, "NR==1 || ($2)" results.csv > "bench_$1_$machine.csv"; }
+split results '$2!="(build)" && ($3=="oms" || $3=="jit")'
+split langs '$2!="(build)" && $3!="oms" && $3!="jit"'
+split build '$2=="(build)" || $2=="(dry)"'
 printf '\nSaved to %s/results.csv\n' "$out"
 [ $failed = 0 ] || { echo "$failed result(s) were wrong or failed to build."; exit 1; }

@@ -4,11 +4,16 @@
 #   -Only fib,map     just these
 #   -Cc gcc           compare with gcc/g++ instead of clang/clang++
 #   -Oms <path>       the engine to test
-#   -NoLanguages      skip the other languages
+#   -NoLanguages      skip the other languages (also -SkipLangs)
+#   -Langs go,rust    which of rust,go,java,dotnet,node to run
+#   -SkipAot -SkipC -SkipOs   skip OmogiScript AOT, the C/C++ reference, or all of OmogiScript
+#   -TimeoutSec 300   limit for each run
 # The 14 core tests also run in gcc or clang, Rust, Go, Java, .NET and Node, whichever are installed.
 # Reported for every language: run time, peak memory and build time.
 param([int]$Reps = 3, [switch]$Quick, [string[]]$Only = @(), [ValidateSet("clang", "gcc")][string]$Cc = "clang",
-      [string]$Oms = "", [switch]$NoLanguages)
+      [string]$Oms = "", [Alias("SkipLangs")][switch]$NoLanguages,
+      [Alias("Langs")][string[]]$PickLangs = @("rust", "go", "java", "dotnet", "node"), [switch]$SkipAot, [switch]$SkipC, [switch]$SkipOs,
+      [int]$TimeoutSec = 300)
 $ErrorActionPreference = "Stop"
 $win = $env:OS -eq "Windows_NT"
 $exeExt = if ($win) { ".exe" } else { "" }
@@ -16,14 +21,18 @@ $root = Split-Path $PSScriptRoot -Parent
 $out = Join-Path $PSScriptRoot "out"
 if ($Quick) { $Reps = 1 }
 if ($Only.Count -eq 1) { $Only = $Only[0] -split "," }
+$PickLangs = @($PickLangs | ForEach-Object { $_ -split "," } | Where-Object { $_ })
+$machine = [Environment]::MachineName
 New-Item -ItemType Directory -Force $out | Out-Null
 
+if (-not $SkipOs) {
 if (-not $Oms) {
     $Oms = Join-Path $root "bin/Release-windows-x86_64/oms.exe"
     if (-not (Test-Path $Oms)) { $found = Get-Command oms -ErrorAction SilentlyContinue; if ($found) { $Oms = $found.Source } }
 }
 if (-not (Test-Path $Oms)) { throw "oms not found. Build it, or pass -Oms <path to oms>." }
 $Oms = (Resolve-Path $Oms).Path
+}
 $cxx = if ($Cc -eq "clang") { "clang++" } else { "g++" }
 foreach ($t in $Cc, $cxx) { if (-not (Get-Command $t -ErrorAction SilentlyContinue)) { throw "$t is not on PATH. Install it, or try -Cc gcc / -Cc clang." } }
 
@@ -59,6 +68,10 @@ function Time-Build($lang) {
             Remove-Item (Join-Path $PSScriptRoot "dotnet/obj"), (Join-Path $PSScriptRoot "dotnet/bin") -Recurse -Force -ErrorAction SilentlyContinue
         }
         $w = [Diagnostics.Stopwatch]::StartNew()
+        if ($lang.name -eq "dotnet") {   # restore for the same framework the build uses (avoids NETSDK1005)
+            $major = ((& dotnet --version) -split "\.")[0]
+            & dotnet restore (Join-Path $PSScriptRoot "dotnet/bench.csproj") "-p:TargetFramework=net$major.0" --nologo *> (Join-Path $out "restore.log")
+        }
         & $tool @toolArgs *> (Join-Path $out "build.log")
         $w.Stop()
         if ($LASTEXITCODE) { Get-Content (Join-Path $out "build.log") | Out-Host; return -1 }
@@ -71,7 +84,11 @@ function Get-Languages($name, [bool]$isCpp) {
     $src = Join-Path $PSScriptRoot $name
     if ($isCpp) { $l = @(Lang $Cc (Exe "${name}_c") @() @($cxx, "-std=c++17", "-O3", "-march=native", "$src.cpp", "-o", (Exe "${name}_c"), "-pthread")) }
     else        { $l = @(Lang $Cc (Exe "${name}_c") @() @($Cc, "-O3", "-march=native", "$src.c", "-o", (Exe "${name}_c"), "-lm")) }
-    $l += Lang "oms" (Exe "${name}_oms") @() @($Oms, "--make", "-O", "3", "-o", (Exe "${name}_oms"), "$src.oms")
+    if ($SkipC) { $l = @() }
+    if (-not $SkipOs) {
+        if (-not $SkipAot) { $l += Lang "oms" (Exe "${name}_oms") @() @($Oms, "--make", "-O", "3", "-o", (Exe "${name}_oms"), "$src.oms") }
+        $l += Lang "jit" $Oms @("$src.oms") $null
+    }
     if ($name -ne "bench" -or $NoLanguages) { return $l }
     $other = if ($Cc -eq "clang") { "gcc" } else { "clang" }
     if (Has $other) { $l += Lang $other (Exe "bench_$other") @() @($other, "-O3", "-march=native", "$src.c", "-o", (Exe "bench_$other"), "-lm") }
@@ -83,10 +100,16 @@ function Get-Languages($name, [bool]$isCpp) {
     if (Has dotnet) {
         $major = ((& dotnet --version) -split "\.")[0]
         $l += Lang "dotnet" (Get-Command dotnet).Source @("dotnet_out/bench_dotnet.dll") @("dotnet", "build", (Join-Path $PSScriptRoot "dotnet/bench.csproj"),
-            "-c", "Release", "-o", (Join-Path $out "dotnet_out"), "-p:TargetFramework=net$major.0", "--nologo")
+            "-c", "Release", "-o", (Join-Path $out "dotnet_out"), "-p:TargetFramework=net$major.0", "--no-restore", "--nologo")
     }
     if (Has node) { $l += Lang "node" (Get-Command node).Source @((Join-Path $PSScriptRoot "bench.js")) $null }
-    $l
+    $l | Where-Object { $_.name -notin "rust","go","java","dotnet","node" -or $PickLangs -contains $_.name }
+}
+
+# last "<key> ... <number>" in the engine's OMOGISCRIPT_TIMINGS output, or $null
+function Get-Timing([string]$text, [string]$key) {
+    $m = [regex]::Matches($text, $key + '\D{0,5}([0-9]+(?:\.[0-9]+)?)')
+    if ($m.Count) { [double]::Parse($m[$m.Count - 1].Groups[1].Value, [Globalization.CultureInfo]::InvariantCulture) }
 }
 
 # Same answer as the C program? Numbers may differ in the last printed digit.
@@ -107,18 +130,31 @@ function Once($lang, $test) {
     $argText = (@($lang.pre | ForEach-Object { "`"$_`"" }) + $test) -join " "
     $i = New-Object Diagnostics.ProcessStartInfo $lang.exe, $argText
     if (-not $win -and (Test-Path /usr/bin/time)) { $i = New-Object Diagnostics.ProcessStartInfo "/usr/bin/time", "-o mem.txt -f %M `"$($lang.exe)`" $argText" }
-    $i.UseShellExecute = $false; $i.RedirectStandardOutput = $true; $i.WorkingDirectory = $out
+    $i.UseShellExecute = $false; $i.RedirectStandardOutput = $true; $i.RedirectStandardError = $true; $i.WorkingDirectory = $out
+    if ($lang.name -eq "jit") { $i.EnvironmentVariables["OMOGISCRIPT_TIMINGS"] = "1" }
     $file = [IO.File]::Create((Join-Path $out "last_output.txt"))
     $w = [Diagnostics.Stopwatch]::StartNew()
     $p = [Diagnostics.Process]::Start($i)
     $handle = $p.Handle
-    $p.StandardOutput.BaseStream.CopyTo($file)
-    $p.WaitForExit(); $w.Stop(); $file.Close()
+    $copy = $p.StandardOutput.BaseStream.CopyToAsync($file)
+    $errTask = $p.StandardError.ReadToEndAsync()
+    $timedOut = -not $p.WaitForExit($TimeoutSec * 1000)
+    if ($timedOut) { if ($win) { & taskkill /T /F /PID $p.Id *> $null } else { $p.Kill($true) } }
+    $p.WaitForExit(); $w.Stop(); $copy.Wait(); $file.Close()
+    $text = $errTask.Result
+    if ($lang.name -eq "jit") { $text += Get-Content (Join-Path $out "last_output.txt") -Raw }
     $all = @(Get-Content (Join-Path $out "last_output.txt") -Tail 20)
     $last = $all | Select-Object -Last 1
-    $mb = if ($win) { [Mem]::PeakMB($handle) } elseif (Test-Path /usr/bin/time) { [double](Get-Content (Join-Path $out "mem.txt") -Tail 1) / 1024 } else { $null }
+    $mb = if ($win) { [Mem]::PeakMB($handle) } elseif ((Test-Path /usr/bin/time) -and -not $timedOut) { [double](Get-Content (Join-Path $out "mem.txt") -Tail 1) / 1024 } else { $null }
     $passed = [bool](Select-String -Path (Join-Path $out "last_output.txt") -Pattern "^PASS" -Quiet)
-    @{ all = $all; passed = $passed; ms = $w.Elapsed.TotalMilliseconds; mb = $mb; code = $p.ExitCode; last = "$last".Trim() }
+    $code = if ($timedOut) { "TIMEOUT" } else { $p.ExitCode }
+    $x = @{ all = $all; passed = $passed; ms = $w.Elapsed.TotalMilliseconds; mb = $mb; code = $code; last = "$last".Trim(); total = $null; comp = $null; gen = $null }
+    if ($lang.name -eq "jit") {   # time = the engine's own run_ms; total = whole process
+        $x.total = $x.ms; $run = Get-Timing $text "run_ms"
+        if ($null -ne $run) { $x.ms = $run }
+        $x.comp = Get-Timing $text "compile_total_ms"; $x.gen = Get-Timing $text "codegen_ms"
+    }
+    $x
 }
 
 $suites = @(
@@ -157,12 +193,23 @@ foreach ($s in $suites) {
         $langs += $l; $buildValues += $b
         if ($null -ne $b) { $rows += [pscustomobject]@{ suite = $s.name; test = "(build)"; lang = $l.name; ms = [math]::Round($b, 1); vs_c = $null; mb = $null; ok = $true } }
     }
-    $timeRows = @(); $memRows = @(); $ratios = @{}; $wrong = @()
+    $timeRows = @(); $memRows = @(); $ratios = @{}; $wrong = @(); $jitRows = @()
+    if (-not $SkipOs) {   # compile only
+        $w = [Diagnostics.Stopwatch]::StartNew()
+        & $Oms --dry (Join-Path $PSScriptRoot "$($s.name).oms") *> (Join-Path $out "dry.log")
+        $w.Stop()
+        if ($LASTEXITCODE -eq 0) {
+            "oms --dry (compile only): {0:N0} ms" -f $w.Elapsed.TotalMilliseconds
+            $rows += [pscustomobject]@{ suite = $s.name; test = "(dry)"; lang = "oms"; ms = [math]::Round($w.Elapsed.TotalMilliseconds, 1); vs_c = $null; mb = $null; ok = $true }
+        }
+    }
     foreach ($t in $tests) {
-        $best = @{}; $last = @{}
+        $best = @{}; $last = @{}; $jit = @{}
         for ($r = 0; $r -lt $Reps; $r++) {   # one language after another, then again, so a slow spell hits all
             foreach ($l in $langs) {
+                if ($last[$l.name].code -eq "TIMEOUT") { continue }
                 $x = Once $l $t; $last[$l.name] = $x
+                foreach ($k in "total", "comp", "gen") { if ($null -ne $x[$k] -and ($null -eq $jit[$k] -or $x[$k] -lt $jit[$k])) { $jit[$k] = $x[$k] } }
                 if (-not $best.ContainsKey($l.name)) { $best[$l.name] = $x.ms } else { $best[$l.name] = [math]::Min($best[$l.name], $x.ms) }
             }
         }
@@ -170,12 +217,16 @@ foreach ($s in $suites) {
         foreach ($l in $langs) {
             $x = $last[$l.name]
             $ok = $x.code -eq 0
-            if ($s.name -ne "bench") { $ok = $ok -and $x.last -eq $ref.last }
-            elseif ($l.name -eq "oms") { $ok = $ok -and $x.passed }        # it checks its own answer
-            elseif ($l.name -ne $Cc) { $ok = $ok -and (Same-Output $x.all $ref.all) }
-            $ratio = $best[$l.name] / $best[$Cc]
-            if ($ok) { $ratios[$l.name] += @([math]::Log($ratio)) } else { $failed++; $wrong += "WRONG  $t in $($l.name) [exit $($x.code)]: $($x.last)" }
-            $rows += [pscustomobject]@{ suite = $s.name; test = $t; lang = $l.name; ms = [math]::Round($best[$l.name], 1); vs_c = [math]::Round($ratio, 3); mb = $x.mb; ok = $ok }
+            if ($s.name -ne "bench") { if ($ref) { $ok = $ok -and $x.last -eq $ref.last } }
+            elseif ($l.name -in "oms", "jit") { $ok = $ok -and $x.passed }        # it checks its own answer
+            elseif ($l.name -ne $Cc -and $ref) { $ok = $ok -and (Same-Output $x.all $ref.all) }
+            $ratio = if ($ref -and $ref.code -eq 0) { $best[$l.name] / $best[$Cc] } else { $null }
+            if ($ok) { if ($ratio) { $ratios[$l.name] += @([math]::Log($ratio)) } } else { $failed++; $wrong += "WRONG  $t in $($l.name) [exit $($x.code)]: $($x.last)" }
+            $rows += [pscustomobject]@{ suite = $s.name; test = $t; lang = $l.name; ms = [math]::Round($best[$l.name], 1); vs_c = $(if ($ratio) { [math]::Round($ratio, 3) }); mb = $x.mb; ok = $ok }
+            if ($l.name -eq "jit") {
+                $rows[-1] | Add-Member jit_total_ms $jit.total; $rows[-1] | Add-Member jit_compile_ms $jit.comp; $rows[-1] | Add-Member jit_codegen_ms $jit.gen
+                $jitRows += @{ label = $t; values = @($jit.total, $jit.comp, $jit.gen) }
+            }
         }
         $timeRows += @{ label = $t; values = @($langs | ForEach-Object { $best[$_.name] }) }
         $memRows += @{ label = $t; values = @($langs | ForEach-Object { $last[$_.name].mb }) }
@@ -184,6 +235,7 @@ foreach ($s in $suites) {
     Table "Run time (ms)" $langs $timeRows "N0"
     $gm = @($langs | ForEach-Object { if ($ratios.ContainsKey($_.name)) { [math]::Exp(($ratios[$_.name] | Measure-Object -Average).Average) } else { $null } })
     "{0,-11}" -f "vs $Cc" + (($gm | ForEach-Object { if ($null -eq $_) { "{0,9}" -f "-" } else { "{0,9:N2}" -f $_ } }) -join "") + "   (geomean, lower is faster)"
+    if ($jitRows.Count) { Table "JIT detail (ms)" @(@{ name = "total" }, @{ name = "compile" }, @{ name = "codegen" }) $jitRows "N0" }
     Table "Peak memory (MB)" $langs $memRows "N1"
     Table "Build time (ms)" $langs @(@{ label = $s.name; values = $buildValues }) "N0"
     $wrong
@@ -191,6 +243,14 @@ foreach ($s in $suites) {
 
 if (-not $rows.Count) { throw "Nothing matched -Only." }
 $csv = Join-Path $out "results.csv"
-$rows | ForEach-Object { foreach ($k in $info.Keys) { $_ | Add-Member $k $info[$k] }; $_ } | Export-Csv $csv -NoTypeInformation
+$cols = "suite","test","lang","ms","vs_c","mb","ok","jit_total_ms","jit_compile_ms","jit_codegen_ms"
+$all = @($rows | ForEach-Object { foreach ($k in $info.Keys) { $_ | Add-Member $k $info[$k] }; $_ } | Select-Object ($cols + @($info.Keys)))
+$all | Export-Csv $csv -NoTypeInformation
+$sets = @{
+    results = @($all | Where-Object { $_.test -ne "(build)" -and $_.lang -in "oms","jit" })
+    langs   = @($all | Where-Object { $_.test -ne "(build)" -and $_.lang -notin "oms","jit" })
+    build   = @($all | Where-Object { $_.test -in "(build)","(dry)" })
+}
+foreach ($k in $sets.Keys) { if ($sets[$k].Count) { $sets[$k] | Export-Csv (Join-Path $out "bench_${k}_$machine.csv") -NoTypeInformation } }
 "`nSaved to $csv"
 if ($failed) { "$failed result(s) were wrong or failed to build."; exit 1 }

@@ -84,6 +84,37 @@ static std::vector<fs::path> systemIncludeDirs() {
     return dirs;
 }
 
+// Makes libraries installed by `oms lib add` visible to header search, libclang and library lookup.
+static void useVcpkgLibraries() {
+    std::error_code ec;
+    const fs::path root = fs::current_path(ec) / "vcpkg_installed";
+    static bool done = false;
+    if (done || ec || !fs::is_directory(root, ec)) return;
+    done = true;
+    auto prepend = [](const char* name, const fs::path& dir) {
+        const char* old = std::getenv(name);
+#ifdef _WIN32
+        const std::string value = dir.string() + (old ? ";" + std::string(old) : "");
+        _putenv_s(name, value.c_str());
+#else
+        const std::string value = dir.string() + (old && *old ? ":" + std::string(old) : "");
+        setenv(name, value.c_str(), 1);
+#endif
+    };
+    for (fs::directory_iterator it(root, ec), end; !ec && it != end; it.increment(ec)) {
+        std::error_code e;
+        if (!fs::is_directory(it->path() / "include", e)) continue;
+        prepend("CPATH", it->path() / "include");
+#ifdef _WIN32
+        prepend("PATH", it->path() / "bin");
+#elif defined(__APPLE__)
+        prepend("DYLD_LIBRARY_PATH", it->path() / "lib");
+#else
+        prepend("LD_LIBRARY_PATH", it->path() / "lib");
+#endif
+    }
+}
+
 std::string ExternResolver::findHeader(const std::string& hp) const {
     std::error_code ec;
     // True if the candidate exists; otherwise remembers it so creating it later forces a rebuild.
@@ -514,6 +545,7 @@ std::vector<std::shared_ptr<Statement>>
 ExternResolver::expandOne(const ExternHeaderBlock& block) {
     std::vector<std::shared_ptr<Statement>> out;
 
+    useVcpkgLibraries();
     for (const auto& hp : block.headerPaths) {
         const std::string fullPath = findHeader(hp);
         if (fullPath.empty()) {

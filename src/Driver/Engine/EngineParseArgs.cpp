@@ -16,6 +16,7 @@ Engine::parseArguments(int argc, char* argv[]) noexcept {
         if (first == "pkg" || first == "pckg" || first == "install" || first == "i") {
             std::exit(runPkgCli(argc, argv));
         }
+        if (first == "lib") std::exit(runLibCli(argc, argv));
     }
 
     if (hasFlag(argc, argv, "--format") || hasFlag(argc, argv, "--format-all")) {

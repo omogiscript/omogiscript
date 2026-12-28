@@ -1,10 +1,21 @@
-// C reference for the OmogiScript benchmark suite. Same algorithms, same sizes, same checks.
-// Build: gcc -O3 -march=native bench.c -o bench_c -lm      (or: clang -O3 -march=native ...)
-// Run:   bench_c fib|sieve|nbody|spectral|fannkuch|trees|mandelbrot|matmul|collatz|sort|hash|queens|editdist|crc32 [n]
+// C/C++ reference for every benchmark in bench.oms. Usage: bench <name> [size]
 #include <stdio.h>
 #include <stdlib.h>
 #include <math.h>
 #include <string.h>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <string>
+#include <vector>
+#include <unordered_map>
+#include <mutex>
+#include <thread>
+
+namespace core {
+// C reference for the OmogiScript benchmark suite. Same algorithms, same sizes, same checks.
+// Build: gcc -O3 -march=native bench.c -o bench_c -lm      (or: clang -O3 -march=native ...)
+// Run:   bench_c fib|sieve|nbody|spectral|fannkuch|trees|mandelbrot|matmul|collatz|sort|hash|queens|editdist|crc32 [n]
 
 static long long fib(int n) { return n < 2 ? n : fib(n - 1) + fib(n - 2); }
 
@@ -154,7 +165,7 @@ static double matmul(int n) {
 }
 static void collatz(long long lim, long long* bs, long long* bl) {
     long long best = 0, start = 1;
-    for (long long s = 1; s < lim; s++) { long long x = s, st = 0; while (x != 1) { x = (x % 2 == 1) ? 3 * x + 1 : x / 2; st++; } if (st > best) { best = st; start = s; } }
+    for (long long s = 1; s < lim; s++) { long long x = s, st = 0; while (x != 1) { x = (x & 1) ? 3 * x + 1 : x / 2; st++; } if (st > best) { best = st; start = s; } }
     *bs = start; *bl = best;
 }
 static void qs(int* a, int lo, int hi) {
@@ -219,7 +230,7 @@ static unsigned crc32b(long long n) {
     return crc ^ 0xFFFFFFFFu;
 }
 
-int main(int argc, char** argv) {
+static int run(int argc, char** argv) {
     const char* b = argc > 1 ? argv[1] : "";
     long long n = argc > 2 ? atoll(argv[2]) : -1;
     if (!strcmp(b, "fib")) { printf("%lld\n", fib(n < 0 ? 40 : (int)n)); }
@@ -238,4 +249,196 @@ int main(int argc, char** argv) {
     else if (!strcmp(b, "crc32")) { printf("%u\n", crc32b(n < 0 ? 100000000LL : n)); }
     else { fprintf(stderr, "usage: bench_c fib|sieve|nbody|spectral|fannkuch|trees|mandelbrot|matmul|collatz|sort|hash|queens|editdist|crc32 [n]\n"); return 1; }
     return 0;
+}
+}
+
+namespace more {
+// C++ reference for bench_more.oms: same names, sizes and results. clang++ -std=c++17 -O3 -march=native
+typedef long long i64;
+static const i64 M = 1000000007LL;
+static i64 mix(i64 a, i64 v) { return (a * 31 + v) % M; }
+
+static i64 strbuild(i64 n) {
+    i64 a = 0;
+    for (i64 r = 0; r < n; r++) {
+        std::string s;
+        for (i64 i = 0; i < 1000; i++) { s += "item "; s += std::to_string(i + r); s += ';'; }
+        a = mix(a, (i64)s.size());
+    }
+    return a;
+}
+static i64 strsearch(i64 n) {
+    std::string s;
+    for (int i = 0; i < 1000; i++) s += "abcdefgh ";
+    s += "needle";
+    i64 a = 0;
+    for (i64 r = 0; r < n; r++) { s[r % 8000] = 'a' + (char)(r % 7); a = mix(a, (i64)s.find("needle")); }
+    return a;
+}
+static i64 list(i64 n) {
+    i64 a = 0;
+    for (int r = 0; r < 10; r++) {
+        std::vector<i64> v;
+        for (i64 i = 0; i < n; i++) v.push_back(i ^ r);
+        for (i64 i = 0; i < n; i++) a = mix(a, v[i]);
+    }
+    return a;
+}
+static i64 map(i64 n) {
+    std::unordered_map<i64, i64> m;
+    for (i64 i = 0; i < n; i++) m[i * 7] = i;
+    i64 a = 0;
+    for (i64 i = 0; i < n * 4; i++) { auto it = m.find(i); if (it != m.end()) a = mix(a, it->second); }
+    return a;
+}
+struct Shape { virtual i64 area(i64 x) { return x; } virtual ~Shape() {} };
+struct Sq : Shape { i64 area(i64 x) override { return x + 1; } };
+struct Tri : Shape { i64 area(i64 x) override { return x ^ 5; } };
+static i64 virt(i64 n) {
+    Shape* s[2] = { new Sq(), new Tri() };
+    i64 a = 0;
+    for (i64 i = 0; i < n; i++) a = mix(a, s[a & 1]->area(i));
+    delete s[0]; delete s[1];
+    return a;
+}
+static i64 g_dead = 0;
+struct Obj { i64 v; Obj(i64 x) : v(x) {} ~Obj() { g_dead += v & 3; } };
+static i64 dtor(i64 n) {
+    Obj* ring[64] = {};
+    for (i64 i = 0; i < n; i++) { delete ring[i & 63]; ring[i & 63] = new Obj(i); }
+    for (Obj* p : ring) delete p;
+    return g_dead;
+}
+static i64 add1(i64 x) { return x + 1; }
+static i64 xor5(i64 x) { return x ^ 5; }
+static i64 fnptr(i64 n) {
+    i64 (*f[2])(i64) = { add1, xor5 };
+    i64 a = 0;
+    for (i64 i = 0; i < n; i++) a = mix(a, f[a & 1](i));
+    return a;
+}
+static i64 closure(i64 n) {
+    i64 k = n & 1023, a = 0;
+    auto f = [&](i64 x) { return x + k; };
+    for (i64 i = 0; i < n; i++) a = mix(a, f(i));
+    return a;
+}
+static i64 checked(i64 x) { if (x < 0) throw 1; return x + 1; }
+static i64 trynothrow(i64 n) {
+    i64 a = 0;
+    for (i64 i = 0; i < n; i++) { try { a = mix(a, checked(i)); } catch (int) { a = 0; } }
+    return a;
+}
+static i64 thrower(i64 i) { if ((i & 1) == 0) throw (int)(i & 255); return i; }
+static i64 throws_(i64 n) {
+    i64 a = 0;
+    for (i64 i = 0; i < n; i++) { try { a = mix(a, thrower(i)); } catch (int e) { a = mix(a, e); } }
+    return a;
+}
+static i64 print(i64 n) { for (i64 i = 0; i < n; i++) printf("%lld\n", i); return n; }
+static i64 fileio(i64 n) {
+    static unsigned char buf[65536];
+    for (int i = 0; i < 65536; i++) buf[i] = (unsigned char)(i * 7);
+    i64 a = 0;
+    for (i64 r = 0; r < n; r++) {
+        buf[0] = (unsigned char)r;
+        FILE* f = fopen("bench_more.tmp", "wb"); if (!f) return -1;
+        fwrite(buf, 1, 65536, f); fclose(f);
+        f = fopen("bench_more.tmp", "rb"); if (!f) return -1;
+        size_t got = fread(buf, 1, 65536, f); fclose(f);
+        a = mix(a, (i64)got + buf[0]);
+    }
+    remove("bench_more.tmp");
+    return a;
+}
+struct B { const char* name; i64 n; i64 (*fn)(i64); };
+static int run(int argc, char** argv) {
+    const B all[] = { {"strbuild", 10000, strbuild}, {"strsearch", 1000000, strsearch}, {"list", 2000000, list},
+        {"map", 1000000, map}, {"virtual", 200000000, virt}, {"dtor", 20000000, dtor}, {"fnptr", 200000000, fnptr},
+        {"closure", 300000000, closure}, {"trynothrow", 200000000, trynothrow}, {"throw", 1000000, throws_},
+        {"print", 1000000, print}, {"fileio", 2000, fileio} };
+    if (argc > 1 && !strcmp(argv[1], "empty")) return 0;
+    for (const B& b : all) if (argc > 1 && !strcmp(argv[1], b.name)) {
+        i64 got = b.fn(argc > 2 ? atoll(argv[2]) : b.n);
+        printf("RESULT %s %lld\n", b.name, got);
+        return 0;
+    }
+    puts("usage: bench_more <strbuild|strsearch|list|map|virtual|dtor|fnptr|closure|trynothrow|throw|print|fileio|empty> [size]");
+    return 1;
+}
+}
+
+namespace threads {
+// C++ reference for bench_threads.oms. clang++ -std=c++17 -O3 -march=native
+struct Node { long long v; };
+static std::mutex mu;
+static long long total = 0;
+static void one() { std::lock_guard<std::mutex> g(mu); total++; }
+static void locker() { for (int i = 0; i < 2000000; i++) one(); }
+static void allocator() {
+    Node* ring[64] = {};
+    long long sum = 0;
+    for (long long i = 0; i < 3000000; i++) { delete ring[i & 63]; ring[i & 63] = new Node{i}; sum += ring[i & 63]->v & 1; }
+    for (Node* p : ring) delete p;
+    std::lock_guard<std::mutex> g(mu); total += sum;
+}
+static void four(void (*f)()) { std::thread t[4]; for (auto& x : t) x = std::thread(f); for (auto& x : t) x.join(); }
+static int run(int argc, char** argv) {
+    const char* k = argc > 1 ? argv[1] : "";
+    if (!strcmp(k, "spawn")) for (int i = 0; i < 5000; i++) { std::thread t(one); t.join(); }
+    else if (!strcmp(k, "mutex")) four(locker);
+    else if (!strcmp(k, "tnew")) four(allocator);
+    else { puts("usage: bench_threads <spawn|mutex|tnew>"); return 1; }
+    printf("RESULT %s %lld\n", k, total);
+}
+}
+
+namespace extra {
+// C++ reference for bench_extra.oms.  bench_extra <par|alloc> [threads]
+typedef long long i64;
+static const i64 TOTAL = 400000000;
+static i64 part[64];
+static void work(int id, int n) {
+    i64 a = 0, end = TOTAL * (id + 1) / n;
+    for (i64 i = TOTAL * id / n; i < end; i++) a += (i * 31 + (i >> 3)) % 1000003;
+    part[id] = a;
+}
+// Blocks of 16..4096 bytes with mixed lifetimes, 4096 alive at once.
+static i64 alloc() {
+    static unsigned char* live[4096];
+    i64 s = 1, a = 0;
+    for (i64 i = 0; i < 5000000; i++) {
+        s = (s * 1103515245 + 12345) & 0x7fffffff;
+        i64 slot = (s >> 8) & 4095, size = 16 + ((s >> 3) & 4080);
+        if (live[slot]) { a += live[slot][0]; free(live[slot]); }
+        live[slot] = (unsigned char*)malloc(size);
+        live[slot][0] = (unsigned char)i;
+        live[slot][size - 1] = 1;
+    }
+    for (auto p : live) free(p);
+    return a;
+}
+static int run(int argc, char** argv) {
+    if (argc > 1 && !strcmp(argv[1], "alloc")) { printf("RESULT %lld\n", alloc()); return 0; }
+    if (argc > 1 && !strcmp(argv[1], "par")) {
+        int n = argc > 2 ? atoi(argv[2]) : 1;
+        if (n < 1 || n > 64) return 1;
+        std::thread t[64];
+        for (int i = 0; i < n; i++) t[i] = std::thread(work, i, n);
+        i64 sum = 0;
+        for (int i = 0; i < n; i++) { t[i].join(); sum += part[i]; }
+        printf("RESULT %lld\n", sum);
+        return 0;
+    }
+    puts("usage: bench_extra <par|alloc> [threads]");
+    return 1;
+}
+}
+
+int main(int argc, char** argv) {
+    const char* k = argc > 1 ? argv[1] : "";
+    if (!strcmp(k, "strbuild") || !strcmp(k, "strsearch") || !strcmp(k, "list") || !strcmp(k, "map") || !strcmp(k, "virtual") || !strcmp(k, "dtor") || !strcmp(k, "fnptr") || !strcmp(k, "closure") || !strcmp(k, "trynothrow") || !strcmp(k, "throw") || !strcmp(k, "print") || !strcmp(k, "fileio") || !strcmp(k, "empty")) return more::run(argc, argv);
+    if (!strcmp(k, "spawn") || !strcmp(k, "mutex") || !strcmp(k, "tnew")) return threads::run(argc, argv);
+    if (!strcmp(k, "par") || !strcmp(k, "alloc")) return extra::run(argc, argv);
+    return core::run(argc, argv);
 }

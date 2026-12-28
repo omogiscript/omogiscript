@@ -507,7 +507,7 @@ extern "dependencies/glad/gl/bin/glad_gl.dll", "dependencies/glad/gl/bin/libglad
 - T8: Ffi Reflect Test Bench Debug
 - T0 files are lowercase in `standard/1/c/` [code]: console curl dl ffmpeg file font fs glfw headless image math mem miniaudio net omvideo openal opengl os shaderc sink sqlite ssl stdio stdio_extra string svg thread time tls vulkan webp zlib (each `.oms`); the capitalised names above are module aliases.
 - Also in `standard/1/` but not in the tiers above [code]: `Result` (generic struct `Result<T, E>` with `Result.ok<T, E>(v)`, `Result.err<T, E>(e)`, `isOk()`, `isErr()`, `unwrap()`, `unwrapErr()`; `E` cannot be inferred, so instantiate explicitly), `Vec`, `Spatial`, `Color`, `FileIo`, `FilePicker`, `Dialogs`, `Svg`, `StdExtra`, `ListF32` / `ListI64` / `ListU32` (the author plans to merge these into `List<T>` [author]), and the `Shaders/`, `Ui/` and `platform/` folders. Use `--doc-search` (§13) for signatures.
-- Benchmarks (cited in §0): harness in `benchmarks/`, run `run_bench.ps1`.
+- Benchmarks (cited in §0): harness in `benchmarks/`, run `bench.cmd` or `bench.sh`.
 
 Import pattern: `module X = import "standard/1/<File>.oms";` then `X.Type`, `X.fn()`; method-style calls on structs (`db.open(..)`, `srv.get(..)`). Smart pointers: `Memory.oms` (§7). Signatures are NOT listed here; use `--doc-show` (§13).
 

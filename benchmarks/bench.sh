@@ -56,9 +56,10 @@ has() { command -v "$1" >/dev/null 2>&1; }
 build() {
     local lang=$1 name=$2 flags="-O3 -march=native"
     case $lang in
-        "$cc")  if [ -f "../$name.cpp" ] && [ "$name" != bench ]; then "$cxx" -std=c++17 $flags "../$name.cpp" -o "${name}_c" -pthread; else "$cc" $flags "../$name.c" -o "${name}_c" -lm; fi ;;
-        oms)    "$oms" --make -O 3 -o "${name}_oms" "../$name.oms" && [ -x "${name}_oms" ] ;;
-        gcc|clang) "$lang" $flags ../bench.c -o "bench_$lang" -lm ;;
+        "$cc")  "$cc" $flags ../bench.c -o "${name}_c" -lm -pthread ;;
+        cpp)    "$cxx" -std=c++17 $flags ../bench.cpp -o "${name}_cpp" -pthread ;;
+        oms)    "$oms" --make -O 3 -o "${name}_oms" ../bench.oms && [ -x "${name}_oms" ] ;;
+        gcc|clang) "$lang" $flags ../bench.c -o "bench_$lang" -lm -pthread ;;
         rust)   rustc -C opt-level=3 -C target-cpu=native -C codegen-units=1 -o bench_rust ../bench.rs ;;
         go)     # Go caches builds, so each repetition compiles a copy that differs by a comment.
                 { cat ../bench.go; echo "// $(date +%s%N)"; } > bench_go_src.go && go build -o bench_go bench_go_src.go ;;
@@ -75,7 +76,8 @@ command_for() {
     case $1 in
         "$cc")  cmd=("./$2_c") ;;
         oms)    cmd=("./$2_oms") ;;
-        jit)    cmd=(env OMOGISCRIPT_TIMINGS=1 "$oms" "../$2.oms") ;;
+        cpp)    cmd=("./$2_cpp") ;;
+        jit)    cmd=(env OMOGISCRIPT_TIMINGS=1 "$oms" ../bench.oms) ;;
         gcc|clang|rust|go) cmd=("./bench_$1") ;;
         java)   cmd=(java -cp java_out Bench) ;;
         dotnet) cmd=(dotnet dotnet_out/bench_dotnet.dll) ;;
@@ -123,7 +125,7 @@ suite() {   # name title tests...
     printf '\n=== %s ===\n' "$title"
 
     local want=()
-    [ $skip_c = 1 ] || want+=("$cc")
+    [ $skip_c = 1 ] || want+=("$cc" cpp)
     if [ $skip_os = 0 ]; then [ $skip_aot = 1 ] || want+=(oms); want+=(jit); fi
     if [ "$name" = bench ] && [ $langs_on = 1 ]; then
         [ "$cc" = clang ] && ! has gcc || [ "$cc" = gcc ] && ! has clang || want+=("$([ "$cc" = clang ] && echo gcc || echo clang)")
@@ -139,7 +141,7 @@ suite() {   # name title tests...
         local best=999999999 ok=1 start
         for ((r = 0; r < reps; r++)); do
             # remove the last result, or a compiler may report it "up to date" and do nothing
-            case $l in "$cc") rm -f "${name}_c" ;; oms) rm -f "${name}_oms" ;; gcc|clang|rust|go) rm -f "bench_$l" ;; esac
+            case $l in "$cc") rm -f "${name}_c" ;; oms) rm -f "${name}_oms" ;; cpp) rm -f "${name}_cpp" ;; gcc|clang|rust|go) rm -f "bench_$l" ;; esac
             start=$(date +%s%N)
             build "$l" "$name" > build.log 2>&1 || { ok=0; break; }
             ms=$(( ($(date +%s%N) - start) / 1000000 )); [ $ms -ge $best ] || best=$ms
@@ -157,7 +159,7 @@ suite() {   # name title tests...
     local jit_lines=()
     if [ $skip_os = 0 ]; then   # compile only
         local s0=$(date +%s%N)
-        if "$oms" --dry "../$name.oms" > dry.log 2>&1; then
+        if "$oms" --dry ../bench.oms > dry.log 2>&1; then
             local dry=$(( ($(date +%s%N) - s0) / 1000000 ))
             echo "oms --dry (compile only): $dry ms"; row "$name" "(dry)" oms "$dry" "" "" true
         fi
@@ -169,6 +171,7 @@ suite() {   # name title tests...
         for ((r = 0; r < reps; r++)); do      # one language after another, then again, so a slow spell hits all
             for l in "${langs[@]}"; do
                 [ "${last_code[$l]:-}" != 124 ] || continue    # timed out already
+                [[ $l != "$cc" || ( $t != throw && $t != trynothrow ) ]] || continue    # C has no exceptions
                 command_for "$l" "$name"
                 once "out_$l.txt" "${cmd[@]}" $t
                 if [ $l = jit ]; then   # time = the engine's own run_ms; total = whole process
@@ -182,13 +185,15 @@ suite() {   # name title tests...
             done
         done
         for l in "${langs[@]}"; do
-            local ok=true ratio
+            local ok=true ratio ref=$cc
+            [ -n "${best_ms[$l]:-}" ] || continue
+            [ -n "${best_ms[$cc]:-}" ] || ref=cpp
             [ ${last_code[$l]} = 0 ] || ok=false
-            if [ "$name" != bench ]; then [ $skip_c = 1 ] || [ "$(tail -n 1 "out_$l.txt")" = "$(tail -n 1 "out_$cc.txt")" ] || ok=false
+            if [ "$name" != bench ]; then [ $skip_c = 1 ] || [ "$(tail -n 1 "out_$l.txt")" = "$(tail -n 1 "out_$ref.txt")" ] || ok=false
             elif [ $l = oms ] || [ $l = jit ]; then grep -q '^PASS' "out_$l.txt" || ok=false      # it checks its own answer
             elif [ $l != "$cc" ] && [ $skip_c = 0 ]; then same "out_$l.txt" "out_$cc.txt" || ok=false; fi
             ratio=""
-            if [ $skip_c = 0 ] && [ "${last_code[$cc]}" = 0 ]; then ratio=$(awk -v o="${best_ms[$l]}" -v c="${best_ms[$cc]}" 'BEGIN{printf "%.3f", o/c}'); fi
+            if [ $skip_c = 0 ] && [ "${last_code[$cc]:-}" = 0 ]; then ratio=$(awk -v o="${best_ms[$l]}" -v c="${best_ms[$cc]}" 'BEGIN{printf "%.3f", o/c}'); fi
             if [ $ok = true ]; then
                 [ -z "$ratio" ] || { logsum[$l]=$(awk -v s="${logsum[$l]:-0}" -v r="$ratio" 'BEGIN{print s+log(r)}'); count[$l]=$(( ${count[$l]:-0} + 1 )); }
             else failed=$((failed+1)); wrong+=("WRONG  $t in $l [exit ${last_code[$l]}]: $(tail -n 1 "out_$l.txt")"); fi

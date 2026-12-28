@@ -81,17 +81,17 @@ function Time-Build($lang) {
 }
 
 function Get-Languages($name, [bool]$isCpp) {
-    $src = Join-Path $PSScriptRoot $name
-    if ($isCpp) { $l = @(Lang $Cc (Exe "${name}_c") @() @($cxx, "-std=c++17", "-O3", "-march=native", "$src.cpp", "-o", (Exe "${name}_c"), "-pthread")) }
-    else        { $l = @(Lang $Cc (Exe "${name}_c") @() @($Cc, "-O3", "-march=native", "$src.c", "-o", (Exe "${name}_c"), "-lm")) }
+    $src = Join-Path $PSScriptRoot "bench"
+    $l = @(Lang $Cc (Exe "${name}_c") @() @($Cc, "-O3", "-march=native", "$src.c", "-o", (Exe "${name}_c"), "-lm", "-pthread"))
+    $l += Lang "cpp" (Exe "${name}_cpp") @() @($cxx, "-std=c++17", "-O3", "-march=native", "$src.cpp", "-o", (Exe "${name}_cpp"), "-pthread")
     if ($SkipC) { $l = @() }
     if (-not $SkipOs) {
         if (-not $SkipAot) { $l += Lang "oms" (Exe "${name}_oms") @() @($Oms, "--make", "-O", "3", "-o", (Exe "${name}_oms"), "$src.oms") }
         $l += Lang "jit" $Oms @("$src.oms") $null
     }
-    if ($name -ne "bench" -or $NoLanguages) { return $l }
+    if ($isCpp -or $NoLanguages) { return $l }
     $other = if ($Cc -eq "clang") { "gcc" } else { "clang" }
-    if (Has $other) { $l += Lang $other (Exe "bench_$other") @() @($other, "-O3", "-march=native", "$src.c", "-o", (Exe "bench_$other"), "-lm") }
+    if (Has $other) { $l += Lang $other (Exe "bench_$other") @() @($other, "-O3", "-march=native", "$src.c", "-o", (Exe "bench_$other"), "-lm", "-pthread") }
     if (Has rustc) { $l += Lang "rust" (Exe "bench_rust") @() @("rustc", "-C", "opt-level=3", "-C", "target-cpu=native", "-C", "codegen-units=1", "-o", (Exe "bench_rust"), "$src.rs") }
     if (Has go) { $l += Lang "go" (Exe "bench_go") @() @("go", "build", "-o", (Exe "bench_go"), (Join-Path $out "bench_go_src.go")) }
     if ((Has javac) -and (Has java)) {
@@ -196,7 +196,7 @@ foreach ($s in $suites) {
     $timeRows = @(); $memRows = @(); $ratios = @{}; $wrong = @(); $jitRows = @()
     if (-not $SkipOs) {   # compile only
         $w = [Diagnostics.Stopwatch]::StartNew()
-        & $Oms --dry (Join-Path $PSScriptRoot "$($s.name).oms") *> (Join-Path $out "dry.log")
+        & $Oms --dry (Join-Path $PSScriptRoot "bench.oms") *> (Join-Path $out "dry.log")
         $w.Stop()
         if ($LASTEXITCODE -eq 0) {
             "oms --dry (compile only): {0:N0} ms" -f $w.Elapsed.TotalMilliseconds
@@ -207,20 +207,21 @@ foreach ($s in $suites) {
         $best = @{}; $last = @{}; $jit = @{}
         for ($r = 0; $r -lt $Reps; $r++) {   # one language after another, then again, so a slow spell hits all
             foreach ($l in $langs) {
-                if ($last[$l.name].code -eq "TIMEOUT") { continue }
+                if ($last[$l.name].code -eq "TIMEOUT" -or ($l.name -eq $Cc -and $t -in "trynothrow","throw")) { continue }
                 $x = Once $l $t; $last[$l.name] = $x
                 foreach ($k in "total", "comp", "gen") { if ($null -ne $x[$k] -and ($null -eq $jit[$k] -or $x[$k] -lt $jit[$k])) { $jit[$k] = $x[$k] } }
                 if (-not $best.ContainsKey($l.name)) { $best[$l.name] = $x.ms } else { $best[$l.name] = [math]::Min($best[$l.name], $x.ms) }
             }
         }
-        $ref = $last[$Cc]
+        $ref = if ($last[$Cc]) { $last[$Cc] } else { $last["cpp"] }
         foreach ($l in $langs) {
             $x = $last[$l.name]
+            if (-not $x) { continue }   # C has no exceptions
             $ok = $x.code -eq 0
-            if ($s.name -ne "bench") { if ($ref) { $ok = $ok -and $x.last -eq $ref.last } }
+            if ($s.cpp) { if ($ref) { $ok = $ok -and $x.last -eq $ref.last } }
             elseif ($l.name -in "oms", "jit") { $ok = $ok -and $x.passed }        # it checks its own answer
             elseif ($l.name -ne $Cc -and $ref) { $ok = $ok -and (Same-Output $x.all $ref.all) }
-            $ratio = if ($ref -and $ref.code -eq 0) { $best[$l.name] / $best[$Cc] } else { $null }
+            $ratio = if ($last[$Cc] -and $last[$Cc].code -eq 0) { $best[$l.name] / $best[$Cc] } else { $null }
             if ($ok) { if ($ratio) { $ratios[$l.name] += @([math]::Log($ratio)) } } else { $failed++; $wrong += "WRONG  $t in $($l.name) [exit $($x.code)]: $($x.last)" }
             $rows += [pscustomobject]@{ suite = $s.name; test = $t; lang = $l.name; ms = [math]::Round($best[$l.name], 1); vs_c = $(if ($ratio) { [math]::Round($ratio, 3) }); mb = $x.mb; ok = $ok }
             if ($l.name -eq "jit") {
@@ -229,7 +230,7 @@ foreach ($s in $suites) {
             }
         }
         $timeRows += @{ label = $t; values = @($langs | ForEach-Object { $best[$_.name] }) }
-        $memRows += @{ label = $t; values = @($langs | ForEach-Object { $last[$_.name].mb }) }
+        $memRows += @{ label = $t; values = @($langs | ForEach-Object { if ($last[$_.name]) { $last[$_.name].mb } else { $null } }) }
         Write-Host "  $t done"
     }
     Table "Run time (ms)" $langs $timeRows "N0"

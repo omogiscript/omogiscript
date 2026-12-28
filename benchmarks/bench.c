@@ -5,6 +5,7 @@
 #include <stdlib.h>
 #include <math.h>
 #include <string.h>
+#include <pthread.h>
 
 static long long fib(int n) { return n < 2 ? n : fib(n - 1) + fib(n - 2); }
 
@@ -219,7 +220,187 @@ static unsigned crc32b(long long n) {
     return crc ^ 0xFFFFFFFFu;
 }
 
+
+// ---- library, thread and allocation tests (C has no exceptions: no trynothrow or throw) ----
+typedef long long i64;
+#define MODV 1000000007LL
+static i64 mix(i64 a, i64 v) { return (a * 31 + v) % MODV; }
+
+typedef struct { char* p; size_t n, cap; } Str;
+static void sadd(Str* s, const char* t, size_t k) {
+    if (s->n + k + 1 > s->cap) { s->cap = (s->n + k + 1) * 2; s->p = (char*)realloc(s->p, s->cap); }
+    memcpy(s->p + s->n, t, k); s->n += k; s->p[s->n] = 0;
+}
+static i64 strbuild(i64 n) {
+    i64 a = 0;
+    for (i64 r = 0; r < n; r++) {
+        Str s = {0, 0, 0};
+        for (i64 i = 0; i < 1000; i++) {
+            char num[32]; int k = snprintf(num, sizeof num, "%lld", i + r);
+            sadd(&s, "item ", 5); sadd(&s, num, (size_t)k); sadd(&s, ";", 1);
+        }
+        a = mix(a, (i64)s.n); free(s.p);
+    }
+    return a;
+}
+static i64 strsearch(i64 n) {
+    Str s = {0, 0, 0};
+    for (int i = 0; i < 1000; i++) sadd(&s, "abcdefgh ", 9);
+    sadd(&s, "needle", 6);
+    i64 a = 0;
+    for (i64 r = 0; r < n; r++) {
+        s.p[r % 8000] = (char)('a' + r % 7);
+        const char* f = strstr(s.p, "needle");
+        a = mix(a, f ? (i64)(f - s.p) : -1);
+    }
+    free(s.p); return a;
+}
+static i64 list_test(i64 n) {
+    i64 a = 0;
+    for (int r = 0; r < 10; r++) {
+        i64* v = 0; size_t len = 0, cap = 0;
+        for (i64 i = 0; i < n; i++) {
+            if (len == cap) { cap = cap ? cap * 2 : 8; v = (i64*)realloc(v, cap * sizeof *v); }
+            v[len++] = i ^ r;
+        }
+        for (i64 i = 0; i < n; i++) a = mix(a, v[i]);
+        free(v);
+    }
+    return a;
+}
+// open addressing: C has no standard map
+static i64 map_test(i64 n) {
+    size_t cap = 16; while (cap < (size_t)n * 2) cap *= 2;
+    i64* key = (i64*)malloc(cap * sizeof *key); i64* val = (i64*)malloc(cap * sizeof *val);
+    for (size_t i = 0; i < cap; i++) key[i] = -1;
+    for (i64 i = 0; i < n * 5; i++) {
+        i64 k = i < n ? i * 7 : i - n;
+        size_t h = (size_t)(((unsigned long long)k * 11400714819323198485ULL) >> 32) & (cap - 1);
+        while (key[h] != -1 && key[h] != k) h = (h + 1) & (cap - 1);
+        static i64 a = 0;
+        if (i == 0) a = 0;
+        if (i < n) { key[h] = k; val[h] = i; }
+        else if (key[h] == k) a = mix(a, val[h]);
+        if (i == n * 5 - 1) { free(key); free(val); return a; }
+    }
+    free(key); free(val); return 0;
+}
+typedef struct Shape { i64 (*area)(struct Shape*, i64); } Shape;
+static i64 sq(Shape* s, i64 x) { (void)s; return x + 1; }
+static i64 tri(Shape* s, i64 x) { (void)s; return x ^ 5; }
+static i64 virtual_test(i64 n) {
+    Shape* s[2] = { (Shape*)malloc(sizeof(Shape)), (Shape*)malloc(sizeof(Shape)) };
+    s[0]->area = sq; s[1]->area = tri;
+    i64 a = 0;
+    for (i64 i = 0; i < n; i++) { Shape* p = s[a & 1]; a = mix(a, p->area(p, i)); }
+    free(s[0]); free(s[1]); return a;
+}
+typedef struct { i64 v; } Obj;
+static i64 g_dead = 0;
+static void obj_free(Obj* p) { if (p) { g_dead += p->v & 3; free(p); } }
+static i64 dtor_test(i64 n) {
+    Obj* ring[64] = {0};
+    for (i64 i = 0; i < n; i++) { obj_free(ring[i & 63]); ring[i & 63] = (Obj*)malloc(sizeof(Obj)); ring[i & 63]->v = i; }
+    for (int i = 0; i < 64; i++) obj_free(ring[i]);
+    return g_dead;
+}
+static i64 add1(i64 x) { return x + 1; }
+static i64 xor5(i64 x) { return x ^ 5; }
+static i64 fnptr_test(i64 n) {
+    i64 (*f[2])(i64) = { add1, xor5 };
+    i64 a = 0;
+    for (i64 i = 0; i < n; i++) a = mix(a, f[a & 1](i));
+    return a;
+}
+// closure written as a context struct plus a function
+typedef struct { i64 k; } Ctx;
+static i64 add_k(const Ctx* c, i64 x) { return x + c->k; }
+static i64 closure_test(i64 n) {
+    Ctx c = { n & 1023 }; i64 a = 0;
+    for (i64 i = 0; i < n; i++) a = mix(a, add_k(&c, i));
+    return a;
+}
+static i64 print_test(i64 n) { for (i64 i = 0; i < n; i++) printf("%lld\n", i); return n; }
+static i64 fileio_test(i64 n) {
+    static unsigned char buf[65536];
+    for (int i = 0; i < 65536; i++) buf[i] = (unsigned char)(i * 7);
+    i64 a = 0;
+    for (i64 r = 0; r < n; r++) {
+        buf[0] = (unsigned char)r;
+        FILE* f = fopen("bench_more.tmp", "wb"); if (!f) return -1;
+        fwrite(buf, 1, 65536, f); fclose(f);
+        f = fopen("bench_more.tmp", "rb"); if (!f) return -1;
+        size_t got = fread(buf, 1, 65536, f); fclose(f);
+        a = mix(a, (i64)got + buf[0]);
+    }
+    remove("bench_more.tmp"); return a;
+}
+
+static pthread_mutex_t mu = PTHREAD_MUTEX_INITIALIZER;
+static i64 total = 0;
+static void bump(i64 k) { pthread_mutex_lock(&mu); total += k; pthread_mutex_unlock(&mu); }
+static void* one(void* p) { (void)p; bump(1); return 0; }
+static void* locker(void* p) { (void)p; for (int i = 0; i < 2000000; i++) bump(1); return 0; }
+static void* allocator(void* p) {
+    (void)p;
+    Obj* ring[64] = {0}; i64 sum = 0;
+    for (i64 i = 0; i < 3000000; i++) { free(ring[i & 63]); ring[i & 63] = (Obj*)malloc(sizeof(Obj)); ring[i & 63]->v = i; sum += ring[i & 63]->v & 1; }
+    for (int i = 0; i < 64; i++) free(ring[i]);
+    bump(sum); return 0;
+}
+static i64 part[64];
+static int nthreads = 1;
+static void* work(void* p) {
+    i64 id = (i64)(size_t)p, a = 0, end = 400000000LL * (id + 1) / nthreads;
+    for (i64 i = 400000000LL * id / nthreads; i < end; i++) a += (i * 31 + (i >> 3)) % 1000003;
+    part[id] = a; return 0;
+}
+static i64 alloc_test(void) {
+    static unsigned char* live[4096];
+    i64 s = 1, a = 0;
+    for (i64 i = 0; i < 5000000; i++) {
+        s = (s * 1103515245 + 12345) & 0x7fffffff;
+        i64 slot = (s >> 8) & 4095, size = 16 + ((s >> 3) & 4080);
+        if (live[slot]) { a += live[slot][0]; free(live[slot]); }
+        live[slot] = (unsigned char*)malloc((size_t)size);
+        live[slot][0] = (unsigned char)i; live[slot][size - 1] = 1;
+    }
+    for (int i = 0; i < 4096; i++) free(live[i]);
+    return a;
+}
+
+// returns -1 if the name is not one of these tests
+static int run_extra(const char* k, int argc, char** argv) {
+    static const struct { const char* name; i64 n; i64 (*fn)(i64); } t[] = {
+        {"strbuild", 10000, strbuild}, {"strsearch", 1000000, strsearch}, {"list", 2000000, list_test},
+        {"map", 1000000, map_test}, {"virtual", 200000000, virtual_test}, {"dtor", 20000000, dtor_test},
+        {"fnptr", 200000000, fnptr_test}, {"closure", 300000000, closure_test}, {"print", 1000000, print_test}, {"fileio", 2000, fileio_test} };
+    for (size_t j = 0; j < sizeof t / sizeof *t; j++) if (!strcmp(k, t[j].name)) {
+        i64 got = t[j].fn(argc > 2 ? atoll(argv[2]) : t[j].n);
+        printf("RESULT %s %lld\n", k, got); return 0;
+    }
+    if (!strcmp(k, "empty")) return 0;
+    if (!strcmp(k, "spawn")) { for (int i = 0; i < 5000; i++) { pthread_t h; pthread_create(&h, 0, one, 0); pthread_join(h, 0); } }
+    else if (!strcmp(k, "mutex") || !strcmp(k, "tnew")) {
+        pthread_t h[4];
+        for (int i = 0; i < 4; i++) pthread_create(&h[i], 0, k[0] == 'm' ? locker : allocator, 0);
+        for (int i = 0; i < 4; i++) pthread_join(h[i], 0);
+    }
+    else if (!strcmp(k, "alloc")) { printf("RESULT %lld\n", alloc_test()); return 0; }
+    else if (!strcmp(k, "par")) {
+        nthreads = argc > 2 ? atoi(argv[2]) : 1;
+        if (nthreads < 1 || nthreads > 64) return 1;
+        pthread_t h[64]; i64 sum = 0;
+        for (int i = 0; i < nthreads; i++) pthread_create(&h[i], 0, work, (void*)(size_t)i);
+        for (int i = 0; i < nthreads; i++) { pthread_join(h[i], 0); sum += part[i]; }
+        printf("RESULT %lld\n", sum); return 0;
+    }
+    else return -1;
+    printf("RESULT %s %lld\n", k, total); return 0;
+}
+
 int main(int argc, char** argv) {
+    { int r = run_extra(argc > 1 ? argv[1] : "", argc, argv); if (r >= 0) return r; }
     const char* b = argc > 1 ? argv[1] : "";
     long long n = argc > 2 ? atoll(argv[2]) : -1;
     if (!strcmp(b, "fib")) { printf("%lld\n", fib(n < 0 ? 40 : (int)n)); }

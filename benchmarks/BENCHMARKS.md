@@ -15,7 +15,7 @@ It needs `oms` and clang (or gcc, with `-Cc gcc` / `--cc gcc`). The 14 core test
 
 ## Run one benchmark
 
-The benchmark and its size are command-line arguments, the same as in `bench.c`:
+The benchmark and its size are command-line arguments, the same as in `bench.cpp`:
 
 ```
 oms benchmarks/bench.oms fib 40                     # JIT
@@ -52,19 +52,19 @@ Options go before the file; everything after it is passed to the program (syntax
   - `fib` is checked against an iterative computation for any size.
   - `sieve`, `nbody`, `spectral` and `fannkuch` are checked against Computer Language Benchmarks Game values.
   - `trees` is checked against a closed form, and `queens` against the known solution counts.
-  - `mandelbrot`, `matmul`, `collatz`, `sort`, `hash`, `editdist` and `crc32` are checked against values produced by `bench.c` (standard size plus one small size each). `sort` also checks that its output is sorted.
+  - `mandelbrot`, `matmul`, `collatz`, `sort`, `hash`, `editdist` and `crc32` are checked against values produced by `bench.cpp` (standard size plus one small size each). `sort` also checks that its output is sorted.
   - Sizes with no known value print `N/A`; compare the output with `bench_c` instead.
-- **Same algorithm, same sizes, same checks** in every language (`bench.c`, `bench.rs`, `bench.go`, `bench.cs`, `Bench.java`, `bench.js`, `bench.py`).
+- **Same algorithm, same sizes, same checks** in every language (`bench.cpp`, `bench.rs`, `bench.go`, `bench.cs`, `Bench.java`, `bench.js`, `bench.py`).
 - **C is the baseline**, built with `gcc` or `clang -O3 -march=native`.
 - **Whole-process wall time, best of N.** Startup of the JVM, .NET and Node is included, as is the OmogiScript JIT compile.
-- **Other languages must match C.** `run_bench.ps1` compares each language's output with the C output and marks a difference `WRONG`.
+- **Other languages must match C.** The runner compares each language's output with the C output and marks a difference `WRONG`.
 - **Weak spots are reported.** In the run below, `fannkuch` (1.4x C AOT, but level on JIT) is the slowest AOT case. `fib` is 1.1x AOT but 3.1x JIT.
 - **Wins are not all clean.** gcc is unusually slow on `editdist` (Go also beats it there), so the OmogiScript 0.49x says as much about the baseline as about OmogiScript. Check against clang before quoting it.
 - **Some rows swing.** On one day, the gcc build of `trees` took 7.9 s in one run and 30 s in the suite. Confirm a surprising gap by running the two programs alternately.
 
 ## Results
 
-Run of `run_bench.ps1 -Reps 5` in December 2026.
+Run of the old `run_bench.ps1 -Reps 5` script (since removed) in December 2026.
 
 | Setup | |
 |---|---|

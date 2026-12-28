@@ -16,7 +16,7 @@
 #include <system_error>
 #include <thread>
 
-#ifdef __linux__
+#ifndef _WIN32
 #include <unistd.h>
 #endif
 #ifdef _WIN32
@@ -814,9 +814,56 @@ Path llvmMingwPath(const Path& bundledDir) {
 
 int setupCpp(const Path& bundledDir, bool assumeYes, std::ostream& out, std::istream& in) {
 #if !defined(_WIN32) || !defined(_M_X64) && !defined(__x86_64__)
+#ifdef _WIN32
     (void)bundledDir; (void)assumeYes; (void)in;
-    out << "Automatic C++ setup is only available on Windows x86_64. Install libclang with your package manager.\n";
+    out << "Automatic C++ setup is only available on Windows x86_64.\n";
     return 4;
+#else
+    (void)bundledDir;
+    auto has = [](const char* tool) {
+        const std::string check = std::string("command -v ") + tool + " >/dev/null 2>&1";
+        return std::system(check.c_str()) == 0;
+    };
+    std::vector<std::string> cmd;
+    bool root = true;   // whether the command needs administrator rights
+#ifdef __APPLE__
+    root = false;
+    if (has("xcode-select")) cmd = {"xcode-select", "--install"};
+#else
+    if (has("apt-get")) cmd = {"apt-get", "install", "libclang-dev", "g++"};
+    else if (has("dnf")) cmd = {"dnf", "install", "clang-devel", "gcc-c++"};
+    else if (has("pacman")) cmd = {"pacman", "-S", "--needed", "clang", "gcc"};
+    else if (has("zypper")) cmd = {"zypper", "install", "clang-devel", "gcc-c++"};
+    else if (has("apk")) cmd = {"apk", "add", "clang-dev", "g++"};
+#endif
+    if (cmd.empty()) {
+        out << "No supported package manager found. Install libclang and a C++ compiler yourself.\n";
+        return 4;
+    }
+    if (root && geteuid() != 0) cmd.insert(cmd.begin(), "sudo");
+    std::string shown;
+    for (const auto& part : cmd) shown += (shown.empty() ? "" : " ") + part;
+
+    if (!assumeYes) {
+        if (!isatty(STDIN_FILENO) || !isatty(STDOUT_FILENO)) {
+            out << "libclang is not installed. Install it with: " << shown << "\n";
+            return 3;
+        }
+        out << "C++ headers need libclang. Run `" << shown << "`? [y/N] " << std::flush;
+        std::string answer;
+        if (!std::getline(in, answer) || !(answer == "y" || answer == "Y" || answer == "yes")) {
+            out << "Not installed.\n";
+            return 3;
+        }
+    }
+    if (run(cmd, {}, out) != 0) { out << "Install failed.\n"; return 4; }
+#ifdef __APPLE__
+    out << "Finish the installer window, then run your program again.\n";
+    return 3;
+#else
+    return 0;
+#endif
+#endif
 #else
     const Path dest = llvmMingwPath(bundledDir);
     if (isFile(dest / "bin" / "libclang.dll")) return 0;

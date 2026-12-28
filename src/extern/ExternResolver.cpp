@@ -31,6 +31,8 @@
 #    define NOMINMAX
 #  endif
 #  include <windows.h>
+#else
+#  include <dlfcn.h>
 #endif
 
 namespace fs = std::filesystem;
@@ -215,7 +217,42 @@ static fs::path managedToolchain(const std::string& header) {
     _putenv_s("OMOGISCRIPT_LIBCLANG", dll.string().c_str());
     return root;
 #else
-    (void)header;
+    if (std::getenv("OMOGISCRIPT_LIBCLANG")) return {};
+
+    // Distros and Apple often keep libclang outside the loader's search path.
+    auto locate = []() -> fs::path {
+        std::error_code ec;
+        for (const char* p : { "/Library/Developer/CommandLineTools/usr/lib/libclang.dylib",
+                               "/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/libclang.dylib",
+                               "/opt/homebrew/opt/llvm/lib/libclang.dylib", "/usr/local/opt/llvm/lib/libclang.dylib",
+                               "/usr/lib64/libclang.so", "/usr/lib/libclang.so" })
+            if (fs::exists(p, ec)) return p;
+        fs::path best;
+        int bestVersion = 0;
+        for (fs::directory_iterator it("/usr/lib", ec), end; !ec && it != end; it.increment(ec)) {
+            const std::string name = it->path().filename().string();
+            if (name.rfind("llvm", 0) != 0) continue;
+            const fs::path so = it->path() / "lib" / "libclang.so";
+            std::error_code e;
+            const int version = std::atoi(name.c_str() + std::min<std::size_t>(5, name.size()));
+            if (fs::exists(so, e) && (best.empty() || version > bestVersion)) { best = so; bestVersion = version; }
+        }
+        return best;
+    };
+
+    fs::path lib = locate();
+    if (lib.empty()) {
+        const std::string ext = fs::path(header).extension().string();
+        if (ext != ".hpp" && ext != ".hh" && ext != ".hxx") return {};
+        for (const char* n : { "libclang.so", "libclang.so.1" })
+            if (void* h = dlopen(n, RTLD_LAZY | RTLD_LOCAL)) { dlclose(h); return {}; }
+        static bool asked = false;   // ask once per run
+        if (asked) return {};
+        asked = true;
+        if (Toolchain::setupCpp({}, false, std::cout, std::cin) != 0) return {};
+        lib = locate();
+    }
+    if (!lib.empty()) setenv("OMOGISCRIPT_LIBCLANG", lib.string().c_str(), 0);
     return {};
 #endif
 }

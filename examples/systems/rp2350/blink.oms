@@ -1,0 +1,39 @@
+// Blinks GPIO25 (the LED on a Pico 2) with no SDK and no OS.
+// oms --target riscv32-none --board pico2 blink.oms
+board "pico2" {
+    flash: 0x10000000, 4M;
+    ram:   0x20000000, 520K;
+    stack: 4K;
+    uart:  0x40070000;
+    boot:  rp2350;
+}
+
+function reg(addr: u32) => volatile u32* { return addr as volatile u32*; }
+
+function delay() => void {
+    let i: volatile u32 = 0;
+    while (i < 500000) { i = i + 1; }
+}
+
+function main() => int {
+    // Take IO_BANK0 (bit 6) and PADS_BANK0 (bit 9) out of reset.
+    let resetClear: volatile u32* = reg(0x40023000);
+    let resetDone: volatile u32* = reg(0x40020008);
+    resetClear[0] = 0x240;
+    while ((resetDone[0] & 0x240) != 0x240) { }
+
+    let gpioCtrl: volatile u32* = reg(0x400280CC);
+    let padClear: volatile u32* = reg(0x4003B068);
+    let oeSet: volatile u32* = reg(0xD0000038);
+    let outXor: volatile u32* = reg(0xD0000028);
+
+    gpioCtrl[0] = 5;          // function 5 = SIO
+    oeSet[0] = 0x2000000;     // GPIO25 is an output
+    padClear[0] = 0x100;      // remove pad isolation
+
+    while (true) {
+        outXor[0] = 0x2000000;
+        delay();
+    }
+    return 0;
+}

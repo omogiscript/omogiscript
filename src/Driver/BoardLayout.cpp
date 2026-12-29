@@ -14,6 +14,7 @@ struct Board {
     Region ram, flash;
     unsigned long long stack = 4096, uart = 0, exit = 0;
     bool hasUart = false;
+    bool rp2350 = false;
     std::string file;
 };
 
@@ -70,9 +71,14 @@ Board parse(const std::string& body, const std::string& where) {
         if (!std::regex_match(part, m, field))
             throw std::runtime_error(where + ": expected 'name: value;' or 'name: origin, size;'");
         const std::string key = m[1];
+        if (key == "boot") {
+            if (m[2] != "rp2350" || m[3].matched) throw std::runtime_error(where + ": 'boot' takes rp2350");
+            board.rp2350 = true;
+            continue;
+        }
         const bool region = key == "ram" || key == "flash";
         if (!region && key != "stack" && key != "uart" && key != "exit")
-            throw std::runtime_error(where + ": unknown field '" + key + "' (ram, flash, stack, uart, exit)");
+            throw std::runtime_error(where + ": unknown field '" + key + "' (ram, flash, stack, uart, exit, boot)");
         if (region != m[3].matched)
             throw std::runtime_error(where + ": '" + key + "' takes " + (region ? "origin, size" : "one value"));
         const unsigned long long first = number(m[2], where);
@@ -91,6 +97,7 @@ Board parse(const std::string& body, const std::string& where) {
         }
     }
     if (!board.ram.size || !board.hasUart) throw std::runtime_error(where + ": a board needs 'ram' and 'uart'");
+    if (board.rp2350 && !board.flash.size) throw std::runtime_error(where + ": 'boot: rp2350' needs 'flash'");
     if (board.stack >= board.ram.size) throw std::runtime_error(where + ": 'stack' is as large as 'ram'");
     return board;
 }
@@ -156,7 +163,12 @@ std::string linkerScript(const std::string& name, unsigned long long& loadAddres
     s << "  RAM : ORIGIN = " << board.ram.origin << ", LENGTH = " << board.ram.size << "\n}\n"
       << "__uart = " << board.uart << ";\n__exit_reg = " << board.exit << ";\n"
       << "SECTIONS {\n"
-      << "  .text : { KEEP(*(.text.start)) *(.text*) } > " << code << "\n"
+      << "  .text : { KEEP(*(.text.start))"
+      // RP2350 minimum RISC-V IMAGE_DEF plus an ENTRY_POINT item (datasheet 5.9). The bootrom
+      // only looks in the first 4 KB of flash, so it sits right after the startup code.
+      << (board.rp2350 ? " . = ALIGN(4); LONG(0xffffded3) LONG(0x11010142) LONG(0x00000344)"
+                         " LONG(_start) LONG(__stack_top) LONG(0x000004ff) LONG(0) LONG(0xab123579)" : "")
+      << " *(.text*) } > " << code << "\n"
       << "  .rodata : { *(.rodata*) *(.srodata*) } > " << code << "\n"
       << "  .init_array : { . = ALIGN(4); __init_array_start = .; KEEP(*(SORT_BY_INIT_PRIORITY(.init_array*))) __init_array_end = .; } > " << code << "\n"
       << "  .data : ALIGN(4) { __data_start = .; *(.data*) *(.sdata*) . = ALIGN(4); __data_end = .; } > RAM"

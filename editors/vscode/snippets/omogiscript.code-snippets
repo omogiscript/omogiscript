@@ -1050,5 +1050,27 @@
             "}"
         ],
         "description": "Conversion hook after the type, also for types from other modules"
+    },
+    "Board (memory map)": {
+        "prefix": "board",
+        "body": [
+            "board \"${1:name}\" {",
+            "\tflash: ${2:0x10000000}, ${3:4M};",
+            "\tram:   ${4:0x20000000}, ${5:520K};",
+            "\tstack: ${6:4K};",
+            "\tuart:  ${7:0x40070000};",
+            "}"
+        ],
+        "description": "Memory map for a riscv32 board"
+    },
+    "Target block": {
+        "prefix": "target",
+        "body": [
+            "target \"${1:riscv32-none}\" {",
+            "\t$0",
+            "} else {",
+            "}"
+        ],
+        "description": "Code kept only for one target"
     }
 }

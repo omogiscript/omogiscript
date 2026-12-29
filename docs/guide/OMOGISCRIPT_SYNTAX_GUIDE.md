@@ -68,7 +68,8 @@ Engine: `.\bin\Release-windows-x86_64\oms.exe` (below: `oms`; the Windows instal
 ```
 oms file.oms                      // run (JIT is the default)       oms - < file.oms   // source from stdin
 oms --watch file.oms              // restart on change (also imports); use for servers. --watch-interval <ms>, --watch-no-clear
-oms --make -o out.exe file.oms    // AOT build.  --dry = compile only.  --entry <fn>.  -O 0..3.  --target windows|linux|macos|android|ios|wasm|uefi
+oms --make -o out.exe file.oms    // AOT build.  --dry = compile only.  --entry <fn>.  -O 0..3.  --target windows|linux|macos|android|ios|wasm|uefi|riscv32-none
+oms --board pico2 -o blink.uf2 blink.oms   // bare-metal RISC-V board (§14)
 oms --target uefi --make -o out.efi --run file.oms   // freestanding UEFI app, then boot in QEMU (§14)
 oms a.oms b.oms                    // extra files are processed too
 oms --help | --version | --list-targets
@@ -622,6 +623,43 @@ let w: u64 = asm { code: "mov $0, cr3"; out r: u64; };
 - `asm` is a keyword only in the shapes `asm ( "..."`, `asm att|intel ( "..."` and `asm { code|in|out|clobber|dialect`; elsewhere it is an ordinary name.
 
 **Compiler failures**: after a fatal error (target machine, linker, output file, module verification) the engine is meant to print one message and exit with code 1 instead of aborting with `terminate called after throwing an instance of 'std::runtime_error'`; the code is written but not yet rebuilt.
+
+### Target blocks [code: `Lexer.cpp`, `EngineInternal.h`]
+
+`target "name" { ... } else { ... }` keeps only the branch that applies, without its braces; `else` is optional. It must start a statement. Names: `windows`, `linux`, `macos`, `desktop` (any of those three), `android`, `wasm`, `uefi`, `riscv32-none`, `baremetal` (`uefi` or `riscv32-none`).
+
+### RISC-V boards [code: `BoardLayout.cpp`; the Pico 2 build is untested in this guide]
+
+A `board` block is a chip's memory map. The linker script is generated from it.
+
+```
+board "pico2" {
+    flash: 0x10000000, 4M;
+    ram:   0x20000000, 520K;
+    stack: 4K;
+    uart:  0x40070000;
+    // RP2350 boot block for RISC-V, with its entry point and stack (datasheet 5.9).
+    header: 0xffffded3, 0x11010142, 0x00000344, _start, __stack_top, 0x000004ff, 0, 0xab123579;
+    uf2:    0xe48bff5a;
+}
+```
+
+| Field | Value | Meaning |
+|---|---|---|
+| `ram` | origin, size | Required. |
+| `uart` | address | Required. |
+| `flash` | origin, size | Code is placed here; without it, in RAM. |
+| `stack` | size | RAM that must stay free for the stack. |
+| `exit` | address | Exit register. |
+| `header` | words or symbol names | Boot block, placed just after the startup code. |
+| `uf2` | family ID | Required for `.uf2` output. |
+
+Numbers may be hex or decimal; sizes accept `K` and `M`.
+
+```
+oms --board pico2 -o blink.uf2 blink.oms   // writes blink.uf2 and blink.elf
+```
+`--board` implies `riscv32-unknown-none-elf`. Without it, a riscv32 build uses the only declared board, or QEMU `virt` (built in) if there is none; with several you must pick one. `--run` boots QEMU `virt`, so it needs code at `0x80000000`. Full program: `examples/systems/rp2350/blink.oms`.
 
 ## 15. Checks and caveats
 

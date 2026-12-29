@@ -371,6 +371,11 @@
         "icon": "$(vm)"
       },
       {
+        "command": "omogiscript.buildUf2",
+        "title": "OmogiScript: Build UF2 for a board",
+        "icon": "$(circuit-board)"
+      },
+      {
         "command": "omogiscript.uefiBuild",
         "title": "OmogiScript: Build UEFI only",
         "icon": "$(vm)"

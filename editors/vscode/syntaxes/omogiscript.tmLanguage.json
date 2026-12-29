@@ -1154,6 +1154,8 @@
     },
     "statements": {
       "patterns": [
+        { "match": "^\\s*(board|target)\\s+(\"[^\"]*\")", "captures": { "1": { "name": "keyword.control.omogiscript" }, "2": { "name": "string.quoted.double.omogiscript" } } },
+        { "match": "^\\s*(flash|ram|stack|uart|exit|header|uf2)\\s*(?=:\\s*(?:0x|\\d|_))", "captures": { "1": { "name": "support.type.property-name.omogiscript" } } },
         {
           "include": "#comments"
         },

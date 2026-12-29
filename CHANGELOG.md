@@ -2,6 +2,11 @@
 
 Newest first. Extracted unchanged from the v0 syntax guide; probe ids (T01, C25b, ...) refer to `tests/probes`.
 
+**Changed 2026-12-29**
+- `board` blocks: `header:` and `uf2:` fields; `--board` implies riscv32; `oms` writes `.uf2` files itself.
+- VS Code: `board` / `target` highlighting and snippets, and "Build UF2 for a board".
+- Syntax guide §14 documents `target` blocks and boards.
+
 **Changed 2026-12-15**
 - Build output layout: inside a project (a folder with `omogi.json`), builds go to `bin/<Config>-<os>-<arch>/` (e.g. `bin/Release-windows-x86_64/`) with the DLLs copied next to the executable, and temporary object files go to `bin-int/<Config>-<os>-<arch>/`. `--target android` writes the APK to `bin/<Config>-android-arm64/` and its staging files to `bin-int/`. Config is `Debug` for `-g` or `-O 0`, else `Release`. Loose `.oms` files outside a project keep the old layout.
 - `oms pkg init` now writes a `.gitignore` for programs as well as libraries (bin, bin-int, build, esp, .oscache, .omogiscript logs, .omogi, `*.log`, `*.o`, `*.obj`, `*.pdb`, `*.apk`, ...). A build inside a project with no `.gitignore` creates one.

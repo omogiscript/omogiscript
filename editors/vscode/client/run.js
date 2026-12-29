@@ -449,6 +449,21 @@ async function runMode(modeKey) {   // a MODES key, or a mode object { label, op
   }
 }
 
+// Builds a .uf2 next to the source. The board name comes from the file; otherwise (declared in an include) it is asked for.
+async function buildUf2() {
+  const editor = vscode.window.activeTextEditor;
+  const text = editor ? editor.document.getText() : '';
+  const names = [...new Set([...text.matchAll(/^[ \t]*board\s*"([\w.-]+)"\s*\{/gm)].map(m => m[1]))];
+  let board = names[0];
+  if (names.length > 1) board = await vscode.window.showQuickPick(names, { placeHolder: 'Board to build for' });
+  else if (!board) board = await vscode.window.showInputBox({ prompt: 'Board name, as in board "name" { }' });
+  if (!board || !vscode.window.activeTextEditor) return;
+  const file = vscode.window.activeTextEditor.document.uri.fsPath;
+  const entry = entryFor(file, text, workspaceFolderFor(vscode.window.activeTextEditor.document));
+  const out = path.join(path.dirname(entry), path.parse(entry).name + '.uf2');
+  await runMode({ label: '$(circuit-board) Build UF2', opts: () => ['--no-cache', '--board', board, '-o', out] });
+}
+
 function activate(context) {
   extState = context.workspaceState;
   updateDebugContext();
@@ -456,6 +471,7 @@ function activate(context) {
     context.subscriptions.push(vscode.commands.registerCommand('omogiscript.' + key, () => runMode(key)));
   }
   context.subscriptions.push(vscode.commands.registerCommand('omogiscript.stop', stopRunning));
+  context.subscriptions.push(vscode.commands.registerCommand('omogiscript.buildUf2', buildUf2));
   context.subscriptions.push(
     vscode.commands.registerCommand('omogiscript.buildTarget', async () => buildSpec(await pickTarget())),
     vscode.commands.registerCommand('omogiscript.buildLastTarget', async () => {
@@ -476,10 +492,10 @@ function activate(context) {
   }));
   context.subscriptions.push(vscode.commands.registerCommand('omogiscript.pick', async () => {
     const picked = await vscode.window.showQuickPick(
-      [...Object.entries(MODES).filter(([, m]) => !m.debug || hasDebugEngine()).map(([key, m]) => ({ label: m.label, key })), { label: '$(globe) Build for target...', key: '__target' }],
+      [...Object.entries(MODES).filter(([, m]) => !m.debug || hasDebugEngine()).map(([key, m]) => ({ label: m.label, key })), { label: '$(circuit-board) Build UF2 for a board', key: '__uf2' }, { label: '$(globe) Build for target...', key: '__target' }],
       { placeHolder: 'OmogiScript: run or build the current file' });
     if (!picked) return;
-    if (picked.key === '__target') buildSpec(await pickTarget()); else runMode(picked.key);
+    if (picked.key === '__uf2') buildUf2(); else if (picked.key === '__target') buildSpec(await pickTarget()); else runMode(picked.key);
   }));
 
   // Code lens above `function main(` / `function efi_main(`: Run, Run with --debug (UEFI entry: Build and boot).

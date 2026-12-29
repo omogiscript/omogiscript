@@ -608,7 +608,7 @@ naked function entry() { asm("hlt"); }
 ```
 Attributes are tied to the function NAME (every overload; not methods or generics).
 
-**Interrupts on riscv32** [code, not built or run]. `interrupt function onTrap() { }` takes no parameters and becomes a machine-mode handler. Install it with `asm("csrw mtvec, $0" : : "r"(onTrap as u32));`. All traps arrive there, so read `mcause`. Examples: `examples/systems/rp2350/timer_virt.oms` (QEMU) and `drivers.oms` (Pico 2: clock, UART, GPIO, timer).
+**Interrupts on riscv32** [test: timer interrupt on QEMU `virt`]. `interrupt function onTrap() { }` takes no parameters and becomes a machine-mode handler. Install it with `asm("csrw mtvec, $0" : : "r"(onTrap as u32));`. All traps arrive there, so read `mcause`. Examples: `examples/systems/rp2350/timer_virt.oms` (QEMU) and `drivers.oms` (Pico 2: clock, UART, GPIO, timer).
 
 **Inline asm** [test]. Intel syntax by default; `asm att(...)` selects AT&T (a literal `$` is written `$$`); non-x86 targets force AT&T.
 ```
@@ -628,13 +628,13 @@ let w: u64 = asm { code: "mov $0, cr3"; out r: u64; };
 
 ### Target blocks [code: `Lexer.cpp`, `EngineInternal.h`]
 
-`target "name" { ... } else { ... }` keeps only the branch that applies, without its braces; `else` is optional. It must start a statement. Names: `windows`, `linux`, `macos`, `desktop` (any of those three), `android`, `wasm`, `uefi`, `riscv32-none`, `baremetal` (`uefi` or `riscv32-none`).
+`target "name" { ... } else { ... }` keeps only the branch that applies, without its braces; `else` is optional. It must start a statement. Names: `windows`, `linux`, `macos`, `desktop` (any of those three), `android`, `wasm`, `uefi`, `riscv32-none`, `arm-none`, `baremetal` (`uefi`, `riscv32-none` or `arm-none`).
 
-### Cortex-M [startup tested on QEMU `mps2-an385`; compiler changes not built yet]
+### Cortex-M [test: SysTick interrupt on QEMU `mps2-an385`; not tested on hardware]
 
-With `arch: "arm"`, an interrupt handler is an `interrupt` function named after its vector, such as `interrupt function SysTick_Handler()`. A nonzero `exit` reports `main`'s result through semihosting, so leave it out on a board with no debugger. `--run` boots QEMU `mps2-an385`. Not yet: external (NVIC) interrupts, hardware float, Pico 2 ARM image header. Example: `examples/systems/cortex_m/timer_an385.oms`.
+With `arch: "arm"`, an interrupt handler is an `interrupt` function named after its vector, such as `interrupt function SysTick_Handler()`. A nonzero `exit` reports `main`'s result through semihosting, so leave it out on a board with no debugger. `--run` boots QEMU `mps2-an385`. Not yet: external (NVIC) interrupts, hardware float, Pico 2 ARM image header. The UART at `uart` is not set up for you; on many chips it must be enabled before output appears. Example: `examples/systems/cortex_m/timer_an385.oms`.
 
-### RISC-V boards [code: `BoardLayout.cpp`; the Pico 2 build is untested in this guide]
+### Boards [code: `BoardLayout.cpp`; Pico 2 not tested on hardware]
 
 A `board` block is a chip's memory map. The linker script is generated from it.
 
@@ -652,14 +652,14 @@ board "pico2" {
 
 | Field | Value | Meaning |
 |---|---|---|
-| `arch` | `"riscv32"`, `"arm"` (Cortex-M3 and later), or a full bare-metal triple | Selects the target, so no `--target` or `--board` is needed. Read from top-level boards in the files given to `oms`, not from imports. Not built or run yet. |
-| `cpu` | an LLVM CPU name, quoted | Default `generic-rv32`. An unknown name is an error. |
-| `features` | `"rv32imac_zicsr_zba"` or `"+zba,+zbb"` | An ISA string names everything the chip has; a list changes the defaults (`m`, `a`, `c`, `zicsr`, `zifencei`). Like `cpu`, needs the board at the top level of a file given to `oms`. Not built or run yet. |
+| `arch` | `"riscv32"`, `"arm"` (Cortex-M3 and later), or a full bare-metal triple | Selects the target, so no `--target` or `--board` is needed. Read from top-level boards in the files given to `oms`, not from imports. |
+| `cpu` | an LLVM CPU name, quoted | Default `generic-rv32`, or `cortex-m3` on ARM. An unknown name is an error. |
+| `features` | `"rv32imac_zicsr_zba"` or `"+zba,+zbb"` | An ISA string names everything the chip has; a list changes the defaults (`m`, `a`, `c`, `zicsr`, `zifencei`). ISA strings are RISC-V only; ARM takes a list. Like `cpu`, needs the board at the top level of a file given to `oms`. |
 | `ram` | origin, size | Required. |
 | `uart` | address | Required. |
 | `flash` | origin, size | Code is placed here; without it, in RAM. |
 | `stack` | size | RAM that must stay free for the stack. |
-| `exit` | address | Exit register. |
+| `exit` | address | RISC-V: exit register. ARM: any nonzero value reports the exit code through semihosting. |
 | `header` | words or symbol names | Boot block, placed just after the startup code. |
 | `uf2` | family ID | Required for `.uf2` output. |
 

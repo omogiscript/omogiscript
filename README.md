@@ -88,6 +88,27 @@ To update, run `oms update`. To remove everything, run `oms uninstall --purge`.
 
 See the [installation guide](docs/guide/INSTALL.md) for manual installs and Android, or the [build guide](docs/guide/BUILD.md) to build from source.
 
+## Bare metal
+
+A `board` block in your source file describes the chip. The compiler generates the linker script and startup code from it, so a simple program needs no SDK.
+
+```
+board "mps2" {
+    arch:  "arm";          // or "riscv32"
+    flash: 0x00000000, 4M;
+    ram:   0x20000000, 4M;
+    uart:  0x40004000;
+    exit:  1;
+}
+```
+
+```
+oms --run examples/systems/cortex_m/timer_an385.oms   # ARM Cortex-M in QEMU
+oms --run examples/systems/rp2350/timer_virt.oms      # 32-bit RISC-V in QEMU
+```
+
+This needs `ld.lld` and QEMU. Both timer tests pass in QEMU; neither architecture has been tested on real hardware yet. See the [bare metal section of the syntax guide](docs/guide/OMOGISCRIPT_SYNTAX_GUIDE.md#14-bare-metal--uefi).
+
 ## Quick tour
 
 ```

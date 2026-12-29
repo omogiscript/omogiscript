@@ -76,7 +76,7 @@ llvm::Function* IRGenerator::uncaughtReporter() {
     llvm::Function* fn = llvm::Function::Create(llvm::FunctionType::get(b.getVoidTy(), false),
                                                 llvm::Function::InternalLinkage, "__omogi_report_uncaught", mod);
     llvm::FunctionCallee writeFn = mod->getOrInsertFunction(
-        configs.resolveTargetOS() == TargetOS::Windows ? "_write" : "write",
+        !configs.isBareMetal() && configs.resolveTargetOS() == TargetOS::Windows ? "_write" : "write",
         llvm::FunctionType::get(i32, {i32, ptr, i32}, false));
 
     llvm::GlobalVariable* nameCell = errorGlobal("__omogi_err_name", ptr);

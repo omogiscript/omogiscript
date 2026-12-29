@@ -97,7 +97,7 @@ void IRGenerator::generateFunctionBody(
         DEBUG_LOG("Inserting call to __top_level__ inside main");
 
         // Binary stdio on Windows (see addMainFunction): a user-defined main reaches here instead.
-        if (configs.resolveTargetOS() == TargetOS::Windows && configs.mode != CompileMode::JIT) {
+        if (!configs.isBareMetal() && configs.resolveTargetOS() == TargetOS::Windows && configs.mode != CompileMode::JIT) {
             llvm::Type* i32 = llvm::Type::getInt32Ty(*Context);
             llvm::FunctionCallee setMode = Module->getOrInsertFunction(
                 "_setmode", llvm::FunctionType::get(i32, {i32, i32}, false));

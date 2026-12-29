@@ -308,9 +308,16 @@ Engine::runImpl(const Config& config) noexcept {
 #ifdef _WIN32
             qemu = "\"" + qemu + "\"";
 #endif
-            if (tool.empty() || std::system(qemu.c_str()) != 0) {
+            // riscvTool has already offered to install a missing tool, so empty means the user declined,
+            // the install failed, or there was no terminal to ask on.
+            if (tool.empty()) {
                 currentStats_.result = ParseResult::ConfigurationError;
-                return std::unexpected("The program failed, or qemu-system-riscv32 is missing (oms --setup riscv32).");
+                return std::unexpected("Built " + config.outputPath + " but did not run it: qemu-system-riscv32 "
+                                       "is not installed (oms --setup riscv32).");
+            }
+            if (const int status = std::system(qemu.c_str()); status != 0) {
+                currentStats_.result = ParseResult::ConfigurationError;
+                return std::unexpected("QEMU ran and failed (status " + std::to_string(status) + "): " + tool);
             }
         } else if (config.runAfterBuild) {
             if (const std::string runError = runUefiInQemu(config); !runError.empty()) {

@@ -491,7 +491,7 @@ llvm::Function* IRGenerator::createExternFunction(
     // report a "Failed to resolve" error that does not say why.
     // riscv32-none has no libraries to choose from: the linker (or the board SDK) supplies every symbol.
     // targetOS is still the host's there, so none of the per-OS rules below apply.
-    const bool noOS = configs.targetTriple.rfind("riscv32", 0) == 0;
+    const bool noOS = configs.isBareMetal();
 
     if (!noOS && genericDynamic.empty() && genericStatic.empty()) {
         const std::string* listed = nullptr;

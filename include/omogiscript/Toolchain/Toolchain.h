@@ -3,6 +3,9 @@
 // Finds (and, with --setup, installs) the external tools a non-host target needs.
 // Nothing here knows about the compiler; it only deals with files, versions and processes.
 //
+// RULE: a missing or broken tool must not stop the user. Offer to install it, then carry on with the same
+// command. Fail only if they decline, the install fails or there is no terminal; then print how to install it.
+//
 // Android needs: an NDK (clang + system stubs), build-tools (aapt2, apksigner.jar), a platform
 // (android.jar) and a JDK 17+ (apksigner and sdkmanager are Java programs).
 #pragma once

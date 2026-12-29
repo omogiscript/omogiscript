@@ -318,6 +318,8 @@ struct Config {
     void printSummary() const;
     TargetArch resolveTargetArch() const;
     TargetOS resolveTargetOS() const;
+    // No operating system (riscv32-none). targetOS still holds the host's there, so check this first.
+    bool isBareMetal() const { return targetTriple.rfind("riscv32", 0) == 0; }
     std::string getModeString() const;
     static std::string profilerTypeToString(ProfilerType type);
     static bool isValidVersion(const std::string& version);

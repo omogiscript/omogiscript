@@ -72,7 +72,7 @@ void IRGenerator::addMainFunction() {
     
     // Windows opens stdin/stdout/stderr in text mode, which turns every '\n' written into '\r\n'.
     // That corrupts records containing embedded newlines (grep -z). Force binary mode like GNU tools do.
-    if (configs.resolveTargetOS() == TargetOS::Windows) {
+    if (!configs.isBareMetal() && configs.resolveTargetOS() == TargetOS::Windows) {
         llvm::Type* i32 = llvm::Type::getInt32Ty(*Context);
         llvm::FunctionCallee setMode = Module->getOrInsertFunction(
             "_setmode", llvm::FunctionType::get(i32, {i32, i32}, false));

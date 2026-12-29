@@ -936,18 +936,30 @@ std::string riscvTool(const std::string& tool, const Path& bundledDir, std::ostr
     const bool terminal = isatty(STDIN_FILENO) && isatty(STDOUT_FILENO);
 #endif
     const bool lld = tool == "ld.lld";
+    // A file that exists can still be unable to start (on Windows, a missing DLL), so try it.
+    auto works = [&](const Path& candidate) {
+        if (!isFile(candidate)) return false;
+#ifdef _WIN32
+        const std::string check = "\"\"" + plain(candidate) + "\" --version >NUL 2>&1\"";
+#else
+        const std::string check = "\"" + plain(candidate) + "\" --version >/dev/null 2>&1";
+#endif
+        if (std::system(check.c_str()) == 0) return true;
+        out << "Skipping " << plain(candidate) << ": it does not start.\n";
+        return false;
+    };
     auto find = [&]() -> std::string {
         std::stringstream path(env("PATH"));
         for (std::string dir; std::getline(path, dir, separator);)
-            if (!dir.empty() && isFile(Path(dir) / file)) return plain(Path(dir) / file);
+            if (!dir.empty() && works(Path(dir) / file)) return plain(Path(dir) / file);
 #ifdef _WIN32
         for (const Path& dir : {llvmMingwPath(bundledDir) / "bin", Path("C:/Program Files/qemu"), Path("C:/msys64/ucrt64/bin")})
-            if (isFile(dir / file)) return plain(dir / file);
+            if (works(dir / file)) return plain(dir / file);
 #endif
         return {};
     };
     if (const std::string found = find(); !found.empty()) return found;
-    out << tool << " was not found.\n";
+    out << "No working " << tool << " was found.\n";
 
 #ifdef _WIN32
     if (lld) {   // part of llvm-mingw, which already has a checked download

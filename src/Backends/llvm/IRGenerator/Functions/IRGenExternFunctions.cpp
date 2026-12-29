@@ -314,18 +314,13 @@ llvm::Function* cCallbackThunk(llvm::Function* fn) {
 
 // A pointer only known at run time may be an OmogiScript function that was stored in an `extern fn` variable,
 // field or array. C code (and calls through `extern fn`) need its thunk, so swap it in when the address matches.
+// The comparisons live in one shared function (filled in by defineCallbackLookup): written out at every
+// call site they made up most of a large program's IR.
 static llvm::Value* toCPointer(llvm::IRBuilder<>& b, llvm::Value* pointer) {
     llvm::Module& module = *b.GetInsertBlock()->getModule();
-    std::vector<llvm::Function*> candidates;
-    for (llvm::Function& f : module)
-        if (!f.isIntrinsic() && !f.getName().starts_with("__c") && !f.hasFnAttribute("os.cextern") &&
-            cabiHasStruct(f.getFunctionType()))
-            candidates.push_back(&f);
-    for (llvm::Function* f : candidates) {
-        llvm::Function* thunk = cCallbackThunk(f);
-        if (thunk != f) pointer = b.CreateSelect(b.CreateICmpEQ(pointer, f), thunk, pointer);
-    }
-    return pointer;
+    if (module.getTargetTriple().getArch() != llvm::Triple::x86_64) return pointer;
+    auto* ptr = llvm::PointerType::getUnqual(module.getContext());
+    return b.CreateCall(module.getOrInsertFunction("__c.thunk", llvm::FunctionType::get(ptr, {ptr}, false)), {pointer});
 }
 
 void useCallbackThunks(llvm::IRBuilder<>& b, std::vector<llvm::Value*>& args) {
@@ -343,10 +338,32 @@ llvm::Value* fromCPointer(llvm::IRBuilder<>& b, llvm::FunctionType* type, llvm::
     return b.CreateCall(module.getOrInsertFunction("__c.unthunk", llvm::FunctionType::get(ptr, {ptr}, false)), {pointer});
 }
 
+// Runs once every function exists, so the list of possible callbacks is complete.
+static void defineThunkLookup(llvm::Module& module) {
+    llvm::Function* lookup = module.getFunction("__c.thunk");
+    if (!lookup || !lookup->isDeclaration()) return;
+    lookup->setLinkage(llvm::Function::InternalLinkage);
+    lookup->addFnAttr(llvm::Attribute::NoInline);
+    std::vector<llvm::Function*> candidates;
+    for (llvm::Function& f : module)
+        if (!f.isIntrinsic() && !f.getName().starts_with("__c") && !f.hasFnAttribute("os.cextern") &&
+            cabiHasStruct(f.getFunctionType()))
+            candidates.push_back(&f);
+    llvm::IRBuilder<> b(llvm::BasicBlock::Create(module.getContext(), "entry", lookup));
+    llvm::Value* pointer = lookup->getArg(0);
+    for (llvm::Function* f : candidates) {
+        llvm::Function* thunk = cCallbackThunk(f);
+        if (thunk != f) pointer = b.CreateSelect(b.CreateICmpEQ(lookup->getArg(0), f), thunk, pointer);
+    }
+    b.CreateRet(pointer);
+}
+
 void defineCallbackLookup(llvm::Module& module) {
+    defineThunkLookup(module); // first: the reverse lookup below lists the thunks it makes
     llvm::Function* lookup = module.getFunction("__c.unthunk");
     if (!lookup || !lookup->isDeclaration()) return;
     lookup->setLinkage(llvm::Function::InternalLinkage);
+    lookup->addFnAttr(llvm::Attribute::NoInline);
     llvm::IRBuilder<> b(llvm::BasicBlock::Create(module.getContext(), "entry", lookup));
     llvm::Value* pointer = lookup->getArg(0);
     for (llvm::Function& thunk : module) {

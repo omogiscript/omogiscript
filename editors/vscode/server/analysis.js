@@ -777,6 +777,12 @@ function analyze(text) {
       if (c >= 0) { drop.add(o); drop.add(c); }
       return c;
     };
+    // `board "x" { }` is a memory map, not code: drop all of it.
+    code.forEach((t, i) => {
+      if (t.text !== 'board' || !code[i + 1] || code[i + 1].kind !== 'string') return;
+      const c = block(i + 2);
+      for (let j = i; j <= c; j++) drop.add(j);
+    });
     code.forEach((t, i) => {
       if (t.text !== 'target' || !code[i + 1] || code[i + 1].kind !== 'string') return;
       const c = block(i + 2);

@@ -132,6 +132,19 @@ static const std::vector<std::string>* findTypeAlias(const std::string& name) {
 bool instantiateGenericInterface(const std::string& base, const std::string& name,
                                  const std::vector<std::shared_ptr<Type>>& args);   // ParseObjects.cpp
 
+// `type Mesh = OGL.Mesh;` re-exports another module's type under its own name. The alias table is keyed by the
+// bare name, so following such an alias leads straight back to it. Returns that bare name, or "" otherwise.
+static std::string sameNameAliasTarget(const std::string& name) {
+    const std::vector<std::string>* tokens = findTypeAlias(name);
+    if (!tokens) return "";
+    std::string target;
+    for (const auto& t : *tokens) target += t;
+    const size_t targetDot = target.rfind('.');
+    if (targetDot == std::string::npos) return "";          // `type A = A;` is still reported as a cycle
+    const std::string bare = name.substr(name.rfind('.') + 1);   // npos + 1 == 0: the whole name
+    return target.substr(targetDot + 1) == bare ? bare : "";
+}
+
 std::shared_ptr<Type> resolveType(const std::vector<std::string>& dataTypes) {
     if (dataTypes.empty()) {
         TYPE_ERROR("Empty type specification");
@@ -368,6 +381,13 @@ std::shared_ptr<Type> resolveType(const std::vector<std::string>& dataTypes) {
     std::shared_ptr<Type> type;
     std::string_view baseTypeView(baseType);
 
+    // A same-named re-export means the declared type itself
+    if (!hasGenericArgs) {
+        const std::string reExported = sameNameAliasTarget(baseType);
+        if (!reExported.empty()) baseType = reExported;
+    }
+    const bool isReExport = !sameNameAliasTarget(baseType).empty();
+
     // Resolve base type
     auto it = baseTypeMap.find(baseTypeView);
     if (it != baseTypeMap.end()) {
@@ -392,7 +412,7 @@ std::shared_ptr<Type> resolveType(const std::vector<std::string>& dataTypes) {
             return Type::createInvalid();
         }
         type = Type::createSmartPointerType(pointerKind, genericArgs[0]);
-    } else if (!hasGenericArgs && findTypeAlias(baseType)) {
+    } else if (!hasGenericArgs && !isReExport && findTypeAlias(baseType)) {
         // A `type X = ...;` alias: resolve to the aliased type. The depth guard stops `type A = A;` and cycles.
         static thread_local int aliasDepth = 0;
         if (aliasDepth >= 16) {

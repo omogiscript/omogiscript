@@ -192,6 +192,12 @@ Engine::ArgumentParser::argHandlers = {
         args = args.subspan(1);
         return ParseResult::Success;
     }},
+    {"--board", [](Config& config, std::span<char*>& args) {
+        if (args.empty()) return ParseResult::MissingValue;
+        config.aot.board = args[0];
+        args = args.subspan(1);
+        return ParseResult::Success;
+    }},
     {"--linker-script", [](Config& config, std::span<char*>& args) {
         if (args.empty()) return ParseResult::MissingValue;
         config.aot.linkerScript = args[0];

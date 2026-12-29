@@ -1,5 +1,6 @@
 // LLVMAOTBackend.cpp
 // src/Backends/llvm/LLVMAOTBackend.cpp
+#include "omogiscript/Driver/BoardLayout.h"
 #include <llvm/Transforms/Utils/ModuleUtils.h>
 #include <fstream>
 #include <llvm/IR/IntrinsicInst.h>
@@ -595,27 +596,15 @@ memset:
 )";
 namespace {
 
-// QEMU's virt board. --linker-script replaces it and must define the same symbols.
-const char* const kRiscvVirtScript = R"(ENTRY(_start)
-MEMORY { RAM : ORIGIN = 0x80000000, LENGTH = 16M }
-__uart = 0x10000000;
-__exit_reg = 0x100000;
-SECTIONS {
-  .text : { *(.text.start) *(.text*) } > RAM
-  .rodata : { *(.rodata*) *(.srodata*) } > RAM
-  .init_array : { __init_array_start = .; KEEP(*(SORT_BY_INIT_PRIORITY(.init_array*))) __init_array_end = .; } > RAM
-  .data : ALIGN(4) { __data_start = .; *(.data*) *(.sdata*) . = ALIGN(4); __data_end = .; } > RAM
-  __data_load = LOADADDR(.data);
-  .bss (NOLOAD) : ALIGN(4) { __bss_start = .; *(.bss*) *(.sbss*) *(COMMON) . = ALIGN(4); __bss_end = .; } > RAM
-  __stack_top = ORIGIN(RAM) + LENGTH(RAM);
-}
-)";
-
 void linkRiscv32(const std::string& objFile, const std::string& elfFile, const Config& config) {
     std::string script = config.aot.linkerScript;
     if (script.empty()) {
+        unsigned long long loadAddress = 0;
+        const std::string text = Boards::linkerScript(config.aot.board, loadAddress);
+        if (config.runAfterBuild && loadAddress != 0x80000000ull)
+            throw CompilationFailed("--run boots QEMU virt, which starts at 0x80000000; this board puts code elsewhere.");
         script = elfFile + ".ld";
-        std::ofstream(script) << kRiscvVirtScript;
+        std::ofstream(script) << text;
     }
     std::string lld = "ld.lld";
     if (!config.toolchainPath.empty()) {
@@ -626,7 +615,7 @@ void linkRiscv32(const std::string& objFile, const std::string& elfFile, const C
         lld = Toolchain::riscvTool("ld.lld", Toolchain::defaultBundledDir(toolchainRoot(), exeDir), std::cout, std::cin);
         if (lld.empty()) throw CompilationFailed("Linking for riscv32 needs ld.lld. Run: oms --setup riscv32");
     }
-    const std::string cmd = "\"" + lld + "\" -T \"" + script + "\" \"" + objFile + "\" -o \"" + elfFile + "\"";
+    const std::string cmd = "\"" + lld + "\" -m elf32lriscv -T \"" + script + "\" \"" + objFile + "\" -o \"" + elfFile + "\"";
 #ifdef _WIN32
     const int rc = std::system(("\"" + cmd + "\"").c_str());
 #else

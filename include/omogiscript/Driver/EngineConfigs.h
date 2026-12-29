@@ -118,6 +118,7 @@ struct AOTConfig {
     std::vector<std::string> frameworkPaths;
     std::vector<std::string> frameworks;
     std::string linkerScript;
+    std::string board;   // --board
     std::vector<std::string> linkerFlags;
     std::string linkerPath;
     bool staticLinking = false;

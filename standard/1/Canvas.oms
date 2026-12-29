@@ -40,6 +40,7 @@ include "standard/1/Canvas/Shaders.oms";
 include "standard/1/Canvas/Util.oms";
 include "standard/1/Canvas/Types.oms";
 include "standard/1/Canvas/Pen2D.oms";
+type Mesh = OGL.Mesh;        // so programs can write C.Mesh without importing OpenGL.oms
 include "standard/1/Canvas/Pen3D.oms";
 include "standard/1/Canvas/Win.oms";
 include "standard/1/Canvas/Root.oms";

@@ -1,3 +1,4 @@
+#include "omogiscript/Driver/BoardLayout.h"
 #include <omogiscript/Frontend/Lexer.h>
 #include <omogiscript/Frontend/Tokens.h>
 #include <omogiscript/Core/Console.h>
@@ -225,6 +226,7 @@ Lexer::Lexer(const std::string& source, const std::string& filePath, const Lexer
     , debugMode_(false)
 {
     if (!targetNames().empty()) selectTargetBlocks(source_, targetNames());
+    Boards::take(source_, filePath);   // after target blocks, so a board may sit inside one
     stats_.totalCharacters = source_.length();
 }
 

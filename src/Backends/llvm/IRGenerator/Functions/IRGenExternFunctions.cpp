@@ -489,7 +489,11 @@ llvm::Function* IRGenerator::createExternFunction(
     // Without this check the function falls through to the C-library resolver, which can bind a
     // same-named libc symbol (socket, send, ...) to a declaration written for the Windows ABI, or
     // report a "Failed to resolve" error that does not say why.
-    if (genericDynamic.empty() && genericStatic.empty()) {
+    // riscv32-none has no libraries to choose from: the linker (or the board SDK) supplies every symbol.
+    // targetOS is still the host's there, so none of the per-OS rules below apply.
+    const bool noOS = configs.targetTriple.rfind("riscv32", 0) == 0;
+
+    if (!noOS && genericDynamic.empty() && genericStatic.empty()) {
         const std::string* listed = nullptr;
         for (const std::string* p : { &func->windowsDynamic, &func->windowsStatic,
                                       &func->linuxShared,    &func->linuxStatic,
@@ -523,6 +527,16 @@ llvm::Function* IRGenerator::createExternFunction(
     if (externName == "__omogi_run_program") {
         function = llvm::Function::Create(funcType, llvm::Function::ExternalLinkage, externName,
                                           currentModule ? &*currentModule : &*Module);
+        activeScope->set(name, function);
+        activeScope->set(externName, function);
+        return function;
+    }
+
+    if (noOS) {
+        function = llvm::Function::Create(funcType, llvm::Function::ExternalLinkage, externName,
+                                          currentModule ? &*currentModule : &*Module);
+        function->addFnAttr("os.cextern");
+        if (cabiArch(Module->getTargetTriple())) function = cabiWrap(function, false);
         activeScope->set(name, function);
         activeScope->set(externName, function);
         return function;

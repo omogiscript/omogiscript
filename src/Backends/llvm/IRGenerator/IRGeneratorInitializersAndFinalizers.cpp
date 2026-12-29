@@ -206,6 +206,10 @@ void IRGenerator::initializeTargetFromConfig() {
     // Use TargetInfo to resolve CPU and features properly
     std::string cpu = resolveCPUName(triple);
     std::string features = buildFeatureString(triple);
+    if (triple.rfind("riscv32", 0) == 0) {
+        cpu = "generic-rv32";
+        features = "+m,+a,+c";
+    }
     
     if (configs.diagnostics.verbose) {
         llvm::outs() << "Using CPU: " << cpu << "\n";

@@ -142,6 +142,14 @@ Engine::ArgumentParser::argHandlers = {
     {"--target", [](Config& config, std::span<char*>& args) {
         if (args.empty()) return ParseResult::MissingValue;
         const std::string_view name = args[0];
+        if (name == "riscv32-none") {
+            // Bare-metal RV32IMAC object, to be linked by the board's SDK.
+            config.targetTriple = "riscv32-unknown-none-elf";
+            config.mode = CompileMode::AOT;
+            config.aot.outputFormat = OutputFormat::ObjectFile;
+            args = args.subspan(1);
+            return ParseResult::Success;
+        }
         if (name == "uefi") {
             // Freestanding UEFI application: COFF object, Win64 ABI, no C runtime.
             config.uefi = true;

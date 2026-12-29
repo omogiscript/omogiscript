@@ -92,6 +92,13 @@ void LLVMAOTBackend::setupTargetMachine(const Config& config) {
             }
         }
 
+        // Bare-metal RV32 (RP2350 Hazard3, QEMU virt): the build machine's CPU and features mean nothing here.
+        const bool rv32 = targetTriple.rfind("riscv32", 0) == 0;
+        if (rv32) {
+            cpu = "generic-rv32";
+            features = "+m,+a,+c";
+        }
+
         DEBUG_LOG("Target triple: " + targetTriple);
         DEBUG_LOG("CPU: " + cpu);
         DEBUG_LOG("Features: " + features);
@@ -105,6 +112,10 @@ void LLVMAOTBackend::setupTargetMachine(const Config& config) {
 
         llvm::TargetOptions opt = buildTargetOptions(config);
         auto relocModel = getRelocationModel(config);
+        if (rv32) {
+            opt.MCOptions.ABIName = "ilp32";
+            relocModel = llvm::Reloc::Static;
+        }
         auto codeModel = getCodeModel(config);
         llvm::CodeGenOptLevel optLevel = mapOptimizationLevel(config.optimization.level);
 
@@ -655,6 +666,10 @@ void LLVMAOTBackend::emitObjectFile(const std::string& objFile, const std::share
     if (!module) {
         throw CompilationFailed("AOT: the LLVM module is no longer available (already emitted or moved)");
     }
+    // Bare-metal objects are linked into a C project that has its own main: C calls oms_main() to run
+    // OmogiScript's top-level code (and main, if the program has one).
+    if (tm->getTargetTriple().getArch() == llvm::Triple::riscv32)
+        if (llvm::Function* entry = module->getFunction("main")) entry->setName("oms_main");
     module->setTargetTriple(tm->getTargetTriple());
     module->setDataLayout(tm->createDataLayout());
 

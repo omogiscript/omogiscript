@@ -81,6 +81,11 @@ void IRGenerator::optimizeModule(int level) {
                              llvm::CodeGenOptLevel::Aggressive;
 
             llvm::TargetOptions opts;
+            if (triple.rfind("riscv32", 0) == 0) {
+                cpu = "generic-rv32";
+                features = "+m,+a,+c";
+                opts.MCOptions.ABIName = "ilp32";
+            }
             tm.reset(target->createTargetMachine(llvm::Triple(triple), cpu, features, opts,
                                                  std::nullopt, std::nullopt, cgLevel));
             if (tm) {

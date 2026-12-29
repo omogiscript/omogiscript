@@ -1,0 +1,95 @@
+// Pico 2 (Hazard3): 12 MHz crystal, UART0 on GPIO0 at 115200, LED on GPIO25 toggled by the timer.
+// oms --board pico2 -o drivers.uf2 drivers.oms
+board "pico2" {
+    flash: 0x10000000, 4M;
+    ram:   0x20000000, 520K;
+    stack: 4K;
+    uart:  0x40070000;
+    header: 0xffffded3, 0x11010142, 0x00000344, _start, __stack_top, 0x000004ff, 0, 0xab123579;
+    uf2:    0xe48bff5a;
+}
+
+let ticks: volatile u32 = 0;
+
+function reg(addr: u32) => volatile u32* { return addr as volatile u32*; }
+
+// Clocks: run the core and peripherals from the 12 MHz crystal.
+function clockInit() => void {
+    reg(0x4004800C)[0] = 0xC4;          // crystal start-up delay
+    reg(0x40048000)[0] = 0x00FABAA0;    // enable XOSC, 1-15 MHz
+    while ((reg(0x40048004)[0] & 0x80000000) == 0) { }
+    reg(0x4001003C)[0] = 0;             // clk_sys follows clk_ref
+    while (reg(0x40010044)[0] != 1) { }
+    reg(0x40010030)[0] = 2;             // clk_ref = XOSC
+    while (reg(0x40010038)[0] != 4) { }
+    reg(0x40010048)[0] = 0;
+    reg(0x40010048)[0] = 0x880;         // clk_peri = XOSC, enabled
+}
+
+function unreset(mask: u32) => void {
+    reg(0x40023000)[0] = mask;
+    while ((reg(0x40020008)[0] & mask) != mask) { }
+}
+
+// GPIO: pick the pin function, then remove pad isolation.
+function pinFunction(pin: u32, func: u32) => void {
+    reg(0x40028004 + pin * 8)[0] = func;
+    reg(0x4003B004 + pin * 4)[0] = 0x100;
+}
+
+function uartInit() => void {
+    unreset(0x04000000);                // UART0
+    reg(0x40070024)[0] = 6;             // 12 MHz / (16 * 115200)
+    reg(0x40070028)[0] = 33;
+    reg(0x4007002C)[0] = 0x70;          // 8N1, FIFOs on
+    reg(0x40070030)[0] = 0x301;         // UART, TX, RX on
+    pinFunction(0, 2);
+}
+
+function uartPut(c: u32) => void {
+    while ((reg(0x40070018)[0] & 0x20) != 0) { }   // TX FIFO full
+    reg(0x40070000)[0] = c;
+}
+
+// Timer: the RISC-V platform timer in SIO, counting the 12 MHz system clock.
+function arm() => void {
+    let lo: u32 = reg(0xD00001B0)[0];
+    let hi: u32 = reg(0xD00001B4)[0];
+    let next: u32 = lo + 6000000;       // 0.5 s
+    if (next < lo) { hi = hi + 1; }
+    reg(0xD00001BC)[0] = 0xFFFFFFFF;
+    reg(0xD00001B8)[0] = next;
+    reg(0xD00001BC)[0] = hi;
+}
+
+interrupt function onTrap() {
+    let cause: u32 = asm("csrr $0, mcause" : "=r"(u32));
+    if (cause != 0x80000007) { while (true) { } }   // fault: stop here
+    reg(0xD0000028)[0] = 0x2000000;     // toggle GPIO25
+    ticks = ticks + 1;
+    arm();
+}
+
+function main() => int {
+    clockInit();
+    unreset(0x240);                     // IO_BANK0, PADS_BANK0
+    uartInit();
+    reg(0xD0000038)[0] = 0x2000000;     // GPIO25 output
+    pinFunction(25, 5);
+
+    reg(0xD00001A4)[0] = 3;             // timer on, full speed
+    asm("csrw mtvec, $0" : : "r"(onTrap as u32));
+    arm();
+    asm("csrs mie, $0" : : "r"(0x80 as u32));
+    asm("csrsi mstatus, 8");
+
+    let seen: u32 = 0;
+    while (true) {
+        asm("wfi");
+        if (ticks != seen) {
+            seen = ticks;
+            uartPut(116); uartPut(105); uartPut(99); uartPut(107); uartPut(13); uartPut(10);   // "tick"
+        }
+    }
+    return 0;
+}

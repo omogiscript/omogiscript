@@ -25,6 +25,7 @@
 #include <llvm/IR/Module.h>
 #include <llvm/IR/Verifier.h>
 #include <llvm/IR/LegacyPassManager.h>
+#include <llvm/IR/DiagnosticHandler.h>
 #include <llvm/Support/CodeGen.h>
 #include <llvm/Target/TargetMachine.h>
 #include <llvm/IR/IRBuilder.h>
@@ -101,7 +102,7 @@ void LLVMAOTBackend::setupTargetMachine(const Config& config) {
         const bool rv32 = targetTriple.rfind("riscv32", 0) == 0;
         if (rv32) {
             cpu = "generic-rv32";
-            features = "+m,+a,+c";
+            features = "+m,+a,+c,+zicsr,+zifencei";
         }
 
         DEBUG_LOG("Target triple: " + targetTriple);
@@ -844,6 +845,9 @@ void LLVMAOTBackend::emitObjectFile(const std::string& objFile, const std::share
         throw CompilationFailed("The target machine cannot emit an object file: " + objFile);
     }
     codegenPasses.run(*module);
+    // Bad inline asm is only reported while machine code is generated; never link or keep such an object.
+    if (const auto* handler = module->getContext().getDiagHandlerPtr(); handler && handler->HasErrors)
+        throw CompilationFailed("Code generation reported errors (above); no output was written");
     dest.flush();
 
     DEBUG_LOG("Object file emitted to: " + objFile);

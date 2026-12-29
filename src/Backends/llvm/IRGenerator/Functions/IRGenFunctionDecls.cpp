@@ -112,9 +112,18 @@ llvm::Function* IRGenerator::registerFunction(
         if (attrs.count("interrupt")) {
             const auto arch = configs.resolveTargetArch();
             const bool x86 = arch == TargetArch::X86_64 || arch == TargetArch::X86_32;
-            if (!x86) {
+            if (configs.isBareMetal()) {
+                // RV32 machine-mode trap handler: saves what it uses and returns with mret.
+                if (!returnType->isVoidTy() || function->arg_size() != 0) {
+                    console.reportError(Console::SEMANTIC_ERROR,
+                        "On riscv32 an 'interrupt' function takes no parameters and returns nothing: '" + name + "'", FileSpan{});
+                } else {
+                    function->addFnAttr("interrupt", "machine");
+                    function->setAlignment(llvm::Align(4));   // mtvec needs a 4-byte aligned address
+                }
+            } else if (!x86) {
                 console.reportError(Console::SEMANTIC_ERROR,
-                    "'interrupt' functions are only supported on x86 and x86_64 targets (function '" + name + "')", FileSpan{});
+                    "'interrupt' functions are only supported on x86, x86_64 and riscv32 targets (function '" + name + "')", FileSpan{});
             } else if (!returnType->isVoidTy()) {
                 console.reportError(Console::SEMANTIC_ERROR,
                     "An 'interrupt' function must return nothing (function '" + name + "')", FileSpan{});

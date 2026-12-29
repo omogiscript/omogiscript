@@ -3,6 +3,7 @@
 Newest first. Extracted unchanged from the v0 syntax guide; probe ids (T01, C25b, ...) refer to `tests/probes`.
 
 **Changed 2026-12-29**
+- riscv32: `interrupt function` (machine mode) and `zicsr`/`zifencei` enabled; timer and RP2350 driver examples (not yet built or run).
 - `board` blocks: `header:` and `uf2:` fields; `--board` implies riscv32; `oms` writes `.uf2` files itself.
 - VS Code: `board` / `target` highlighting and snippets, and "Build UF2 for a board".
 - Syntax guide §14 documents `target` blocks and boards.

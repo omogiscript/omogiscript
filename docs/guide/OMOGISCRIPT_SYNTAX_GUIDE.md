@@ -608,6 +608,8 @@ naked function entry() { asm("hlt"); }
 ```
 Attributes are tied to the function NAME (every overload; not methods or generics).
 
+**Interrupts on riscv32** [code, not built or run]. `interrupt function onTrap() { }` takes no parameters and becomes a machine-mode handler. Install it with `asm("csrw mtvec, $0" : : "r"(onTrap as u32));`. All traps arrive there, so read `mcause`. Examples: `examples/systems/rp2350/timer_virt.oms` (QEMU) and `drivers.oms` (Pico 2: clock, UART, GPIO, timer).
+
 **Inline asm** [test]. Intel syntax by default; `asm att(...)` selects AT&T (a literal `$` is written `$$`); non-x86 targets force AT&T.
 ```
 asm("cli");                                                         // statement, no operands

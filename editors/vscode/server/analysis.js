@@ -762,6 +762,30 @@ function analyze(text) {
     code.push(t);
     if (t.kind === 'template') code.push(...templateTokens(t));
   }
+  // `target "x" { } else { }` adds no scope: drop its header and braces so names inside stay top-level.
+  {
+    const drop = new Set();
+    const closing = o => {
+      for (let i = o, d = 0; i < code.length; i++) {
+        if (code[i].text === '{') d++;
+        else if (code[i].text === '}' && --d === 0) return i;
+      }
+      return -1;
+    };
+    const block = o => {
+      const c = code[o] && code[o].text === '{' ? closing(o) : -1;
+      if (c >= 0) { drop.add(o); drop.add(c); }
+      return c;
+    };
+    code.forEach((t, i) => {
+      if (t.text !== 'target' || !code[i + 1] || code[i + 1].kind !== 'string') return;
+      const c = block(i + 2);
+      if (c < 0) return;
+      drop.add(i); drop.add(i + 1);
+      if (code[c + 1] && code[c + 1].text === 'else' && block(c + 2) >= 0) drop.add(c + 1);
+    });
+    if (drop.size) code.splice(0, code.length, ...code.filter((_, i) => !drop.has(i)));
+  }
   const N = text.length;
   const close = new Map(), openOf = new Map();
   {

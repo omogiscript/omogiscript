@@ -618,7 +618,14 @@ void linkRiscv32(const std::string& objFile, const std::string& elfFile, const C
         std::ofstream(script) << kRiscvVirtScript;
     }
     std::string lld = "ld.lld";
-    if (!config.toolchainPath.empty()) lld = (fs::path(config.toolchainPath) / "ld.lld").string();
+    if (!config.toolchainPath.empty()) {
+        lld = (fs::path(config.toolchainPath) / "ld.lld").string();
+    } else {
+        static int anchor = 0;
+        const fs::path exeDir = fs::path(llvm::sys::fs::getMainExecutable(nullptr, &anchor)).parent_path();
+        lld = Toolchain::riscvTool("ld.lld", Toolchain::defaultBundledDir(toolchainRoot(), exeDir), std::cout, std::cin);
+        if (lld.empty()) throw CompilationFailed("Linking for riscv32 needs ld.lld. Run: oms --setup riscv32");
+    }
     const std::string cmd = "\"" + lld + "\" -T \"" + script + "\" \"" + objFile + "\" -o \"" + elfFile + "\"";
 #ifdef _WIN32
     const int rc = std::system(("\"" + cmd + "\"").c_str());

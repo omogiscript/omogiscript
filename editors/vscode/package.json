@@ -76,6 +76,12 @@
           "default": "",
           "description": "Full path to oms.exe. Leave empty to auto-detect bin/Release-*/oms.exe above the workspace folder, then PATH."
         },
+        "omogiscript.target": {
+          "type": "string",
+          "enum": ["", "riscv32-none", "uefi", "android"],
+          "default": "",
+          "description": "Check files as if built for this target. Picks which `target` blocks are checked. Empty = this computer."
+        },
         "omogiscript.engineRoot": {
           "type": "string",
           "default": "",

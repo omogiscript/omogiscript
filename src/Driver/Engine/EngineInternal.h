@@ -289,11 +289,16 @@ int runSetupCommand(int argc, char* argv[], int& i, const Config& config, std::s
     const fs::path exeDir = fs::path(llvm::sys::fs::getMainExecutable(nullptr, &anchor)).parent_path();
     loc.bundledDir = tc::defaultBundledDir(toolchainRoot(), exeDir);
 
+    if (what == "riscv32") {
+        const bool lld = !tc::riscvTool("ld.lld", loc.bundledDir, std::cout, std::cin).empty();
+        const bool qemu = !tc::riscvTool("qemu-system-riscv32", loc.bundledDir, std::cout, std::cin).empty();
+        return lld && qemu ? 0 : 3;
+    }
     if (what == "android") return tc::setupAndroid(loc, options, std::cout, std::cin);
     if (what == "linux") {
         return tc::setupLinux(loc.bundledDir, options.acceptLicenses, options.statusOnly, std::cout, std::cin);
     }
-    error = "--setup: unknown target '" + what + "'. Use: android or linux.";
+    error = "--setup: unknown target '" + what + "'. Use: android, linux or riscv32.";
     return -1;
 }
 
@@ -314,6 +319,10 @@ std::vector<std::string> stdPlatformsFor(TargetOS os) {
 // for a manifest that exists but is broken.
 std::string configureModules(const Config& config) {
     setStdPlatforms(stdPlatformsFor(config.resolveTargetOS()));
+    std::vector<std::string> names = stdPlatformsFor(config.resolveTargetOS());
+    if (config.targetTriple.rfind("riscv32", 0) == 0) names = {"riscv32-none", "baremetal"};
+    else if (config.uefi) names = {"uefi", "baremetal"};
+    Lexer::targetNames() = std::move(names);
 
     const std::string entry = config.mainSourceFile.empty() ? config.filePath : config.mainSourceFile;
     std::string startDir;

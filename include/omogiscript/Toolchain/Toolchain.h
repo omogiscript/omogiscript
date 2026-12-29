@@ -99,6 +99,9 @@ Path llvmMingwPath(const Path& bundledDir);
 
 // Installs it under bundledDir, asking first unless assumeYes. 0 = ready, 3 = declined or cannot ask,
 // 4 = not available on this host, or download/verify/extract failed.
+// Path of ld.lld or qemu-system-riscv32, offering to install it when missing. Empty if still unavailable.
+std::string riscvTool(const std::string& tool, const Path& bundledDir, std::ostream& out, std::istream& in);
+
 int setupCpp(const Path& bundledDir, bool assumeYes, std::ostream& out, std::istream& in);
 
 // Streaming SHA-256 of a file as lowercase hex; empty string and `error` set on failure.

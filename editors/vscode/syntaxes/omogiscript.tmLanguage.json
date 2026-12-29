@@ -185,6 +185,10 @@
           }
         },
         {
+          "name": "keyword.control.omogiscript",
+          "match": "\\btarget\\b(?=\\s*\")"
+        },
+        {
           "name": "storage.modifier.omogiscript",
           "match": "\\bvolatile\\b"
         },

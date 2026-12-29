@@ -99,6 +99,8 @@ public:
     
     // Keyword helpers (used by the parser for friendlier errors)
     static bool isKeywordWord(const std::string& word);
+    // Names that `target "..." { }` blocks match. Empty: blocks are left alone.
+    static std::vector<std::string>& targetNames();
     // Alternative names a user could pick instead of this keyword; empty if none are defined.
     static const std::vector<std::string>& keywordAlternatives(const std::string& word);
 

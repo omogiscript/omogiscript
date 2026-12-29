@@ -34,6 +34,7 @@ const defaults = {
   stdlibRoot: 'standard/1/std.oms',
   autoEntry: true,         // lint a fragment through the single sibling file that includes it
   engineArgs: [],          // extra args for every --dry run, e.g. ["--target", "uefi"]
+  target: '',              // check as if built with --target <this>; picks the `target "..." { }` blocks
   engineTimeoutMs: 15000,
   autoImportOnType: true,  // typing `Console.log(` adds the import by itself
   semanticTokens: true,    // colour identifiers by what they resolve to (fixes regex misfires)
@@ -316,7 +317,7 @@ function runEngine(doc) {
   const arg = rel && !rel.startsWith('..') && !path.isAbsolute(rel) ? rel : entry;
   // @lint-args come from the file being compiled (the entry, or this file itself)
   const entryText = viaEntry ? (readInfo(entry) || { text: '' }).text : doc.getText();
-  const extraArgs = [...(settings.engineArgs || []), ...analysis.directives(entryText).args];
+  const extraArgs = [...(settings.target ? ['--target', settings.target] : []), ...(settings.engineArgs || []), ...analysis.directives(entryText).args];
   if (viaEntry) connection.console.log(`lint ${path.basename(docPath)} via ${path.relative(cwd, entry)} (${via}) ${extraArgs.join(' ')}`);
 
   // --dry prints "Output written to ..." and --target uefi defaults the output to
@@ -1236,7 +1237,7 @@ connection.onCodeAction(p => {
 
 // ------------------------------------------------------------ completion
 const KEYWORDS = ['let', 'const', 'function', 'if', 'else', 'while', 'for', 'do', 'return', 'break', 'continue',
-  'switch', 'case', 'default', 'struct', 'class', 'enum', 'module', 'import', 'include', 'extern', 'defer', 'arena',
+  'switch', 'case', 'default', 'struct', 'class', 'enum', 'module', 'import', 'include', 'extern', 'target', 'defer', 'arena',
   'new', 'delete', 'as', 'sizeof', 'offsetof', 'static_assert', 'constructor', 'destructor', 'intrinsic', 'public',
   'private', 'protected', 'packed', 'volatile', 'align', 'asm', 'interrupt', 'naked', 'can', 'fn', 'this',
   'true', 'false', 'null', 'nullptr', 'try', 'catch', 'finally', 'throw', 'async', 'await', 'match', 'closure',

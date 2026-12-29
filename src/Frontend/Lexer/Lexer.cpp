@@ -115,6 +115,105 @@ const std::array<bool, 256> Lexer::isWhitespaceTable_ = []() {
     return arr;
 }();
 
+std::vector<std::string>& Lexer::targetNames() {
+    static std::vector<std::string> names;
+    return names;
+}
+
+namespace {
+// Past a comment or string starting at i, or i itself when none starts there.
+size_t skipQuoted(const std::string& s, size_t i) {
+    if (s.compare(i, 2, "//") == 0) {
+        const size_t end = s.find('\n', i);
+        return end == std::string::npos ? s.size() : end;
+    }
+    if (s.compare(i, 2, "/*") == 0) {
+        const size_t end = s.find("*/", i + 2);
+        return end == std::string::npos ? s.size() : end + 2;
+    }
+    const char q = s[i];
+    if (q != '"' && q != '\'' && q != '`') return i;
+    const bool raw = i > 0 && s[i - 1] == 'r';
+    for (size_t j = i + 1; j < s.size(); ++j) {
+        if (s[j] == '\\' && !raw) ++j;
+        else if (s[j] == q) return j + 1;
+    }
+    return s.size();
+}
+
+size_t skipSpace(const std::string& s, size_t i) {
+    while (i < s.size()) {
+        if (std::isspace(static_cast<unsigned char>(s[i]))) ++i;
+        else if (s.compare(i, 2, "//") == 0 || s.compare(i, 2, "/*") == 0) i = skipQuoted(s, i);
+        else break;
+    }
+    return i;
+}
+
+// The '}' matching the '{' at open, or npos.
+size_t closingBrace(const std::string& s, size_t open) {
+    int depth = 0;
+    for (size_t i = open; i < s.size();) {
+        const size_t past = skipQuoted(s, i);
+        if (past != i) { i = past; continue; }
+        if (s[i] == '{') ++depth;
+        else if (s[i] == '}' && --depth == 0) return i;
+        ++i;
+    }
+    return std::string::npos;
+}
+
+// Replaces with spaces but keeps newlines, so every line and column stays where it was.
+void blank(std::string& s, size_t from, size_t to) {
+    for (size_t i = from; i < to && i < s.size(); ++i)
+        if (s[i] != '\n' && s[i] != '\r') s[i] = ' ';
+}
+
+// target "name" { ... } else { ... }: keeps the branch that applies, without its braces.
+void selectTargetBlocks(std::string& s, const std::vector<std::string>& names) {
+    auto word = [](char c) { return std::isalnum(static_cast<unsigned char>(c)) || c == '_'; };
+    char previous = '\n';   // last significant character, to require the start of a statement
+    for (size_t i = 0; i < s.size();) {
+        const size_t past = skipQuoted(s, i);
+        if (past != i) {
+            if (s[i] != '/') previous = '"';
+            i = past;
+            continue;
+        }
+        const bool starts = previous == '\n' || previous == ';' || previous == '{' || previous == '}';
+        if (starts && s.compare(i, 6, "target") == 0 && (i == 0 || !word(s[i - 1])) &&
+            i + 6 < s.size() && !word(s[i + 6])) {
+            const size_t quote = skipSpace(s, i + 6);
+            if (quote < s.size() && s[quote] == '"') {
+                const size_t quoteEnd = skipQuoted(s, quote);
+                const size_t open = skipSpace(s, quoteEnd);
+                const size_t close = open < s.size() && s[open] == '{' ? closingBrace(s, open) : std::string::npos;
+                if (close != std::string::npos) {
+                    const std::string name = s.substr(quote + 1, quoteEnd - quote - 2);
+                    const bool active = std::find(names.begin(), names.end(), name) != names.end();
+                    size_t elseOpen = std::string::npos, elseClose = std::string::npos;
+                    const size_t word2 = skipSpace(s, close + 1);
+                    if (s.compare(word2, 4, "else") == 0) {
+                        const size_t o = skipSpace(s, word2 + 4);
+                        if (o < s.size() && s[o] == '{') { elseOpen = o; elseClose = closingBrace(s, o); }
+                    }
+                    if (elseClose != std::string::npos) {
+                        if (active) blank(s, word2, elseClose + 1);
+                        else { blank(s, word2, elseOpen + 1); blank(s, elseClose, elseClose + 1); }
+                    }
+                    if (active) { blank(s, i, open + 1); blank(s, close, close + 1); }
+                    else blank(s, i, close + 1);
+                    previous = '{';
+                    continue;   // rescan from here, so nested blocks are handled
+                }
+            }
+        }
+        if (s[i] == '\n' || !std::isspace(static_cast<unsigned char>(s[i]))) previous = s[i];
+        ++i;
+    }
+}
+} // namespace
+
 Lexer::Lexer(const std::string& source, const std::string& filePath, const LexerConfig& config)
     : source_(source)
     , sourceFilePath_(filePath)
@@ -125,6 +224,7 @@ Lexer::Lexer(const std::string& source, const std::string& filePath, const Lexer
     , cachePosition_(0)
     , debugMode_(false)
 {
+    if (!targetNames().empty()) selectTargetBlocks(source_, targetNames());
     stats_.totalCharacters = source_.length();
 }
 

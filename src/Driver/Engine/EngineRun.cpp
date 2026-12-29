@@ -300,10 +300,17 @@ Engine::runImpl(const Config& config) noexcept {
                 return std::unexpected(apkError);
             }
         } else if (config.runAfterBuild && config.targetTriple.rfind("riscv32", 0) == 0) {
-            const std::string qemu = "qemu-system-riscv32 -M virt -nographic -bios none -kernel \"" + config.outputPath + "\"";
-            if (std::system(qemu.c_str()) != 0) {
+            static int anchor = 0;
+            const fs::path exeDir = fs::path(llvm::sys::fs::getMainExecutable(nullptr, &anchor)).parent_path();
+            const std::string tool = Toolchain::riscvTool("qemu-system-riscv32",
+                Toolchain::defaultBundledDir(toolchainRoot(), exeDir), std::cout, std::cin);
+            std::string qemu = "\"" + tool + "\" -M virt -nographic -bios none -kernel \"" + config.outputPath + "\"";
+#ifdef _WIN32
+            qemu = "\"" + qemu + "\"";
+#endif
+            if (tool.empty() || std::system(qemu.c_str()) != 0) {
                 currentStats_.result = ParseResult::ConfigurationError;
-                return std::unexpected("The program failed, or qemu-system-riscv32 is not on PATH.");
+                return std::unexpected("The program failed, or qemu-system-riscv32 is missing (oms --setup riscv32).");
             }
         } else if (config.runAfterBuild) {
             if (const std::string runError = runUefiInQemu(config); !runError.empty()) {

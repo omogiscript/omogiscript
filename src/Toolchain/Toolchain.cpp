@@ -925,6 +925,58 @@ int setupCpp(const Path& bundledDir, bool assumeYes, std::ostream& out, std::ist
 #endif
 }
 
+std::string riscvTool(const std::string& tool, const Path& bundledDir, std::ostream& out, std::istream& in) {
+#ifdef _WIN32
+    const std::string file = tool + ".exe";
+    const char separator = ';';
+    const bool terminal = _isatty(_fileno(stdin)) && _isatty(_fileno(stdout));
+#else
+    const std::string file = tool;
+    const char separator = ':';
+    const bool terminal = isatty(STDIN_FILENO) && isatty(STDOUT_FILENO);
+#endif
+    const bool lld = tool == "ld.lld";
+    auto find = [&]() -> std::string {
+        std::stringstream path(env("PATH"));
+        for (std::string dir; std::getline(path, dir, separator);)
+            if (!dir.empty() && isFile(Path(dir) / file)) return plain(Path(dir) / file);
+#ifdef _WIN32
+        for (const Path& dir : {llvmMingwPath(bundledDir) / "bin", Path("C:/Program Files/qemu"), Path("C:/msys64/ucrt64/bin")})
+            if (isFile(dir / file)) return plain(dir / file);
+#endif
+        return {};
+    };
+    if (const std::string found = find(); !found.empty()) return found;
+    out << tool << " was not found.\n";
+
+#ifdef _WIN32
+    if (lld) {   // part of llvm-mingw, which already has a checked download
+        out << "It comes with llvm-mingw.\n";
+        setupCpp(bundledDir, false, out, in);
+        return find();
+    }
+    const std::vector<std::string> cmd = {"winget", "install", "-e", "--id", "SoftwareFreedomConservancy.QEMU"};
+#else
+    auto has = [](const char* name) {
+        return std::system((std::string("command -v ") + name + " >/dev/null 2>&1").c_str()) == 0;
+    };
+    std::vector<std::string> cmd;
+    if (has("apt-get")) cmd = {"sudo", "apt-get", "install", lld ? "lld" : "qemu-system-misc"};
+    else if (has("dnf")) cmd = {"sudo", "dnf", "install", lld ? "lld" : "qemu-system-riscv"};
+    else if (has("pacman")) cmd = {"sudo", "pacman", "-S", "--needed", lld ? "lld" : "qemu-system-riscv"};
+    else if (has("brew")) cmd = {"brew", "install", lld ? "lld" : "qemu"};
+    if (cmd.empty()) { out << "Install it and add it to PATH.\n"; return {}; }
+#endif
+    std::string shown;
+    for (const auto& part : cmd) shown += (shown.empty() ? "" : " ") + part;
+    if (!terminal) { out << "Install it with: " << shown << "\n"; return {}; }
+    out << "Run `" << shown << "`? [y/N] " << std::flush;
+    std::string answer;
+    if (!std::getline(in, answer) || !(answer == "y" || answer == "Y" || answer == "yes")) return {};
+    if (run(cmd, {}, out) != 0) { out << "Install failed.\n"; return {}; }
+    return find();
+}
+
 Path defaultBundledDir(const Path& engineRoot, const Path& exeDir) {
     if (const auto v = env("OMOGISCRIPT_TOOLCHAIN_DIR"); !v.empty()) return v;
     if (!engineRoot.empty()) {

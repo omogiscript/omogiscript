@@ -321,6 +321,7 @@ std::string configureModules(const Config& config) {
     setStdPlatforms(stdPlatformsFor(config.resolveTargetOS()));
     std::vector<std::string> names = stdPlatformsFor(config.resolveTargetOS());
     if (config.targetTriple.rfind("riscv32", 0) == 0) names = {"riscv32-none", "baremetal"};
+    else if (config.targetTriple.rfind("thumb", 0) == 0) names = {"arm-none", "baremetal"};
     else if (config.uefi) names = {"uefi", "baremetal"};
     Lexer::targetNames() = std::move(names);
 

@@ -151,6 +151,13 @@ Engine::ArgumentParser::argHandlers = {
             args = args.subspan(1);
             return ParseResult::Success;
         }
+        if (name == "arm-none") {
+            config.targetTriple = "thumbv7m-unknown-none-eabi";
+            config.mode = CompileMode::AOT;
+            config.aot.outputFormat = OutputFormat::ObjectFile;
+            args = args.subspan(1);
+            return ParseResult::Success;
+        }
         if (name == "uefi") {
             // Freestanding UEFI application: COFF object, Win64 ABI, no C runtime.
             config.uefi = true;

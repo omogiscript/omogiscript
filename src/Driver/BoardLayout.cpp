@@ -75,14 +75,18 @@ std::string tripleFor(const std::string& arch, const std::string& where) {
     if (arch == "riscv32") return "riscv32-unknown-none-elf";
     static const std::regex full(R"(^riscv32[\w.]*-[\w.]+-none(-[\w.]+)?$)");
     if (std::regex_match(arch, full)) return arch;
-    throw std::runtime_error(where + ": arch \"" + arch + "\" is not supported yet (\"riscv32\" or a riscv32-*-none triple)");
+    if (arch == "arm") return "thumbv7m-unknown-none-eabi";
+    static const std::regex thumb(R"(^thumbv[\w.]*m[\w.]*-[\w.]+-(none-)?eabi$)");
+    if (std::regex_match(arch, thumb)) return arch;
+    throw std::runtime_error(where + ": arch \"" + arch + "\" is not supported yet (\"riscv32\", \"arm\", or a full riscv32-*-none or thumbv*m-*-eabi triple)");
 }
 
 // `features` is either an ISA string ("rv32imac_zicsr_zba"), which names everything the chip has, or a list
 // ("+zba,-c") that adds to or removes from the defaults. Returns LLVM's feature list.
 std::string featureList(const std::string& text, const std::string& where) {
     static const std::regex list(R"(^[+-][a-z0-9]+(,[+-][a-z0-9]+)*$)");
-    if (std::regex_match(text, list)) return std::string(kRiscv32.features) + "," + text;
+    // A list is added to the architecture's defaults when the target machine is set up.
+    if (std::regex_match(text, list)) return text;
     static const std::regex isa(R"(^rv32(i|g)([macfd]*)((_[a-z][a-z0-9]*)*)$)");
     std::smatch m;
     if (!std::regex_match(text, m, isa))
@@ -96,7 +100,7 @@ std::string featureList(const std::string& text, const std::string& where) {
     std::stringstream names(m[3].str());
     for (std::string name; std::getline(names, name, '_');)
         if (!name.empty()) add(name);
-    return out;
+    return "=" + out;
 }
 
 // `body` has comments and strings blanked; `raw` is the same text as written, for the quoted values.
@@ -268,8 +272,14 @@ Declared selectedTarget(const std::string& name) {
     return {board.triple, board.cpu, board.features};
 }
 
-std::string linkerScript(const std::string& name, unsigned long long& loadAddress) {
-    const Board board = select(name);
+std::string linkerScript(const std::string& name, unsigned long long& loadAddress, bool arm) {
+    Board board = select(name);
+    if (arm && declared().empty() && name.empty()) {   // QEMU "mps2-an385"
+        board.flash = {0, 4ull * 1024 * 1024};
+        board.ram = {0x20000000ull, 4ull * 1024 * 1024};
+        board.uart = 0x40004000;
+        board.exit = 1;
+    }
 
     const bool rom = board.flash.size != 0;
     const std::string code = rom ? "FLASH" : "RAM";
@@ -280,8 +290,7 @@ std::string linkerScript(const std::string& name, unsigned long long& loadAddres
     s << "  RAM : ORIGIN = " << board.ram.origin << ", LENGTH = " << board.ram.size << "\n}\n"
       << "__uart = " << board.uart << ";\n__exit_reg = " << board.exit << ";\n"
       << "SECTIONS {\n"
-      << "  .text : { KEEP(*(.text.start))"
-      ;
+      << "  .text : { " << (arm ? "KEEP(*(.vectors)) " : "") << "KEEP(*(.text.start))";
     // A boot ROM only looks near the start of flash, so the header sits right after the startup code.
     if (!board.header.empty()) {
         s << " . = ALIGN(4);";
@@ -295,6 +304,11 @@ std::string linkerScript(const std::string& name, unsigned long long& loadAddres
       << "  __data_load = LOADADDR(.data);\n"
       << "  .bss (NOLOAD) : ALIGN(4) { __bss_start = .; *(.bss*) *(.sbss*) *(COMMON) . = ALIGN(4); __bss_end = .; } > RAM\n"
       << "  __stack_top = ORIGIN(RAM) + LENGTH(RAM);\n"
+      << (arm ? "  PROVIDE(NMI_Handler = Default_Handler); PROVIDE(HardFault_Handler = Default_Handler);\n"
+                "  PROVIDE(MemManage_Handler = Default_Handler); PROVIDE(BusFault_Handler = Default_Handler);\n"
+                "  PROVIDE(UsageFault_Handler = Default_Handler); PROVIDE(SVC_Handler = Default_Handler);\n"
+                "  PROVIDE(DebugMon_Handler = Default_Handler); PROVIDE(PendSV_Handler = Default_Handler);\n"
+                "  PROVIDE(SysTick_Handler = Default_Handler);\n" : "")
       << "  ASSERT(__bss_end + " << board.stack << " <= __stack_top, \"not enough RAM for data and stack\")\n}\n";
     return s.str();
 }

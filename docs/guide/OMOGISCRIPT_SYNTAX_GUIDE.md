@@ -630,6 +630,10 @@ let w: u64 = asm { code: "mov $0, cr3"; out r: u64; };
 
 `target "name" { ... } else { ... }` keeps only the branch that applies, without its braces; `else` is optional. It must start a statement. Names: `windows`, `linux`, `macos`, `desktop` (any of those three), `android`, `wasm`, `uefi`, `riscv32-none`, `baremetal` (`uefi` or `riscv32-none`).
 
+### Cortex-M [startup tested on QEMU `mps2-an385`; compiler changes not built yet]
+
+With `arch: "arm"`, an interrupt handler is an `interrupt` function named after its vector, such as `interrupt function SysTick_Handler()`. A nonzero `exit` reports `main`'s result through semihosting, so leave it out on a board with no debugger. `--run` boots QEMU `mps2-an385`. Not yet: external (NVIC) interrupts, hardware float, Pico 2 ARM image header. Example: `examples/systems/cortex_m/timer_an385.oms`.
+
 ### RISC-V boards [code: `BoardLayout.cpp`; the Pico 2 build is untested in this guide]
 
 A `board` block is a chip's memory map. The linker script is generated from it.
@@ -648,7 +652,7 @@ board "pico2" {
 
 | Field | Value | Meaning |
 |---|---|---|
-| `arch` | `"riscv32"` or a riscv32 `-none` triple | Selects the target, so no `--target` or `--board` is needed. Read from top-level boards in the files given to `oms`, not from imports. Not built or run yet. |
+| `arch` | `"riscv32"`, `"arm"` (Cortex-M3 and later), or a full bare-metal triple | Selects the target, so no `--target` or `--board` is needed. Read from top-level boards in the files given to `oms`, not from imports. Not built or run yet. |
 | `cpu` | an LLVM CPU name, quoted | Default `generic-rv32`. An unknown name is an error. |
 | `features` | `"rv32imac_zicsr_zba"` or `"+zba,+zbb"` | An ISA string names everything the chip has; a list changes the defaults (`m`, `a`, `c`, `zicsr`, `zifencei`). Like `cpu`, needs the board at the top level of a file given to `oms`. Not built or run yet. |
 | `ram` | origin, size | Required. |

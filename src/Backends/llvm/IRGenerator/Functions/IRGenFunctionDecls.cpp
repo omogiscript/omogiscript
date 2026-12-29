@@ -93,7 +93,9 @@ llvm::Function* IRGenerator::registerFunction(
 
     // Attributes written before `function` (see FunctionAttributes.h).
     if (const auto attrs = functionAttributesFor(name); !attrs.empty()) {
-        if (attrs.count("export")) {
+        // A Cortex-M vector table refers to handlers by name, so `interrupt` alone exports them there.
+        const BareMetalArch* target = bareMetalArch(llvm::Triple(configs.targetTriple));
+        if (attrs.count("export") || (attrs.count("interrupt") && target && !target->interruptKind)) {
             // The mangled definition stays what OmogiScript code calls; the alias is the name C code sees.
             const std::string base = name.substr(0, name.find('('));
             const std::string plain = base.substr(base.rfind('.') + 1);
@@ -118,13 +120,13 @@ llvm::Function* IRGenerator::registerFunction(
                 if (!returnType->isVoidTy() || function->arg_size() != 0) {
                     console.reportError(Console::SEMANTIC_ERROR,
                         std::string("On ") + bare->name + " an 'interrupt' function takes no parameters and returns nothing: '" + name + "'", FileSpan{});
-                } else {
+                } else if (bare->interruptKind) {
                     function->addFnAttr("interrupt", bare->interruptKind);
                     function->setAlignment(llvm::Align(bare->interruptAlign));
                 }
             } else if (!x86) {
                 console.reportError(Console::SEMANTIC_ERROR,
-                    "'interrupt' functions are only supported on x86, x86_64 and riscv32 targets (function '" + name + "')", FileSpan{});
+                    "'interrupt' functions are only supported on x86, x86_64, riscv32 and Cortex-M targets (function '" + name + "')", FileSpan{});
             } else if (!returnType->isVoidTy()) {
                 console.reportError(Console::SEMANTIC_ERROR,
                     "An 'interrupt' function must return nothing (function '" + name + "')", FileSpan{});

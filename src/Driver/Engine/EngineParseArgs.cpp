@@ -417,10 +417,12 @@ Engine::parseArguments(int argc, char* argv[]) noexcept {
         config.mode = CompileMode::AOT;
     }
     const bool rv32 = config.targetTriple.rfind("riscv32", 0) == 0;
-    // Every way of choosing riscv32 ends up as a triple, so arch and OS are set from it in one place.
-    // Only bare metal exists for it, so it never inherits the host's OS.
-    if (rv32) {
-        config.targetArch = TargetArch::RISCV32;
+    const bool cortexM = config.targetTriple.rfind("thumb", 0) == 0;
+    const bool bareMetal = rv32 || cortexM;
+    // Every way of choosing these ends up as a triple, so arch and OS are set from it in one place.
+    // Only bare metal exists for them, so they never inherit the host's OS.
+    if (bareMetal) {
+        config.targetArch = rv32 ? TargetArch::RISCV32 : TargetArch::ARM32;
         config.targetOS = TargetOS::None;
         // The board's cpu and features are needed before the lexer reaches it, however the target was chosen.
         std::vector<std::string> sources(config.sourcePaths.begin(), config.sourcePaths.end());
@@ -438,11 +440,11 @@ Engine::parseArguments(int argc, char* argv[]) noexcept {
             }
         }
     }
-    if (rv32 && (targetFromCode || config.runAfterBuild || !config.aot.linkerScript.empty() || !config.aot.board.empty())) {
+    if (bareMetal && (targetFromCode || config.runAfterBuild || !config.aot.linkerScript.empty() || !config.aot.board.empty())) {
         config.aot.outputFormat = OutputFormat::Executable;
         if (config.outputPath.empty() || config.outputPath == "a.out") config.outputPath = "app.elf";
     }
-    if (config.runAfterBuild && !config.uefi && !config.androidApk && !rv32) {
+    if (config.runAfterBuild && !config.uefi && !config.androidApk && !bareMetal) {
         return std::unexpected("--run works with --target uefi (boots in QEMU) and --target android (installs on a connected phone). Example: oms --target android --run main.oms");
     }
     if (config.uefi) {

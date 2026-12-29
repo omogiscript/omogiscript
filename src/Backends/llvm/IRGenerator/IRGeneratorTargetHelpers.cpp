@@ -109,7 +109,7 @@ TargetArch IRGenerator::getTargetArchFromTriple(const TargetInfo::TargetTriple& 
         return TargetArch::ARM64;
     } else if (arch == "i386" || arch == "i486" || arch == "i586" || arch == "i686") {
         return TargetArch::X86_32;
-    } else if (arch == "arm" || arch == "armv6" || arch == "armv7") {
+    } else if (arch == "arm" || arch == "armv6" || arch == "armv7" || arch.rfind("thumb", 0) == 0) {
         return TargetArch::ARM32;
     } else if (arch == "riscv64") {
         return TargetArch::RISCV64;

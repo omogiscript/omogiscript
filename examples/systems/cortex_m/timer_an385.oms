@@ -1,0 +1,26 @@
+// SysTick interrupt test for QEMU mps2-an385. Exit status 0 means five interrupts arrived.
+// oms --no-cache --run timer_an385.oms
+board "mps2" {
+    arch:  "arm";
+    flash: 0x00000000, 4M;
+    ram:   0x20000000, 4M;
+    uart:  0x40004000;
+    exit:  1;              // nonzero: report main's result through semihosting
+}
+
+let ticks: volatile u32 = 0;
+
+function reg(addr: u32) => volatile u32* { return addr as volatile u32*; }
+
+interrupt function SysTick_Handler() {
+    ticks = ticks + 1;
+}
+
+function main() => int {
+    reg(0xE000E014)[0] = 250000 - 1;   // reload: 10 ms at 25 MHz
+    reg(0xE000E018)[0] = 0;
+    reg(0xE000E010)[0] = 7;            // core clock, interrupt, enable
+    while (ticks < 5) { asm("wfi"); }
+    reg(0xE000E010)[0] = 0;
+    return 0;
+}

@@ -936,6 +936,7 @@ std::string riscvTool(const std::string& tool, const Path& bundledDir, std::ostr
     const bool terminal = isatty(STDIN_FILENO) && isatty(STDOUT_FILENO);
 #endif
     const bool lld = tool == "ld.lld";
+    const bool armQemu = tool == "qemu-system-arm";
     // A file that exists can still be unable to start (on Windows, a missing DLL), so try it.
     auto works = [&](const Path& candidate) {
         if (!isFile(candidate)) return false;
@@ -973,9 +974,9 @@ std::string riscvTool(const std::string& tool, const Path& bundledDir, std::ostr
         return std::system((std::string("command -v ") + name + " >/dev/null 2>&1").c_str()) == 0;
     };
     std::vector<std::string> cmd;
-    if (has("apt-get")) cmd = {"sudo", "apt-get", "install", lld ? "lld" : "qemu-system-misc"};
-    else if (has("dnf")) cmd = {"sudo", "dnf", "install", lld ? "lld" : "qemu-system-riscv"};
-    else if (has("pacman")) cmd = {"sudo", "pacman", "-S", "--needed", lld ? "lld" : "qemu-system-riscv"};
+    if (has("apt-get")) cmd = {"sudo", "apt-get", "install", lld ? "lld" : (armQemu ? "qemu-system-arm" : "qemu-system-misc")};
+    else if (has("dnf")) cmd = {"sudo", "dnf", "install", lld ? "lld" : (armQemu ? "qemu-system-arm" : "qemu-system-riscv")};
+    else if (has("pacman")) cmd = {"sudo", "pacman", "-S", "--needed", lld ? "lld" : (armQemu ? "qemu-system-arm" : "qemu-system-riscv")};
     else if (has("brew")) cmd = {"brew", "install", lld ? "lld" : "qemu"};
     if (cmd.empty()) { out << "Install it and add it to PATH.\n"; return {}; }
 #endif

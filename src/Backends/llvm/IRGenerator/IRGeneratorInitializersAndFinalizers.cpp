@@ -209,7 +209,7 @@ void IRGenerator::initializeTargetFromConfig() {
     std::string features = buildFeatureString(triple);
     if (const BareMetalArch* bare = bareMetalArch(llvm::Triple(triple))) {
         cpu = configs.boardCpu.empty() ? bare->cpu : configs.boardCpu;
-        features = configs.boardFeatures.empty() ? bare->features : configs.boardFeatures;
+        features = bareMetalFeatures(*bare, configs.boardFeatures);
     }
     
     if (configs.diagnostics.verbose) {

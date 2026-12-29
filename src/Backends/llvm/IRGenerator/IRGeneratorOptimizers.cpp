@@ -84,7 +84,7 @@ void IRGenerator::optimizeModule(int level) {
             llvm::TargetOptions opts;
             if (const BareMetalArch* bare = bareMetalArch(llvm::Triple(triple))) {
                 cpu = configs.boardCpu.empty() ? bare->cpu : configs.boardCpu;
-                features = configs.boardFeatures.empty() ? bare->features : configs.boardFeatures;
+                features = bareMetalFeatures(*bare, configs.boardFeatures);
                 opts.MCOptions.ABIName = bare->abi;
             }
             tm.reset(target->createTargetMachine(llvm::Triple(triple), cpu, features, opts,

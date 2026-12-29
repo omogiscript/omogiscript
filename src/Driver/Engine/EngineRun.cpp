@@ -299,12 +299,15 @@ Engine::runImpl(const Config& config) noexcept {
                 currentStats_.result = ParseResult::ConfigurationError;
                 return std::unexpected(apkError);
             }
-        } else if (config.runAfterBuild && config.targetTriple.rfind("riscv32", 0) == 0) {
+        } else if (config.runAfterBuild && (config.targetTriple.rfind("riscv32", 0) == 0 || config.targetTriple.rfind("thumb", 0) == 0)) {
+            const bool arm = config.targetTriple.rfind("thumb", 0) == 0;
+            const std::string name = arm ? "qemu-system-arm" : "qemu-system-riscv32";
             static int anchor = 0;
             const fs::path exeDir = fs::path(llvm::sys::fs::getMainExecutable(nullptr, &anchor)).parent_path();
-            const std::string tool = Toolchain::riscvTool("qemu-system-riscv32",
+            const std::string tool = Toolchain::riscvTool(name,
                 Toolchain::defaultBundledDir(toolchainRoot(), exeDir), std::cout, std::cin);
-            std::string qemu = "\"" + tool + "\" -M virt -nographic -bios none -kernel \"" + config.outputPath + "\"";
+            std::string qemu = "\"" + tool + "\"" + (arm ? " -M mps2-an385 -semihosting" : " -M virt -bios none") +
+                               " -nographic -kernel \"" + config.outputPath + "\"";
 #ifdef _WIN32
             qemu = "\"" + qemu + "\"";
 #endif
@@ -312,8 +315,8 @@ Engine::runImpl(const Config& config) noexcept {
             // the install failed, or there was no terminal to ask on.
             if (tool.empty()) {
                 currentStats_.result = ParseResult::ConfigurationError;
-                return std::unexpected("Built " + config.outputPath + " but did not run it: qemu-system-riscv32 "
-                                       "is not installed (oms --setup riscv32).");
+                return std::unexpected("Built " + config.outputPath + " but did not run it: " + name +
+                                       " is not installed.");
             }
             if (const int status = std::system(qemu.c_str()); status != 0) {
                 currentStats_.result = ParseResult::ConfigurationError;

@@ -120,7 +120,7 @@ void LLVMAOTBackend::setupTargetMachine(const Config& config) {
         const BareMetalArch* bare = bareMetalArch(llvm::Triple(targetTriple));
         if (bare) {
             cpu = config.boardCpu.empty() ? bare->cpu : config.boardCpu;
-            features = config.boardFeatures.empty() ? bare->features : config.boardFeatures;
+            features = bareMetalFeatures(*bare, config.boardFeatures);
         }
 
         DEBUG_LOG("Target triple: " + targetTriple);
@@ -525,20 +525,23 @@ std::string findLldLink(const Config& config) {
 } // namespace
 namespace {
 
-void linkRiscv32(const std::string& objFile, const std::string& outFile, const Config& config) {
+void linkBareMetal(const std::string& objFile, const std::string& outFile, const Config& config) {
+    const BareMetalArch& bare = *bareMetalArch(llvm::Triple(config.targetTriple));
+    const bool arm = &bare == &kArm;
     const bool uf2 = fs::path(outFile).extension() == ".uf2";
     const std::string elfFile = uf2 ? fs::path(outFile).replace_extension(".elf").string() : outFile;
     std::string script = config.aot.linkerScript;
     if (script.empty()) {
         unsigned long long loadAddress = 0;
-        const std::string text = Boards::linkerScript(config.aot.board, loadAddress);
+        const std::string text = Boards::linkerScript(config.aot.board, loadAddress, arm);
         // cpu and features were read from the files given to oms; a board declared elsewhere must not lose them.
         const Boards::Declared linked = Boards::selectedTarget(config.aot.board);
         if ((!linked.cpu.empty() && linked.cpu != config.boardCpu) ||
             (!linked.features.empty() && linked.features != config.boardFeatures))
             throw CompilationFailed("A board's cpu and features only apply when it is declared at the top level of a file given to oms.");
-        if (config.runAfterBuild && loadAddress != 0x80000000ull)
-            throw CompilationFailed("--run boots QEMU virt, which starts at 0x80000000; this board puts code elsewhere.");
+        if (config.runAfterBuild && loadAddress != (arm ? 0ull : 0x80000000ull))
+            throw CompilationFailed(arm ? "--run boots QEMU mps2-an385, which starts at 0; this board puts code elsewhere."
+                                        : "--run boots QEMU virt, which starts at 0x80000000; this board puts code elsewhere.");
         script = elfFile + ".ld";
         std::ofstream(script) << text;
     }
@@ -549,16 +552,16 @@ void linkRiscv32(const std::string& objFile, const std::string& outFile, const C
         static int anchor = 0;
         const fs::path exeDir = fs::path(llvm::sys::fs::getMainExecutable(nullptr, &anchor)).parent_path();
         lld = Toolchain::riscvTool("ld.lld", Toolchain::defaultBundledDir(toolchainRoot(), exeDir), std::cout, std::cin);
-        if (lld.empty()) throw CompilationFailed("Linking for riscv32 needs ld.lld. Run: oms --setup riscv32");
+        if (lld.empty()) throw CompilationFailed("Linking for bare metal needs ld.lld. Run: oms --setup riscv32");
     }
-    const std::string cmd = "\"" + lld + "\" -m " + std::string(bareMetalArch(llvm::Triple(config.targetTriple))->lldEmulation) + " -T \"" + script + "\" \"" + objFile + "\" -o \"" + elfFile + "\"";
+    const std::string cmd = "\"" + lld + "\" -m " + std::string(bare.lldEmulation) + " -T \"" + script + "\" \"" + objFile + "\" -o \"" + elfFile + "\"";
 #ifdef _WIN32
     const int rc = std::system(("\"" + cmd + "\"").c_str());
 #else
     const int rc = std::system(cmd.c_str());
 #endif
     if (rc != 0)
-        throw CompilationFailed("Linking for riscv32 failed. It needs ld.lld (from LLVM) on PATH or in --toolchain; "
+        throw CompilationFailed("Linking for bare metal failed. It needs ld.lld (from LLVM) on PATH or in --toolchain; "
                                  "an undefined symbol above means that code needs a library or an operating system.");
     if (uf2) Boards::writeUf2(config.aot.board, elfFile, outFile);
 }
@@ -628,7 +631,7 @@ void LLVMAOTBackend::emitToFile(const Config& config) {
                 }
                 if (config.uefi) linkUefi(objPath.string(), targetOutput, config);
                 else if (bareMetalArch(tm->getTargetTriple()))
-                    linkRiscv32(objPath.string(), targetOutput, config);
+                    linkBareMetal(objPath.string(), targetOutput, config);
                 else linkExecutable(objPath.string(), targetOutput, config);
                 if (!config.keepIntermediateFiles) {
                     fs::remove(objPath);

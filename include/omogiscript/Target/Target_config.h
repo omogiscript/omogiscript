@@ -449,7 +449,7 @@ namespace TargetInfo {
             return "aarch64";
         } else if (lowerArch == "i386" || lowerArch == "i486" || lowerArch == "i586" || lowerArch == "i686") {
             return "i386";
-        } else if (lowerArch == "armv6" || lowerArch == "armv7") {
+        } else if (lowerArch == "armv6" || lowerArch == "armv7" || lowerArch.rfind("thumb", 0) == 0) {
             return "arm";
         } else if (lowerArch == "wasm") {
             return "wasm32";

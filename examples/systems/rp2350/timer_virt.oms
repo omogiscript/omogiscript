@@ -1,5 +1,12 @@
 // Timer interrupt test for QEMU virt. Exit status 0 means five interrupts arrived.
-// oms --no-cache --target riscv32-none --make --run timer_virt.oms
+// oms --no-cache --run timer_virt.oms
+board "virt" {
+    arch: "riscv32";
+    ram:  0x80000000, 16M;
+    uart: 0x10000000;
+    exit: 0x100000;
+}
+
 let ticks: volatile u32 = 0;
 
 function reg(addr: u32) => volatile u32* { return addr as volatile u32*; }

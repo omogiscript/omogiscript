@@ -648,6 +648,7 @@ board "pico2" {
 
 | Field | Value | Meaning |
 |---|---|---|
+| `arch` | `"riscv32"` or a riscv32 `-none` triple | Selects the target, so no `--target` or `--board` is needed. Read from top-level boards in the files given to `oms`, not from imports. Not built or run yet. |
 | `ram` | origin, size | Required. |
 | `uart` | address | Required. |
 | `flash` | origin, size | Code is placed here; without it, in RAM. |
@@ -659,7 +660,7 @@ board "pico2" {
 Numbers may be hex or decimal; sizes accept `K` and `M`.
 
 ```
-oms --board pico2 -o blink.uf2 blink.oms   // writes blink.uf2 and blink.elf
+oms -o blink.uf2 blink.oms   // writes blink.uf2 and blink.elf (with arch in the board block)
 ```
 `--board` implies `riscv32-unknown-none-elf`. Without it, a riscv32 build uses the only declared board, or QEMU `virt` (built in) if there is none; with several you must pick one. `--run` boots QEMU `virt`, so it needs code at `0x80000000`. Full program: `examples/systems/rp2350/blink.oms`.
 

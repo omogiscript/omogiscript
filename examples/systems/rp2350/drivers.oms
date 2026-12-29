@@ -1,6 +1,7 @@
 // Pico 2 (Hazard3): 12 MHz crystal, UART0 on GPIO0 at 115200, LED on GPIO25 toggled by the timer.
-// oms --board pico2 -o drivers.uf2 drivers.oms
+// oms -o drivers.uf2 drivers.oms
 board "pico2" {
+    arch:  "riscv32";
     flash: 0x10000000, 4M;
     ram:   0x20000000, 520K;
     stack: 4K;

@@ -1,3 +1,7 @@
+#include "omogiscript/Driver/BoardLayout.h"
+#include <fstream>
+#include <iterator>
+#include <stdexcept>
 #include "EngineInternal.h"
 
 namespace Omogiscript {
@@ -384,13 +388,36 @@ Engine::parseArguments(int argc, char* argv[]) noexcept {
         // The compiler writes the library here; packageAndroidApk() wraps it into the APK at outputPath.
         config.androidLib = (stagingBase / "lib" / "arm64-v8a" / "libmain.so").generic_string();
     }
+    // A board block with `arch` chooses the target, so no flag is needed. --target still wins. Read here
+    // because `target` blocks are resolved before the lexer reaches the board.
+    bool targetFromCode = false;
+    if (config.targetTriple.empty() && !config.uefi && !config.androidApk && !hasFlag(argc, argv, "--target")) {
+        std::vector<std::string> sources(config.sourcePaths.begin(), config.sourcePaths.end());
+        if (sources.empty()) sources.push_back(config.mainSourceFile.empty() ? config.filePath : config.mainSourceFile);
+        for (const auto& path : sources) {
+            if (path.empty() || path == "-") continue;
+            std::ifstream in(path, std::ios::binary);
+            const std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+            if (text.find("arch") == std::string::npos) continue;
+            try {
+                const std::string triple = Boards::declaredTriple(text, config.aot.board, path);
+                if (triple.empty()) continue;
+                config.targetTriple = triple;
+                config.mode = CompileMode::AOT;
+                targetFromCode = true;
+                break;
+            } catch (const std::runtime_error& error) {
+                return std::unexpected(error.what());
+            }
+        }
+    }
     // A board is a bare-metal RV32 one, so --board alone is enough.
     if (!config.aot.board.empty() && config.targetTriple.empty()) {
         config.targetTriple = "riscv32-unknown-none-elf";
         config.mode = CompileMode::AOT;
     }
     const bool rv32 = config.targetTriple.rfind("riscv32", 0) == 0;
-    if (rv32 && (config.runAfterBuild || !config.aot.linkerScript.empty() || !config.aot.board.empty())) {
+    if (rv32 && (targetFromCode || config.runAfterBuild || !config.aot.linkerScript.empty() || !config.aot.board.empty())) {
         config.aot.outputFormat = OutputFormat::Executable;
         if (config.outputPath.empty() || config.outputPath == "a.out") config.outputPath = "app.elf";
     }

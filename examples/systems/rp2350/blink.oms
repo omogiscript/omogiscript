@@ -1,6 +1,7 @@
 // Blinks GPIO25 (the LED on a Pico 2) with no SDK and no OS.
-// oms --board pico2 -o blink.uf2 blink.oms
+// oms -o blink.uf2 blink.oms
 board "pico2" {
+    arch:  "riscv32";
     flash: 0x10000000, 4M;
     ram:   0x20000000, 520K;
     stack: 4K;

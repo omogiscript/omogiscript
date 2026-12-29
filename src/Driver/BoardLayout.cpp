@@ -21,6 +21,7 @@ struct Board {
     std::vector<std::string> header;   // 32-bit words placed right after the startup code
     unsigned long long uf2 = 0;
     bool hasUf2 = false;
+    std::string triple;                // from `arch`; empty if not given
     std::string file;
 };
 
@@ -67,13 +68,33 @@ unsigned long long number(std::string text, const std::string& where) {
     return value * scale;
 }
 
-Board parse(const std::string& body, const std::string& where) {
+// The triple for an `arch` value: a short name, or a full triple without an OS.
+std::string tripleFor(const std::string& arch, const std::string& where) {
+    if (arch == "riscv32") return "riscv32-unknown-none-elf";
+    static const std::regex full(R"(^riscv32[\w.]*-[\w.]+-none(-[\w.]+)?$)");
+    if (std::regex_match(arch, full)) return arch;
+    throw std::runtime_error(where + ": arch \"" + arch + "\" is not supported yet (\"riscv32\" or a riscv32-*-none triple)");
+}
+
+// `body` has comments and strings blanked; `raw` is the same text as written, for the quoted `arch` value.
+Board parse(const std::string& body, const std::string& raw, const std::string& where) {
     static const std::regex field(R"(^\s*(\w+)\s*:\s*(\w+)\s*(?:,\s*(\w+)\s*)?$)");
     Board board;
     std::stringstream parts(body);
+    size_t next = 0;
     for (std::string part; std::getline(parts, part, ';');) {
+        const size_t start = next;
+        next += part.size() + 1;
         if (part.find_first_not_of(" \t\r\n") == std::string::npos) continue;
         std::smatch m;
+        if (std::regex_match(part, std::regex(R"(^\s*arch\s*:[\s\w]*$)"))) {
+            const std::string written = raw.substr(start, part.size());
+            std::smatch a;
+            if (!std::regex_search(written, a, std::regex(R"rx(arch\s*:\s*"([^"\n]*)"\s*$)rx")))
+                throw std::runtime_error(where + ": 'arch' takes a quoted name, such as \"riscv32\"");
+            board.triple = tripleFor(a[1], where);
+            continue;
+        }
         std::smatch list;
         if (std::regex_match(part, list, std::regex(R"(^\s*header\s*:([\s\S]*)$)"))) {
             std::stringstream words(list[1].str());
@@ -92,7 +113,7 @@ Board parse(const std::string& body, const std::string& where) {
         const std::string key = m[1];
         const bool region = key == "ram" || key == "flash";
         if (!region && key != "stack" && key != "uart" && key != "exit" && key != "uf2")
-            throw std::runtime_error(where + ": unknown field '" + key + "' (ram, flash, stack, uart, exit, header, uf2)");
+            throw std::runtime_error(where + ": unknown field '" + key + "' (arch, ram, flash, stack, uart, exit, header, uf2)");
         if (region != m[3].matched)
             throw std::runtime_error(where + ": '" + key + "' takes " + (region ? "origin, size" : "one value"));
         const unsigned long long first = number(m[2], where);
@@ -168,7 +189,7 @@ void take(std::string& source, const std::string& file) {
         const std::string where = file + ":" + std::to_string(line) + ": board \"" + m[1].str() + "\"";
         const size_t close = code.find('}', open);
         if (close == std::string::npos) throw std::runtime_error(where + ": missing '}'");
-        Board board = parse(code.substr(open + 1, close - open - 1), where);
+        Board board = parse(code.substr(open + 1, close - open - 1), source.substr(open + 1, close - open - 1), where);
         board.file = file;
         const auto old = declared().find(m[1]);
         if (old != declared().end() && old->second.file != file)
@@ -177,6 +198,37 @@ void take(std::string& source, const std::string& file) {
         for (size_t i = at; i <= close; ++i)
             if (source[i] != '\n' && source[i] != '\r') source[i] = ' ';
     }
+}
+
+std::string declaredTriple(const std::string& source, const std::string& name, const std::string& file) {
+    const std::string code = codeOnly(source);
+    static const std::regex quoted(R"rx(^board\s*"([\w.-]+)"\s*\{)rx");
+    std::string triple;
+    int depth = 0;
+    for (size_t at = 0; at < code.size(); ++at) {
+        if (code[at] == '{') ++depth;
+        else if (code[at] == '}') --depth;
+        if (depth != 0 || code.compare(at, 5, "board") != 0) continue;
+        size_t before = at;
+        while (before > 0 && (code[before - 1] == ' ' || code[before - 1] == '\t' || code[before - 1] == '\r')) --before;
+        if (before > 0 && std::string("\n;{}").find(code[before - 1]) == std::string::npos) continue;
+        const size_t open = code.find('{', at);
+        if (open == std::string::npos) break;
+        std::smatch m;
+        const std::string header = source.substr(at, open - at + 1);
+        if (!std::regex_search(header, m, quoted)) continue;
+        const size_t close = code.find('}', open);
+        if (close == std::string::npos) break;   // take() reports it
+        if (!name.empty() && m[1] != name) continue;
+        const std::string where = file + ": board \"" + m[1].str() + "\"";
+        const Board board = parse(code.substr(open + 1, close - open - 1),
+                                  source.substr(open + 1, close - open - 1), where);
+        if (board.triple.empty()) continue;
+        if (!triple.empty() && triple != board.triple)
+            throw std::runtime_error(where + ": boards name different architectures; pick one with --board");
+        triple = board.triple;
+    }
+    return triple;
 }
 
 std::string linkerScript(const std::string& name, unsigned long long& loadAddress) {

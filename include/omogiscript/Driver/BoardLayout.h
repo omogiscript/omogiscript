@@ -2,12 +2,16 @@
 #include <string>
 
 // board "name" { ram: ORIGIN, SIZE;  uart: ADDRESS;  [flash: ORIGIN, SIZE;]  [stack: SIZE;]  [exit: ADDRESS;]
-//                [header: WORD, ...;]  [uf2: FAMILY_ID;] }
+//                [header: WORD, ...;]  [uf2: FAMILY_ID;] [arch: "riscv32";] }
 // A chip's memory map, from which the riscv32 linker script is generated.
 namespace Omogiscript::Boards {
 
 // Records every board block in `source` and blanks it, keeping line and column numbers.
 void take(std::string& source, const std::string& file);
+
+// The target triple named by the top-level boards' `arch` fields, or "" if none has one. With `name`,
+// only that board counts. Boards inside a block (such as `target`) are ignored. Throws std::runtime_error.
+std::string declaredTriple(const std::string& source, const std::string& name, const std::string& file);
 
 // The script for `name`; an empty name means the only declared board, else QEMU "virt".
 // `loadAddress` receives where the code is placed. Throws std::runtime_error.

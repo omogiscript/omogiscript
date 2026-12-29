@@ -1,4 +1,5 @@
 #include <omogiscript/Backends/LLVM/CCall.h>
+#include <omogiscript/Target/BareMetalArch.h>
 #include <llvm/TargetParser/Triple.h>
 #include <omogiscript/Backends/LLVM/IRGenerator.h>
 #include <omogiscript/Backends/LLVM/LLVMExternalFunctionResolver.h>
@@ -206,9 +207,9 @@ void IRGenerator::initializeTargetFromConfig() {
     // Use TargetInfo to resolve CPU and features properly
     std::string cpu = resolveCPUName(triple);
     std::string features = buildFeatureString(triple);
-    if (triple.rfind("riscv32", 0) == 0) {
-        cpu = "generic-rv32";
-        features = "+m,+a,+c";
+    if (const BareMetalArch* bare = bareMetalArch(llvm::Triple(triple))) {
+        cpu = bare->cpu;
+        features = bare->features;
     }
     
     if (configs.diagnostics.verbose) {

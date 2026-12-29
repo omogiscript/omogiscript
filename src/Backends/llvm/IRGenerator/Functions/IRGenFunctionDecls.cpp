@@ -1,4 +1,5 @@
 #include "IRGenFunctionsInternal.h"
+#include <omogiscript/Target/BareMetalArch.h>
 #include <omogiscript/Backends/LLVM/CCall.h>
 
 namespace Omogiscript {
@@ -112,14 +113,14 @@ llvm::Function* IRGenerator::registerFunction(
         if (attrs.count("interrupt")) {
             const auto arch = configs.resolveTargetArch();
             const bool x86 = arch == TargetArch::X86_64 || arch == TargetArch::X86_32;
-            if (configs.isBareMetal()) {
-                // RV32 machine-mode trap handler: saves what it uses and returns with mret.
+            if (const BareMetalArch* bare = bareMetalArch(llvm::Triple(configs.targetTriple))) {
+                // Trap handler: saves what it uses and returns from the trap.
                 if (!returnType->isVoidTy() || function->arg_size() != 0) {
                     console.reportError(Console::SEMANTIC_ERROR,
-                        "On riscv32 an 'interrupt' function takes no parameters and returns nothing: '" + name + "'", FileSpan{});
+                        std::string("On ") + bare->name + " an 'interrupt' function takes no parameters and returns nothing: '" + name + "'", FileSpan{});
                 } else {
-                    function->addFnAttr("interrupt", "machine");
-                    function->setAlignment(llvm::Align(4));   // mtvec needs a 4-byte aligned address
+                    function->addFnAttr("interrupt", bare->interruptKind);
+                    function->setAlignment(llvm::Align(bare->interruptAlign));
                 }
             } else if (!x86) {
                 console.reportError(Console::SEMANTIC_ERROR,

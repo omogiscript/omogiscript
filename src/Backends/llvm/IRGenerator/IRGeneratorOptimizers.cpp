@@ -1,4 +1,5 @@
 #include <omogiscript/Backends/LLVM/IRGenerator.h>
+#include <omogiscript/Target/BareMetalArch.h>
 
 #include <llvm/Passes/PassBuilder.h>
 #include <llvm/Passes/StandardInstrumentations.h>
@@ -81,10 +82,10 @@ void IRGenerator::optimizeModule(int level) {
                              llvm::CodeGenOptLevel::Aggressive;
 
             llvm::TargetOptions opts;
-            if (triple.rfind("riscv32", 0) == 0) {
-                cpu = "generic-rv32";
-                features = "+m,+a,+c";
-                opts.MCOptions.ABIName = "ilp32";
+            if (const BareMetalArch* bare = bareMetalArch(llvm::Triple(triple))) {
+                cpu = bare->cpu;
+                features = bare->features;
+                opts.MCOptions.ABIName = bare->abi;
             }
             tm.reset(target->createTargetMachine(llvm::Triple(triple), cpu, features, opts,
                                                  std::nullopt, std::nullopt, cgLevel));

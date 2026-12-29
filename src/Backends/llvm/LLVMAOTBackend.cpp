@@ -1,6 +1,7 @@
 // LLVMAOTBackend.cpp
 // src/Backends/llvm/LLVMAOTBackend.cpp
 #include "omogiscript/Driver/BoardLayout.h"
+#include <omogiscript/Target/BareMetalArch.h>
 #include <llvm/Transforms/Utils/ModuleUtils.h>
 #include <fstream>
 #include <llvm/IR/IntrinsicInst.h>
@@ -40,7 +41,6 @@
 namespace fs = std::filesystem;
 
 namespace Omogiscript {
-extern const char* const kRiscvRuntime;
 
 void checkInterfaceConformance(SymbolTableType scope);   // PrototypeStatements.cpp
 
@@ -98,11 +98,11 @@ void LLVMAOTBackend::setupTargetMachine(const Config& config) {
             }
         }
 
-        // Bare-metal RV32 (RP2350 Hazard3, QEMU virt): the build machine's CPU and features mean nothing here.
-        const bool rv32 = targetTriple.rfind("riscv32", 0) == 0;
-        if (rv32) {
-            cpu = "generic-rv32";
-            features = "+m,+a,+c,+zicsr,+zifencei";
+        // Bare metal: the build machine's CPU and features mean nothing here.
+        const BareMetalArch* bare = bareMetalArch(llvm::Triple(targetTriple));
+        if (bare) {
+            cpu = bare->cpu;
+            features = bare->features;
         }
 
         DEBUG_LOG("Target triple: " + targetTriple);
@@ -118,8 +118,8 @@ void LLVMAOTBackend::setupTargetMachine(const Config& config) {
 
         llvm::TargetOptions opt = buildTargetOptions(config);
         auto relocModel = getRelocationModel(config);
-        if (rv32) {
-            opt.MCOptions.ABIName = "ilp32";
+        if (bare) {
+            opt.MCOptions.ABIName = bare->abi;
             opt.UseInitArray = true;   // the Pico SDK and our _start run .init_array, not .ctors
             relocModel = llvm::Reloc::Static;
         }
@@ -502,99 +502,7 @@ std::string findLldLink(const Config& config) {
     return std::system(probe) == 0 ? std::string("lld-link") : std::string();
 }
 
-// Startup and the few C functions generated code calls, for programs linked without an SDK.
 } // namespace
-extern const char* const kRiscvRuntime = R"(
-  .section .text.start,"ax",@progbits
-  .globl _start
-_start:
-  la sp, __stack_top
-  la a0, __data_load
-  la a1, __data_start
-  la a2, __data_end
-1: bgeu a1, a2, 2f
-  lw a3, 0(a0)
-  sw a3, 0(a1)
-  addi a0, a0, 4
-  addi a1, a1, 4
-  j 1b
-2: la a1, __bss_start
-  la a2, __bss_end
-3: bgeu a1, a2, 4f
-  sw zero, 0(a1)
-  addi a1, a1, 4
-  j 3b
-4: la s0, __init_array_start
-  la s1, __init_array_end
-5: bgeu s0, s1, 6f
-  lw a0, 0(s0)
-  jalr a0
-  addi s0, s0, 4
-  j 5b
-6: call oms_main
-  la a1, __exit_reg
-  beqz a1, 7f
-  li a2, 0x5555
-  beqz a0, 8f
-  slli a2, a0, 16
-  li a3, 0x3333
-  or a2, a2, a3
-8: sw a2, 0(a1)
-7: wfi
-  j 7b
-  .text
-  .weak write
-write:
-  la a3, __uart
-  mv a4, a2
-1: beqz a4, 2f
-  lbu a5, 0(a1)
-  sb a5, 0(a3)
-  addi a1, a1, 1
-  addi a4, a4, -1
-  j 1b
-2: mv a0, a2
-  ret
-  .weak strlen
-strlen:
-  mv a1, a0
-1: lbu a2, 0(a1)
-  beqz a2, 2f
-  addi a1, a1, 1
-  j 1b
-2: sub a0, a1, a0
-  ret
-  .weak memcpy
-  .weak memmove
-memcpy:
-memmove:
-  bgtu a0, a1, 3f
-  mv a3, a0
-1: beqz a2, 2f
-  lbu a4, 0(a1)
-  sb a4, 0(a3)
-  addi a1, a1, 1
-  addi a3, a3, 1
-  addi a2, a2, -1
-  j 1b
-2: ret
-3: beqz a2, 2b
-  addi a2, a2, -1
-  add a3, a1, a2
-  lbu a4, 0(a3)
-  add a3, a0, a2
-  sb a4, 0(a3)
-  j 3b
-  .weak memset
-memset:
-  mv a3, a0
-1: beqz a2, 2f
-  sb a1, 0(a3)
-  addi a3, a3, 1
-  addi a2, a2, -1
-  j 1b
-2: ret
-)";
 namespace {
 
 void linkRiscv32(const std::string& objFile, const std::string& outFile, const Config& config) {
@@ -618,7 +526,7 @@ void linkRiscv32(const std::string& objFile, const std::string& outFile, const C
         lld = Toolchain::riscvTool("ld.lld", Toolchain::defaultBundledDir(toolchainRoot(), exeDir), std::cout, std::cin);
         if (lld.empty()) throw CompilationFailed("Linking for riscv32 needs ld.lld. Run: oms --setup riscv32");
     }
-    const std::string cmd = "\"" + lld + "\" -m elf32lriscv -T \"" + script + "\" \"" + objFile + "\" -o \"" + elfFile + "\"";
+    const std::string cmd = "\"" + lld + "\" -m " + std::string(bareMetalArch(llvm::Triple(config.targetTriple))->lldEmulation) + " -T \"" + script + "\" \"" + objFile + "\" -o \"" + elfFile + "\"";
 #ifdef _WIN32
     const int rc = std::system(("\"" + cmd + "\"").c_str());
 #else
@@ -694,7 +602,7 @@ void LLVMAOTBackend::emitToFile(const Config& config) {
                     emitObjectFile(objPath.string(), tm);
                 }
                 if (config.uefi) linkUefi(objPath.string(), targetOutput, config);
-                else if (tm->getTargetTriple().getArch() == llvm::Triple::riscv32)
+                else if (bareMetalArch(tm->getTargetTriple()))
                     linkRiscv32(objPath.string(), targetOutput, config);
                 else linkExecutable(objPath.string(), targetOutput, config);
                 if (!config.keepIntermediateFiles) {
@@ -804,10 +712,11 @@ void LLVMAOTBackend::emitObjectFile(const std::string& objFile, const std::share
     if (!module) {
         throw CompilationFailed("AOT: the LLVM module is no longer available (already emitted or moved)");
     }
-    if (tm->getTargetTriple().getArch() == llvm::Triple::riscv32 && !objectOnly_)
-        module->appendModuleInlineAsm(llvm::Module::GlobalAsmFragment(std::string(kRiscvRuntime)));
+    const BareMetalArch* bare = bareMetalArch(tm->getTargetTriple());
+    if (bare && !objectOnly_)
+        module->appendModuleInlineAsm(llvm::Module::GlobalAsmFragment(std::string(bare->startup)));
     // There is one thread and nothing to set up the thread pointer, so thread-locals are plain globals.
-    if (tm->getTargetTriple().getArch() == llvm::Triple::riscv32) {
+    if (bare) {
         for (llvm::GlobalVariable& global : module->globals()) {
             if (!global.isThreadLocal()) continue;
             for (llvm::User* user : llvm::make_early_inc_range(global.users()))
@@ -821,7 +730,7 @@ void LLVMAOTBackend::emitObjectFile(const std::string& objFile, const std::share
     }
     // Bare-metal objects are linked into a C project that has its own main: C calls oms_main() to run
     // OmogiScript's top-level code (and main, if the program has one).
-    if (tm->getTargetTriple().getArch() == llvm::Triple::riscv32)
+    if (bare)
         if (llvm::Function* entry = module->getFunction("main")) {
             entry->setName("oms_main");
             // A library object (no main of its own) sets up its globals like a C constructor, which the

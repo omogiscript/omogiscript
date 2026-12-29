@@ -37,10 +37,24 @@ bool cabiLeaves(llvm::Type* type, uint64_t offset, const llvm::DataLayout& dl,
     return true;
 }
 
-bool cabiClassify(llvm::StructType* st, bool windows, const llvm::DataLayout& dl, CAbiSlot& slot) {
+// The architectures whose struct passing is implemented.
+bool cabiArch(const llvm::Triple& triple) {
+    return triple.getArch() == llvm::Triple::x86_64 || triple.getArch() == llvm::Triple::riscv32;
+}
+
+bool cabiClassify(llvm::StructType* st, bool windows, const llvm::DataLayout& dl, CAbiSlot& slot, bool riscv = false) {
     llvm::LLVMContext& ctx = st->getContext();
     const uint64_t size = dl.getTypeAllocSize(st).getFixedValue();
     if (size == 0) return false;
+
+    if (riscv) {   // ilp32: up to two 32-bit registers, anything larger by address
+        llvm::Type* word = llvm::Type::getInt32Ty(ctx);
+        if (size > 8) slot.indirect = true;
+        else if (size <= 4) slot.pieces.push_back(word);
+        else if (dl.getABITypeAlign(st).value() == 8) slot.pieces.push_back(llvm::Type::getInt64Ty(ctx));
+        else slot.pieces.push_back(llvm::ArrayType::get(word, 2));
+        return true;
+    }
 
     if (windows) {   // 1, 2, 4 and 8 bytes travel as an integer, everything else by address
         if (size == 1 || size == 2 || size == 4 || size == 8)
@@ -96,13 +110,14 @@ llvm::Function* cabiWrap(llvm::Function* raw, bool windows, bool indirectCall = 
     if (!hasStruct || rawType->isVarArg() || !raw->isDeclaration() || !raw->use_empty()) return raw;
 
     llvm::Type* pointer = llvm::PointerType::get(ctx, 0);
+    const bool riscv = module.getTargetTriple().getArch() == llvm::Triple::riscv32;
     llvm::Type* loweredReturn = rawType->getReturnType();
     CAbiSlot result;
     int gprs = 6, sses = 8;   // System V argument registers
     std::vector<llvm::Type*> loweredParams;
     if (auto* st = llvm::dyn_cast<llvm::StructType>(loweredReturn)) {
         result.original = st;
-        if (!cabiClassify(st, windows, dl, result)) return raw;
+        if (!cabiClassify(st, windows, dl, result, riscv)) return raw;
         if (result.indirect) {
             loweredReturn = llvm::Type::getVoidTy(ctx);
             loweredParams.push_back(pointer);
@@ -129,8 +144,8 @@ llvm::Function* cabiWrap(llvm::Function* raw, bool windows, bool indirectCall = 
             continue;
         }
         slot.original = st;
-        if (!cabiClassify(st, windows, dl, slot)) return raw;
-        if (!windows && !slot.indirect) {
+        if (!cabiClassify(st, windows, dl, slot, riscv)) return raw;
+        if (!windows && !riscv && !slot.indirect) {
             int needGpr = 0, needSse = 0;
             for (llvm::Type* piece : slot.pieces) (piece->isIntegerTy() ? needGpr : needSse)++;
             // A struct is never split between registers and the stack.
@@ -138,7 +153,8 @@ llvm::Function* cabiWrap(llvm::Function* raw, bool windows, bool indirectCall = 
             else { gprs -= needGpr; sses -= needSse; }
         }
         if (slot.indirect) {
-            if (!windows) byVals.emplace_back(static_cast<unsigned>(loweredParams.size()), st);
+            if (riscv) {}   // a plain pointer to a copy
+            else if (!windows) byVals.emplace_back(static_cast<unsigned>(loweredParams.size()), st);
             else --gprs;
             loweredParams.push_back(pointer);
         } else {
@@ -239,7 +255,7 @@ llvm::CallInst* emitCCall(llvm::IRBuilder<>& b, llvm::FunctionType* type, llvm::
     const llvm::Triple& triple = module.getTargetTriple();
     useCallbackThunks(b, args);
     pointer = toCPointer(b, pointer);
-    if (triple.getArch() != llvm::Triple::x86_64 || !cabiHasStruct(type)) return b.CreateCall(type, pointer, args);
+    if (!cabiArch(triple) || !cabiHasStruct(type)) return b.CreateCall(type, pointer, args);
     llvm::Function* raw = llvm::Function::Create(type, llvm::Function::ExternalLinkage, "__cabi.target", &module);
     llvm::Function* wrapper = cabiWrap(raw, triple.isOSWindows(), true);
     if (!wrapper->getName().starts_with("__cabi.")) { wrapper->eraseFromParent(); return b.CreateCall(type, pointer, args); }
@@ -254,7 +270,7 @@ llvm::Function* cCallbackThunk(llvm::Function* fn) {
     llvm::Module& module = *fn->getParent();
     const llvm::Triple& triple = module.getTargetTriple();
     llvm::FunctionType* type = fn->getFunctionType();
-    if (triple.getArch() != llvm::Triple::x86_64 || !cabiHasStruct(type) || type->isVarArg() ||
+    if (!cabiArch(triple) || !cabiHasStruct(type) || type->isVarArg() ||
         fn->hasFnAttribute("os.cextern") || fn->getName().starts_with("__cabi.")) return fn;
     const std::string name = "__ccallback." + fn->getName().str();
     if (llvm::Function* made = module.getFunction(name)) return made;
@@ -281,7 +297,7 @@ llvm::Function* cCallbackThunk(llvm::Function* fn) {
         if (!st) { args.push_back(thunk->getArg(next++)); continue; }
         CAbiSlot slot;
         slot.original = st;
-        cabiClassify(st, windows, dl, slot);
+        cabiClassify(st, windows, dl, slot, triple.getArch() == llvm::Triple::riscv32);
         // In memory when classified so, or when the registers had run out: then C passed one pointer.
         llvm::Argument* first = thunk->getArg(next);
         const bool inMemory = slot.indirect || thunk->hasParamAttribute(next, llvm::Attribute::ByVal);
@@ -318,7 +334,7 @@ llvm::Function* cCallbackThunk(llvm::Function* fn) {
 // call site they made up most of a large program's IR.
 static llvm::Value* toCPointer(llvm::IRBuilder<>& b, llvm::Value* pointer) {
     llvm::Module& module = *b.GetInsertBlock()->getModule();
-    if (module.getTargetTriple().getArch() != llvm::Triple::x86_64) return pointer;
+    if (!cabiArch(module.getTargetTriple())) return pointer;
     auto* ptr = llvm::PointerType::getUnqual(module.getContext());
     return b.CreateCall(module.getOrInsertFunction("__c.thunk", llvm::FunctionType::get(ptr, {ptr}, false)), {pointer});
 }
@@ -332,7 +348,7 @@ void useCallbackThunks(llvm::IRBuilder<>& b, std::vector<llvm::Value*>& args) {
 }
 llvm::Value* fromCPointer(llvm::IRBuilder<>& b, llvm::FunctionType* type, llvm::Value* pointer) {
     llvm::Module& module = *b.GetInsertBlock()->getModule();
-    if (module.getTargetTriple().getArch() != llvm::Triple::x86_64 || !cabiHasStruct(type) ||
+    if (!cabiArch(module.getTargetTriple()) || !cabiHasStruct(type) ||
         llvm::isa<llvm::Function>(pointer)) return pointer;
     auto* ptr = llvm::PointerType::getUnqual(module.getContext());
     return b.CreateCall(module.getOrInsertFunction("__c.unthunk", llvm::FunctionType::get(ptr, {ptr}, false)), {pointer});
@@ -949,7 +965,7 @@ llvm::Function* IRGenerator::createExternFunction(
 
     const llvm::Triple& triple = Module->getTargetTriple();
     function->addFnAttr("os.cextern");
-    if (triple.getArch() == llvm::Triple::x86_64) function = cabiWrap(function, triple.isOSWindows());
+    if (cabiArch(triple)) function = cabiWrap(function, triple.isOSWindows());
 
     // Register under the mangled name (e.g. "fabs(Double)") for CallExpression's
     // callee lookup.

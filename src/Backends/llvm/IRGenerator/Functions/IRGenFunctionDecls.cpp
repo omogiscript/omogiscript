@@ -1,4 +1,5 @@
 #include "IRGenFunctionsInternal.h"
+#include <omogiscript/Backends/LLVM/CCall.h>
 
 namespace Omogiscript {
 
@@ -100,7 +101,8 @@ llvm::Function* IRGenerator::registerFunction(
                     "Cannot export '" + plain + "': that C name is already taken (exported functions cannot be overloaded)",
                     getSpan());
             } else {
-                llvm::GlobalAlias::create(llvm::GlobalValue::ExternalLinkage, plain, function);
+                // The thunk follows the C ABI for struct parameters and returns; without structs it is the function.
+                llvm::GlobalAlias::create(llvm::GlobalValue::ExternalLinkage, plain, cCallbackThunk(function));
             }
         }
         if (attrs.count("naked")) {

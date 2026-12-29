@@ -303,7 +303,7 @@ Engine::parseArguments(int argc, char* argv[]) noexcept {
             static const char* const otherOptions[] = {
                 "--verbose", "--diag-json", "--execute", "--make", "--dry", "--safety-check", "--safety-warnings", "--no-bounds-warnings", "--checks=all", "--fix", "--native", "--version", "--help", "--list-targets", "--setup", "--show-host-info",
                 "--doc", "--doc-all", "--doc-search", "--doc-list", "--doc-show", "--all", "--entry", "--output", "--keep-obj", "--log-asm",
-                "--run", "--qemu", "--ovmf", "--package", "--app-name",
+                "--run", "--linker-script", "--qemu", "--ovmf", "--package", "--app-name",
                 "--log-final-code", "--show-metadata", "--no-cache", "--clear-cache", "--enable-parallel-gc", "--enable-concurrent-gc"};
             std::vector<std::string> known;
             for (const auto& entry : ArgumentParser::argHandlers) known.emplace_back(entry.first);
@@ -384,7 +384,12 @@ Engine::parseArguments(int argc, char* argv[]) noexcept {
         // The compiler writes the library here; packageAndroidApk() wraps it into the APK at outputPath.
         config.androidLib = (stagingBase / "lib" / "arm64-v8a" / "libmain.so").generic_string();
     }
-    if (config.runAfterBuild && !config.uefi && !config.androidApk) {
+    const bool rv32 = config.targetTriple.rfind("riscv32", 0) == 0;
+    if (rv32 && (config.runAfterBuild || !config.aot.linkerScript.empty())) {
+        config.aot.outputFormat = OutputFormat::Executable;
+        if (config.outputPath.empty() || config.outputPath == "a.out") config.outputPath = "app.elf";
+    }
+    if (config.runAfterBuild && !config.uefi && !config.androidApk && !rv32) {
         return std::unexpected("--run works with --target uefi (boots in QEMU) and --target android (installs on a connected phone). Example: oms --target android --run main.oms");
     }
     if (config.uefi) {

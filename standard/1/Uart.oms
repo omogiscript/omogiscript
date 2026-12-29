@@ -1,0 +1,26 @@
+// standard/1/Uart.oms  Text output without an operating system (riscv32-none).
+// `write` is the Pico SDK's (or newlib's) on a board; --run and --linker-script supply their own.
+extern "c", "libc.so.6" {
+    fn write(fd: int, data: char*, n: int) => int;
+    fn strlen(s: char*) => u32;
+}
+
+function print(s: char*) => void { write(1, s, strlen(s) as int); }
+function println(s: char*) => void { print(s); print("\n"); }
+
+function printInt(value: int) => void {
+    let digits: char[12];
+    let i: int = 11;
+    let v: int = value;
+    let negative: bool = v < 0;
+    while (true) {
+        let d: int = v % 10;
+        if (d < 0) d = -d;
+        digits[i] = (48 + d) as char;
+        i = i - 1;
+        v = v / 10;
+        if (v == 0) break;
+    }
+    if (negative) { digits[i] = 45 as char; i = i - 1; }
+    write(1, &digits[i + 1], 11 - i);
+}

@@ -1,5 +1,8 @@
 // LLVMAOTBackend.cpp
 // src/Backends/llvm/LLVMAOTBackend.cpp
+#include <llvm/Transforms/Utils/ModuleUtils.h>
+#include <fstream>
+#include <llvm/IR/IntrinsicInst.h>
 #include <omogiscript/Statements/FunctionStatement.h>
 #include <cctype>
 #include <omogiscript/Semantic/Genericinstantiator.h>
@@ -35,6 +38,7 @@
 namespace fs = std::filesystem;
 
 namespace Omogiscript {
+extern const char* const kRiscvRuntime;
 
 void checkInterfaceConformance(SymbolTableType scope);   // PrototypeStatements.cpp
 
@@ -114,6 +118,7 @@ void LLVMAOTBackend::setupTargetMachine(const Config& config) {
         auto relocModel = getRelocationModel(config);
         if (rv32) {
             opt.MCOptions.ABIName = "ilp32";
+            opt.UseInitArray = true;   // the Pico SDK and our _start run .init_array, not .ctors
             relocModel = llvm::Reloc::Static;
         }
         auto codeModel = getCodeModel(config);
@@ -495,6 +500,136 @@ std::string findLldLink(const Config& config) {
     return std::system(probe) == 0 ? std::string("lld-link") : std::string();
 }
 
+// Startup and the few C functions generated code calls, for programs linked without an SDK.
+} // namespace
+extern const char* const kRiscvRuntime = R"(
+  .section .text.start,"ax",@progbits
+  .globl _start
+_start:
+  la sp, __stack_top
+  la a0, __data_load
+  la a1, __data_start
+  la a2, __data_end
+1: bgeu a1, a2, 2f
+  lw a3, 0(a0)
+  sw a3, 0(a1)
+  addi a0, a0, 4
+  addi a1, a1, 4
+  j 1b
+2: la a1, __bss_start
+  la a2, __bss_end
+3: bgeu a1, a2, 4f
+  sw zero, 0(a1)
+  addi a1, a1, 4
+  j 3b
+4: la s0, __init_array_start
+  la s1, __init_array_end
+5: bgeu s0, s1, 6f
+  lw a0, 0(s0)
+  jalr a0
+  addi s0, s0, 4
+  j 5b
+6: call oms_main
+  la a1, __exit_reg
+  beqz a1, 7f
+  li a2, 0x5555
+  beqz a0, 8f
+  slli a2, a0, 16
+  li a3, 0x3333
+  or a2, a2, a3
+8: sw a2, 0(a1)
+7: wfi
+  j 7b
+  .text
+  .weak write
+write:
+  la a3, __uart
+  mv a4, a2
+1: beqz a4, 2f
+  lbu a5, 0(a1)
+  sb a5, 0(a3)
+  addi a1, a1, 1
+  addi a4, a4, -1
+  j 1b
+2: mv a0, a2
+  ret
+  .weak strlen
+strlen:
+  mv a1, a0
+1: lbu a2, 0(a1)
+  beqz a2, 2f
+  addi a1, a1, 1
+  j 1b
+2: sub a0, a1, a0
+  ret
+  .weak memcpy
+  .weak memmove
+memcpy:
+memmove:
+  bgtu a0, a1, 3f
+  mv a3, a0
+1: beqz a2, 2f
+  lbu a4, 0(a1)
+  sb a4, 0(a3)
+  addi a1, a1, 1
+  addi a3, a3, 1
+  addi a2, a2, -1
+  j 1b
+2: ret
+3: beqz a2, 2b
+  addi a2, a2, -1
+  add a3, a1, a2
+  lbu a4, 0(a3)
+  add a3, a0, a2
+  sb a4, 0(a3)
+  j 3b
+  .weak memset
+memset:
+  mv a3, a0
+1: beqz a2, 2f
+  sb a1, 0(a3)
+  addi a3, a3, 1
+  addi a2, a2, -1
+  j 1b
+2: ret
+)";
+namespace {
+
+// QEMU's virt board. --linker-script replaces it and must define the same symbols.
+const char* const kRiscvVirtScript = R"(ENTRY(_start)
+MEMORY { RAM : ORIGIN = 0x80000000, LENGTH = 16M }
+__uart = 0x10000000;
+__exit_reg = 0x100000;
+SECTIONS {
+  .text : { *(.text.start) *(.text*) } > RAM
+  .rodata : { *(.rodata*) *(.srodata*) } > RAM
+  .init_array : { __init_array_start = .; KEEP(*(SORT_BY_INIT_PRIORITY(.init_array*))) __init_array_end = .; } > RAM
+  .data : ALIGN(4) { __data_start = .; *(.data*) *(.sdata*) . = ALIGN(4); __data_end = .; } > RAM
+  __data_load = LOADADDR(.data);
+  .bss (NOLOAD) : ALIGN(4) { __bss_start = .; *(.bss*) *(.sbss*) *(COMMON) . = ALIGN(4); __bss_end = .; } > RAM
+  __stack_top = ORIGIN(RAM) + LENGTH(RAM);
+}
+)";
+
+void linkRiscv32(const std::string& objFile, const std::string& elfFile, const Config& config) {
+    std::string script = config.aot.linkerScript;
+    if (script.empty()) {
+        script = elfFile + ".ld";
+        std::ofstream(script) << kRiscvVirtScript;
+    }
+    std::string lld = "ld.lld";
+    if (!config.toolchainPath.empty()) lld = (fs::path(config.toolchainPath) / "ld.lld").string();
+    const std::string cmd = "\"" + lld + "\" -T \"" + script + "\" \"" + objFile + "\" -o \"" + elfFile + "\"";
+#ifdef _WIN32
+    const int rc = std::system(("\"" + cmd + "\"").c_str());
+#else
+    const int rc = std::system(cmd.c_str());
+#endif
+    if (rc != 0)
+        throw CompilationFailed("Linking for riscv32 failed. It needs ld.lld (from LLVM) on PATH or in --toolchain; "
+                                 "an undefined symbol above means that code needs a library or an operating system.");
+}
+
 // Links a freestanding UEFI application: PE32+ with the EFI application subsystem, no C runtime.
 void linkUefi(const std::string& objFile, const std::string& efiFile, const Config& config) {
     const std::string lld = findLldLink(config);
@@ -559,6 +694,8 @@ void LLVMAOTBackend::emitToFile(const Config& config) {
                     emitObjectFile(objPath.string(), tm);
                 }
                 if (config.uefi) linkUefi(objPath.string(), targetOutput, config);
+                else if (tm->getTargetTriple().getArch() == llvm::Triple::riscv32)
+                    linkRiscv32(objPath.string(), targetOutput, config);
                 else linkExecutable(objPath.string(), targetOutput, config);
                 if (!config.keepIntermediateFiles) {
                     fs::remove(objPath);
@@ -569,6 +706,7 @@ void LLVMAOTBackend::emitToFile(const Config& config) {
             }
             case OutputFormat::ObjectFile:
             case OutputFormat::Relocatable: {
+                objectOnly_ = true;
                 emitObjectFile(targetOutput, tm);
                 break;
             }
@@ -666,10 +804,30 @@ void LLVMAOTBackend::emitObjectFile(const std::string& objFile, const std::share
     if (!module) {
         throw CompilationFailed("AOT: the LLVM module is no longer available (already emitted or moved)");
     }
+    if (tm->getTargetTriple().getArch() == llvm::Triple::riscv32 && !objectOnly_)
+        module->appendModuleInlineAsm(llvm::Module::GlobalAsmFragment(std::string(kRiscvRuntime)));
+    // There is one thread and nothing to set up the thread pointer, so thread-locals are plain globals.
+    if (tm->getTargetTriple().getArch() == llvm::Triple::riscv32) {
+        for (llvm::GlobalVariable& global : module->globals()) {
+            if (!global.isThreadLocal()) continue;
+            for (llvm::User* user : llvm::make_early_inc_range(global.users()))
+                if (auto* call = llvm::dyn_cast<llvm::IntrinsicInst>(user);
+                    call && call->getIntrinsicID() == llvm::Intrinsic::threadlocal_address) {
+                    call->replaceAllUsesWith(&global);
+                    call->eraseFromParent();
+                }
+            global.setThreadLocal(false);
+        }
+    }
     // Bare-metal objects are linked into a C project that has its own main: C calls oms_main() to run
     // OmogiScript's top-level code (and main, if the program has one).
     if (tm->getTargetTriple().getArch() == llvm::Triple::riscv32)
-        if (llvm::Function* entry = module->getFunction("main")) entry->setName("oms_main");
+        if (llvm::Function* entry = module->getFunction("main")) {
+            entry->setName("oms_main");
+            // A library object (no main of its own) sets up its globals like a C constructor, which the
+            // Pico SDK runs before main. A linked program calls oms_main from _start instead.
+            if (objectOnly_ && !module->getFunction("__main")) llvm::appendToGlobalCtors(*module, entry, 65535);
+        }
     module->setTargetTriple(tm->getTargetTriple());
     module->setDataLayout(tm->createDataLayout());
 

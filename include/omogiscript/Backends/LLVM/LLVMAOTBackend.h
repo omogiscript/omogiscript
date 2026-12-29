@@ -35,6 +35,7 @@ private:
     bool profilerInitialized = false;
 
     // Emission methods
+    bool objectOnly_ = false;   // --emit-object: the result is linked by someone else
     void emitObjectFile(const std::string& objFile, const std::shared_ptr<llvm::TargetMachine>& tm);
     void emitAssemblyFile(const std::string& asmFile, const std::shared_ptr<llvm::TargetMachine>& tm);
     void emitLLVMIR(const std::string& irFile);

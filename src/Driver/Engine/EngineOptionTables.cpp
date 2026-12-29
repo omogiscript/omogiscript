@@ -143,6 +143,7 @@ Engine::ArgumentParser::argHandlers = {
         if (args.empty()) return ParseResult::MissingValue;
         const std::string_view name = args[0];
         if (name == "riscv32-none") {
+            // --run and --linker-script turn the object into a linked program (see EngineParseArgs).
             // Bare-metal RV32IMAC object, to be linked by the board's SDK.
             config.targetTriple = "riscv32-unknown-none-elf";
             config.mode = CompileMode::AOT;
@@ -188,6 +189,12 @@ Engine::ArgumentParser::argHandlers = {
     {"--target-os", [](Config& config, std::span<char*>& args) {
         if (args.empty()) return ParseResult::MissingValue;
         config.targetOS = parseTargetOS(args[0]);
+        args = args.subspan(1);
+        return ParseResult::Success;
+    }},
+    {"--linker-script", [](Config& config, std::span<char*>& args) {
+        if (args.empty()) return ParseResult::MissingValue;
+        config.aot.linkerScript = args[0];
         args = args.subspan(1);
         return ParseResult::Success;
     }},

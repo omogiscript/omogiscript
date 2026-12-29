@@ -299,6 +299,12 @@ Engine::runImpl(const Config& config) noexcept {
                 currentStats_.result = ParseResult::ConfigurationError;
                 return std::unexpected(apkError);
             }
+        } else if (config.runAfterBuild && config.targetTriple.rfind("riscv32", 0) == 0) {
+            const std::string qemu = "qemu-system-riscv32 -M virt -nographic -bios none -kernel \"" + config.outputPath + "\"";
+            if (std::system(qemu.c_str()) != 0) {
+                currentStats_.result = ParseResult::ConfigurationError;
+                return std::unexpected("The program failed, or qemu-system-riscv32 is not on PATH.");
+            }
         } else if (config.runAfterBuild) {
             if (const std::string runError = runUefiInQemu(config); !runError.empty()) {
                 currentStats_.result = ParseResult::ConfigurationError;

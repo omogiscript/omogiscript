@@ -384,6 +384,11 @@ Engine::parseArguments(int argc, char* argv[]) noexcept {
         // The compiler writes the library here; packageAndroidApk() wraps it into the APK at outputPath.
         config.androidLib = (stagingBase / "lib" / "arm64-v8a" / "libmain.so").generic_string();
     }
+    // A board is a bare-metal RV32 one, so --board alone is enough.
+    if (!config.aot.board.empty() && config.targetTriple.empty()) {
+        config.targetTriple = "riscv32-unknown-none-elf";
+        config.mode = CompileMode::AOT;
+    }
     const bool rv32 = config.targetTriple.rfind("riscv32", 0) == 0;
     if (rv32 && (config.runAfterBuild || !config.aot.linkerScript.empty() || !config.aot.board.empty())) {
         config.aot.outputFormat = OutputFormat::Executable;

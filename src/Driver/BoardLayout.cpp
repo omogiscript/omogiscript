@@ -1,10 +1,14 @@
 #include "omogiscript/Driver/BoardLayout.h"
 
 #include <cctype>
+#include <cstdint>
+#include <fstream>
+#include <iterator>
 #include <map>
 #include <regex>
 #include <sstream>
 #include <stdexcept>
+#include <vector>
 
 namespace Omogiscript::Boards {
 namespace {
@@ -14,7 +18,9 @@ struct Board {
     Region ram, flash;
     unsigned long long stack = 4096, uart = 0, exit = 0;
     bool hasUart = false;
-    bool rp2350 = false;
+    std::vector<std::string> header;   // 32-bit words placed right after the startup code
+    unsigned long long uf2 = 0;
+    bool hasUf2 = false;
     std::string file;
 };
 
@@ -68,17 +74,25 @@ Board parse(const std::string& body, const std::string& where) {
     for (std::string part; std::getline(parts, part, ';');) {
         if (part.find_first_not_of(" \t\r\n") == std::string::npos) continue;
         std::smatch m;
+        std::smatch list;
+        if (std::regex_match(part, list, std::regex(R"(^\s*header\s*:([\s\S]*)$)"))) {
+            std::stringstream words(list[1].str());
+            for (std::string word; std::getline(words, word, ',');) {
+                std::smatch w;
+                if (!std::regex_match(word, w, std::regex(R"(^\s*(\w+)\s*$)")))
+                    throw std::runtime_error(where + ": 'header' takes numbers and symbol names separated by ','");
+                const std::string text = w[1];
+                board.header.push_back(std::isdigit(static_cast<unsigned char>(text[0]))
+                                           ? std::to_string(number(text, where)) : text);
+            }
+            continue;
+        }
         if (!std::regex_match(part, m, field))
             throw std::runtime_error(where + ": expected 'name: value;' or 'name: origin, size;'");
         const std::string key = m[1];
-        if (key == "boot") {
-            if (m[2] != "rp2350" || m[3].matched) throw std::runtime_error(where + ": 'boot' takes rp2350");
-            board.rp2350 = true;
-            continue;
-        }
         const bool region = key == "ram" || key == "flash";
-        if (!region && key != "stack" && key != "uart" && key != "exit")
-            throw std::runtime_error(where + ": unknown field '" + key + "' (ram, flash, stack, uart, exit, boot)");
+        if (!region && key != "stack" && key != "uart" && key != "exit" && key != "uf2")
+            throw std::runtime_error(where + ": unknown field '" + key + "' (ram, flash, stack, uart, exit, header, uf2)");
         if (region != m[3].matched)
             throw std::runtime_error(where + ": '" + key + "' takes " + (region ? "origin, size" : "one value"));
         const unsigned long long first = number(m[2], where);
@@ -92,14 +106,44 @@ Board parse(const std::string& body, const std::string& where) {
         } else if (key == "uart") {
             board.uart = first;
             board.hasUart = true;
+        } else if (key == "uf2") {
+            board.uf2 = first;
+            board.hasUf2 = true;
         } else {
             board.exit = first;
         }
     }
     if (!board.ram.size || !board.hasUart) throw std::runtime_error(where + ": a board needs 'ram' and 'uart'");
-    if (board.rp2350 && !board.flash.size) throw std::runtime_error(where + ": 'boot: rp2350' needs 'flash'");
     if (board.stack >= board.ram.size) throw std::runtime_error(where + ": 'stack' is as large as 'ram'");
     return board;
+}
+
+Board select(const std::string& name) {
+    Board board;
+    board.ram = {0x80000000ull, 16ull * 1024 * 1024};
+    board.uart = 0x10000000;
+    board.exit = 0x100000;
+
+    std::string names;
+    for (const auto& entry : declared()) names += " " + entry.first;
+    if (!name.empty()) {
+        const auto found = declared().find(name);
+        if (found != declared().end()) board = found->second;
+        else if (name != "virt")
+            throw std::runtime_error("No board \"" + name + "\". Built in: virt. Declared:" + (names.empty() ? " none" : names));
+    } else if (declared().size() == 1) {
+        board = declared().begin()->second;
+    } else if (declared().size() > 1) {
+        throw std::runtime_error("Several boards are declared; pick one with --board:" + names);
+    }
+    return board;
+}
+
+std::uint32_t read32(const std::string& d, size_t at) {
+    if (at + 4 > d.size()) throw std::runtime_error("uf2: the ELF file is truncated");
+    std::uint32_t v = 0;
+    for (int i = 3; i >= 0; --i) v = v << 8 | static_cast<unsigned char>(d[at + i]);
+    return v;
 }
 
 } // namespace
@@ -136,23 +180,7 @@ void take(std::string& source, const std::string& file) {
 }
 
 std::string linkerScript(const std::string& name, unsigned long long& loadAddress) {
-    Board board;
-    board.ram = {0x80000000ull, 16ull * 1024 * 1024};
-    board.uart = 0x10000000;
-    board.exit = 0x100000;
-
-    std::string names;
-    for (const auto& entry : declared()) names += " " + entry.first;
-    if (!name.empty()) {
-        const auto found = declared().find(name);
-        if (found != declared().end()) board = found->second;
-        else if (name != "virt")
-            throw std::runtime_error("No board \"" + name + "\". Built in: virt. Declared:" + (names.empty() ? " none" : names));
-    } else if (declared().size() == 1) {
-        board = declared().begin()->second;
-    } else if (declared().size() > 1) {
-        throw std::runtime_error("Several boards are declared; pick one with --board:" + names);
-    }
+    const Board board = select(name);
 
     const bool rom = board.flash.size != 0;
     const std::string code = rom ? "FLASH" : "RAM";
@@ -164,11 +192,13 @@ std::string linkerScript(const std::string& name, unsigned long long& loadAddres
       << "__uart = " << board.uart << ";\n__exit_reg = " << board.exit << ";\n"
       << "SECTIONS {\n"
       << "  .text : { KEEP(*(.text.start))"
-      // RP2350 minimum RISC-V IMAGE_DEF plus an ENTRY_POINT item (datasheet 5.9). The bootrom
-      // only looks in the first 4 KB of flash, so it sits right after the startup code.
-      << (board.rp2350 ? " . = ALIGN(4); LONG(0xffffded3) LONG(0x11010142) LONG(0x00000344)"
-                         " LONG(_start) LONG(__stack_top) LONG(0x000004ff) LONG(0) LONG(0xab123579)" : "")
-      << " *(.text*) } > " << code << "\n"
+      ;
+    // A boot ROM only looks near the start of flash, so the header sits right after the startup code.
+    if (!board.header.empty()) {
+        s << " . = ALIGN(4);";
+        for (const auto& word : board.header) s << " LONG(" << word << ")";
+    }
+    s << " *(.text*) } > " << code << "\n"
       << "  .rodata : { *(.rodata*) *(.srodata*) } > " << code << "\n"
       << "  .init_array : { . = ALIGN(4); __init_array_start = .; KEEP(*(SORT_BY_INIT_PRIORITY(.init_array*))) __init_array_end = .; } > " << code << "\n"
       << "  .data : ALIGN(4) { __data_start = .; *(.data*) *(.sdata*) . = ALIGN(4); __data_end = .; } > RAM"
@@ -178,6 +208,48 @@ std::string linkerScript(const std::string& name, unsigned long long& loadAddres
       << "  __stack_top = ORIGIN(RAM) + LENGTH(RAM);\n"
       << "  ASSERT(__bss_end + " << board.stack << " <= __stack_top, \"not enough RAM for data and stack\")\n}\n";
     return s.str();
+}
+
+void writeUf2(const std::string& name, const std::string& elfFile, const std::string& uf2File) {
+    const Board board = select(name);
+    if (!board.hasUf2) throw std::runtime_error("uf2: the board needs 'uf2: FAMILY_ID;'");
+    std::ifstream in(elfFile, std::ios::binary);
+    const std::string elf((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    if (elf.compare(0, 5, "\x7f" "ELF\x01") != 0) throw std::runtime_error("uf2: " + elfFile + " is not a 32-bit ELF");
+
+    // 256-byte pages at their load addresses; .data is loaded from flash, not from where it runs.
+    std::map<std::uint32_t, std::string> pages;
+    const std::uint32_t table = read32(elf, 28);
+    const std::uint32_t entrySize = read32(elf, 42) & 0xFFFF, count = read32(elf, 44) & 0xFFFF;
+    for (std::uint32_t i = 0; i < count; ++i) {
+        const size_t h = table + static_cast<size_t>(i) * entrySize;
+        if (read32(elf, h) != 1) continue;   // PT_LOAD
+        const std::uint32_t offset = read32(elf, h + 4), address = read32(elf, h + 12), size = read32(elf, h + 16);
+        if (static_cast<size_t>(offset) + size > elf.size()) throw std::runtime_error("uf2: the ELF file is truncated");
+        for (std::uint32_t k = 0; k < size; ++k) {
+            std::string& page = pages[(address + k) & ~255u];
+            if (page.empty()) page.assign(256, '\0');
+            page[(address + k) & 255u] = elf[offset + k];
+        }
+    }
+    if (pages.empty()) throw std::runtime_error("uf2: nothing to load in " + elfFile);
+
+    std::ofstream out(uf2File, std::ios::binary);
+    const auto word = [&out](std::uint32_t v) {
+        for (int i = 0; i < 4; ++i) out.put(static_cast<char>(v >> (8 * i)));
+    };
+    std::uint32_t index = 0;
+    for (const auto& [address, data] : pages) {
+        word(0x0A324655); word(0x9E5D5157);
+        word(0x00002000);   // a family ID is present
+        word(address); word(256); word(index++);
+        word(static_cast<std::uint32_t>(pages.size()));
+        word(static_cast<std::uint32_t>(board.uf2));
+        out << data << std::string(476 - 256, '\0');
+        word(0x0AB16F30);
+    }
+    out.close();
+    if (!out) throw std::runtime_error("uf2: could not write " + uf2File);
 }
 
 }

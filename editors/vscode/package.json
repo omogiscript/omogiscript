@@ -2,7 +2,7 @@
   "name": "omogiscript-langserver",
   "displayName": "OmogiScript Language Server",
   "description": "OmogiScript language support: highlighting, diagnostics, completion, hover, signature help, references, rename, workspace symbols, semantic tokens, run lenses, outline and path links",
-  "version": "0.0.3",
+  "version": "0.0.4",
   "publisher": "omogiscript",
   "repository": {
     "type": "git",
@@ -78,7 +78,12 @@
         },
         "omogiscript.target": {
           "type": "string",
-          "enum": ["", "riscv32-none", "uefi", "android"],
+          "enum": [
+            "",
+            "riscv32-none",
+            "uefi",
+            "android"
+          ],
           "default": "",
           "description": "Check files as if built for this target. Picks which `target` blocks are checked. Empty = this computer."
         },

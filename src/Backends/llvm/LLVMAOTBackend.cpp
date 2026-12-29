@@ -596,7 +596,9 @@ memset:
 )";
 namespace {
 
-void linkRiscv32(const std::string& objFile, const std::string& elfFile, const Config& config) {
+void linkRiscv32(const std::string& objFile, const std::string& outFile, const Config& config) {
+    const bool uf2 = fs::path(outFile).extension() == ".uf2";
+    const std::string elfFile = uf2 ? fs::path(outFile).replace_extension(".elf").string() : outFile;
     std::string script = config.aot.linkerScript;
     if (script.empty()) {
         unsigned long long loadAddress = 0;
@@ -624,6 +626,7 @@ void linkRiscv32(const std::string& objFile, const std::string& elfFile, const C
     if (rc != 0)
         throw CompilationFailed("Linking for riscv32 failed. It needs ld.lld (from LLVM) on PATH or in --toolchain; "
                                  "an undefined symbol above means that code needs a library or an operating system.");
+    if (uf2) Boards::writeUf2(config.aot.board, elfFile, outFile);
 }
 
 // Links a freestanding UEFI application: PE32+ with the EFI application subsystem, no C runtime.

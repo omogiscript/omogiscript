@@ -1,11 +1,13 @@
 // Blinks GPIO25 (the LED on a Pico 2) with no SDK and no OS.
-// oms --target riscv32-none --board pico2 blink.oms
+// oms --board pico2 -o blink.uf2 blink.oms
 board "pico2" {
     flash: 0x10000000, 4M;
     ram:   0x20000000, 520K;
     stack: 4K;
     uart:  0x40070000;
-    boot:  rp2350;
+    // RP2350 boot block for RISC-V, with its entry point and stack (datasheet 5.9).
+    header: 0xffffded3, 0x11010142, 0x00000344, _start, __stack_top, 0x000004ff, 0, 0xab123579;
+    uf2:    0xe48bff5a;
 }
 
 function reg(addr: u32) => volatile u32* { return addr as volatile u32*; }

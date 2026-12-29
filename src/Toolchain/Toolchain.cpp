@@ -938,6 +938,7 @@ std::string riscvTool(const std::string& tool, const Path& bundledDir, std::ostr
     const bool lld = tool == "ld.lld";
     const bool armQemu = tool == "qemu-system-arm";
     // A file that exists can still be unable to start (on Windows, a missing DLL), so try it.
+    std::string broken;   // only worth reporting if nothing else works
     auto works = [&](const Path& candidate) {
         if (!isFile(candidate)) return false;
 #ifdef _WIN32
@@ -946,7 +947,7 @@ std::string riscvTool(const std::string& tool, const Path& bundledDir, std::ostr
         const std::string check = "\"" + plain(candidate) + "\" --version >/dev/null 2>&1";
 #endif
         if (std::system(check.c_str()) == 0) return true;
-        out << "Skipping " << plain(candidate) << ": it does not start.\n";
+        broken += "Skipping " + plain(candidate) + ": it does not start.\n";
         return false;
     };
     auto find = [&]() -> std::string {
@@ -960,7 +961,7 @@ std::string riscvTool(const std::string& tool, const Path& bundledDir, std::ostr
         return {};
     };
     if (const std::string found = find(); !found.empty()) return found;
-    out << "No working " << tool << " was found.\n";
+    out << broken << "No working " << tool << " was found.\n";
 
 #ifdef _WIN32
     if (lld) {   // part of llvm-mingw, which already has a checked download

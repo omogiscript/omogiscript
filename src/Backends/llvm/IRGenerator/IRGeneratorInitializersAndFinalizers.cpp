@@ -208,8 +208,8 @@ void IRGenerator::initializeTargetFromConfig() {
     std::string cpu = resolveCPUName(triple);
     std::string features = buildFeatureString(triple);
     if (const BareMetalArch* bare = bareMetalArch(llvm::Triple(triple))) {
-        cpu = bare->cpu;
-        features = bare->features;
+        cpu = configs.boardCpu.empty() ? bare->cpu : configs.boardCpu;
+        features = configs.boardFeatures.empty() ? bare->features : configs.boardFeatures;
     }
     
     if (configs.diagnostics.verbose) {

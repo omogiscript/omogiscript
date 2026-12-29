@@ -102,6 +102,48 @@ struct Pen3D {
         }
     }
 
+    // ---- text ----
+    // Builds a mesh for one line of ASCII text in the XY plane, facing +Z: it starts at x = 0 and is `height` tall,
+    // each character height/2 wide. Build it once, then place it with any model matrix and draw it with drawText.
+    createTextMesh(out: OGL.Mesh*, s: char*, height: float) => bool {
+        if (!this.ready || s == nullptr) return false;
+        let n: int = 0;
+        while (s[n] != 0 as char) n = n + 1;
+        if (n == 0) return false;
+        let v = CMem.malloc((n * 32 * 4) as u64) as float*;
+        let ix = CMem.malloc((n * 6 * 4) as u64) as u32*;
+        let gw: float = height * (F.GLYPH_W as float) / (F.GLYPH_H as float);
+        let aw: float = F.ATLAS_W as float; let ah: float = F.ATLAS_H as float;
+        for (i in 0..<n) {
+            let ch: int = s[i] as int;
+            if (ch < 32 || ch > 126) ch = 63;
+            let gi: int = ch - 32;
+            let u0: float = ((gi % 16) * F.CELL_W) as float / aw;
+            let v0: float = ((gi / 16) * F.CELL_H) as float / ah;
+            let u1: float = u0 + (F.CELL_W as float) / aw;
+            let v1: float = v0 + (F.CELL_H as float) / ah;
+            for (k in 0..<4) {                                  // top left, top right, bottom right, bottom left
+                let right: bool = k == 1 || k == 2;
+                let top: bool = k < 2;
+                let o: int = (i * 4 + k) * 8;
+                v[o] = (i as float) * gw; if (right) v[o] = v[o] + gw;
+                v[o + 1] = 0.0; if (top) v[o + 1] = height;
+                v[o + 2] = 0.0; v[o + 3] = 0.0; v[o + 4] = 0.0; v[o + 5] = 1.0;
+                v[o + 6] = u0; if (right) v[o + 6] = u1;
+                v[o + 7] = v1; if (top) v[o + 7] = v0;
+            }
+            let b: u32 = (i * 4) as u32;
+            let q: int = i * 6;
+            ix[q] = b; ix[q + 1] = b + 1; ix[q + 2] = b + 2; ix[q + 3] = b; ix[q + 4] = b + 2; ix[q + 5] = b + 3;
+        }
+        this.createMesh(out, v, n * 32, ix, n * 6);
+        CMem.free(v as void*); CMem.free(ix as void*);
+        return true;
+    }
+
+    // pen: the same window's 2D pen (win.context2d()), whose font atlas is used. Draw text after solid meshes.
+    drawText(m: OGL.Mesh*, model: float*, c: u32, pen: Pen2D*) => void { this.drawTextured(m, model, c, pen.atlas); }
+
     // model: float*(16) column-major. Colour is 0xRRGGBBAA.
     draw(m: OGL.Mesh*, model: float*, c: u32) => void { this.drawTextured(m, model, c, 0); }
 

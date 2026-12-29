@@ -649,6 +649,8 @@ board "pico2" {
 | Field | Value | Meaning |
 |---|---|---|
 | `arch` | `"riscv32"` or a riscv32 `-none` triple | Selects the target, so no `--target` or `--board` is needed. Read from top-level boards in the files given to `oms`, not from imports. Not built or run yet. |
+| `cpu` | an LLVM CPU name, quoted | Default `generic-rv32`. An unknown name is an error. |
+| `features` | `"rv32imac_zicsr_zba"` or `"+zba,+zbb"` | An ISA string names everything the chip has; a list changes the defaults (`m`, `a`, `c`, `zicsr`, `zifencei`). Like `cpu`, needs the board at the top level of a file given to `oms`. Not built or run yet. |
 | `ram` | origin, size | Required. |
 | `uart` | address | Required. |
 | `flash` | origin, size | Code is placed here; without it, in RAM. |

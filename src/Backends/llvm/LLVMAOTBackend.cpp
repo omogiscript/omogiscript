@@ -2,6 +2,7 @@
 // src/Backends/llvm/LLVMAOTBackend.cpp
 #include "omogiscript/Driver/BoardLayout.h"
 #include <omogiscript/Target/BareMetalArch.h>
+#include <llvm/MC/MCSubtargetInfo.h>
 #include <llvm/Transforms/Utils/ModuleUtils.h>
 #include <fstream>
 #include <llvm/IR/IntrinsicInst.h>
@@ -59,6 +60,23 @@ void LLVMAOTBackend::initialize() {
     DEBUG_LOG("LLVMAOTBackend initialized LLVM target registry");
 }
 
+static void checkProcessor(const llvm::Target& target, const llvm::Triple& triple, const BareMetalArch& bare,
+                           const std::string& cpu, const std::string& features) {
+    const std::unique_ptr<llvm::MCSubtargetInfo> info(target.createMCSubtargetInfo(triple, bare.cpu, ""));
+    if (!info) return;
+    if (!info->isCPUStringValid(cpu))
+        throw CompilationFailed("Unknown " + std::string(bare.name) + " cpu \"" + cpu + "\"");
+    llvm::SmallVector<llvm::StringRef, 16> wanted;
+    llvm::StringRef(features).split(wanted, ',', -1, false);
+    for (const llvm::StringRef feature : wanted) {
+        bool known = false;
+        for (const auto& entry : info->getAllProcessorFeatures())
+            if (feature.drop_front() == entry.key()) { known = true; break; }
+        if (!known)
+            throw CompilationFailed("Unknown " + std::string(bare.name) + " feature \"" + feature.drop_front().str() + "\"");
+    }
+}
+
 void LLVMAOTBackend::setupTargetMachine(const Config& config) {
     targetMachines.clear();
     auto targets = config.multiTargets.empty() ? 
@@ -101,8 +119,8 @@ void LLVMAOTBackend::setupTargetMachine(const Config& config) {
         // Bare metal: the build machine's CPU and features mean nothing here.
         const BareMetalArch* bare = bareMetalArch(llvm::Triple(targetTriple));
         if (bare) {
-            cpu = bare->cpu;
-            features = bare->features;
+            cpu = config.boardCpu.empty() ? bare->cpu : config.boardCpu;
+            features = config.boardFeatures.empty() ? bare->features : config.boardFeatures;
         }
 
         DEBUG_LOG("Target triple: " + targetTriple);
@@ -115,6 +133,8 @@ void LLVMAOTBackend::setupTargetMachine(const Config& config) {
             logError(config, "Target lookup failed for '" + targetTriple + "': " + error);
             throw CompilationAborted("Target lookup failed: " + error);
         }
+        // LLVM only warns about a CPU or feature it does not know, and builds without it.
+        if (bare) checkProcessor(*target, llvm::Triple(targetTriple), *bare, cpu, features);
 
         llvm::TargetOptions opt = buildTargetOptions(config);
         auto relocModel = getRelocationModel(config);
@@ -512,6 +532,11 @@ void linkRiscv32(const std::string& objFile, const std::string& outFile, const C
     if (script.empty()) {
         unsigned long long loadAddress = 0;
         const std::string text = Boards::linkerScript(config.aot.board, loadAddress);
+        // cpu and features were read from the files given to oms; a board declared elsewhere must not lose them.
+        const Boards::Declared linked = Boards::selectedTarget(config.aot.board);
+        if ((!linked.cpu.empty() && linked.cpu != config.boardCpu) ||
+            (!linked.features.empty() && linked.features != config.boardFeatures))
+            throw CompilationFailed("A board's cpu and features only apply when it is declared at the top level of a file given to oms.");
         if (config.runAfterBuild && loadAddress != 0x80000000ull)
             throw CompilationFailed("--run boots QEMU virt, which starts at 0x80000000; this board puts code elsewhere.");
         script = elfFile + ".ld";

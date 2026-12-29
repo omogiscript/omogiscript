@@ -234,6 +234,7 @@ struct Config {
     std::vector<std::string> scriptArgs; // arguments for the script itself (after the source file, or after "--")
     std::string outputPath = "a.out";
     std::string entry;
+    std::string boardCpu, boardFeatures;   // a board's cpu and features; empty means the default
     bool uefi = false;   // --target uefi: freestanding PE32+ EFI application, linked with lld-link
     bool runAfterBuild = false;   // --run: boot the built UEFI app in QEMU
     std::string qemuPath;         // --qemu <exe>: overrides QEMU discovery

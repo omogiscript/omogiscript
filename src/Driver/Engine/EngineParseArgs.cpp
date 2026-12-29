@@ -400,7 +400,7 @@ Engine::parseArguments(int argc, char* argv[]) noexcept {
             const std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
             if (text.find("arch") == std::string::npos) continue;
             try {
-                const std::string triple = Boards::declaredTriple(text, config.aot.board, path);
+                const std::string triple = Boards::declaredTarget(text, config.aot.board, path).triple;
                 if (triple.empty()) continue;
                 config.targetTriple = triple;
                 config.mode = CompileMode::AOT;
@@ -422,6 +422,21 @@ Engine::parseArguments(int argc, char* argv[]) noexcept {
     if (rv32) {
         config.targetArch = TargetArch::RISCV32;
         config.targetOS = TargetOS::None;
+        // The board's cpu and features are needed before the lexer reaches it, however the target was chosen.
+        std::vector<std::string> sources(config.sourcePaths.begin(), config.sourcePaths.end());
+        if (sources.empty()) sources.push_back(config.mainSourceFile.empty() ? config.filePath : config.mainSourceFile);
+        for (const auto& path : sources) {
+            if (path.empty() || path == "-") continue;
+            std::ifstream in(path, std::ios::binary);
+            const std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+            try {
+                const Boards::Declared board = Boards::declaredTarget(text, config.aot.board, path);
+                if (!board.cpu.empty()) config.boardCpu = board.cpu;
+                if (!board.features.empty()) config.boardFeatures = board.features;
+            } catch (const std::runtime_error& error) {
+                return std::unexpected(error.what());
+            }
+        }
     }
     if (rv32 && (targetFromCode || config.runAfterBuild || !config.aot.linkerScript.empty() || !config.aot.board.empty())) {
         config.aot.outputFormat = OutputFormat::Executable;

@@ -2,16 +2,23 @@
 #include <string>
 
 // board "name" { ram: ORIGIN, SIZE;  uart: ADDRESS;  [flash: ORIGIN, SIZE;]  [stack: SIZE;]  [exit: ADDRESS;]
-//                [header: WORD, ...;]  [uf2: FAMILY_ID;] [arch: "riscv32";] }
+//                [header: WORD, ...;]  [uf2: FAMILY_ID;] [arch: "riscv32";]
+//                [cpu: "NAME";]  [features: "rv32imac_zicsr" or "+zba,+zbb";] }
 // A chip's memory map, from which the riscv32 linker script is generated.
 namespace Omogiscript::Boards {
 
 // Records every board block in `source` and blanks it, keeping line and column numbers.
 void take(std::string& source, const std::string& file);
 
-// The target triple named by the top-level boards' `arch` fields, or "" if none has one. With `name`,
-// only that board counts. Boards inside a block (such as `target`) are ignored. Throws std::runtime_error.
-std::string declaredTriple(const std::string& source, const std::string& name, const std::string& file);
+// What a board says about the processor. A field the board does not give is empty.
+struct Declared { std::string triple, cpu, features; };
+
+// Read from the top-level boards before the lexer runs. With `name`, only that board counts.
+// Boards inside a block (such as `target`) are ignored. Throws std::runtime_error.
+Declared declaredTarget(const std::string& source, const std::string& name, const std::string& file);
+
+// The same fields of the board that is linked, once every file has been read.
+Declared selectedTarget(const std::string& name);
 
 // The script for `name`; an empty name means the only declared board, else QEMU "virt".
 // `loadAddress` receives where the code is placed. Throws std::runtime_error.

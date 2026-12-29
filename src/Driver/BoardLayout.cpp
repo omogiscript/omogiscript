@@ -1,4 +1,5 @@
 #include "omogiscript/Driver/BoardLayout.h"
+#include "omogiscript/Target/BareMetalArch.h"
 
 #include <cctype>
 #include <cstdint>
@@ -22,6 +23,7 @@ struct Board {
     unsigned long long uf2 = 0;
     bool hasUf2 = false;
     std::string triple;                // from `arch`; empty if not given
+    std::string cpu, features;         // empty means the architecture's default
     std::string file;
 };
 
@@ -76,7 +78,28 @@ std::string tripleFor(const std::string& arch, const std::string& where) {
     throw std::runtime_error(where + ": arch \"" + arch + "\" is not supported yet (\"riscv32\" or a riscv32-*-none triple)");
 }
 
-// `body` has comments and strings blanked; `raw` is the same text as written, for the quoted `arch` value.
+// `features` is either an ISA string ("rv32imac_zicsr_zba"), which names everything the chip has, or a list
+// ("+zba,-c") that adds to or removes from the defaults. Returns LLVM's feature list.
+std::string featureList(const std::string& text, const std::string& where) {
+    static const std::regex list(R"(^[+-][a-z0-9]+(,[+-][a-z0-9]+)*$)");
+    if (std::regex_match(text, list)) return std::string(kRiscv32.features) + "," + text;
+    static const std::regex isa(R"(^rv32(i|g)([macfd]*)((_[a-z][a-z0-9]*)*)$)");
+    std::smatch m;
+    if (!std::regex_match(text, m, isa))
+        throw std::runtime_error(where + ": features \"" + text + "\" is neither an ISA string such as \"rv32imac_zicsr\" nor a list such as \"+zba,+zbb\"");
+    std::string out = m[1] == "g" ? "+m,+a,+f,+d,+zicsr,+zifencei" : "";
+    const auto add = [&out](const std::string& name) {
+        if (!out.empty()) out += ',';
+        out += "+" + name;
+    };
+    for (const char letter : m[2].str()) add(std::string(1, letter));
+    std::stringstream names(m[3].str());
+    for (std::string name; std::getline(names, name, '_');)
+        if (!name.empty()) add(name);
+    return out;
+}
+
+// `body` has comments and strings blanked; `raw` is the same text as written, for the quoted values.
 Board parse(const std::string& body, const std::string& raw, const std::string& where) {
     static const std::regex field(R"(^\s*(\w+)\s*:\s*(\w+)\s*(?:,\s*(\w+)\s*)?$)");
     Board board;
@@ -87,12 +110,16 @@ Board parse(const std::string& body, const std::string& raw, const std::string& 
         next += part.size() + 1;
         if (part.find_first_not_of(" \t\r\n") == std::string::npos) continue;
         std::smatch m;
-        if (std::regex_match(part, std::regex(R"(^\s*arch\s*:[\s\w]*$)"))) {
+        std::smatch text;
+        if (std::regex_match(part, text, std::regex(R"(^\s*(arch|cpu|features)\s*:[\s\w]*$)"))) {
+            const std::string key = text[1];
             const std::string written = raw.substr(start, part.size());
             std::smatch a;
-            if (!std::regex_search(written, a, std::regex(R"rx(arch\s*:\s*"([^"\n]*)"\s*$)rx")))
-                throw std::runtime_error(where + ": 'arch' takes a quoted name, such as \"riscv32\"");
-            board.triple = tripleFor(a[1], where);
+            if (!std::regex_search(written, a, std::regex(R"rx(:\s*"([^"\n]+)"\s*$)rx")))
+                throw std::runtime_error(where + ": '" + key + "' takes a quoted name");
+            if (key == "arch") board.triple = tripleFor(a[1], where);
+            else if (key == "cpu") board.cpu = a[1];
+            else board.features = featureList(a[1], where);
             continue;
         }
         std::smatch list;
@@ -113,7 +140,7 @@ Board parse(const std::string& body, const std::string& raw, const std::string& 
         const std::string key = m[1];
         const bool region = key == "ram" || key == "flash";
         if (!region && key != "stack" && key != "uart" && key != "exit" && key != "uf2")
-            throw std::runtime_error(where + ": unknown field '" + key + "' (arch, ram, flash, stack, uart, exit, header, uf2)");
+            throw std::runtime_error(where + ": unknown field '" + key + "' (arch, cpu, features, ram, flash, stack, uart, exit, header, uf2)");
         if (region != m[3].matched)
             throw std::runtime_error(where + ": '" + key + "' takes " + (region ? "origin, size" : "one value"));
         const unsigned long long first = number(m[2], where);
@@ -200,10 +227,10 @@ void take(std::string& source, const std::string& file) {
     }
 }
 
-std::string declaredTriple(const std::string& source, const std::string& name, const std::string& file) {
+Declared declaredTarget(const std::string& source, const std::string& name, const std::string& file) {
     const std::string code = codeOnly(source);
     static const std::regex quoted(R"rx(^board\s*"([\w.-]+)"\s*\{)rx");
-    std::string triple;
+    Declared result;
     int depth = 0;
     for (size_t at = 0; at < code.size(); ++at) {
         if (code[at] == '{') ++depth;
@@ -223,12 +250,22 @@ std::string declaredTriple(const std::string& source, const std::string& name, c
         const std::string where = file + ": board \"" + m[1].str() + "\"";
         const Board board = parse(code.substr(open + 1, close - open - 1),
                                   source.substr(open + 1, close - open - 1), where);
-        if (board.triple.empty()) continue;
-        if (!triple.empty() && triple != board.triple)
-            throw std::runtime_error(where + ": boards name different architectures; pick one with --board");
-        triple = board.triple;
+        const auto merge = [&where](std::string& into, const std::string& value, const char* what) {
+            if (value.empty()) return;
+            if (!into.empty() && into != value)
+                throw std::runtime_error(where + ": boards name different " + what + "; pick one with --board");
+            into = value;
+        };
+        merge(result.triple, board.triple, "architectures");
+        merge(result.cpu, board.cpu, "CPUs");
+        merge(result.features, board.features, "features");
     }
-    return triple;
+    return result;
+}
+
+Declared selectedTarget(const std::string& name) {
+    const Board board = select(name);
+    return {board.triple, board.cpu, board.features};
 }
 
 std::string linkerScript(const std::string& name, unsigned long long& loadAddress) {

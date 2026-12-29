@@ -22,7 +22,7 @@ void IRGenerator::emitRuntimeCheck(llvm::Value* ok, const std::string& what, con
     auto* failBB = llvm::BasicBlock::Create(ctx, "check.fail", fn);
     Builder->CreateCondBr(ok, okBB, failBB);
     Builder->SetInsertPoint(failBB);
-    if (mod->getTargetTriple().isUEFI()) {
+    if (configs.uefi || configs.isBareMetal()) {
         Builder->CreateIntrinsic(llvm::Intrinsic::trap, llvm::ArrayRef<llvm::Value*>());
     } else {
         const std::string where = what + " at " + std::string(span.start.filePath) + ":" +
@@ -44,7 +44,7 @@ void IRGenerator::emitRuntimeCheck(llvm::Value* ok, const std::string& what, con
 
 // `opt.value`: the payload of a Nullable. An EMPTY optional aborts: the program flushes stdout, prints a message and
 // exits with code 1 (it used to read the payload slot and silently give 0). Read an optional that may be empty with
-// `valueOr(d)`, `??` or after an `!= null` check. A freestanding target (UEFI) has no C runtime to call, so it traps.
+// `valueOr(d)`, `??` or after an `!= null` check. A freestanding target (UEFI, bare metal) has no C runtime to call, so it traps.
 llvm::Value* IRGenerator::createNullableValue(llvm::Value* opt) {
     if (!opt || !isNullableStruct(opt->getType())) {
         console.reportError(Console::TYPE_ERROR, ".value used on a non-optional value", FileSpan{});
@@ -59,7 +59,7 @@ llvm::Value* IRGenerator::createNullableValue(llvm::Value* opt) {
     Builder->CreateCondBr(has, okBB, emptyBB);
 
     Builder->SetInsertPoint(emptyBB);
-    if (mod->getTargetTriple().isUEFI()) {
+    if (configs.uefi || configs.isBareMetal()) {
         Builder->CreateIntrinsic(llvm::Intrinsic::trap, llvm::ArrayRef<llvm::Value*>());
     } else {
         emitCatchableFailure(".value read on an empty optional");

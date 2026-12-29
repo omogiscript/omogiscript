@@ -165,6 +165,7 @@ const char* targetOSDisplayName(TargetOS os) {
         case TargetOS::MacOS:       return "macos";
         case TargetOS::iOS:         return "ios";
         case TargetOS::WebAssembly: return "webassembly";
+        case TargetOS::None:        return "none";
         default:                    return "this target";
     }
 }

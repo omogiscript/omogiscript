@@ -417,6 +417,12 @@ Engine::parseArguments(int argc, char* argv[]) noexcept {
         config.mode = CompileMode::AOT;
     }
     const bool rv32 = config.targetTriple.rfind("riscv32", 0) == 0;
+    // Every way of choosing riscv32 ends up as a triple, so arch and OS are set from it in one place.
+    // Only bare metal exists for it, so it never inherits the host's OS.
+    if (rv32) {
+        config.targetArch = TargetArch::RISCV32;
+        config.targetOS = TargetOS::None;
+    }
     if (rv32 && (targetFromCode || config.runAfterBuild || !config.aot.linkerScript.empty() || !config.aot.board.empty())) {
         config.aot.outputFormat = OutputFormat::Executable;
         if (config.outputPath.empty() || config.outputPath == "a.out") config.outputPath = "app.elf";

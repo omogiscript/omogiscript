@@ -579,8 +579,7 @@ llvm::Value* IRGenerator::codegenImpl(std::shared_ptr<Expression> value, SymbolT
             return nullptr;
         }
         const auto asmArch = configs.resolveTargetArch();
-        // TargetArch has no riscv32 value, so a bare-metal build still reports the host's x86.
-        const bool x86 = !configs.isBareMetal() && (asmArch == TargetArch::X86_64 || asmArch == TargetArch::X86_32);
+        const bool x86 = (asmArch == TargetArch::X86_64 || asmArch == TargetArch::X86_32);
 
         std::vector<llvm::Value*> asmInputs;
         for (const auto& in : asmExpr->inputs) {

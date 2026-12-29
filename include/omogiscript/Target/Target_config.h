@@ -20,6 +20,7 @@ enum class TargetArch {
     X86_32,
     ARM32,
     RISCV64,
+    RISCV32,
     WASM32,
     WASM64
 };
@@ -32,7 +33,8 @@ enum class TargetOS {
     FreeBSD,
     Android,
     iOS,
-    WebAssembly
+    WebAssembly,
+    None         // no operating system (bare metal)
 };
 
 namespace TargetInfo {
@@ -229,6 +231,8 @@ namespace TargetInfo {
                 return "";  // Usually empty
             case TargetOS::WebAssembly:
                 return "";
+            case TargetOS::None:
+                return "elf";
             default:
                 return "";
         }
@@ -270,6 +274,11 @@ namespace TargetInfo {
                 "riscv64", "riscv64", "riscv64", "riscv64", true, true, 8, 8,
                 {"rv64i", "rv64im", "rv64g", "rv64gc"},
                 {"riscv64"}
+            }},
+            {TargetArch::RISCV32, {
+                "riscv32", "riscv32", "riscv32", "riscv32", false, true, 4, 4,
+                {"m", "a", "c", "zicsr", "zifencei"},
+                {"riscv32"}
             }},
             {TargetArch::WASM32, {
                 "wasm32", "wasm32", "wasm32", "wasm32", false, true, 4, 4,
@@ -323,6 +332,10 @@ namespace TargetInfo {
             {TargetOS::iOS, {
                 "ios", "ios", "", ".dylib", ".a", ".o", "", true, true,
                 {"c", "m", "pthread", "Foundation"}
+            }},
+            {TargetOS::None, {
+                "none", "none", "", "", ".a", ".o", ".elf", false, false,
+                {}
             }},
             {TargetOS::WebAssembly, {
                 "wasm", "wasm", ".wasm", ".wasm", ".a", ".o", ".wasm", false, false,
@@ -744,6 +757,7 @@ namespace TargetInfo {
             case TargetArch::X86_32: return "i686";
             case TargetArch::ARM32: return "generic";
             case TargetArch::RISCV64: return "generic-rv64";
+            case TargetArch::RISCV32: return "generic-rv32";
             case TargetArch::WASM32: case TargetArch::WASM64: return "generic";
             default: return "generic";
         }

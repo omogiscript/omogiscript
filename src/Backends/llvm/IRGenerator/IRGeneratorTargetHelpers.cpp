@@ -113,6 +113,8 @@ TargetArch IRGenerator::getTargetArchFromTriple(const TargetInfo::TargetTriple& 
         return TargetArch::ARM32;
     } else if (arch == "riscv64") {
         return TargetArch::RISCV64;
+    } else if (arch == "riscv32") {
+        return TargetArch::RISCV32;
     } else if (arch == "wasm32") {
         return TargetArch::WASM32;
     } else if (arch == "wasm64") {

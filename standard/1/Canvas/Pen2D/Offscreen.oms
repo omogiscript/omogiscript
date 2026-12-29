@@ -61,6 +61,51 @@
     }
     exactEnd(wrapped: bool) => void { if (wrapped) this.endLayer(); }
 
+    // ---- drawing into a texture (GL windows) ----
+    // Everything drawn between beginTarget() and endTarget() goes into fb's texture (fb.tex, mipmapped) instead of
+    // the window, cleared to `back` (0xRRGGBBAA) first. fb is created or resized as needed; zero a new one and
+    // free() it when done. Coordinates are pixels of the texture, the transform starts as identity, and what was
+    // already drawn for the window is left alone. Not nestable. false (and nothing to end) if it cannot be done.
+    beginTarget(fb: OGL.Framebuffer*, w: int, hh: int, back: u32) => bool {
+        if (!this.ready || this.backend != API_GL || this.targetOpen || w <= 0 || hh <= 0) return false;
+        G.glfwMakeContextCurrent(this.h);
+        if (fb.fbo == 0 || fb.width != w || fb.height != hh) {
+            fb.free();
+            if (!fb.create(w, hh)) { fb.free(); return false; }
+            GL.glTexParameteri(OGL.TEXTURE_2D, OGL.TEXTURE_MIN_FILTER, OGL.LINEAR_MIPMAP_LINEAR);
+        }
+        this.targetOpen = true;
+        this.targetFbo = fb.fbo;
+        this.targetVerts = this.verts.len; this.targetIdx = this.idx.len; this.cmdFloor = this.cmds.len;
+        this.targetW = this.w; this.targetHt = this.ht; this.targetClip = this.clipDepth;
+        this.w = w; this.ht = hh; this.clipDepth = 0;
+        this.save();
+        this.resetTransform(); this.globalAlpha = 1.0; this.blendMode = BLEND_NORMAL;
+        fb.bind();
+        GL.glDisable(OGL.SCISSOR_TEST);
+        GL.glClearColor(chan(back, 24), chan(back, 16), chan(back, 8), chan(back, 0));
+        GL.glClear(0x4000);
+        return true;
+    }
+
+    endTarget(fb: OGL.Framebuffer*) => void {
+        if (!this.targetOpen) return;
+        this.uploadGlyphs();
+        fb.bind();
+        this.renderGL(this.cmdFloor);
+        OGL.glBindFramebuffer(OGL.FRAMEBUFFER, 0);
+        GL.glBindTexture(OGL.TEXTURE_2D, fb.tex);
+        OGL.glGenerateMipmap(OGL.TEXTURE_2D);
+        this.verts.len = this.targetVerts; this.idx.len = this.targetIdx; this.cmds.len = this.cmdFloor;
+        this.vcount = (this.verts.len / 8) as u32;
+        this.w = this.targetW; this.ht = this.targetHt;
+        this.clipDepth = 0;
+        this.restore();
+        this.clipDepth = this.targetClip;
+        this.targetOpen = false; this.targetFbo = 0; this.cmdFloor = 0;
+        OGL.viewport(this.w, this.ht);
+    }
+
     // ---- OpenGL helpers ----
     glBlend(mode: int) => void {
         // factors: ONE 1, ONE_MINUS_SRC_COLOR 0x301, SRC_ALPHA 0x302, ONE_MINUS_SRC_ALPHA 0x303, DST_COLOR 0x306
@@ -88,7 +133,7 @@
             GL.glEnable(OGL.SCISSOR_TEST);
         } else {
             if (level > 0) this.glLayer[level - 1].bind();
-            else OGL.glBindFramebuffer(OGL.FRAMEBUFFER, 0);
+            else OGL.glBindFramebuffer(OGL.FRAMEBUFFER, this.targetFbo);
         }
     }
 

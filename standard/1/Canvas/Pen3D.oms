@@ -86,6 +86,18 @@ struct Pen3D {
         CMem.free(v as void*); CMem.free(ix as void*);
     }
 
+    // Flat unit square in the XZ plane at y = 0, facing +Y. u runs along +x, v along -z (v = 1 at the far edge).
+    createPlane(out: OGL.Mesh*) => void {
+        if (!this.ready) return;
+        let v = CMem.malloc(4 * 8 * 4) as float*;
+        let ix = CMem.malloc(6 * 4) as u32*;
+        this.face(v, 0, 0.0, 1.0, 0.0,  1.0, 0.0, 0.0,  0.0, 0.0, 0.0 - 1.0);
+        for (let k: int = 0; k < 4; k = k + 1) { v[k * 8 + 1] = 0.0; }
+        ix[0] = 0; ix[1] = 1; ix[2] = 2; ix[3] = 0; ix[4] = 2; ix[5] = 3;
+        this.createMesh(out, v, 4 * 8, ix, 6);
+        CMem.free(v as void*); CMem.free(ix as void*);
+    }
+
     face(v: float*, f: int, nx: float, ny: float, nz: float, ux: float, uy: float, uz: float, vx: float, vy: float, vz: float) => void {
         let k: int = 0;
         while (k < 4) {
@@ -149,6 +161,12 @@ struct Pen3D {
 
     // tex = GL texture id, 0 = untextured (colour only). Texture is multiplied by the colour.
     drawTextured(m: OGL.Mesh*, model: float*, c: u32, tex: u32) => void {
+        this.drawRegion(m, model, c, tex, 0.0, 0.0, 1.0, 1.0, false);
+    }
+
+    // As drawTextured, but the mesh's uv 0..1 covers only the part of the texture from (u, v), du by dv.
+    // unlit: the texture and colour appear exactly as they are, with no shading.
+    drawRegion(m: OGL.Mesh*, model: float*, c: u32, tex: u32, u: float, v: float, du: float, dv: float, unlit: bool) => void {
         if (!this.ready) return;
         G.glfwMakeContextCurrent(this.h);
         OGL.viewport(this.w, this.ht);
@@ -161,6 +179,10 @@ struct Pen3D {
         this.prog.setMat4("uModel", model);
         this.prog.set4f("uColor", chan(c, 24), chan(c, 16), chan(c, 8), chan(c, 0));
         this.prog.set3f("uLight", this.lightX, this.lightY, this.lightZ);
+        this.prog.set4f("uRegion", u, v, du, dv);
+        let flat: int = 0;
+        if (unlit) flat = 1;
+        this.prog.set1i("uUnlit", flat);
         if (tex != 0) {
             OGL.glActiveTexture(OGL.TEXTURE0);
             GL.glBindTexture(OGL.TEXTURE_2D, tex);

@@ -13,8 +13,8 @@ function fs2dPrefix() => char* {
     return "#version 330 core\nin vec2 vUV;\nin vec4 vCol;\nuniform vec2 uSize;\nuniform float uTime;\nout vec4 o;\n";
 }
 function vs3d() => char* {
-    return "#version 330 core\nlayout(location=0) in vec3 aPos;\nlayout(location=1) in vec3 aN;\nlayout(location=2) in vec2 aUV;\nuniform mat4 uVP;\nuniform mat4 uModel;\nout vec3 vN;\nout vec2 vUV;\nvoid main() {\n  vN = mat3(uModel) * aN; vUV = aUV;\n  gl_Position = uVP * uModel * vec4(aPos, 1.0);\n}\n";
+    return "#version 330 core\nlayout(location=0) in vec3 aPos;\nlayout(location=1) in vec3 aN;\nlayout(location=2) in vec2 aUV;\nuniform mat4 uVP;\nuniform mat4 uModel;\nuniform vec4 uRegion;\nout vec3 vN;\nout vec2 vUV;\nvoid main() {\n  vN = mat3(uModel) * aN; vUV = uRegion.xy + aUV * uRegion.zw;\n  gl_Position = uVP * uModel * vec4(aPos, 1.0);\n}\n";
 }
 function fs3d() => char* {
-    return "#version 330 core\nin vec3 vN;\nin vec2 vUV;\nuniform vec4 uColor;\nuniform vec3 uLight;\nuniform sampler2D uTex;\nuniform int uUseTex;\nout vec4 o;\nvoid main() {\n  float d = max(dot(normalize(vN), normalize(uLight)), 0.0);\n  vec4 base = uColor;\n  if (uUseTex != 0) base *= texture(uTex, vUV);\n  if (base.a < 0.02) discard;\n  o = vec4(base.rgb * (0.25 + 0.75 * d), base.a);\n}\n";
+    return "#version 330 core\nin vec3 vN;\nin vec2 vUV;\nuniform vec4 uColor;\nuniform vec3 uLight;\nuniform sampler2D uTex;\nuniform int uUseTex;\nuniform int uUnlit;\nout vec4 o;\nvoid main() {\n  float d = max(dot(normalize(vN), normalize(uLight)), 0.0);\n  vec4 base = uColor;\n  if (uUseTex != 0) base *= texture(uTex, vUV);\n  if (base.a < 0.02) discard;\n  float k = uUnlit != 0 ? 1.0 : 0.25 + 0.75 * d;\n  o = vec4(base.rgb * k, base.a);\n}\n";
 }

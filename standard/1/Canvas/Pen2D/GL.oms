@@ -1,6 +1,14 @@
     flushGL() => void {
         let n: u64 = this.cmds.len;
         if (n == 0 || this.w == 0 || this.ht == 0) { this.verts.len = 0; this.idx.len = 0; this.cmds.len = 0; return; }
+        this.renderGL(0);
+        this.verts.len = 0; this.idx.len = 0; this.cmds.len = 0; this.vcount = 0;
+    }
+
+    // draws the commands from number `from` on into whatever framebuffer is bound (this.w x this.ht)
+    renderGL(from: u64) => void {
+        let n: u64 = this.cmds.len;
+        if (from >= n) return;
         G.glfwMakeContextCurrent(this.h);
         OGL.viewport(this.w, this.ht);
         GL.glDisable(OGL.DEPTH_TEST);
@@ -14,7 +22,7 @@
         OGL.glBufferData(OGL.ELEMENT_ARRAY_BUFFER, (this.idx.len * 4) as i64, this.idx.data as void*, OGL.DYNAMIC_DRAW);
         let t: float = G.glfwGetTime() as float;
         if (this.blendSeparate == nullptr) this.blendSeparate = G.glfwGetProcAddress("glBlendFuncSeparate") as fn(u32, u32, u32, u32) => void;
-        let i: u64 = 0;
+        let i: u64 = from;
         while (i < n) {
             let d: DrawCmd = this.cmds.data[i];
             if (d.op != 0) { this.glSwitch(d.op, d.rw as int); i = i + 1; continue; }
@@ -40,6 +48,5 @@
         this.glBlend(0);
         GL.glDisable(OGL.SCISSOR_TEST);
         OGL.glBindVertexArray(0);
-        this.verts.len = 0; this.idx.len = 0; this.cmds.len = 0; this.vcount = 0;
     }
 

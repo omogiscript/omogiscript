@@ -30,6 +30,9 @@ struct Pen2D {
     layerDepth: int = 0; layerSkip: int = 0; layerAlpha: float[4]; layerOuter: float[4]; layerMode: int[4];
     swLayer: u8*[4]; swLayerW: int = 0; swLayerH: int = 0;
     glLayer: OGL.Framebuffer[4];
+    // drawing into a texture (beginTarget / endTarget): where the lists stood, and the window size to go back to
+    targetFbo: u32 = 0; targetVerts: u64 = 0; targetIdx: u64 = 0; cmdFloor: u64 = 0; targetW: int = 0; targetHt: int = 0;
+    targetClip: int = 0; targetOpen: bool = false;
     blendSeparate: fn(u32, u32, u32, u32) => void = nullptr;
     asyncOut: u8* = nullptr; asyncX: int = 0; asyncY: int = 0; asyncW: int = 0; asyncH: int = 0;
     asyncReady: bool = false; captureFailed: bool = false;

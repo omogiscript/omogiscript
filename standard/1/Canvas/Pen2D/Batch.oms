@@ -3,7 +3,7 @@
     ensure(tex: u32, prog: u32, rw: float, rh: float) => void {
         let need: bool = true;
         let n: u64 = this.cmds.len;
-        if (n > 0 && prog == 0) {
+        if (n > this.cmdFloor && prog == 0) {
             let last: DrawCmd = this.cmds.data[n - 1];
             let sameClip: bool = true;
             if (this.clipDepth == 0) { if (last.clipOn != 0) sameClip = false; }

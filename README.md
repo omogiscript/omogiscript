@@ -109,6 +109,26 @@ oms --run examples/systems/rp2350/timer_virt.oms      # 32-bit RISC-V in QEMU
 
 This needs `ld.lld` and QEMU. Both timer tests pass in QEMU; neither architecture has been tested on real hardware yet. See the [bare metal section of the syntax guide](docs/guide/OMOGISCRIPT_SYNTAX_GUIDE.md#14-bare-metal--uefi).
 
+### One language, several targets
+
+- **The source picks the target.** `arch` in a `board` block selects the architecture, and `--target` overrides it. If you declare several boards, pick one with `--board name`.
+- **Interrupts are functions.** On Cortex-M the name connects the handler to its vector. On RISC-V you install the handler in `mtvec`.
+- **Platform code stays in one file.** A `target` block keeps only the branch that applies:
+
+```
+interrupt function SysTick_Handler() {    // Cortex-M timer
+    // ...
+}
+
+target "baremetal" {
+    // registers, no operating system
+} else {
+    // desktop code
+}
+```
+
+`target` names include `windows`, `linux`, `android`, `wasm`, `uefi`, `riscv32-none`, `arm-none` and `baremetal`.
+
 ## Quick tour
 
 ```

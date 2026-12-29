@@ -46,6 +46,7 @@ jobs:
           ./oms hello.oms | grep "Hello, OmogiScript"
           ./oms --make -o hello hello.oms
           ./hello | grep "Hello, OmogiScript"
+          ./omsgrep Hello hello.oms | grep "Hello, OmogiScript"
           # C headers must be read by the bundled libclang, not the built-in fallback parser.
           printf '#include <stdint.h>\nint32_t abs(int32_t x);\n' > t.h
           printf 'extern "t.h", "t.dll", "libc.so.6" {}\nfunction main() => int { return abs(-7) - 7; }\n' > t.oms
@@ -170,6 +171,9 @@ jobs:
             -lavformat -lavcodec -lavutil -lswscale
           echo '{ "tag": "${{ inputs.tag }}" }' > "$root/version.json"
           g++ -std=c++17 -O2 -static -o "$root/oms-update.exe" tools/update/oms_update.cpp
+          # omsgrep is an OmogiScript program: build it with the engine that ships beside it
+          "$root/oms.exe" --no-cache --make -o "$root/omsgrep.exe" examples/programs/omsgrep/main.oms
+          test -f "$root/omsgrep.exe"
           # what the updater and uninstaller are allowed to touch (keep this last)
           (cd "$root" && find . -type f | sed 's|^\./||' > files.txt)
 
@@ -251,6 +255,8 @@ jobs:
           }
           $result = .\oms.exe hello.oms | Out-String
           if ($result -notmatch "Hello, OmogiScript") { throw "hello world failed: $result (exit $LASTEXITCODE)" }
+          $found = .\omsgrep.exe Hello hello.oms | Out-String
+          if ($found -notmatch "Hello, OmogiScript") { throw "omsgrep failed: $found (exit $LASTEXITCODE)" }
 
       - uses: actions/upload-artifact@v4
         with:

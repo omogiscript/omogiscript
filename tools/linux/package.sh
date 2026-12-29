@@ -32,6 +32,10 @@ cp -L "$LLVM_ROOT/lib/libclang-cpp.so.23.1" "$OUT/lib/"
 mkdir -p "$OUT/toolchain/lib/clang/23"
 cp -r "$LLVM_ROOT/lib/clang/23/include" "$OUT/toolchain/lib/clang/23/"
 
+# omsgrep is an OmogiScript program: build it with the engine just built.
+OMOGISCRIPT_ROOT=$ROOT "$ENGINE" --no-cache --make -o "$OUT/omsgrep" "$ROOT/examples/programs/omsgrep/main.oms"
+[ -x "$OUT/omsgrep" ] || { echo "omsgrep was not built"; exit 1; }
+
 printf '{ "tag": "%s" }\n' "$VERSION" > "$OUT/version.json"
 g++ -std=c++17 -O2 -static-libstdc++ -static-libgcc -o "$OUT/oms-update" "$ROOT/tools/update/oms_update.cpp"
 (cd "$OUT" && find . ! -type d | sed 's|^\./||' > files.txt)

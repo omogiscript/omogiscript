@@ -1,0 +1,49 @@
+// One program, four targets. Pick one with --board.
+board "rv32" { arch: "riscv32"; ram: 0x80000000, 16M; uart: 0x10000000; exit: 0x100000; }
+board "rv64" { arch: "riscv64"; ram: 0x80000000, 16M; uart: 0x10000000; exit: 0x100000; }
+board "a64"  { arch: "arm64";   ram: 0x40100000, 16M; uart: 0x09000000; exit: 1; }
+board "m3"   { arch: "arm";     flash: 0x00000000, 4M; ram: 0x20000000, 4M; uart: 0x40004000; exit: 1; }
+
+// ---- platform layer: the only part that differs ----
+target "riscv32-none" {
+    const UART: u32 = 0x10000000;
+    function platInit() => void { }
+    function platName() => int { return 82; }   // R
+}
+target "riscv64-none" {
+    const UART: u32 = 0x10000000;
+    function platInit() => void { }
+    function platName() => int { return 86; }   // V
+}
+target "arm64-none" {
+    const UART: u32 = 0x09000000;
+    function platInit() => void { }
+    function platName() => int { return 65; }   // A
+}
+target "arm-none" {
+    const UART: u32 = 0x40004000;
+    // This UART is off at reset: set the speed divider, then enable sending.
+    function platInit() => void {
+        let divider: volatile u32* = 0x40004010 as volatile u32*;
+        let control: volatile u32* = 0x40004008 as volatile u32*;
+        divider[0] = 16;
+        control[0] = 1;
+    }
+    function platName() => int { return 77; }   // M
+}
+
+// ---- shared code: no addresses, no target blocks ----
+function platPutc(c: u8) => void {
+    let uart: volatile u8* = UART as volatile u8*;
+    uart[0] = c;
+}
+
+function main() => int {
+    platInit();
+    platPutc(72);                 // H
+    platPutc(105);                // i
+    platPutc(32);                 // space
+    platPutc(platName() as u8);
+    platPutc(10);
+    return 0;
+}

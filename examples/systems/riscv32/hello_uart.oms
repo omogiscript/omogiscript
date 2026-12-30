@@ -1,0 +1,25 @@
+board "virt" {
+    arch: "riscv32";
+    ram:   0x80000000, 16M;
+    uart:  0x1000000;
+    exit:  0x100000;
+}
+
+function platPutc(c: u8) => void {
+    let uart: volatile u8* = 0x10000000 as volatile u8*;
+    uart[0] = c;
+}
+
+function asmPutc(c: u8) => void {
+    asm("sb $0, 0($1)" : : "r"(c as u32), "r"(0x10000000 as u32));
+}
+
+function main() => int {
+    platPutc(72);
+    platPutc(105);
+    platPutc(10);
+    asmPutc(72);
+    asmPutc(105);
+    asmPutc(10);
+    return 0;
+}

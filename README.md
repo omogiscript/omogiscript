@@ -112,6 +112,7 @@ This needs `ld.lld` and QEMU. Both timer tests pass in QEMU; neither architectur
 ### One language, several targets
 
 - **The source picks the target.** `arch` in a `board` block selects the architecture, and `--target` overrides it. If you declare several boards, pick one with `--board name`.
+- **Code can read the board.** `board.uart`, `board.arch`, `board.ram.size` and the other values are compile-time constants, so an address is written once.
 - **Interrupts are functions.** On Cortex-M the name connects the handler to its vector. On RISC-V you install the handler in `mtvec`.
 - **Platform code stays in one file.** A `target` block keeps only the branch that applies:
 

@@ -660,6 +660,25 @@ function hoverBlock(docPath, f, capturedBy, docText) {
   return '```omogiscript\n' + sig + '\n```' + note + (docs ? '\n\n' + docs : '') + where;
 }
 
+// Boards visible from this document: its own and those in files it sees.
+function boardsFor(doc) {
+  const text = doc.getText();
+  const out = analysis.boardsIn(text);
+  if (!doc.uri.startsWith('file:')) return out;
+  const docPath = fileURLToPath(doc.uri);
+  for (const file of visibleFiles(docPath, text)) {
+    if (sameFile(file, docPath)) continue;
+    const t = textOf(file);
+    if (t != null) out.push(...analysis.boardsIn(t));
+  }
+  return out;
+}
+
+// "uart", "ram.size"... as each board writes it, for completion and hover.
+function boardValues(boards, field) {
+  return boards.filter(b => b.values[field] !== undefined).map(b => `${b.name}: ${b.values[field]}`).join(', ');
+}
+
 connection.onHover(({ textDocument, position }) => {
   const doc = documents.get(textDocument.uri);
   if (!doc) return null;
@@ -667,6 +686,17 @@ connection.onHover(({ textDocument, position }) => {
   if (!word) return null;
   const text = doc.getText();
   const off = doc.offsetAt(position);
+
+  // 0. `board.x`
+  let wordEnd = off;
+  while (wordEnd < text.length && /\w/.test(text[wordEnd])) wordEnd++;
+  const onBoard = /(?:^|[^.\w])board\.((?:(?:ram|flash)\.)?\w+)$/.exec(text.slice(Math.max(0, wordEnd - 64), wordEnd));
+  if (onBoard && Object.hasOwn(analysis.BOARD_FIELDS, onBoard[1])) {
+    const field = onBoard[1];
+    const values = boardValues(boardsFor(doc), field);
+    return { contents: { kind: 'markdown', value: '```omogiscript\nboard.' + field + '\n```\n\n' +
+      analysis.BOARD_FIELDS[field] + (values ? '\n\n' + values : '') } };
+  }
 
   // 1. scope-aware: what this exact token refers to
   if (doc.uri.startsWith('file:')) {
@@ -1265,6 +1295,15 @@ connection.onCompletion(({ textDocument, position }) => {
   // `value.` / `this.` / `a.b().` -> members of the receiver's type, from source (this file, includes, bases)
   const text = doc && doc.getText();
   const off = doc && doc.offsetAt(position);
+  const onBoard = doc && /(?:^|[^.\w])board\.((?:ram|flash)\.)?\w*$/.exec(text.slice(text.lastIndexOf('\n', off - 1) + 1, off));
+  if (onBoard && !/\b(let|var|const|as)\s+board\b/.test(text)) {
+    const boards = boardsFor(doc);
+    const prefix = onBoard[1] || '';
+    return Object.keys(analysis.BOARD_FIELDS).filter(f => f.startsWith(prefix)).map(f => ({
+      label: f.slice(prefix.length), kind: 21,
+      detail: boardValues(boards, f) || 'board value', documentation: analysis.BOARD_FIELDS[f]
+    }));
+  }
   const mc = doc && doc.uri.startsWith('file:') ? analysis.memberContextAt(text, off) : null;
   if (mc && mc.types.length) {
     const docPath = fileURLToPath(doc.uri);

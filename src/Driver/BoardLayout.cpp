@@ -1,3 +1,4 @@
+// src/Driver/BoardLayout.cpp
 #include "omogiscript/Driver/BoardLayout.h"
 #include "omogiscript/Target/BareMetalArch.h"
 
@@ -193,6 +194,32 @@ Board select(const std::string& name) {
     return board;
 }
 
+struct Build {
+    std::string arch, board;
+    bool usedDefault = false;   // a `board.x` was answered from the built-in board
+};
+Build& build() {
+    static Build state;
+    return state;
+}
+
+// The board that is linked: select(), with the built-in one adjusted for the ARM QEMU machines.
+Board resolve(const std::string& name, const std::string& arch) {
+    Board board = select(name);
+    if (arch == "arm64" && declared().empty() && (name.empty() || name == "virt")) {   // QEMU "virt"; its device tree sits at 0x40000000
+        board.ram = {0x40100000ull, 16ull * 1024 * 1024};
+        board.uart = 0x09000000;
+        board.exit = 1;
+    }
+    if (arch == "arm" && declared().empty() && name.empty()) {   // QEMU "mps2-an385"
+        board.flash = {0, 4ull * 1024 * 1024};
+        board.ram = {0x20000000ull, 4ull * 1024 * 1024};
+        board.uart = 0x40004000;
+        board.exit = 1;
+    }
+    return board;
+}
+
 std::uint32_t read32(const std::string& d, size_t at) {
     if (at + 4 > d.size()) throw std::runtime_error("uf2: the ELF file is truncated");
     std::uint32_t v = 0;
@@ -227,6 +254,8 @@ void take(std::string& source, const std::string& file) {
         const auto old = declared().find(m[1]);
         if (old != declared().end() && old->second.file != file)
             throw std::runtime_error(where + ": already declared in " + old->second.file);
+        if (old == declared().end() && build().usedDefault)
+            throw std::runtime_error(where + ": 'board.x' was read before this board was seen; declare it at the top level of a file given to oms");
         declared()[m[1]] = board;
         for (size_t i = at; i <= close; ++i)
             if (source[i] != '\n' && source[i] != '\r') source[i] = ' ';
@@ -274,21 +303,58 @@ Declared selectedTarget(const std::string& name) {
     return {board.triple, board.cpu, board.features};
 }
 
+void setBuild(const std::string& arch, const std::string& name) {
+    build() = {arch, name, false};
+}
+
+bool constantAt(const std::string& source, std::size_t start, Constant& out) {
+    if (build().arch.empty() || source.compare(start, 6, "board.") != 0) return false;
+    if (start > 0 && source[start - 1] == '.') return false;   // `x.board.y`
+    const auto identifier = [&source](std::size_t& at) {
+        const std::size_t from = at;
+        while (at < source.size() && (std::isalnum(static_cast<unsigned char>(source[at])) || source[at] == '_')) ++at;
+        return source.substr(from, at - from);
+    };
+    std::size_t at = start + 6;
+    std::string field = identifier(at);
+    if (field.empty()) return false;
+    // A variable, parameter or import named `board` wins over the built-in name.
+    static const std::regex own(R"(\b(let|var|const|as)\s+board\b|[(,]\s*board\s*:)");
+    if (std::regex_search(codeOnly(source), own)) return false;
+
+    const Board board = resolve(build().board, build().arch);
+    const auto fail = [](const std::string& why) -> bool { throw std::runtime_error(why); };
+    const auto missing = [&fail](const std::string& name) { return fail("this board does not give '" + name + "'"); };
+    out = Constant{};
+    const auto number = [&out](unsigned long long value) { out.number = static_cast<std::int64_t>(value); };
+    const auto text = [&out](const std::string& value) { out.isString = true; out.text = value; };
+
+    if (field == "arch") text(build().arch);
+    else if (field == "uart") number(board.uart);
+    else if (field == "stack") number(board.stack);
+    else if (field == "exit") { if (!board.exit) missing(field); number(board.exit); }
+    else if (field == "uf2") { if (!board.hasUf2) missing(field); number(board.uf2); }
+    else if (field == "cpu") { if (board.cpu.empty()) missing(field); text(board.cpu); }
+    else if (field == "ram" || field == "flash") {
+        const Region& region = field == "ram" ? board.ram : board.flash;
+        if (!region.size) missing(field);
+        std::string part;
+        if (at < source.size() && source[at] == '.') { ++at; part = identifier(at); }
+        if (part == "origin") number(region.origin);
+        else if (part == "size") number(region.size);
+        else fail("use board." + field + ".origin or board." + field + ".size");
+    } else {
+        fail("'board." + field + "' is not a board value (arch, cpu, uart, exit, stack, uf2, ram.origin, ram.size, flash.origin, flash.size)");
+    }
+    if (declared().empty()) build().usedDefault = true;
+    out.end = at;
+    return true;
+}
+
 std::string linkerScript(const std::string& name, unsigned long long& loadAddress, const std::string& arch) {
     const bool arm = arch == "arm";
     const bool wide = arch == "riscv64" || arch == "arm64";
-    Board board = select(name);
-    if (arch == "arm64" && declared().empty() && (name.empty() || name == "virt")) {   // QEMU "virt"; its device tree sits at 0x40000000
-        board.ram = {0x40100000ull, 16ull * 1024 * 1024};
-        board.uart = 0x09000000;
-        board.exit = 1;
-    }
-    if (arm && declared().empty() && name.empty()) {   // QEMU "mps2-an385"
-        board.flash = {0, 4ull * 1024 * 1024};
-        board.ram = {0x20000000ull, 4ull * 1024 * 1024};
-        board.uart = 0x40004000;
-        board.exit = 1;
-    }
+    const Board board = resolve(name, arch);
 
     const bool rom = board.flash.size != 0;
     const std::string code = rom ? "FLASH" : "RAM";

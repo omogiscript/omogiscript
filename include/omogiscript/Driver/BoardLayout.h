@@ -1,4 +1,7 @@
+// include/omogiscript/Driver/BoardLayout.h
 #pragma once
+#include <cstddef>
+#include <cstdint>
 #include <string>
 
 // board "name" { ram: ORIGIN, SIZE;  uart: ADDRESS;  [flash: ORIGIN, SIZE;]  [stack: SIZE;]  [exit: ADDRESS;]
@@ -19,6 +22,22 @@ Declared declaredTarget(const std::string& source, const std::string& name, cons
 
 // The same fields of the board that is linked, once every file has been read.
 Declared selectedTarget(const std::string& name);
+
+// What this build targets, for `board.x`: "riscv32", "riscv64", "arm" or "arm64"; empty when there is an OS.
+// `name` is --board.
+void setBuild(const std::string& arch, const std::string& name);
+
+// `board.FIELD` read as a constant. `end` is just past the expression.
+struct Constant {
+    bool isString = false;
+    std::string text;
+    std::int64_t number = 0;
+    std::size_t end = 0;
+};
+
+// True when `source` has a `board.FIELD` starting at `start`. Always false with an OS, or when the file
+// declares its own `board` name. Throws std::runtime_error for a field that has no value.
+bool constantAt(const std::string& source, std::size_t start, Constant& out);
 
 // The script for `name`; an empty name means the only declared board, else QEMU "virt".
 // `loadAddress` receives where the code is placed. Throws std::runtime_error.

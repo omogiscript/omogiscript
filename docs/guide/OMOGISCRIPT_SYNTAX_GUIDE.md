@@ -665,6 +665,28 @@ board "pico2" {
 
 Numbers may be hex or decimal; sizes accept `K` and `M`.
 
+#### Reading board values: `board.x` [code: `BoardLayout.cpp`, `Lexer.cpp`; engine not built or tested with it yet]
+
+On a bare-metal target (not UEFI), code can read the board that is linked, so addresses are written once.
+
+```
+let uartData: volatile u8* = board.uart as volatile u8*;
+let ramEnd = board.ram.origin + board.ram.size;
+```
+
+| Expression | Type |
+|---|---|
+| `board.arch` | string: `"riscv32"`, `"riscv64"`, `"arm"` or `"arm64"` |
+| `board.cpu` | string |
+| `board.uart`, `board.exit`, `board.stack`, `board.uf2` | integer |
+| `board.ram.origin`, `board.ram.size`, `board.flash.origin`, `board.flash.size` | integer |
+
+- Each is a constant, replaced by a literal when the file is read.
+- A value the board does not give is a compile error. `stack` defaults to 4096. With no board block, the built-in QEMU board answers.
+- Declare the board at the top level of a file given to `oms`.
+- A variable, parameter or import named `board` hides these values in that file.
+- Not replaced inside `board` or `target` headers. Use `target` blocks to choose code by architecture.
+
 ```
 oms -o blink.uf2 blink.oms   // writes blink.uf2 and blink.elf (with arch in the board block)
 ```

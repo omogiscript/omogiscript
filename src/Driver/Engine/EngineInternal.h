@@ -24,6 +24,7 @@
 #include <omogiscript/Tooling/DocGen.h>
 #include <omogiscript/Tooling/Formatter.h>
 #include <omogiscript/Modules/PkgCli.h>
+#include <omogiscript/Driver/BoardLayout.h>
 #include <omogiscript/Driver/BuildCache.h>
 #include <omogiscript/Driver/ProjectLayout.h>
 #include <omogiscript/Modules/Sha256.h>
@@ -342,6 +343,11 @@ std::string configureModules(const Config& config) {
         names = {"arm64-none", "baremetal"};
     else if (config.targetTriple.rfind("thumb", 0) == 0) names = {"arm-none", "baremetal"};
     else if (config.uefi) names = {"uefi", "baremetal"};
+    // Bare-metal targets other than UEFI have a board, so `board.x` has values there.
+    std::string boardArch;
+    if (!names.empty() && names.front().ends_with("-none"))
+        boardArch = names.front().substr(0, names.front().size() - 5);
+    Boards::setBuild(boardArch, config.aot.board);
     Lexer::targetNames() = std::move(names);
 
     const std::string entry = config.mainSourceFile.empty() ? config.filePath : config.mainSourceFile;

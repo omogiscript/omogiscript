@@ -755,6 +755,40 @@ function opMatch(code, j) {
   return null;
 }
 
+// ------------------------------------------------------------ board.x
+const BOARD_FIELDS = {
+  arch: 'Architecture being built: "riscv32", "riscv64", "arm" or "arm64"',
+  cpu: 'CPU name given by the board',
+  uart: 'UART address',
+  exit: 'Exit register address',
+  stack: 'RAM kept free for the stack, in bytes (default 4096)',
+  uf2: 'UF2 family ID',
+  'ram.origin': 'Start of RAM',
+  'ram.size': 'Size of RAM in bytes',
+  'flash.origin': 'Start of flash',
+  'flash.size': 'Size of flash in bytes'
+};
+
+// The `board "name" { }` blocks of a file, with each value as written.
+function boardsIn(text) {
+  const code = text.replace(/\/\/[^\n]*|\/\*[\s\S]*?\*\//g, ' ');
+  const out = [];
+  for (const m of code.matchAll(/(?:^|[\n;{}])[ \t]*board\s*"([\w.-]+)"\s*\{([^}]*)\}/g)) {
+    const values = {};
+    for (const part of m[2].split(';')) {
+      const f = /^\s*(\w+)\s*:\s*([\s\S]*?)\s*$/.exec(part);
+      if (!f) continue;
+      if (f[1] === 'ram' || f[1] === 'flash') {
+        const [origin, size] = f[2].split(',').map(v => v.trim());
+        values[f[1] + '.origin'] = origin;
+        values[f[1] + '.size'] = size;
+      } else values[f[1]] = f[2];
+    }
+    out.push({ name: m[1], values });
+  }
+  return out;
+}
+
 function analyze(text) {
   const code = [];
   for (const t of lex(text).tokens) {
@@ -1824,4 +1858,4 @@ function aliasRefs(text, name, aliases) {
     .map(t => ({ start: t.start, end: t.end, isDecl: false }));
 }
 
-module.exports = { aliasRefs, concatMatching, analyze, membersOfTypes, memberContextAt, symbolDecls, renameClashes, resolveToken, definitionAt, refsInText, declSignature, callableSignature, capturedBy, lambdaTypeText, splitSignature, callAt, constructorsOf, globalDecls,  lex, localDiagnostics, safeRegions, safetyDiagnostics, includePaths, directives, findSymbols, docCommentFor, parseEngineOutput, engineToDiagnostics };
+module.exports = { BOARD_FIELDS, boardsIn, aliasRefs, concatMatching, analyze, membersOfTypes, memberContextAt, symbolDecls, renameClashes, resolveToken, definitionAt, refsInText, declSignature, callableSignature, capturedBy, lambdaTypeText, splitSignature, callAt, constructorsOf, globalDecls,  lex, localDiagnostics, safeRegions, safetyDiagnostics, includePaths, directives, findSymbols, docCommentFor, parseEngineOutput, engineToDiagnostics };

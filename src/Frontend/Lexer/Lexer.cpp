@@ -270,6 +270,26 @@ Token Lexer::getNextToken() {
             const size_t wordStart = currentPosition_;
             Token token = parseIdentifierOrKeyword();
 
+            // `board.uart` and friends become literals that carry the position of `board`.
+            Boards::Constant constant;
+            try {
+                if (Boards::constantAt(source_, wordStart, constant)) {
+                    advance(constant.end - currentPosition_);
+                    token = constant.isString
+                        ? TokenFactory::createString(constant.text, startLine, startColumn, sourceFilePath_)
+                        : TokenFactory::createInteger(constant.number, startLine, startColumn, sourceFilePath_);
+                    updateStatistics(token);
+                    if (debugMode_) debugPrintToken(token);
+                    return token;
+                }
+            } catch (const std::runtime_error& error) {
+                advance(5);   // past `board`
+                console.reportError(Console::ErrorType::SYNTAX_ERROR, error.what(),
+                    "Add the field to the board block, or remove this use",
+                    FileSpan{startLine, startColumn, line_, column_, sourceFilePath_});
+                return TokenFactory::createInvalid("board", startLine, startColumn, sourceFilePath_);
+            }
+
             // Member access: after `.`, `?.` or `::` *any* keyword is just a member name, so
             // `Str.StringBuilder.new()`, `x.delete()` and `T.Mutex.new` work. A doubled dot (`..`,
             // `...`: range / spread) is not member access, so `...new Foo()` keeps `new` a keyword.

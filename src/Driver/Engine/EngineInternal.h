@@ -294,11 +294,27 @@ int runSetupCommand(int argc, char* argv[], int& i, const Config& config, std::s
         const bool qemu = !tc::riscvTool("qemu-system-riscv32", loc.bundledDir, std::cout, std::cin).empty();
         return lld && qemu ? 0 : 3;
     }
+    if (what == "debugger") {   // lldb-dap from llvm-mingw; the last line tells the editor where it is
+#if defined(_WIN32) && (defined(_M_X64) || defined(__x86_64__))
+        const fs::path dap = tc::llvmMingwPath(loc.bundledDir) / "bin" / "lldb-dap.exe";
+        if (!fs::is_regular_file(dap)) {
+            if (options.statusOnly) return 1;
+            const int code = tc::setupCpp(loc.bundledDir, options.acceptLicenses, std::cout, std::cin, "lldb-dap.exe");
+            if (code != 0) return code;
+        }
+        if (!fs::is_regular_file(dap)) { std::cout << "llvm-mingw is installed but has no lldb-dap.exe.\n"; return 4; }
+        std::cout << "lldb-dap: " << dap.string() << "\n";
+        return 0;
+#else
+        std::cout << "Automatic debugger setup is only available on Windows x86_64. Install lldb with your package manager.\n";
+        return 4;
+#endif
+    }
     if (what == "android") return tc::setupAndroid(loc, options, std::cout, std::cin);
     if (what == "linux") {
         return tc::setupLinux(loc.bundledDir, options.acceptLicenses, options.statusOnly, std::cout, std::cin);
     }
-    error = "--setup: unknown target '" + what + "'. Use: android, linux or riscv32.";
+    error = "--setup: unknown target '" + what + "'. Use: android, linux, riscv32 or debugger.";
     return -1;
 }
 

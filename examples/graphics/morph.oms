@@ -1,0 +1,88 @@
+module C = import "standard/1/Canvas.oms";
+module M = import "standard/1/Math.oms";
+module IMG = import "standard/1/Image.oms";
+module Console = import "standard/1/Console.oms";
+
+struct Vec {
+    x: double; y: double;
+    can + (o: Vec) => Vec { return Vec { this.x + o.x, this.y + o.y }; }
+    can * (k: double) => Vec { return Vec { this.x * k, this.y * k }; }
+}
+
+// A shape is anything that knows its radius at an angle.
+interface Shape { radius(a: double) => double; }
+
+struct Circle can Shape {
+    radius(a: double) => double { return 1.0; }
+}
+
+struct Polygon can Shape {
+    sides: int = 4;
+    radius(a: double) => double {
+        let slice = 6.283185307 / (this.sides as double);
+        let local = a - M.floor(a / slice) * slice;
+        return M.cos(slice / 2.0) / M.cos(local - slice / 2.0);
+    }
+}
+
+struct Star can Shape {
+    radius(a: double) => double { return 0.75 + 0.35 * M.cos(5.0 * a); }
+}
+
+function ease(t: double) => double { return t * t * (3.0 - 2.0 * t); }
+
+function morph(pen: C.Pen2D*, from: Shape*, to: Shape*, t: double) {
+    let center = Vec { 320.0, 180.0 };
+    pen.beginPath();
+    for (i in 0..<240) {
+        let a = (i as double) * 6.283185307 / 240.0;
+        let r = from.radius(a) * (1.0 - t) + to.radius(a) * t;
+        let p = center + Vec { M.cos(a), M.sin(a) } * (r * 120.0);
+        match (i) {
+            0 => pen.moveTo(p.x as float, p.y as float),
+            _ => pen.lineTo(p.x as float, p.y as float)
+        }
+    }
+    pen.closePath();
+    pen.fill(0x4ECDC440);
+    pen.stroke(4.0, 0x4ECDC4FF);
+}
+
+let app: C.Canvas;
+if (app.init()) {
+    defer app.quit();
+    let win = app.createWindowEx("morph", 640, 360, C.API_SOFTWARE);
+    if (win != nullptr) {
+        let pen = win.context2d();
+        let circle: Circle;
+        let square: Polygon;
+        let star: Star;
+        let scenes: [3]Shape*;
+        scenes[0] = &circle as Shape*;
+        scenes[1] = &square as Shape*;
+        scenes[2] = &star as Shape*;
+
+        let pixels = new u8[640 * 360 * 4];
+        defer delete[] pixels;
+
+        let frame = 0;
+        while (app.frame()) {
+            let scene = (frame / 40) % 3;
+            let t = ease((frame % 40 < 30) ? ((frame % 40) as double) / 30.0 : 1.0);
+            morph(pen, scenes[scene], scenes[(scene + 1) % 3], t);
+            
+            let saving = frame < 120;   // one full loop, if frames/ exists
+            if (saving) { pen.capture(0, 0, 640, 360, pixels); }
+            app.present();
+            if (saving) {
+                let shot: IMG.Image;
+                shot.pixels = pixels;
+                shot.width = 640;
+                shot.height = 360;
+                let path = `frames/${frame + 1000}.png`;
+                shot.save(path);
+            }
+            frame++;
+        }
+    }
+}

@@ -105,7 +105,9 @@ Path llvmMingwPath(const Path& bundledDir);
 // Path of ld.lld or qemu-system-riscv32, offering to install it when missing. Empty if still unavailable.
 std::string riscvTool(const std::string& tool, const Path& bundledDir, std::ostream& out, std::istream& in);
 
-int setupCpp(const Path& bundledDir, bool assumeYes, std::ostream& out, std::istream& in);
+// `needs` is the file in llvm-mingw's bin folder that the caller is after.
+int setupCpp(const Path& bundledDir, bool assumeYes, std::ostream& out, std::istream& in,
+             const std::string& needs = "libclang.dll");
 
 // Streaming SHA-256 of a file as lowercase hex; empty string and `error` set on failure.
 std::string sha256File(const Path& file, std::string& error);

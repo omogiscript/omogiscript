@@ -1,0 +1,33 @@
+module C = import "standard/1/Canvas.oms";
+module M = import "standard/1/Math.oms";
+
+struct Orb {
+    radius: float;
+    speed: float;
+    color: u32;
+}
+
+let app: C.Canvas;
+if (app.init()) {
+    let win = app.createWindowEx("Orbits", 800, 600, C.API_SOFTWARE);
+    if (win != nullptr) {
+        defer app.quit();
+        let pen = win.context2d();
+        let orbs: [3]Orb;
+        orbs[0] = Orb { radius: 80.0, speed: 1.6, color: 0xFF6B6BFF };
+        orbs[1] = Orb { radius: 150.0, speed: 1.0, color: 0xFFD166FF };
+        orbs[2] = Orb { radius: 220.0, speed: 0.6, color: 0x4ECDC4FF };
+
+        while (app.frame()) {
+            let t = app.time() as float;
+            for (i in 0..<3) {
+                let o = orbs[i];
+                let x = 400.0 + M.cos(t * o.speed) as float * o.radius;
+                let y = 300.0 + M.sin(t * o.speed) as float * o.radius;
+                pen.ring(400.0, 300.0, o.radius + 1.0, o.radius - 1.0, 0xFFFFFF30);
+                pen.circle(x, y, 14.0, o.color);
+            }
+            app.present();
+        }
+    }
+}

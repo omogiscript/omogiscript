@@ -113,6 +113,35 @@ const SUMMARIES = [
   'type summary add -x "^(Str\\.)?String$" -s "${var.data%s} (len=${var.len}, cap=${var.cap})"'
 ];
 
+// Runs `oms --setup debugger`; resolves to the lldb-dap path it reports, or null.
+function setupDebugger(eng, cwd, flag) {
+  return new Promise(resolve => {
+    let text = '';
+    const p = spawn(eng.exe, ['--setup', 'debugger', flag], { cwd, windowsHide: true });
+    const onData = d => { text += d; if (flag === '--yes') H.channel.append(d.toString('utf8')); };
+    p.stdout.on('data', onData);
+    p.stderr.on('data', onData);
+    p.on('error', () => resolve(null));
+    p.on('close', code => {
+      const m = /^lldb-dap: (.+?)\r?$/m.exec(text);
+      resolve(code === 0 && m && isFile(m[1]) ? m[1] : null);
+    });
+  });
+}
+
+// Used when the search finds nothing: an earlier download, else offer to install (Windows x64).
+async function installLldbDap(eng, cwd) {
+  if (!IS_WIN) return null;
+  const found = await setupDebugger(eng, cwd, '--status');
+  if (found) return found;
+  const pick = await vscode.window.showWarningMessage(
+    'The debugger (lldb-dap) is not installed. Download llvm-mingw now? It is a large download.', 'Install');
+  if (pick !== 'Install') return null;
+  H.channel.show(true);
+  return vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: 'Installing the OmogiScript debugger...' },
+    () => setupDebugger(eng, cwd, '--yes'));
+}
+
 const provider = {
   provideDebugConfigurations() {
     return [{ type: TYPE, request: 'launch', name: 'OmogiScript: Debug current file', program: '${file}', mode: 'aot', args: [], stopOnEntry: false }];
@@ -149,6 +178,7 @@ const provider = {
       eng = H.resolveEngine(wsRoot);
     }
     const dap = findLldbDap(eng, wsRoot);
+    if (!dap.exe) dap.exe = await installLldbDap(eng, cwd);
     if (!dap.exe) {
       vscode.window.showErrorMessage('lldb-dap was not found. Looked in: ' + dap.tried.join('; ') +
         '. Set "omogiscript.debuggerPath" to lldb-dap(.exe), or use an engine with toolchain/bin next to it.');

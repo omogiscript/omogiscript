@@ -812,14 +812,15 @@ Path llvmMingwPath(const Path& bundledDir) {
     return bundledDir / (std::string("llvm-mingw-") + kMingwTag + "-ucrt-x86_64");
 }
 
-int setupCpp(const Path& bundledDir, bool assumeYes, std::ostream& out, std::istream& in) {
+int setupCpp(const Path& bundledDir, bool assumeYes, std::ostream& out, std::istream& in,
+             const std::string& needs) {
 #if !defined(_WIN32) || !defined(_M_X64) && !defined(__x86_64__)
 #ifdef _WIN32
-    (void)bundledDir; (void)assumeYes; (void)in;
+    (void)bundledDir; (void)assumeYes; (void)in; (void)needs;
     out << "Automatic C++ setup is only available on Windows x86_64.\n";
     return 4;
 #else
-    (void)bundledDir;
+    (void)bundledDir; (void)needs;
     auto has = [](const char* tool) {
         const std::string check = std::string("command -v ") + tool + " >/dev/null 2>&1";
         return std::system(check.c_str()) == 0;
@@ -866,14 +867,14 @@ int setupCpp(const Path& bundledDir, bool assumeYes, std::ostream& out, std::ist
 #endif
 #else
     const Path dest = llvmMingwPath(bundledDir);
-    if (isFile(dest / "bin" / "libclang.dll")) return 0;
+    if (isFile(dest / "bin" / needs)) return 0;
 
     if (!assumeYes) {
         if (!_isatty(_fileno(stdin)) || !_isatty(_fileno(stdout))) {
-            out << "libclang is not installed, and there is no terminal to ask on.\n";
+            out << needs << " is not installed, and there is no terminal to ask on.\n";
             return 3;
         }
-        out << "C++ headers need libclang. Download llvm-mingw " << kMingwTag << " (a large download) to "
+        out << needs << " is missing. Download llvm-mingw " << kMingwTag << " (a large download) to "
             << plain(bundledDir) << "? [y/N] " << std::flush;
         std::string answer;
         if (!std::getline(in, answer) || !(answer == "y" || answer == "Y" || answer == "yes")) {
@@ -915,7 +916,7 @@ int setupCpp(const Path& bundledDir, bool assumeYes, std::ostream& out, std::ist
     std::string error;
     if (sha256File(archive, error) != expected) return fail("Checksum mismatch, not installing. " + error);
     if (!extractZip(archive, work / "extracted", out)) return fail("Could not extract " + plain(archive));
-    if (!isFile(work / "extracted" / name / "bin" / "libclang.dll")) return fail("The archive has no bin/libclang.dll.");
+    if (!isFile(work / "extracted" / name / "bin" / needs)) return fail("The archive has no bin/" + needs + ".");
     fs::remove_all(dest, ec);
     if (!moveDirectory(work / "extracted" / name, dest, out, ec) || ec)
         return fail("Could not move llvm-mingw into place: " + ec.message());

@@ -73,12 +73,14 @@ unsigned long long number(std::string text, const std::string& where) {
 // The triple for an `arch` value: a short name, or a full triple without an OS.
 std::string tripleFor(const std::string& arch, const std::string& where) {
     if (arch == "riscv32") return "riscv32-unknown-none-elf";
-    static const std::regex full(R"(^riscv32[\w.]*-[\w.]+-none(-[\w.]+)?$)");
+    if (arch == "riscv64") return "riscv64-unknown-none-elf";
+    if (arch == "arm64") return "aarch64-unknown-none-elf";
+    static const std::regex full(R"(^(riscv32|riscv64|aarch64)[\w.]*-[\w.]+-none(-[\w.]+)?$)");
     if (std::regex_match(arch, full)) return arch;
     if (arch == "arm") return "thumbv7m-unknown-none-eabi";
     static const std::regex thumb(R"(^thumbv[\w.]*m[\w.]*-[\w.]+-(none-)?eabi$)");
     if (std::regex_match(arch, thumb)) return arch;
-    throw std::runtime_error(where + ": arch \"" + arch + "\" is not supported yet (\"riscv32\", \"arm\", or a full riscv32-*-none or thumbv*m-*-eabi triple)");
+    throw std::runtime_error(where + ": arch \"" + arch + "\" is not supported yet (\"riscv32\", \"riscv64\", \"arm\", \"arm64\", or a full riscv*-none, aarch64-*-none or thumbv*m-*-eabi triple)");
 }
 
 // `features` is either an ISA string ("rv32imac_zicsr_zba"), which names everything the chip has, or a list
@@ -87,7 +89,7 @@ std::string featureList(const std::string& text, const std::string& where) {
     static const std::regex list(R"(^[+-][a-z0-9]+(,[+-][a-z0-9]+)*$)");
     // A list is added to the architecture's defaults when the target machine is set up.
     if (std::regex_match(text, list)) return text;
-    static const std::regex isa(R"(^rv32(i|g)([macfd]*)((_[a-z][a-z0-9]*)*)$)");
+    static const std::regex isa(R"(^rv(?:32|64)(i|g)([macfd]*)((_[a-z][a-z0-9]*)*)$)");
     std::smatch m;
     if (!std::regex_match(text, m, isa))
         throw std::runtime_error(where + ": features \"" + text + "\" is neither an ISA string such as \"rv32imac_zicsr\" nor a list such as \"+zba,+zbb\"");
@@ -272,8 +274,15 @@ Declared selectedTarget(const std::string& name) {
     return {board.triple, board.cpu, board.features};
 }
 
-std::string linkerScript(const std::string& name, unsigned long long& loadAddress, bool arm) {
+std::string linkerScript(const std::string& name, unsigned long long& loadAddress, const std::string& arch) {
+    const bool arm = arch == "arm";
+    const bool wide = arch == "riscv64" || arch == "arm64";
     Board board = select(name);
+    if (arch == "arm64" && declared().empty() && (name.empty() || name == "virt")) {   // QEMU "virt"; its device tree sits at 0x40000000
+        board.ram = {0x40100000ull, 16ull * 1024 * 1024};
+        board.uart = 0x09000000;
+        board.exit = 1;
+    }
     if (arm && declared().empty() && name.empty()) {   // QEMU "mps2-an385"
         board.flash = {0, 4ull * 1024 * 1024};
         board.ram = {0x20000000ull, 4ull * 1024 * 1024};
@@ -298,7 +307,7 @@ std::string linkerScript(const std::string& name, unsigned long long& loadAddres
     }
     s << " *(.text*) } > " << code << "\n"
       << "  .rodata : { *(.rodata*) *(.srodata*) } > " << code << "\n"
-      << "  .init_array : { . = ALIGN(4); __init_array_start = .; KEEP(*(SORT_BY_INIT_PRIORITY(.init_array*))) __init_array_end = .; } > " << code << "\n"
+      << "  .init_array : { . = ALIGN(" << (wide ? 8 : 4) << "); __init_array_start = .; KEEP(*(SORT_BY_INIT_PRIORITY(.init_array*))) __init_array_end = .; } > " << code << "\n"
       << "  .data : ALIGN(4) { __data_start = .; *(.data*) *(.sdata*) . = ALIGN(4); __data_end = .; } > RAM"
       << (rom ? " AT> FLASH" : "") << "\n"
       << "  __data_load = LOADADDR(.data);\n"

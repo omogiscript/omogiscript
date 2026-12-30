@@ -418,11 +418,15 @@ Engine::parseArguments(int argc, char* argv[]) noexcept {
     }
     const bool rv32 = config.targetTriple.rfind("riscv32", 0) == 0;
     const bool cortexM = config.targetTriple.rfind("thumb", 0) == 0;
-    const bool bareMetal = rv32 || cortexM;
+    const bool none = config.targetTriple.find("-none") != std::string::npos;
+    const bool rv64 = none && config.targetTriple.rfind("riscv64", 0) == 0;
+    const bool arm64 = none && config.targetTriple.rfind("aarch64", 0) == 0;
+    const bool bareMetal = rv32 || cortexM || rv64 || arm64;
     // Every way of choosing these ends up as a triple, so arch and OS are set from it in one place.
     // Only bare metal exists for them, so they never inherit the host's OS.
     if (bareMetal) {
-        config.targetArch = rv32 ? TargetArch::RISCV32 : TargetArch::ARM32;
+        config.targetArch = rv32 ? TargetArch::RISCV32 : rv64 ? TargetArch::RISCV64
+                          : arm64 ? TargetArch::ARM64 : TargetArch::ARM32;
         config.targetOS = TargetOS::None;
         // The board's cpu and features are needed before the lexer reaches it, however the target was chosen.
         std::vector<std::string> sources(config.sourcePaths.begin(), config.sourcePaths.end());

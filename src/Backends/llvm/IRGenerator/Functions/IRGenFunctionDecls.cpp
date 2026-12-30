@@ -126,7 +126,7 @@ llvm::Function* IRGenerator::registerFunction(
                 }
             } else if (!x86) {
                 console.reportError(Console::SEMANTIC_ERROR,
-                    "'interrupt' functions are only supported on x86, x86_64, riscv32 and Cortex-M targets (function '" + name + "')", FileSpan{});
+                    "'interrupt' functions are only supported on x86, x86_64 and bare-metal targets (function '" + name + "')", FileSpan{});
             } else if (!returnType->isVoidTy()) {
                 console.reportError(Console::SEMANTIC_ERROR,
                     "An 'interrupt' function must return nothing (function '" + name + "')", FileSpan{});

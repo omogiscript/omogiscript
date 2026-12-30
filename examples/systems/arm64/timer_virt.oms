@@ -1,0 +1,36 @@
+// Generic timer interrupt test for QEMU virt (GICv2). Exit status 0 means five interrupts arrived.
+// oms --no-cache --run timer_virt.oms
+board "virt" {
+    arch: "arm64";
+    ram:  0x40100000, 16M;   // the device tree is at 0x40000000
+    uart: 0x09000000;
+    exit: 1;                 // nonzero: report main's result through semihosting
+}
+
+let ticks: volatile u32 = 0;
+
+function reg(addr: u32) => volatile u32* { return addr as volatile u32*; }
+
+function arm() => void {
+    asm("msr cntp_tval_el0, $0" : : "r"(625000 as u64));   // 10 ms at 62.5 MHz
+}
+
+interrupt function IRQ_Handler() {
+    let id: u32 = reg(0x0801000C)[0];   // GIC acknowledge
+    ticks = ticks + 1;
+    arm();
+    reg(0x08010010)[0] = id;            // end of interrupt
+}
+
+function main() => int {
+    reg(0x08000000)[0] = 1;             // distributor on
+    reg(0x08000100)[0] = 0x40000000;    // enable interrupt 30, the physical timer
+    reg(0x08010004)[0] = 0xFF;          // accept every priority
+    reg(0x08010000)[0] = 1;             // CPU interface on
+    arm();
+    asm("msr cntp_ctl_el0, $0" : : "r"(1 as u64));
+    asm("msr daifclr, #2");             // interrupts on
+    while (ticks < 5) { asm("wfi"); }
+    asm("msr daifset, #2");
+    return 0;
+}

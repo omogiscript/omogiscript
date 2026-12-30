@@ -1,3 +1,4 @@
+#include "omogiscript/Target/BareMetalArch.h"
 #include "EngineInternal.h"
 
 namespace Omogiscript {
@@ -299,14 +300,18 @@ Engine::runImpl(const Config& config) noexcept {
                 currentStats_.result = ParseResult::ConfigurationError;
                 return std::unexpected(apkError);
             }
-        } else if (config.runAfterBuild && (config.targetTriple.rfind("riscv32", 0) == 0 || config.targetTriple.rfind("thumb", 0) == 0)) {
+        } else if (config.runAfterBuild && bareMetalArch(llvm::Triple(config.targetTriple))) {
             const bool arm = config.targetTriple.rfind("thumb", 0) == 0;
-            const std::string name = arm ? "qemu-system-arm" : "qemu-system-riscv32";
+            const bool arm64 = config.targetTriple.rfind("aarch64", 0) == 0;
+            const bool rv64 = config.targetTriple.rfind("riscv64", 0) == 0;
+            const std::string name = arm ? "qemu-system-arm" : arm64 ? "qemu-system-aarch64"
+                                   : rv64 ? "qemu-system-riscv64" : "qemu-system-riscv32";
             static int anchor = 0;
             const fs::path exeDir = fs::path(llvm::sys::fs::getMainExecutable(nullptr, &anchor)).parent_path();
             const std::string tool = Toolchain::riscvTool(name,
                 Toolchain::defaultBundledDir(toolchainRoot(), exeDir), std::cout, std::cin);
-            std::string qemu = "\"" + tool + "\"" + (arm ? " -M mps2-an385 -semihosting" : " -M virt -bios none") +
+            std::string qemu = "\"" + tool + "\"" + (arm ? " -M mps2-an385 -semihosting"
+                               : arm64 ? " -M virt -cpu cortex-a53 -semihosting" : " -M virt -bios none") +
                                " -nographic -kernel \"" + config.outputPath + "\"";
 #ifdef _WIN32
             qemu = "\"" + qemu + "\"";

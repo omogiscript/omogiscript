@@ -144,6 +144,7 @@ void LLVMAOTBackend::setupTargetMachine(const Config& config) {
             relocModel = llvm::Reloc::Static;
         }
         auto codeModel = getCodeModel(config);
+        if (bare == &kRiscv64) codeModel = llvm::CodeModel::Medium;   // medany: RAM is at 0x80000000
         llvm::CodeGenOptLevel optLevel = mapOptimizationLevel(config.optimization.level);
 
         auto tm = std::shared_ptr<llvm::TargetMachine>(
@@ -533,14 +534,16 @@ void linkBareMetal(const std::string& objFile, const std::string& outFile, const
     std::string script = config.aot.linkerScript;
     if (script.empty()) {
         unsigned long long loadAddress = 0;
-        const std::string text = Boards::linkerScript(config.aot.board, loadAddress, arm);
+        const std::string text = Boards::linkerScript(config.aot.board, loadAddress, bare.name);
         // cpu and features were read from the files given to oms; a board declared elsewhere must not lose them.
         const Boards::Declared linked = Boards::selectedTarget(config.aot.board);
         if ((!linked.cpu.empty() && linked.cpu != config.boardCpu) ||
             (!linked.features.empty() && linked.features != config.boardFeatures))
             throw CompilationFailed("A board's cpu and features only apply when it is declared at the top level of a file given to oms.");
-        if (config.runAfterBuild && loadAddress != (arm ? 0ull : 0x80000000ull))
+        const unsigned long long qemuStart = arm ? 0ull : &bare == &kArm64 ? 0x40100000ull : 0x80000000ull;
+        if (config.runAfterBuild && (&bare == &kArm64 ? loadAddress < 0x40100000ull : loadAddress != qemuStart))
             throw CompilationFailed(arm ? "--run boots QEMU mps2-an385, which starts at 0; this board puts code elsewhere."
+                                        : &bare == &kArm64 ? "--run boots QEMU virt: put ram at 0x40100000 or above."
                                         : "--run boots QEMU virt, which starts at 0x80000000; this board puts code elsewhere.");
         script = elfFile + ".ld";
         std::ofstream(script) << text;

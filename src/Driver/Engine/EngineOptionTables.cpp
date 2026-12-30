@@ -151,6 +151,13 @@ Engine::ArgumentParser::argHandlers = {
             args = args.subspan(1);
             return ParseResult::Success;
         }
+        if (name == "riscv64-none" || name == "arm64-none") {
+            config.targetTriple = name == "arm64-none" ? "aarch64-unknown-none-elf" : "riscv64-unknown-none-elf";
+            config.mode = CompileMode::AOT;
+            config.aot.outputFormat = OutputFormat::ObjectFile;
+            args = args.subspan(1);
+            return ParseResult::Success;
+        }
         if (name == "arm-none") {
             config.targetTriple = "thumbv7m-unknown-none-eabi";
             config.mode = CompileMode::AOT;

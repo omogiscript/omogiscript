@@ -1,0 +1,35 @@
+// Timer interrupt test for QEMU virt. Exit status 0 means five interrupts arrived.
+// oms --no-cache --run timer_virt.oms
+board "virt" {
+    arch: "riscv64";
+    ram:  0x80000000, 16M;
+    uart: 0x10000000;
+    exit: 0x100000;
+}
+
+let ticks: volatile u32 = 0;
+
+function reg(addr: u32) => volatile u32* { return addr as volatile u32*; }
+
+function arm() => void {
+    let now: u32 = reg(0x0200BFF8)[0];
+    reg(0x02004004)[0] = 0;
+    reg(0x02004000)[0] = now + 100000;   // 10 ms at 10 MHz
+}
+
+interrupt function onTrap() {
+    let cause: u64 = asm("csrr $0, mcause" : "=r"(u64));
+    if (cause != 0x8000000000000007) { reg(0x100000)[0] = 0x13333; }   // unexpected trap: fail
+    ticks = ticks + 1;
+    arm();
+}
+
+function main() => int {
+    asm("csrw mtvec, $0" : : "r"(onTrap as u64));
+    arm();
+    asm("csrs mie, $0" : : "r"(0x80 as u64));   // machine timer
+    asm("csrsi mstatus, 8");                    // interrupts on
+    while (ticks < 5) { asm("wfi"); }
+    asm("csrci mstatus, 8");
+    return 0;
+}

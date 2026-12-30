@@ -185,7 +185,8 @@ Board select(const std::string& name) {
         const auto found = declared().find(name);
         if (found != declared().end()) board = found->second;
         else if (name != "virt")
-            throw std::runtime_error("No board \"" + name + "\". Built in: virt. Declared:" + (names.empty() ? " none" : names));
+            throw std::runtime_error("No board \"" + name + "\". Built in: virt. Declared:" + (names.empty() ? " none" : names) +
+                (name.ends_with("-none") ? ". \"" + name + "\" is a target name; --board takes the name in board \"name\" { }" : ""));
     } else if (declared().size() == 1) {
         board = declared().begin()->second;
     } else if (declared().size() > 1) {

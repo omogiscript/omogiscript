@@ -283,11 +283,17 @@ Token Lexer::getNextToken() {
                     return token;
                 }
             } catch (const std::runtime_error& error) {
-                advance(5);   // past `board`
-                console.reportError(Console::ErrorType::SYNTAX_ERROR, error.what(),
-                    "Add the field to the board block, or remove this use",
+                // Take the whole expression and stand 0 in for it, so one mistake gives one error.
+                // The reported error already stops the build.
+                while (!isAtEnd() && (isIdentifierStart(getCurrentChar()) || getCurrentChar() == '.' ||
+                                      std::isdigit(static_cast<unsigned char>(getCurrentChar())))) advance(1);
+                const std::string why = error.what();
+                const bool wrongBoard = why.starts_with("No board") || why.starts_with("Several boards");
+                console.reportError(Console::ErrorType::SYNTAX_ERROR, why,
+                    wrongBoard ? "Pass --board with one of the declared names"
+                               : "Check the field name and the board block",
                     FileSpan{startLine, startColumn, line_, column_, sourceFilePath_});
-                return TokenFactory::createInvalid("board", startLine, startColumn, sourceFilePath_);
+                return TokenFactory::createInteger(0, startLine, startColumn, sourceFilePath_);
             }
 
             // Member access: after `.`, `?.` or `::` *any* keyword is just a member name, so

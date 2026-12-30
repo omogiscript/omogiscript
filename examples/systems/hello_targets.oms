@@ -6,22 +6,18 @@ board "m3"   { arch: "arm";     flash: 0x00000000, 4M; ram: 0x20000000, 4M; uart
 
 // ---- platform layer: the only part that differs ----
 target "riscv32-none" {
-    const UART: u32 = 0x10000000;
     function platInit() => void { }
     function platName() => int { return 82; }   // R
 }
 target "riscv64-none" {
-    const UART: u32 = 0x10000000;
     function platInit() => void { }
     function platName() => int { return 86; }   // V
 }
 target "arm64-none" {
-    const UART: u32 = 0x09000000;
     function platInit() => void { }
     function platName() => int { return 65; }   // A
 }
 target "arm-none" {
-    const UART: u32 = 0x40004000;
     // This UART is off at reset: set the speed divider, then enable sending.
     function platInit() => void {
         let divider: volatile u32* = 0x40004010 as volatile u32*;
@@ -34,7 +30,7 @@ target "arm-none" {
 
 // ---- shared code: no addresses, no target blocks ----
 function platPutc(c: u8) => void {
-    let uart: volatile u8* = UART as volatile u8*;
+    let uart: volatile u8* = board.uart as volatile u8*;
     uart[0] = c;
 }
 

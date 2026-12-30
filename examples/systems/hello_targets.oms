@@ -20,8 +20,8 @@ target "arm64-none" {
 target "arm-none" {
     // This UART is off at reset: set the speed divider, then enable sending.
     function platInit() => void {
-        let divider: volatile u32* = 0x40004010 as volatile u32*;
-        let control: volatile u32* = 0x40004008 as volatile u32*;
+        let divider: volatile u32* = (board.uart + 0x10) as volatile u32*;
+        let control: volatile u32* = (board.uart + 0x08) as volatile u32*;
         divider[0] = 16;
         control[0] = 1;
     }

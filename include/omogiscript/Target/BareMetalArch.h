@@ -406,6 +406,9 @@ _start:
 9: wfi
   b 9b
   .ltorg
+  .globl oms_default_irq   // used when the program has no IRQ_Handler
+oms_default_irq:
+  b oms_default_irq
 
   .section .text.vectors,"ax",%progbits
   .balign 2048

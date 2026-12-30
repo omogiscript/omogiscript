@@ -385,6 +385,7 @@ std::string linkerScript(const std::string& name, unsigned long long& loadAddres
                 "  PROVIDE(UsageFault_Handler = Default_Handler); PROVIDE(SVC_Handler = Default_Handler);\n"
                 "  PROVIDE(DebugMon_Handler = Default_Handler); PROVIDE(PendSV_Handler = Default_Handler);\n"
                 "  PROVIDE(SysTick_Handler = Default_Handler);\n" : "")
+      << (arch == "arm64" ? "  PROVIDE(IRQ_Handler = oms_default_irq);\n" : "")
       << "  ASSERT(__bss_end + " << board.stack << " <= __stack_top, \"not enough RAM for data and stack\")\n}\n";
     return s.str();
 }

@@ -8,11 +8,20 @@ struct Pen3D {
     lightX: float = 0.4; lightY: float = 0.8; lightZ: float = 0.5;
     w: int = 0; ht: int = 0;
     ready: bool = false;
+    batching: bool = false;
+    // uniform locations, looked up once in init()
+    locVP: int = 0; locModel: int = 0; locColor: int = 0; locLight: int = 0; locRegion: int = 0;
+    locUnlit: int = 0; locTex: int = 0; locUseTex: int = 0;
 
     init(handle: void*) => bool {
         this.h = handle;
         this.lightX = 0.4; this.lightY = 0.8; this.lightZ = 0.5;       // Win memsets us to 0, so set defaults here
         if (!this.prog.build(vs3d(), fs3d())) return false;
+        this.locVP = this.prog.loc("uVP"); this.locModel = this.prog.loc("uModel");
+        this.locColor = this.prog.loc("uColor"); this.locLight = this.prog.loc("uLight");
+        this.locRegion = this.prog.loc("uRegion"); this.locUnlit = this.prog.loc("uUnlit");
+        this.locTex = this.prog.loc("uTex"); this.locUseTex = this.prog.loc("uUseTex");
+        this.batching = false;
         this.view = CMem.malloc(64) as float*; this.proj = CMem.malloc(64) as float*;
         this.vp = CMem.malloc(64) as float*; this.tmp = CMem.malloc(64) as float*;
         matIdentity(this.view); matIdentity(this.proj); matIdentity(this.vp);
@@ -164,10 +173,22 @@ struct Pen3D {
         this.drawRegion(m, model, c, tex, 0.0, 0.0, 1.0, 1.0, false);
     }
 
-    // As drawTextured, but the mesh's uv 0..1 covers only the part of the texture from (u, v), du by dv.
-    // unlit: the texture and colour appear exactly as they are, with no shading.
-    drawRegion(m: OGL.Mesh*, model: float*, c: u32, tex: u32, u: float, v: float, du: float, dv: float, unlit: bool) => void {
+    // Sets the state every draw shares once, for many draws in a row. Between beginBatch() and endBatch() only call
+    // this pen's draw functions (building meshes is fine): no 2D drawing, other shaders or other windows, and set
+    // camera() and light() before beginBatch().
+    beginBatch() => void {
         if (!this.ready) return;
+        this.bind();
+        this.batching = true;
+    }
+
+    endBatch() => void {
+        if (!this.ready || !this.batching) return;
+        this.batching = false;
+        this.unbind();
+    }
+
+    bind() => void {
         G.glfwMakeContextCurrent(this.h);
         OGL.viewport(this.w, this.ht);
         GL.glEnable(OGL.DEPTH_TEST);
@@ -175,22 +196,33 @@ struct Pen3D {
         GL.glDisable(OGL.SCISSOR_TEST);
         OGL.enableBlend();
         this.prog.use();
-        this.prog.setMat4("uVP", this.vp);
-        this.prog.setMat4("uModel", model);
-        this.prog.set4f("uColor", chan(c, 24), chan(c, 16), chan(c, 8), chan(c, 0));
-        this.prog.set3f("uLight", this.lightX, this.lightY, this.lightZ);
-        this.prog.set4f("uRegion", u, v, du, dv);
-        let flat: int = 0;
-        if (unlit) flat = 1;
-        this.prog.set1i("uUnlit", flat);
-        if (tex != 0) {
-            OGL.glActiveTexture(OGL.TEXTURE0);
-            GL.glBindTexture(OGL.TEXTURE_2D, tex);
-            this.prog.set1i("uTex", 0);
-            this.prog.set1i("uUseTex", 1);
-        } else { this.prog.set1i("uUseTex", 0); }
-        m.draw();
+        OGL.glUniformMatrix4fv(this.locVP, 1, 0, this.vp);
+        OGL.glUniform3f(this.locLight, this.lightX, this.lightY, this.lightZ);
+        OGL.glUniform1i(this.locTex, 0);
+        OGL.glActiveTexture(OGL.TEXTURE0);
+    }
+
+    unbind() => void {
         OGL.glBindVertexArray(0);
         GL.glDisable(OGL.DEPTH_TEST);
+    }
+
+    // As drawTextured, but the mesh's uv 0..1 covers only the part of the texture from (u, v), du by dv.
+    // unlit: the texture and colour appear exactly as they are, with no shading.
+    drawRegion(m: OGL.Mesh*, model: float*, c: u32, tex: u32, u: float, v: float, du: float, dv: float, unlit: bool) => void {
+        if (!this.ready) return;
+        if (!this.batching) this.bind();
+        OGL.glUniformMatrix4fv(this.locModel, 1, 0, model);
+        OGL.glUniform4f(this.locColor, chan(c, 24), chan(c, 16), chan(c, 8), chan(c, 0));
+        OGL.glUniform4f(this.locRegion, u, v, du, dv);
+        let flat: int = 0;
+        if (unlit) flat = 1;
+        OGL.glUniform1i(this.locUnlit, flat);
+        if (tex != 0) {
+            GL.glBindTexture(OGL.TEXTURE_2D, tex);
+            OGL.glUniform1i(this.locUseTex, 1);
+        } else { OGL.glUniform1i(this.locUseTex, 0); }
+        m.draw();
+        if (!this.batching) this.unbind();
     }
 }

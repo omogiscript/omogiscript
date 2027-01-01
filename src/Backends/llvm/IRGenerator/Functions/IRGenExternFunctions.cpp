@@ -965,6 +965,13 @@ llvm::Function* IRGenerator::createExternFunction(
         return skipMissing("no linked library exports it");
     }
 
+    // Cross-building for Windows: the lookups above can only search this computer's libraries, which don't have
+    // Windows functions such as __acrt_iob_func. Declare it and let the Windows linker find it (or report it).
+    if (!function && targetOS == TargetOS::Windows && !targetRunsOnHost(targetOS) &&
+        genericStatic.empty() && genericDynamic.empty()) {
+        function = llvm::dyn_cast<llvm::Function>(Module->getOrInsertFunction(externName, funcType).getCallee());
+    }
+
     if (!function) {
         if (targetOS != TargetOS::Windows && WindowsAPIResolver::isLikelyWindowsAPIFunction(externName)) {
             console.reportError(Console::LINK_ERROR,

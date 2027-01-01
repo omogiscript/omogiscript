@@ -36,6 +36,6 @@ In VS Code, install the extension `omogiscript.omogiscript-langserver`.
 oms update
 ```
 
-Manual installs and Android are covered in the [installation guide](https://github.com/omogiscript/omogiscript/blob/main/docs/guide/INSTALL.md).
+Manual installs and Android are covered in the [advanced installation page](https://github.com/omogiscript/omogiscript/blob/main/docs/guide/INSTALL_ADVANCED.md).
 
 Next: [your first program](03-hello-world.md).

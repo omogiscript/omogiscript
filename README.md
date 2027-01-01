@@ -88,7 +88,7 @@ Then open a new terminal and run `oms --version`.
 
 To update, run `oms update`. To remove everything, run `oms uninstall --purge`.
 
-See the [installation guide](docs/guide/INSTALL.md) for manual installs and Android, or the [build guide](docs/guide/BUILD.md) to build from source.
+See [advanced installation](docs/guide/INSTALL_ADVANCED.md) for manual installs and Android, or the [build guide](docs/guide/BUILD.md) to build from source.
 
 ## Bare metal
 

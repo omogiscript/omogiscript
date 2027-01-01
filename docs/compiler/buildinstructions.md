@@ -124,7 +124,7 @@ JIT requires the host OS to match the target. AOT can cross-compile, but platfor
 | `--emit-ir` | LLVM IR (`.ll`) |
 | `--emit-bitcode` | LLVM bitcode (`.bc`) |
 | `--emit-staticlib` / `--emit-sharedlib` | Static / shared library |
-| `--emit-wasm` | WebAssembly (`.wasm`) |
+| `--emit-wasm` | WebAssembly (`.wasm`), same as `--target wasm` |
 
 ### Safety and sanitizers
 
@@ -206,3 +206,15 @@ filter "configurations:Profile"
     optimize "Speed"
     symbols "On"
 ```
+
+## WebAssembly
+
+```bash
+oms --setup wasm                       # once: downloads wasi-sdk (linker and C library)
+oms --make --target wasm app.oms       # writes app.wasm (wasm32, WASI preview 1)
+node tools/wasm/run.mjs app.wasm       # or: wasmtime app.wasm
+```
+
+- `--entry <function>` builds a module that exports that function instead of running `main`.
+- No threads, sockets, processes or windows. `wasm64` is not supported.
+- Declare C size parameters as `usize`. Known C library functions declared with `u64` are converted.

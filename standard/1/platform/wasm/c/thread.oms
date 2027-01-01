@@ -1,0 +1,50 @@
+// standard/1/platform/wasm/c/thread.oms
+// WebAssembly (WASI preview 1) overlay of standard/1/c/thread.oms. There is only one thread:
+// CreateThread fails (Thread.start() returns false), and locks have nobody to exclude.
+
+extern "C" fn usleep(us: uint) => int;
+extern "C" fn __wasi_clock_time_get(clock: int, precision: i64, out: i64*) => int;
+
+function CreateThread(attr: void*, stack: u64, entry: void*, arg: void*, flags: u32, id: u32*) => void* { return nullptr; }
+function WaitForSingleObject(h: void*, ms: u32) => u32 { return 0xFFFFFFFF as u32; }
+function CloseHandle(h: void*) => int { return 0; }
+
+function Sleep(ms: u32) => void { usleep(ms * 1000); }
+function GetTickCount64() => u64 {
+    let t: i64 = 0;
+    __wasi_clock_time_get(1, 1 as i64, &t);
+    return (t / 1000000) as u64;
+}
+function GetCurrentThreadId() => u32 { return 1; }
+
+function InitializeCriticalSection(cs: void*) => void { }
+function EnterCriticalSection(cs: void*) => void { }
+function TryEnterCriticalSection(cs: void*) => int { return 1; }
+function LeaveCriticalSection(cs: void*) => void { }
+function DeleteCriticalSection(cs: void*) => void { }
+
+// Waiting on a condition variable can never be woken by another thread, so it reports a timeout.
+function InitializeConditionVariable(cv: void*) => void { }
+function SleepConditionVariableCS(cv: void*, cs: void*, ms: u32) => int {
+    if (ms != (0xFFFFFFFF as u32)) Sleep(ms);
+    return 0;
+}
+function WakeConditionVariable(cv: void*) => void { }
+function WakeAllConditionVariable(cv: void*) => void { }
+
+function InitializeSRWLock(l: void*) => void { }
+function AcquireSRWLockExclusive(l: void*) => void { }
+function TryAcquireSRWLockExclusive(l: void*) => u8 { return 1; }
+function ReleaseSRWLockExclusive(l: void*) => void { }
+function SleepConditionVariableSRW(cv: void*, l: void*, ms: u32, flags: u32) => int {
+    return SleepConditionVariableCS(cv, l, ms);
+}
+
+function SwitchToThread() => int { return 0; }
+function GetActiveProcessorCount(group: u16) => u32 { return 1; }
+
+intrinsic fn atomic_add_i64(p: i64*, v: i64) => i64;
+intrinsic fn atomic_xchg_i64(p: i64*, v: i64) => i64;
+intrinsic fn atomic_cmpxchg_i64(p: i64*, expected: i64, desired: i64) => i64;
+intrinsic fn atomic_load_i64(p: i64*) => i64;
+intrinsic fn atomic_store_i64(p: i64*, v: i64) => void;

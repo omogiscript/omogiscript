@@ -490,8 +490,10 @@ llvm::Function* IRGenerator::createExternFunction(
     // same-named libc symbol (socket, send, ...) to a declaration written for the Windows ABI, or
     // report a "Failed to resolve" error that does not say why.
     // riscv32-none has no libraries to choose from: the linker (or the board SDK) supplies every symbol.
+    // WebAssembly is the same: nothing can be probed on the build machine, and wasm-ld reports what is missing.
     // None of the per-OS rules below apply.
-    const bool noOS = configs.isBareMetal();
+    const bool wasm = targetOS == TargetOS::WebAssembly;
+    const bool noOS = configs.isBareMetal() || wasm;
 
     if (!noOS && genericDynamic.empty() && genericStatic.empty()) {
         const std::string* listed = nullptr;
@@ -536,6 +538,12 @@ llvm::Function* IRGenerator::createExternFunction(
         function = llvm::Function::Create(funcType, llvm::Function::ExternalLinkage, externName,
                                           currentModule ? &*currentModule : &*Module);
         function->addFnAttr("os.cextern");
+        if (wasm && (!genericStatic.empty() || !genericDynamic.empty())) {
+            // A library the extern names (a wasm static archive) goes on the link line.
+            LinkDependencies::LibraryInfo info;
+            info.name = info.path = !genericStatic.empty() ? genericStatic : genericDynamic;
+            linkerDependencies.addRequiredLibrary(info.name, info);
+        }
         if (cabiArch(Module->getTargetTriple())) function = cabiWrap(function, false);
         activeScope->set(name, function);
         activeScope->set(externName, function);

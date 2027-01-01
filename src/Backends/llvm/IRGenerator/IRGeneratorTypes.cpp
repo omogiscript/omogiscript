@@ -256,7 +256,8 @@ llvm::Type* IRGenerator::resolveLLVMType(std::shared_ptr<Type> type) {
             llvmType = llvm::IntegerType::get(context, 1024);
             break;
         case Kind::Size_t: {
-            int pointerWidth = getPointerBitWidth();
+            // The target's pointer width, not the width of the machine running the compiler.
+            const unsigned pointerWidth = Module->getDataLayout().getPointerSizeInBits();
             DEBUG_LOG("Generating LLVM type: Size_t (treated as Int " + std::to_string(pointerWidth) + ")");
             llvmType = llvm::IntegerType::get(context, pointerWidth);
             break;

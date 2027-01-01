@@ -992,6 +992,98 @@ std::string riscvTool(const std::string& tool, const Path& bundledDir, std::ostr
     return find();
 }
 
+namespace {
+
+constexpr const char* kWasiVersion = "35";
+
+// The release archive for this machine; empty name if wasi-sdk has no pinned build for it.
+struct WasiArchive { const char* host; const char* sha256; };
+WasiArchive wasiArchive() {
+#if defined(_WIN32) && (defined(_M_X64) || defined(__x86_64__))
+    return {"x86_64-windows", "1b7b1a913800d15a033e70ec0d2ea5809023e683e08d0d57fd88c752545935ab"};
+#elif defined(__linux__) && defined(__x86_64__)
+    return {"x86_64-linux", "92848e3c1e3ba924d88489232ab916af7e7ff143ae9dd5f0e437ee0ba4e88d72"};
+#elif defined(__linux__) && defined(__aarch64__)
+    return {"arm64-linux", "9f80f1cf1a9fcbcd205a9ac1f0a73b3e979b1f21a91838969429a4fd6401c76d"};
+#elif defined(__APPLE__) && defined(__aarch64__)
+    return {"arm64-macos", "257b6c4cf1fa06006418c59e7c53a5ccf7d7020a8f18698ddef5550c17db3109"};
+#else
+    return {"", ""};
+#endif
+}
+
+bool validWasiSdk(const Path& root) {
+    return isFile(root / "bin" / (std::string("wasm-ld") + kExe)) && isDir(root / "share" / "wasi-sysroot");
+}
+
+Path bundledWasiSdk(const Path& bundledDir) {
+    return bundledDir / (std::string("wasi-sdk-") + kWasiVersion + ".0-" + wasiArchive().host);
+}
+
+} // namespace
+
+int setupWasm(const Path& bundledDir, bool assumeYes, bool statusOnly, std::ostream& out, std::istream& in) {
+    const WasiArchive release = wasiArchive();
+    if (!*release.host) {
+        out << "No automatic wasi-sdk setup for this machine. Install wasi-sdk and set WASI_SDK_PATH.\n";
+        return 4;
+    }
+    const Path sdk = bundledWasiSdk(bundledDir);
+    if (validWasiSdk(sdk)) { out << "wasi-sdk is installed: " << sdk.string() << "\n"; return 0; }
+    if (statusOnly) { out << "wasi-sdk is not installed. Run: oms --setup wasm\n"; return 1; }
+
+    if (!assumeYes) {
+#ifdef _WIN32
+        const bool terminal = _isatty(_fileno(stdin)) && _isatty(_fileno(stdout));
+#else
+        const bool terminal = isatty(STDIN_FILENO) && isatty(STDOUT_FILENO);
+#endif
+        if (!terminal) { out << "Not asking without a terminal. Run: oms --setup wasm --yes\n"; return 3; }
+        out << "Download wasi-sdk " << kWasiVersion << " to " << bundledDir.string() << "? [Y/n] " << std::flush;
+        std::string answer;
+        if (!std::getline(in, answer) || !(answer.empty() || answer == "y" || answer == "Y" || answer == "yes")) {
+            out << "Not installed.\n";
+            return 3;
+        }
+    }
+
+    const std::string name = sdk.filename().string();
+    // A private work folder, so a broken download never looks installed.
+    const Path work = bundledDir / ".omogiscript-download-wasi";
+    std::error_code ec;
+    fs::remove_all(work, ec);
+    fs::create_directories(work, ec);
+    if (ec) { out << "Cannot write to " << bundledDir.string() << " (set OMOGISCRIPT_TOOLCHAIN_DIR).\n"; return 4; }
+    auto fail = [&](const std::string& why) {
+        out << why << "\n";
+        std::error_code ignore;
+        fs::remove_all(work, ignore);
+        return 4;
+    };
+
+    const Path archive = work / (name + ".tar.gz");
+    const std::string url = std::string("https://github.com/WebAssembly/wasi-sdk/releases/download/wasi-sdk-") +
+                            kWasiVersion + "/" + name + ".tar.gz";
+    if (!download(url, archive, out)) return fail("Download failed (is curl installed?): " + url);
+    std::string error;
+    if (sha256File(archive, error) != release.sha256) return fail("Checksum mismatch, not installing. " + error);
+    if (!extractArchive(archive, work, out)) return fail("Could not extract (is tar installed?).");
+    fs::remove_all(sdk, ec);
+    moveDirectory(work / name, sdk, out, ec);
+    if (ec || !validWasiSdk(sdk)) return fail("Could not move wasi-sdk into place: " + ec.message());
+    fs::remove_all(work, ec);
+    out << "Installed " << sdk.string() << "\n";
+    return 0;
+}
+
+std::string wasiSdk(const Path& explicitDir, const Path& bundledDir, std::ostream& out, std::istream& in) {
+    for (const Path& dir : {explicitDir, Path(env("WASI_SDK_PATH")), bundledWasiSdk(bundledDir)})
+        if (!dir.empty() && validWasiSdk(dir)) return plain(dir);
+    const char* yes = std::getenv("OMOGISCRIPT_ASSUME_YES");
+    if (setupWasm(bundledDir, yes && std::string(yes) == "1", false, out, in) != 0) return {};
+    return plain(bundledWasiSdk(bundledDir));
+}
+
 Path defaultBundledDir(const Path& engineRoot, const Path& exeDir) {
     if (const auto v = env("OMOGISCRIPT_TOOLCHAIN_DIR"); !v.empty()) return v;
     if (!engineRoot.empty()) {

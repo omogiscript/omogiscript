@@ -2,6 +2,10 @@
 
 Newest first. Extracted unchanged from the v0 syntax guide; probe ids (T01, C25b, ...) refer to `tests/probes`.
 
+**Changed 2027-01-01**
+- `--target wasm` / `--emit-wasm` now produce a working `.wasm` (it was an empty file). wasm32 with WASI preview 1, linked with wasi-sdk; `oms --setup wasm` installs it.
+- Code: `src/Backends/llvm/WasmTarget.cpp`; `tools/wasm/run.mjs` runs the result under Node.
+
 **Changed 2026-12-29**
 - riscv32: `interrupt function` (machine mode) and `zicsr`/`zifencei` enabled; timer and RP2350 driver examples (not yet built or run).
 - `board` blocks: `header:` and `uf2:` fields; `--board` implies riscv32; `oms` writes `.uf2` files itself.

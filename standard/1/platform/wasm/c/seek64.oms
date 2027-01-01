@@ -1,0 +1,8 @@
+// standard/1/platform/wasm/c/seek64.oms  (WASI overlay of standard/1/c/seek64.oms)
+// off_t is 64-bit in wasi-libc, so fseeko / ftello are the 64-bit calls.
+
+extern "C" fn fseeko(f: void*, offset: i64, origin: int) => int;
+extern "C" fn ftello(f: void*) => i64;
+
+function _fseeki64(f: void*, offset: i64, origin: int) => int { return fseeko(f, offset, origin); }
+function _ftelli64(f: void*) => i64 { return ftello(f); }

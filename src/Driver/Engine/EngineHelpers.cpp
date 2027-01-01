@@ -225,7 +225,7 @@ void Engine::printUsage() noexcept {
     console.log("  --qemu <exe>             With --run: path of qemu-system-x86_64 (default: auto-detect)");
     console.log("  --ovmf <file.fd>         With --run: UEFI firmware file (default: auto-detect)");
     console.log("  --toolchain <dir>        Toolchain folder (for --target android: the NDK root; or set ANDROID_NDK_HOME)");
-    console.log("  --setup <android|linux>  Find or install the tools a target needs [--status] [--accept-licenses] [--android-sdk <dir>]");
+    console.log("  --setup <android|linux|wasm>  Find or install the tools a target needs [--status] [--accept-licenses] [--android-sdk <dir>]");
     console.log("  --target-arch <arch>     Target architecture: x86_64, arm64, etc.");
     console.log("  --target-os <os>         Target OS: linux, windows, macos, etc.");
     console.log("  --target-triple <triple> Set target triple");

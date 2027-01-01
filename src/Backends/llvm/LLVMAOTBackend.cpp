@@ -18,6 +18,7 @@
 #include <omogiscript/Backends/LLVM/ParallelObjectEmitter.h>
 #include <omogiscript/Backends/LLVM/ElideErrorChecks.h>
 #include <omogiscript/Toolchain/Toolchain.h>
+#include <omogiscript/Backends/LLVM/WasmTarget.h>
 #include <omogiscript/Core/utils.h>
 #include <omogiscript/Backends/LLVM/LLVMJITBackend.h>
 #include <llvm/Support/TargetSelect.h>
@@ -138,6 +139,7 @@ void LLVMAOTBackend::setupTargetMachine(const Config& config) {
 
         llvm::TargetOptions opt = buildTargetOptions(config);
         auto relocModel = getRelocationModel(config);
+        if (llvm::Triple(targetTriple).isWasm()) relocModel = llvm::Reloc::Static;
         if (bare) {
             opt.MCOptions.ABIName = bare->abi;
             opt.UseInitArray = true;   // the Pico SDK and our _start run .init_array, not .ctors
@@ -450,6 +452,16 @@ void LLVMAOTBackend::execute(const std::vector<std::shared_ptr<Statement>>& stat
         throw CompilationFailed("Module verification failed; no output was written");
     }
 
+    if (!targetMachines.empty() && targetMachines[0].second->getTargetTriple().isWasm()) {
+        if (targetMachines[0].second->getTargetTriple().getArch() != llvm::Triple::wasm32)
+            throw CompilationFailed("Only wasm32 is supported: wasi-libc has no wasm64 build.");
+        if (auto* m = irGen->getCurrentModule()) {
+            lowerModuleForWasm(*m, config.entry.empty());
+            if (llvm::verifyModule(*m, &llvm::errs()))
+                throw CompilationFailed("Module verification failed after WebAssembly lowering; no output was written");
+        }
+    }
+
     // The optimizer needs the real target layout, so set it before optimizing, not only at emit time.
     if (!targetMachines.empty()) {
         if (auto* m = irGen->getCurrentModule()) {
@@ -615,11 +627,12 @@ void LLVMAOTBackend::emitToFile(const Config& config) {
             (outputPath.parent_path() / (outputPath.stem().string() + suffix + ext)).string();
 
         switch (config.aot.outputFormat) {
+            case OutputFormat::WebAssembly:
             case OutputFormat::Executable: {
                 fs::path objPath = getTemporaryPath(config, ".o" + suffix);
                 extraObjects_.clear();
                 unsigned parts = 1;
-                if (!config.uefi && config.entry.empty() && !config.security.enableAddressSanitizer &&
+                if (!config.uefi && !tm->getTargetTriple().isWasm() && config.entry.empty() && !config.security.enableAddressSanitizer &&
                     irGen && irGen->peekModule())
                     parts = codegenPartCount(*irGen->peekModule());
                 if (parts > 1) {
@@ -633,6 +646,7 @@ void LLVMAOTBackend::emitToFile(const Config& config) {
                     emitObjectFile(objPath.string(), tm);
                 }
                 if (config.uefi) linkUefi(objPath.string(), targetOutput, config);
+                else if (tm->getTargetTriple().isWasm()) linkWebAssembly(objPath.string(), targetOutput, config);
                 else if (bareMetalArch(tm->getTargetTriple()))
                     linkBareMetal(objPath.string(), targetOutput, config);
                 else linkExecutable(objPath.string(), targetOutput, config);
@@ -692,10 +706,6 @@ void LLVMAOTBackend::emitToFile(const Config& config) {
             }
             case OutputFormat::PrecompiledHeader: {
                 emitPrecompiledHeader(targetOutput);
-                break;
-            }
-            case OutputFormat::WebAssembly: {
-                emitWebAssembly(targetOutput);
                 break;
             }
             case OutputFormat::PTX: {
@@ -1023,33 +1033,16 @@ void LLVMAOTBackend::emitPrecompiledHeader(const std::string& pchFile) {
     DEBUG_LOG("Precompiled header emitted to: " + pchFile);
 }
 
-void LLVMAOTBackend::emitWebAssembly(const std::string& wasmFile) {
-    std::error_code ec;
-    llvm::raw_fd_ostream dest(wasmFile, ec, llvm::sys::fs::OF_None);
-    if (ec) {
-        throw CompilationFailed("Failed to open WebAssembly output file: " + ec.message());
-    }
-
-    auto module = irGen->getModule();
-    std::string wasmTriple = "wasm32-unknown-unknown";
-    module->setTargetTriple(llvm::Triple(wasmTriple));
-
-    std::string error;
-    auto target = llvm::TargetRegistry::lookupTarget(llvm::Triple(wasmTriple), error);
-    if (!target) {
-        throw CompilationFailed("WebAssembly target not available: " + error);
-    }
-
-    auto wasmTM = std::unique_ptr<llvm::TargetMachine>(
-        target->createTargetMachine(llvm::Triple(wasmTriple), "", "", {}, {})
-    );
-    if (!wasmTM) {
-        throw CompilationFailed("Failed to create WebAssembly target machine");
-    }
-
-    module->setDataLayout(wasmTM->createDataLayout());
-
-    DEBUG_LOG("WebAssembly file emitted to: " + wasmFile);
+void LLVMAOTBackend::linkWebAssembly(const std::string& objFile, const std::string& wasmFile, const Config& config) {
+    PhaseTimer timer("link_ms");
+    static int anchor = 0;
+    const fs::path exeDir = fs::path(llvm::sys::fs::getMainExecutable(nullptr, &anchor)).parent_path();
+    const std::string sdk = Toolchain::wasiSdk(config.toolchainPath,
+        Toolchain::defaultBundledDir(toolchainRoot(), exeDir), std::cout, std::cin);
+    if (sdk.empty()) throw CompilationFailed("Linking for WebAssembly needs wasi-sdk. Run: oms --setup wasm");
+    std::vector<std::string> flags = linkerDependencies.getLinkerFlags();
+    flags.insert(flags.end(), config.aot.linkerFlags.begin(), config.aot.linkerFlags.end());
+    linkWasm(sdk, objFile, wasmFile, config.entry, flags);
 }
 
 void LLVMAOTBackend::emitPTX(const std::string& ptxFile) {

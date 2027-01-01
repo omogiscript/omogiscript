@@ -290,6 +290,8 @@ int runSetupCommand(int argc, char* argv[], int& i, const Config& config, std::s
     const fs::path exeDir = fs::path(llvm::sys::fs::getMainExecutable(nullptr, &anchor)).parent_path();
     loc.bundledDir = tc::defaultBundledDir(toolchainRoot(), exeDir);
 
+    if (what == "wasm")
+        return tc::setupWasm(loc.bundledDir, options.acceptLicenses, options.statusOnly, std::cout, std::cin);
     if (what == "riscv32") {
         const bool lld = !tc::riscvTool("ld.lld", loc.bundledDir, std::cout, std::cin).empty();
         const bool qemu = !tc::riscvTool("qemu-system-riscv32", loc.bundledDir, std::cout, std::cin).empty();

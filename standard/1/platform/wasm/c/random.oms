@@ -1,0 +1,12 @@
+// WebAssembly (WASI) overlay of standard/1/c/random.oms. getentropy takes at most 256 bytes per call.
+extern "C" fn getentropy(buf: void*, n: usize) => int;
+function randomBytes(p: u8*, n: u32) => bool {
+    let done: u32 = 0;
+    let ok: bool = true;
+    while (ok && done < n) {
+        let part: u32 = n - done;
+        if (part > 256) part = 256;
+        if (getentropy((&p[done]) as void*, part as usize) != 0) { ok = false; } else { done = done + part; }
+    }
+    return ok;
+}

@@ -483,6 +483,11 @@ Engine::parseArguments(int argc, char* argv[]) noexcept {
         else if (path.find("/platform/macos/")   != std::string::npos) config.targetOS = TargetOS::MacOS;
     }
 
+    // --emit-wasm, --target wasm and --target-arch wasm32 each mean the same build.
+    if (config.aot.outputFormat == OutputFormat::WebAssembly) config.targetOS = TargetOS::WebAssembly;
+    if (config.targetOS == TargetOS::WebAssembly && config.targetArch == TargetArch::Auto) config.targetArch = TargetArch::WASM32;
+    if (config.targetArch == TargetArch::WASM32 && config.targetOS == TargetOS::Auto) config.targetOS = TargetOS::WebAssembly;
+
     resolveTargetConfiguration(config);
     if ((config.outputPath.empty() || config.outputPath == "a.out") && config.isAOTMode()) {
         setDefaultOutputPath(config);   // sphere.oms -> sphere.exe (Windows), sphere (Linux), ...

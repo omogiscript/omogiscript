@@ -45,7 +45,7 @@ private:
     void emitMachineCode(const std::string& mcFile, const std::shared_ptr<llvm::TargetMachine>& tm);
     void emitModuleFile(const std::string& modFile);
     void emitPrecompiledHeader(const std::string& pchFile);
-    void emitWebAssembly(const std::string& wasmFile);
+    void linkWebAssembly(const std::string& objFile, const std::string& wasmFile, const Config& config);
     void emitPTX(const std::string& ptxFile);
     void emitSPIRV(const std::string& spirvFile);
     void emitDebugInfo(const std::string& debugFile);

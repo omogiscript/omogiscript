@@ -105,6 +105,13 @@ Path llvmMingwPath(const Path& bundledDir);
 // Path of ld.lld or qemu-system-riscv32, offering to install it when missing. Empty if still unavailable.
 std::string riscvTool(const std::string& tool, const Path& bundledDir, std::ostream& out, std::istream& in);
 
+// The wasi-sdk used to link WebAssembly: `explicitDir` (--toolchain), then $WASI_SDK_PATH, then the one
+// under bundledDir, offering to install it when missing. Empty if still unavailable.
+std::string wasiSdk(const Path& explicitDir, const Path& bundledDir, std::ostream& out, std::istream& in);
+
+// Downloads wasi-sdk under bundledDir, asking first unless assumeYes. Same return codes as setupLinux.
+int setupWasm(const Path& bundledDir, bool assumeYes, bool statusOnly, std::ostream& out, std::istream& in);
+
 // `needs` is the file in llvm-mingw's bin folder that the caller is after.
 int setupCpp(const Path& bundledDir, bool assumeYes, std::ostream& out, std::istream& in,
              const std::string& needs = "libclang.dll");

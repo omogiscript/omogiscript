@@ -90,4 +90,4 @@ many
 
 Print the numbers 1 to 30, replacing multiples of 3 with `Fizz`, multiples of 5 with `Buzz` and multiples of both with `FizzBuzz`.
 
-Next chapter: functions and closures (not written yet).
+Next: [functions and closures](06-functions.md).

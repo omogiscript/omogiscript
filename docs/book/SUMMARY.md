@@ -13,3 +13,8 @@
 
 * [Values, types and operators](04-values-and-types.md)
 * [Control flow](05-control-flow.md)
+* [Functions and closures](06-functions.md)
+* [Strings](07-strings.md)
+* [Arrays, lists and maps](08-collections.md)
+* [Structs, classes and enums](09-structs-classes-enums.md)
+* [Optionals and error handling](10-optionals-and-errors.md)

@@ -22,11 +22,11 @@ A GitBook tutorial in `docs/book/`, published with GitBook Git Sync (`gitbook-do
 | 3b | Your first window (spinning cube) | written |
 | 4 | Values, types and operators | written |
 | 5 | Control flow | written |
-| 6 | Functions and closures | planned |
-| 7 | Strings | planned |
-| 8 | Arrays, lists and maps | planned |
-| 9 | Structs, classes and enums | planned |
-| 10 | Optionals and error handling | planned |
+| 6 | Functions and closures | written |
+| 7 | Strings | written |
+| 8 | Arrays, lists and maps | written |
+| 9 | Structs, classes and enums | written |
+| 10 | Optionals and error handling | written |
 | 11 | Interfaces and generics | planned |
 | 12 | Memory, ownership and safety checks (`safe` is partial) | planned |
 | 13 | Modules and packages | planned |

@@ -1,0 +1,42 @@
+# Book tutorial plan
+
+A GitBook tutorial in `docs/book/`, published with GitBook Git Sync (`.gitbook.yaml` points there).
+
+## Rules
+
+- Written for someone who has programmed before but is new to OmogiScript.
+- Each chapter teaches one thing, with complete programs that run, and shows their output.
+- Every example is run before it is committed. Note the build it was run on.
+- Only document what works. Partial features are labelled partial.
+- A workaround in an example means a compiler, engine or library gap: fix it or list it in `docs/KNOWN_ISSUES.md`.
+- Add a page to `SUMMARY.md` only when it is written.
+
+## Chapters
+
+| # | Chapter | Status |
+|---|---|---|
+| 1 | What OmogiScript is | written |
+| 2 | Install and set up | written |
+| 3 | Hello world | written |
+| 4 | Values, types and operators | written |
+| 5 | Control flow | written |
+| 6 | Functions and closures | planned |
+| 7 | Strings | planned |
+| 8 | Arrays, lists and maps | planned |
+| 9 | Structs, classes and enums | planned |
+| 10 | Optionals and error handling | planned |
+| 11 | Interfaces and generics | planned |
+| 12 | Memory, ownership and safety checks (`safe` is partial) | planned |
+| 13 | Modules and packages | planned |
+| 14 | Project: a command-line tool | planned |
+| 15 | Project: a web server with SQLite | planned |
+| 16 | Project: drawing with Canvas | planned |
+| 17 | Project: a GUI app | planned |
+| 18 | Calling C libraries | planned |
+| 19 | Other targets: Windows, Linux, Android, WASM | planned |
+| 20 | Bare metal and UEFI | planned |
+| A | Reference: CLI, standard library, troubleshooting | planned |
+
+## Sources
+
+`docs/guide/` (especially `TUTORIAL.md` and `OMOGISCRIPT_SYNTAX_GUIDE.md`), `examples/`, `docs/KNOWN_ISSUES.md`.

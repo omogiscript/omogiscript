@@ -9,8 +9,7 @@ module Console = import "standard/1/Console.oms";
 
 function half(n: int) => int? {
     if (n % 2 != 0) { return null; }
-    let h: int = n / 2;
-    return h;
+    return n / 2;
 }
 
 function main() => int {

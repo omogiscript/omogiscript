@@ -21,13 +21,6 @@ C.println(`${new B().x}`);   // prints 7
 
 ## Errors on code that should work
 
-**Arithmetic with a literal fails when the expected type is optional.** LLVM module verification stops the build. Compute into an `int` variable first (the book, chapter 10, does this).
-
-```
-function half(n: int) => int? { return n / 2; }
-let x: int? = 8 / 2;
-```
-
 **`nullptr` cannot be passed to an `fn(...)` parameter.**
 
 ```

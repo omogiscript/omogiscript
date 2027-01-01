@@ -1,47 +1,128 @@
 // standard/1/platform/wasm/c/thread.oms
-// WebAssembly (WASI preview 1) overlay of standard/1/c/thread.oms. There is only one thread:
-// CreateThread fails (Thread.start() returns false), and locks have nobody to exclude.
+// WebAssembly overlay of standard/1/c/thread.oms: pthreads from wasi-libc (wasm32-wasip1-threads).
+// A program that creates threads is linked for shared memory; run it with tools/wasm/run.mjs or
+// wasmtime -W threads=y -S threads=y.
 
-extern "C" fn usleep(us: uint) => int;
+extern "C" fn malloc(size: u64) => void*;
+extern "C" fn free(p: void*) => void;
+extern "C" fn pthread_create(t: usize*, attr: void*, start: void*, arg: void*) => int;
+extern "C" fn pthread_join(t: usize, ret: void*) => int;
+extern "C" fn pthread_detach(t: usize) => int;
+extern "C" fn pthread_self() => usize;
+extern "C" fn pthread_mutexattr_init(a: void*) => int;
+extern "C" fn pthread_mutexattr_settype(a: void*, kind: int) => int;
+extern "C" fn pthread_mutexattr_destroy(a: void*) => int;
+extern "C" fn pthread_mutex_init(m: void*, attr: void*) => int;
+extern "C" fn pthread_mutex_lock(m: void*) => int;
+extern "C" fn pthread_mutex_trylock(m: void*) => int;
+extern "C" fn pthread_mutex_unlock(m: void*) => int;
+extern "C" fn pthread_mutex_destroy(m: void*) => int;
+extern "C" fn pthread_cond_init(c: void*, attr: void*) => int;
+extern "C" fn pthread_cond_wait(c: void*, m: void*) => int;
+extern "C" fn pthread_cond_timedwait(c: void*, m: void*, until: i64*) => int;
+extern "C" fn pthread_cond_signal(c: void*) => int;
+extern "C" fn pthread_cond_broadcast(c: void*) => int;
 extern "C" fn __wasi_clock_time_get(clock: int, precision: i64, out: i64*) => int;
+extern "C" fn nanosleep(req: i64*, rem: i64*) => int;
+extern "C" fn sched_yield() => int;
 
-function CreateThread(attr: void*, stack: u64, entry: void*, arg: void*, flags: u32, id: u32*) => void* { return nullptr; }
-function WaitForSingleObject(h: void*, ms: u32) => u32 { return 0xFFFFFFFF as u32; }
-function CloseHandle(h: void*) => int { return 0; }
+// What a "handle" points to.
+struct ThreadBox { tid: usize; joined: bool; }
 
-function Sleep(ms: u32) => void { usleep(ms * 1000); }
-function GetTickCount64() => u64 {
-    let t: i64 = 0;
-    __wasi_clock_time_get(1, 1 as i64, &t);
-    return (t / 1000000) as u64;
+function CreateThread(attr: void*, stack: u64, entry: void*, arg: void*, flags: u32, id: u32*) => void* {
+    let box: ThreadBox* = malloc(sizeof(ThreadBox)) as ThreadBox*;
+    if (box == nullptr) return nullptr;
+    box.joined = false;
+    if (pthread_create(&box.tid, nullptr, entry, arg) != 0) {
+        free(box as void*);
+        return nullptr;
+    }
+    return box as void*;
 }
-function GetCurrentThreadId() => u32 { return 1; }
-
-function InitializeCriticalSection(cs: void*) => void { }
-function EnterCriticalSection(cs: void*) => void { }
-function TryEnterCriticalSection(cs: void*) => int { return 1; }
-function LeaveCriticalSection(cs: void*) => void { }
-function DeleteCriticalSection(cs: void*) => void { }
-
-// Waiting on a condition variable can never be woken by another thread, so it reports a timeout.
-function InitializeConditionVariable(cv: void*) => void { }
-function SleepConditionVariableCS(cv: void*, cs: void*, ms: u32) => int {
-    if (ms != (0xFFFFFFFF as u32)) Sleep(ms);
+// Only an infinite wait is supported (the only one Thread.oms uses). Others report WAIT_TIMEOUT.
+function WaitForSingleObject(h: void*, ms: u32) => u32 {
+    if (ms != (0xFFFFFFFF as u32)) return 258;
+    let box: ThreadBox* = h as ThreadBox*;
+    if (pthread_join(box.tid, nullptr) != 0) return 0xFFFFFFFF as u32;
+    box.joined = true;
     return 0;
 }
-function WakeConditionVariable(cv: void*) => void { }
-function WakeAllConditionVariable(cv: void*) => void { }
+function CloseHandle(h: void*) => int {
+    let box: ThreadBox* = h as ThreadBox*;
+    if (!box.joined) pthread_detach(box.tid);
+    free(h);
+    return 1;
+}
 
-function InitializeSRWLock(l: void*) => void { }
-function AcquireSRWLockExclusive(l: void*) => void { }
-function TryAcquireSRWLockExclusive(l: void*) => u8 { return 1; }
-function ReleaseSRWLockExclusive(l: void*) => void { }
+function Sleep(ms: u32) => void {
+    let ts: [2]i64;                                  // timespec { sec, nsec }
+    ts[0] = (ms as i64) / 1000;
+    ts[1] = ((ms as i64) % 1000) * 1000000;
+    nanosleep(&ts as i64*, &ts as i64*);
+}
+function GetTickCount64() => u64 {
+    let t: i64 = 0;
+    __wasi_clock_time_get(1, 1 as i64, &t);          // monotonic, nanoseconds
+    return (t / 1000000) as u64;
+}
+function GetCurrentThreadId() => u32 { return pthread_self() as u32; }
+
+// CRITICAL_SECTION is recursive, so the pthread mutex must be too.
+function InitializeCriticalSection(cs: void*) => void {
+    let attr: [2]u64;
+    pthread_mutexattr_init(&attr as void*);
+    pthread_mutexattr_settype(&attr as void*, 1);    // PTHREAD_MUTEX_RECURSIVE
+    pthread_mutex_init(cs, &attr as void*);
+    pthread_mutexattr_destroy(&attr as void*);
+}
+function EnterCriticalSection(cs: void*) => void { pthread_mutex_lock(cs); }
+function TryEnterCriticalSection(cs: void*) => int {
+    if (pthread_mutex_trylock(cs) == 0) return 1;
+    return 0;
+}
+function LeaveCriticalSection(cs: void*) => void { pthread_mutex_unlock(cs); }
+function DeleteCriticalSection(cs: void*) => void { pthread_mutex_destroy(cs); }
+
+// Cond.cv is only 8 bytes and pthread_cond_t is 48, so the 8 bytes hold a pointer to a heap one.
+function condOf(cv: void*) => void* { let slot: u64* = cv as u64*; return (*slot) as void*; }
+function InitializeConditionVariable(cv: void*) => void {
+    let c: void* = malloc(64 as u64);
+    pthread_cond_init(c, nullptr);
+    let slot: u64* = cv as u64*;
+    *slot = c as u64;
+}
+function SleepConditionVariableCS(cv: void*, cs: void*, ms: u32) => int {
+    if (ms == (0xFFFFFFFF as u32)) {
+        if (pthread_cond_wait(condOf(cv), cs) == 0) return 1;
+        return 0;
+    }
+    let ts: [2]i64;
+    let now: i64 = 0;
+    __wasi_clock_time_get(0, 1 as i64, &now);         // realtime, what timedwait expects
+    let nsec: i64 = now % 1000000000 + ((ms as i64) % 1000) * 1000000;
+    ts[0] = now / 1000000000 + (ms as i64) / 1000 + nsec / 1000000000;
+    ts[1] = nsec % 1000000000;
+    if (pthread_cond_timedwait(condOf(cv), cs, &ts as i64*) == 0) return 1;
+    return 0;
+}
+function WakeConditionVariable(cv: void*) => void { pthread_cond_signal(condOf(cv)); }
+function WakeAllConditionVariable(cv: void*) => void { pthread_cond_broadcast(condOf(cv)); }
+
+// ---- SRW lock: Thread.Mutex tracks ownership itself, so these map onto the mutex above ----
+function InitializeSRWLock(l: void*) => void { InitializeCriticalSection(l); }
+function AcquireSRWLockExclusive(l: void*) => void { pthread_mutex_lock(l); }
+function TryAcquireSRWLockExclusive(l: void*) => u8 {
+    if (pthread_mutex_trylock(l) == 0) return 1;
+    return 0;
+}
+function ReleaseSRWLockExclusive(l: void*) => void { pthread_mutex_unlock(l); }
 function SleepConditionVariableSRW(cv: void*, l: void*, ms: u32, flags: u32) => int {
     return SleepConditionVariableCS(cv, l, ms);
 }
 
-function SwitchToThread() => int { return 0; }
-function GetActiveProcessorCount(group: u16) => u32 { return 1; }
+function SwitchToThread() => int { return sched_yield(); }
+// WASI cannot report the core count.
+function GetActiveProcessorCount(group: u16) => u32 { return 4; }
 
 intrinsic fn atomic_add_i64(p: i64*, v: i64) => i64;
 intrinsic fn atomic_xchg_i64(p: i64*, v: i64) => i64;

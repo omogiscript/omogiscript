@@ -13,6 +13,8 @@ namespace {
 
 namespace fs = std::filesystem;
 
+bool usesZlib = false;   // set while lowering, read while linking
+
 // The C functions whose signature has a size_t or long. First letter: the result; the rest: the parameters.
 //   z = unsigned 32-bit on wasm32 (size_t, unsigned long)
 //   s = signed 32-bit on wasm32 (ssize_t, long)
@@ -29,6 +31,9 @@ constexpr LibcSignature kLibc[] = {
     {"qsort", "--zz-"},      {"bsearch", "---zz-"},    {"setvbuf", "----z"},     {"strftime", "z-z--"},
     {"strtol", "s---"},      {"strtoul", "z---"},      {"atol", "s-"},           {"labs", "ss"},
     {"ftell", "s-"},         {"fseek", "--s-"},        {"mbstowcs", "z--z"},     {"wcstombs", "z--z"},
+    // zlib (uLong is 32-bit here)
+    {"compress2", "----z-"}, {"uncompress", "----z"},    {"compressBound", "zz"},  {"crc32", "zz--"},
+    {"adler32", "zz--"},
     {"send", "s--z-"},       {"recv", "s--z-"},        {"getline", "s---"},
 };
 
@@ -96,28 +101,65 @@ void adaptFunction(llvm::Module& m, llvm::Function* old, const char* types) {
 
 } // namespace
 
-void lowerModuleForWasm(llvm::Module& m, bool renameMain) {
+bool lowerModuleForWasm(llvm::Module& m, bool renameMain) {
+    llvm::Function* create = m.getFunction("pthread_create");
+    const bool threads = create && create->isDeclaration() && !create->use_empty();
+
     for (const LibcSignature& sig : kLibc)
         if (llvm::Function* f = m.getFunction(sig.name); f && f->isDeclaration())
             adaptFunction(m, f, sig.types);
 
-    if (!renameMain) return;
-    if (llvm::Function* main = m.getFunction("main"); main && !main->isDeclaration())
-        main->setName(main->arg_empty() ? "__main_void" : "__main_argc_argv");
+    for (const char* name : {"compress2", "uncompress", "compressBound", "crc32", "adler32"})
+        if (llvm::Function* f = m.getFunction(name); f && f->isDeclaration() && !f->use_empty()) usesZlib = true;
+
+    if (renameMain)
+        if (llvm::Function* main = m.getFunction("main"); main && !main->isDeclaration())
+            main->setName(main->arg_empty() ? "__main_void" : "__main_argc_argv");
+    return threads;
 }
 
+namespace {
+
+// Compiles the zlib sources that ship with OmogiScript and returns the object files, quoted for the linker.
+std::string buildZlib(const std::string& sdk, const std::string& zlibDir, const std::string& outFile, bool threads) {
+#ifdef _WIN32
+    const fs::path clang = fs::path(sdk) / "bin" / "clang.exe";
+#else
+    const fs::path clang = fs::path(sdk) / "bin" / "clang";
+#endif
+    std::string objects;
+    for (const char* unit : {"adler32", "compress", "crc32", "deflate", "inffast", "inflate", "inftrees", "trees",
+                             "uncompr", "zutil"}) {
+        const fs::path source = fs::path(zlibDir) / (std::string(unit) + ".c");
+        if (!fs::is_regular_file(source))
+            throw CompilationFailed("This program uses zlib, but its sources were not found: " + source.string());
+        const std::string object = outFile + "." + unit + ".o";
+        std::string cmd = "\"" + clang.string() + "\" --target=" + (threads ? "wasm32-wasip1-threads -pthread" : "wasm32-wasip1")
+                          + " -O2 -c \"" + source.string() + "\" -o \"" + object + "\"";
+#ifdef _WIN32
+        cmd = "\"" + cmd + "\"";
+#endif
+        if (std::system(cmd.c_str()) != 0) throw CompilationFailed("Building zlib for WebAssembly failed.");
+        objects += " \"" + object + "\"";
+    }
+    return objects;
+}
+
+} // namespace
+
 void linkWasm(const std::string& sdk, const std::string& objFile, const std::string& outFile,
-              const std::string& entry, const std::vector<std::string>& linkerFlags) {
+              const std::string& entry, const std::vector<std::string>& linkerFlags, bool threads,
+              const std::string& zlibDir) {
     std::error_code ec;
 #ifdef _WIN32
     const fs::path lld = fs::path(sdk) / "bin" / "wasm-ld.exe";
 #else
     const fs::path lld = fs::path(sdk) / "bin" / "wasm-ld";
 #endif
-    const fs::path libDir = fs::path(sdk) / "share" / "wasi-sysroot" / "lib" / "wasm32-wasip1";
+    const fs::path libDir = fs::path(sdk) / "share" / "wasi-sysroot" / "lib" / (threads ? "wasm32-wasip1-threads" : "wasm32-wasip1");
     fs::path builtins;
     for (const auto& version : fs::directory_iterator(fs::path(sdk) / "lib" / "clang", ec)) {
-        const fs::path candidate = version.path() / "lib" / "wasm32-unknown-wasip1" / "libclang_rt.builtins.a";
+        const fs::path candidate = version.path() / "lib" / (threads ? "wasm32-unknown-wasip1-threads" : "wasm32-unknown-wasip1") / "libclang_rt.builtins.a";
         if (fs::is_regular_file(candidate, ec)) builtins = candidate;
     }
     const fs::path crt = libDir / (entry.empty() ? "crt1-command.o" : "crt1-reactor.o");
@@ -129,15 +171,23 @@ void linkWasm(const std::string& sdk, const std::string& objFile, const std::str
     // instead of writing over global data. A signature mismatch only warns and then traps at run time, so
     // it is made an error.
     std::string cmd = quoted(lld) + " -m wasm32 --fatal-warnings --stack-first -z stack-size=8388608";
+    // Every thread is a new instance of the module sharing one memory, which the host creates.
+    if (threads) cmd += " --shared-memory --import-memory --export-memory --max-memory=1073741824";
     if (!entry.empty()) cmd += " --no-entry --export=\"" + entry + "\"";
-    cmd += " " + quoted(crt) + " " + quoted(objFile) + " -L" + quoted(libDir);
+    const std::string zlib = usesZlib ? buildZlib(sdk, zlibDir, outFile, threads) : std::string();
+    cmd += " " + quoted(crt) + " " + quoted(objFile) + zlib + " -L" + quoted(libDir);
     for (const auto& flag : linkerFlags) cmd += " " + flag;
     cmd += " -lc -lm -lwasi-emulated-signal -lwasi-emulated-process-clocks -lwasi-emulated-getpid "
            "-lwasi-emulated-mman " + quoted(builtins) + " -o " + quoted(outFile);
 #ifdef _WIN32
     cmd = "\"" + cmd + "\"";   // cmd.exe strips one outer quote pair
 #endif
-    if (std::system(cmd.c_str()) != 0)
+    const int status = std::system(cmd.c_str());
+    if (usesZlib)
+        for (const char* unit : {"adler32", "compress", "crc32", "deflate", "inffast", "inflate", "inftrees", "trees",
+                                 "uncompr", "zutil"})
+            fs::remove(outFile + "." + unit + ".o", ec);
+    if (status != 0)
         throw CompilationFailed("Linking for WebAssembly failed (wasm-ld's message is above). An undefined symbol or "
                                  "signature mismatch means an extern that WASI does not provide as declared.");
 }

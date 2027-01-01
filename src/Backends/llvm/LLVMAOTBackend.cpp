@@ -456,7 +456,16 @@ void LLVMAOTBackend::execute(const std::vector<std::shared_ptr<Statement>>& stat
         if (targetMachines[0].second->getTargetTriple().getArch() != llvm::Triple::wasm32)
             throw CompilationFailed("Only wasm32 is supported: wasi-libc has no wasm64 build.");
         if (auto* m = irGen->getCurrentModule()) {
-            lowerModuleForWasm(*m, config.entry.empty());
+            if (lowerModuleForWasm(*m, config.entry.empty())) {
+                // Shared memory needs atomics; rebuild the target machine and drop per-function features.
+                auto& tm = targetMachines[0].second;
+                std::string features = tm->getTargetFeatureString().str();
+                features += std::string(features.empty() ? "" : ",") + "+atomics,+bulk-memory,+mutable-globals";
+                tm.reset(tm->getTarget().createTargetMachine(tm->getTargetTriple(), tm->getTargetCPU(), features,
+                    tm->Options, tm->getRelocationModel(), tm->getCodeModel(), tm->getOptLevel()));
+                for (llvm::Function& f : *m)
+                    if (f.hasFnAttribute("target-features")) f.addFnAttr("target-features", features);
+            }
             if (llvm::verifyModule(*m, &llvm::errs()))
                 throw CompilationFailed("Module verification failed after WebAssembly lowering; no output was written");
         }
@@ -1042,7 +1051,12 @@ void LLVMAOTBackend::linkWebAssembly(const std::string& objFile, const std::stri
     if (sdk.empty()) throw CompilationFailed("Linking for WebAssembly needs wasi-sdk. Run: oms --setup wasm");
     std::vector<std::string> flags = linkerDependencies.getLinkerFlags();
     flags.insert(flags.end(), config.aot.linkerFlags.begin(), config.aot.linkerFlags.end());
-    linkWasm(sdk, objFile, wasmFile, config.entry, flags);
+    const bool threads = targetMachines[0].second->getTargetFeatureString().contains("+atomics");
+    // Bundled zlib sources: next to oms, in the repo that built it (bin/<config>/oms), or under the current folder.
+    fs::path zlib = exeDir / "dependencies" / "zlib";
+    for (const fs::path& root : {exeDir, exeDir / ".." / "..", fs::current_path()})
+        if (fs::is_regular_file(root / "dependencies" / "zlib" / "zutil.c")) { zlib = root / "dependencies" / "zlib"; break; }
+    linkWasm(sdk, objFile, wasmFile, config.entry, flags, threads, zlib.string());
 }
 
 void LLVMAOTBackend::emitPTX(const std::string& ptxFile) {

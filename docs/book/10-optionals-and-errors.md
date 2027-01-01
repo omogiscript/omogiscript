@@ -65,4 +65,4 @@ Use an optional when having no value is normal, and `throw` when something went 
 
 Write `divide(a: int, b: int) => int?` that returns `null` when `b` is 0.
 
-Next chapter: interfaces and generics (not written yet).
+Next: [interfaces and generics](11-interfaces-and-generics.md).

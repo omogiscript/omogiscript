@@ -27,9 +27,9 @@ A GitBook tutorial in `docs/book/`, published with GitBook Git Sync (`gitbook-do
 | 8 | Arrays, lists and maps | written |
 | 9 | Structs, classes and enums | written |
 | 10 | Optionals and error handling | written |
-| 11 | Interfaces and generics | planned |
-| 12 | Memory, ownership and safety checks (`safe` is partial) | planned |
-| 13 | Modules and packages | planned |
+| 11 | Interfaces and generics | written |
+| 12 | Memory, ownership and safety checks (`safe` is partial) | written |
+| 13 | Modules and packages | written |
 | 14 | Project: a command-line tool | planned |
 | 15 | Project: a web server with SQLite | planned |
 | 16 | Project: drawing with Canvas | planned |

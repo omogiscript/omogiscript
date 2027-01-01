@@ -18,3 +18,6 @@
 * [Arrays, lists and maps](08-collections.md)
 * [Structs, classes and enums](09-structs-classes-enums.md)
 * [Optionals and error handling](10-optionals-and-errors.md)
+* [Interfaces and generics](11-interfaces-and-generics.md)
+* [Memory and safety](12-memory-and-safety.md)
+* [Modules and packages](13-modules-and-packages.md)

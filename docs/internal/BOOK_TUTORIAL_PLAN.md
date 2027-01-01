@@ -34,10 +34,10 @@ A GitBook tutorial in `docs/book/`, published with GitBook Git Sync (`gitbook-do
 | 15 | Project: a web server with SQLite | written |
 | 16 | Project: drawing with Canvas | written |
 | 17 | Project: a GUI app | written |
-| 18 | Calling C libraries | planned |
-| 19 | Other targets: Windows, Linux, Android, WASM | planned |
-| 20 | Bare metal and UEFI | planned |
-| A | Reference: CLI, standard library, troubleshooting | planned |
+| 18 | Calling C libraries | written |
+| 19 | Other targets: Windows, Linux, Android, WASM | written |
+| 20 | Bare metal and UEFI | written |
+| A | Reference: CLI, standard library, troubleshooting | written |
 
 ## Sources
 

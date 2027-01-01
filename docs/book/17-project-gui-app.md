@@ -49,4 +49,4 @@ function main() => int {
 
 Ignore the Add button when the box is empty.
 
-Next chapter: calling C libraries (not written yet).
+Next: [calling C libraries](18-calling-c.md).

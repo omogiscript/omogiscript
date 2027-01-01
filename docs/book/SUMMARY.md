@@ -28,3 +28,10 @@
 * [A web server with SQLite](15-project-web-server.md)
 * [Bouncing balls](16-project-drawing.md)
 * [A to-do app](17-project-gui-app.md)
+
+## Going further
+
+* [Calling C libraries](18-calling-c.md)
+* [Other targets](19-other-targets.md)
+* [Bare metal and UEFI](20-bare-metal.md)
+* [Reference](reference.md)

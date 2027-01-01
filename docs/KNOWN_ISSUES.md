@@ -21,6 +21,8 @@ C.println(`${new B().x}`);   // prints 7
 
 ## Errors on code that should work
 
+**Cross-building for Windows from Linux does not link.** `oms --target windows --make` writes a Windows object file, then links it with the host `g++`.
+
 **`nullptr` cannot be passed to an `fn(...)` parameter.**
 
 ```

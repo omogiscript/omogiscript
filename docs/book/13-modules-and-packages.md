@@ -89,4 +89,4 @@ The [package guide](https://github.com/omogiscript/omogiscript/blob/main/docs/gu
 
 Add a second function to `greet` and call it from the app.
 
-Next chapter: a command-line tool (not written yet).
+Next: [a notes tool](14-project-notes.md).

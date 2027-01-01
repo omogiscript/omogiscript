@@ -21,3 +21,10 @@
 * [Interfaces and generics](11-interfaces-and-generics.md)
 * [Memory and safety](12-memory-and-safety.md)
 * [Modules and packages](13-modules-and-packages.md)
+
+## Projects
+
+* [A notes tool](14-project-notes.md)
+* [A web server with SQLite](15-project-web-server.md)
+* [Bouncing balls](16-project-drawing.md)
+* [A to-do app](17-project-gui-app.md)

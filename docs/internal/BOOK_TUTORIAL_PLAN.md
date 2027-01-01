@@ -30,10 +30,10 @@ A GitBook tutorial in `docs/book/`, published with GitBook Git Sync (`gitbook-do
 | 11 | Interfaces and generics | written |
 | 12 | Memory, ownership and safety checks (`safe` is partial) | written |
 | 13 | Modules and packages | written |
-| 14 | Project: a command-line tool | planned |
-| 15 | Project: a web server with SQLite | planned |
-| 16 | Project: drawing with Canvas | planned |
-| 17 | Project: a GUI app | planned |
+| 14 | Project: a command-line tool | written |
+| 15 | Project: a web server with SQLite | written |
+| 16 | Project: drawing with Canvas | written |
+| 17 | Project: a GUI app | written |
 | 18 | Calling C libraries | planned |
 | 19 | Other targets: Windows, Linux, Android, WASM | planned |
 | 20 | Bare metal and UEFI | planned |

@@ -54,6 +54,11 @@
     $env:OMOGISCRIPT_ROOT = $dest
     & "$dest\oms.exe" --version
 
+    if ($tag -like 'nightly-*') {
+        Write-Host 'This is a nightly build: expect changes and some bugs.'
+        Write-Host 'Run "oms update" to get the latest fixes and features.'
+    }
+
     # Running scripts needs nothing else. Native builds (--make) need a C++ compiler.
     if (-not (Get-Command clang++, g++, link -ErrorAction SilentlyContinue)) {
         $id = 'BrechtSanders.WinLibs.POSIX.UCRT'

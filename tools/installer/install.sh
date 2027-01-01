@@ -88,6 +88,10 @@ main() {
         exit 1
     fi
     echo "Installed $tag."
+    case $tag in nightly-*)
+        echo "This is a nightly build: expect changes and some bugs."
+        echo 'Run "oms update" to get the latest fixes and features.' ;;
+    esac
     [ -z "${added:-}" ] || echo "Added $bin to PATH. Open a new terminal to use oms."
 }
 

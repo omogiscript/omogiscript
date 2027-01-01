@@ -47,7 +47,9 @@ static void run(const fs::path& work, const std::string& tool, const std::string
 #else
     const std::string cmd = tool + " " + args;
 #endif
-    if (std::system(cmd.c_str()) != 0) throw std::runtime_error(tool + " failed");
+    if (std::system(cmd.c_str()) != 0)
+        throw std::runtime_error(tool == "curl" ? "could not download from GitHub. Check your connection, or try again later"
+                                                : tool + " failed");
 }
 
 static std::string readFile(const fs::path& p) {
@@ -74,6 +76,22 @@ static std::string newestTag(const std::string& json, const std::string& pattern
         const std::string tail = json.substr(when, 100);
         if (std::regex_search(tail, p, published) && p[1].str() > bestTime) {   // ISO times sort as text
             bestTime = p[1].str();
+            best = t[1].str();
+        }
+    }
+    return best;
+}
+
+// The releases feed, for when the API refuses (it limits anonymous requests). Same rule: newest publish time wins.
+static std::string newestInFeed(const std::string& feed, const std::string& pattern) {
+    const std::regex link("/releases/tag/" + pattern + "\"");
+    const std::regex updated("<updated>([0-9TZ:+-]+)</updated>");
+    std::string best, bestTime;
+    for (std::size_t at = feed.find("<entry>"); at != std::string::npos; at = feed.find("<entry>", at + 1)) {
+        const std::string entry = feed.substr(at, feed.find("</entry>", at) - at);
+        std::smatch t, u;
+        if (std::regex_search(entry, t, link) && std::regex_search(entry, u, updated) && u[1].str() > bestTime) {
+            bestTime = u[1].str();
             best = t[1].str();
         }
     }
@@ -308,9 +326,16 @@ static void update(const fs::path& dir, const fs::path& work, bool check, bool n
 
     // /releases/latest is the newest full release; nightlies are prereleases, found in the list
     const std::string api = "https://api.github.com/repos/" + kRepo + "/releases";
-    run(work, "curl", "-fsSL -o releases.json \"" + api + (stable ? "/latest" : "?per_page=30") + "\"");
     const std::string pattern = stable ? "(v[0-9]+\\.[0-9]+\\.[0-9]+)" : "(nightly-[0-9a-f-]+)";
-    const std::string latest = newestTag(readFile(work / "releases.json"), pattern);
+    std::string latest;
+    try {
+        // no -S: a refusal here is not an error yet
+        run(work, "curl", "-fsL -o releases.json \"" + api + (stable ? "/latest" : "?per_page=30") + "\"");
+        latest = newestTag(readFile(work / "releases.json"), pattern);
+    } catch (const std::runtime_error&) {
+        run(work, "curl", "-fsSL -o releases.atom https://github.com/" + kRepo + "/releases.atom");
+        latest = newestInFeed(readFile(work / "releases.atom"), pattern);
+    }
     if (latest.empty()) throw std::runtime_error("no " + channel + " release found");
 
     const std::string message = latest == current ? "" : "Update available: " + current + " -> " + latest;

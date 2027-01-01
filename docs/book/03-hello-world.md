@@ -44,4 +44,4 @@ On Windows use `-o hello.exe`. Options go **before** the file name; anything aft
 
 Make the program print two lines, then build it and run the executable.
 
-Next: [values and types](04-values-and-types.md).
+Next: [your first window](first-window.md).

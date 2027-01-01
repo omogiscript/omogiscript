@@ -19,6 +19,7 @@ A GitBook tutorial in `docs/book/`, published with GitBook Git Sync (`gitbook-do
 | 1 | What OmogiScript is | written |
 | 2 | Install and set up | written |
 | 3 | Hello world | written |
+| 3b | Your first window (spinning cube) | written |
 | 4 | Values, types and operators | written |
 | 5 | Control flow | written |
 | 6 | Functions and closures | planned |

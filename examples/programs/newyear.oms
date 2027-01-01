@@ -1,0 +1,29 @@
+module Console = import "standard/1/Console.oms";
+
+struct Firework {
+    colour: char* = "gold";
+    height: int = 0;
+
+    launch(power: int) => void {
+        for (i in 0..<power) { this.height = this.height + i; }
+    }
+}
+
+// generics that say exactly which types they accept
+function highest<T extends i32 | f32>(a: T, b: T) => T {
+    if (a > b) return a;
+    return b;
+}
+
+function main() => int {
+    let red: Firework;
+    let gold: Firework;
+    red.colour = "red";
+    red.launch(10);
+    gold.launch(12);
+
+    Console.println(red);
+    Console.println("highest:", highest<i32>(red.height, gold.height));
+    Console.println("Happy New Year", 2027);
+    return 0;
+}

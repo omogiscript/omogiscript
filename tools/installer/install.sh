@@ -20,8 +20,16 @@ install_deps() {
     done
     [ -n "$missing" ] || return 0
     echo "Installing required packages:$missing"
-    { $sudo apt-get update -qq </dev/null && $sudo apt-get install -y -qq $missing </dev/null; } ||
-        echo "Could not install packages. Run: sudo apt-get install$missing"
+    [ -z "$sudo" ] || echo "sudo may ask for your password to install them."
+    # apt and dpkg are chatty even with -qq, so keep their output in a log and show it only on failure.
+    log=$(mktemp)
+    if { $sudo env DEBIAN_FRONTEND=noninteractive apt-get update -qq &&
+         $sudo env DEBIAN_FRONTEND=noninteractive apt-get install -y -qq $missing; } </dev/null >"$log" 2>&1; then
+        rm -f "$log"
+    else
+        tail -n 20 "$log"
+        echo "Could not install packages (full log: $log). Run: sudo apt-get install$missing"
+    fi
 }
 
 main() {
@@ -48,9 +56,9 @@ main() {
 
     tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
     echo "Downloading $tag..."
-    curl -fL --progress-bar -o "$tmp/$name.tar.gz" "$url/$name.tar.gz"
+    curl -fsSL -o "$tmp/$name.tar.gz" "$url/$name.tar.gz"
     curl -fsSL -o "$tmp/SHA256SUMS.txt" "$url/SHA256SUMS.txt"
-    (cd "$tmp" && grep -F "$name.tar.gz" SHA256SUMS.txt | sha256sum -c -) || die "checksum failed"
+    (cd "$tmp" && grep -F "$name.tar.gz" SHA256SUMS.txt | sha256sum -c - >/dev/null) || die "checksum failed"
     tar -xzf "$tmp/$name.tar.gz" -C "$tmp"
 
     if [ -e "$dest" ] && [ ! -f "$dest/version.json" ]; then
@@ -71,7 +79,7 @@ main() {
         *":$bin:"*) ;;
         *)  case "${SHELL:-}" in */zsh) rc="$HOME/.zshrc" ;; *) rc="$HOME/.bashrc" ;; esac
             echo "export PATH=\"$bin:\$PATH\" # added by OmogiScript" >> "$rc"
-            echo "Added $bin to PATH. Open a new terminal to use oms." ;;
+            added=1 ;;
     esac
 
     printf 'module Console = import "standard/1/Console.oms";\nfunction main() => int { Console.println("OmogiScript works"); return 0; }\n' > "$tmp/hello.oms"
@@ -79,6 +87,8 @@ main() {
         echo "Installed, but the test program failed. See the messages above."
         exit 1
     fi
+    echo "Installed $tag."
+    [ -z "${added:-}" ] || echo "Added $bin to PATH. Open a new terminal to use oms."
 }
 
 main "$@"

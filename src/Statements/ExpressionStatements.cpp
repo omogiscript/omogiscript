@@ -5,6 +5,7 @@
 #include <omogiscript/Safety/SafeRegions.h>
 #include <omogiscript/Statements/AccessStatements.h>
 #include <omogiscript/Statements/LiteralStatements.h>
+#include <omogiscript/Expressions/LiteralExpressions.h>
 #include <omogiscript/Statements/ExpressionStatements.h>
 #include <omogiscript/Statements/AssignmentAndGetterStatements.h>
 
@@ -350,6 +351,26 @@ std::shared_ptr<Expression> ASTBinaryExpression::express(SymbolTableType scope) 
 
     extendContextOf(left);
     extendContextOf(right);
+
+    // Arithmetic expected as `T?` (`return n / 2;` in an `int?` function) is computed in T and then wrapped.
+    // Otherwise the literals take the optional type and the operands no longer match.
+    const TokenTypes kind = op.getType();
+    if (type && type->isNullable() && kind != TokenTypes::NullCoalescing && !op.isComparisonOperator() &&
+        (op.isArithmeticOperator() || op.isBitwiseOperator() ||
+         kind == TokenTypes::ShiftLeft || kind == TokenTypes::ShiftRight)) {
+        auto nullable = std::dynamic_pointer_cast<NullableType>(type);
+        auto inner = nullable ? nullable->innerType : nullptr;
+        if (inner && !inner->isPointer() && (inner->isInteger() || inner->isFloat())) {
+            const auto expected = type;
+            type = inner;
+            auto computed = express(scope);
+            type = expected;
+            if (!computed) return nullptr;
+            auto wrapped = std::make_shared<NullableExpression>(computed);
+            wrapped->setSpan(getSpan());
+            return wrapped;
+        }
+    }
 
     // A comparison yields bool whatever the context expects. `Test.check(e == null, ...)` and `let b: bool = x == y;`
     // arrive with type = bool, which is the RESULT type, not the operands' type. With it set, the comparison operand

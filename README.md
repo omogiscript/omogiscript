@@ -8,6 +8,8 @@
 
 One language and one toolchain, from a script to bare metal.
 
+[Try OmogiScript in your browser](https://codespaces.new/omogiscript/omogiscript) with GitHub Codespaces. It needs a GitHub account and uses your own free hours.
+
 ![A web browser written in OmogiScript rendering godotengine.org, with its inspector open](docs/media/omsbrowser.gif)
 
 ![cerqts, a circuit simulator written in OmogiScript, running a game console CPU](docs/media/cerqts_console.gif)

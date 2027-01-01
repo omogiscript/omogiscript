@@ -1,0 +1,12 @@
+$schema: https://api.gitbook.com/gitbook-docs.yaml
+site:
+  title: OmogiScript Docs
+  structure:
+    - type: space
+      key: book
+      title: Learn OmogiScript
+      path: learn
+      default: true
+      content:
+        directory: ./docs/book
+        language: en

@@ -1,9 +1,10 @@
 # Book tutorial plan
 
-A GitBook tutorial in `docs/book/`, published with GitBook Git Sync (`.gitbook.yaml` points there).
+A GitBook tutorial in `docs/book/`, published with GitBook Git Sync (`gitbook-docs.yaml` at the repo root maps the space; `docs/book/.gitbook.yaml` configures it). Keep the space `key` (`book`) unchanged, or GitBook replaces the space.
 
 ## Rules
 
+- `docs/guide/OMOGISCRIPT_SYNTAX_GUIDE.md` is the source of truth. Where another document disagrees, follow the guide. If the engine disagrees with the guide, record it as a bug.
 - Written for someone who has programmed before but is new to OmogiScript.
 - Each chapter teaches one thing, with complete programs that run, and shows their output.
 - Every example is run before it is committed. Note the build it was run on.

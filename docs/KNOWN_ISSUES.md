@@ -28,11 +28,11 @@ function run(g: fn(int) => int) => int { return 1; }
 run(nullptr);
 ```
 
-**A struct cannot be printed directly.**
+**A struct in a backtick string prints as an address.** `Console.println(s)` prints its fields.
 
 ```
-struct S { x: int; }
-C.println(S());
+struct S { x: int = 1; }
+C.println(`${S()}`);   // prints 0x7ffd...
 ```
 
 **`a += n` fails when `a` is `i8` and `n` is an `int` variable.** Write `a += n as i8`.
